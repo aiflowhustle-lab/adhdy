@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Bindable var cat: Cat
+    @State private var showSettings = false
 
     var body: some View {
         ZStack {
@@ -47,7 +48,18 @@ struct HomeView: View {
                 .padding(.vertical, 8)
                 .background(Theme.card, in: Capsule())
                 .accessibilityLabel("0 Fish Treats")
+            Button {
+                showSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.card, in: Circle())
+            }
+            .accessibilityLabel("Settings")
         }
+        .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
     private var speechBubble: some View {
