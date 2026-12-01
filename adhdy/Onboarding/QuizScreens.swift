@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Height kept free at the top of quiz screens for the back button, progress bar and Jo.
 /// The card overlaps Jo's feet a little, like Jo is peeking over it.
-private let quizHeaderHeight: CGFloat = 176
+private let quizHeaderHeight: CGFloat = 196
 
 /// Rounded card that slides up under Jo on quiz screens.
 private struct QuizCard<Content: View>: View {

@@ -3,6 +3,7 @@ import SwiftUI
 /// Standard layout for the non-quiz screens: title on top, content, button pinned at the bottom.
 struct StoryLayout<Content: View, Bottom: View>: View {
     var title: String
+    var titleColor: Color = GojoColor.ink
     @ViewBuilder var content: Content
     @ViewBuilder var bottom: Bottom
 
@@ -12,7 +13,7 @@ struct StoryLayout<Content: View, Bottom: View>: View {
                 VStack(spacing: 24) {
                     Text(title)
                         .font(GojoFont.display(28))
-                        .foregroundStyle(GojoColor.ink)
+                        .foregroundStyle(titleColor)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                     content
@@ -138,23 +139,27 @@ struct SmallStepsChartScreen: View {
 
 struct RelateScreen: View {
     var text: String
-    var mood: JoMascot.Mood
+    var image: String
     var tint: Color
     var onAnswer: (Bool) -> Void
 
     var body: some View {
         StoryLayout(title: "Does this sound like you?") {
-            VStack(spacing: 18) {
+            VStack(spacing: 0) {
                 Text(text)
-                    .font(GojoFont.title(21))
+                    .font(GojoFont.title(20))
                     .foregroundStyle(GojoColor.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                JoMascot(mood: mood, size: 170)
+                    .padding(22)
+                Image(image)
+                    .resizable()
+                    .scaledToFit()
+                    .accessibilityHidden(true)
             }
-            .padding(24)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(tint.opacity(0.45)))
+            .background(tint.opacity(0.45))
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         } bottom: {
             YesNoButtons(no: "No", yes: "Yes", onAnswer: onAnswer)
         }
@@ -194,10 +199,10 @@ struct HereForYouScreen: View {
     @State private var shown = false
 
     private let cards: [(String, String, Color)] = [
-        ("🌀", "Feeling scattered", GojoColor.blush),
-        ("⏰", "Never enough time", GojoColor.sky),
-        ("🦋", "Easily distracted", GojoColor.mint),
-        ("🪫", "Running on empty", GojoColor.butter)
+        ("journey_anxious", "Feeling scattered", GojoColor.blush),
+        ("journey_notime", "Never enough time", GojoColor.sky),
+        ("journey_distracted", "Easily distracted", GojoColor.mint),
+        ("journey_late_night", "Can't switch off", GojoColor.butter)
     ]
 
     var body: some View {
@@ -205,15 +210,22 @@ struct HereForYouScreen: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                 ForEach(cards.indices, id: \.self) { n in
                     let card = cards[n]
-                    VStack(spacing: 10) {
-                        Text(card.0).font(.system(size: 54))
+                    VStack(spacing: 0) {
+                        Image(card.0)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(height: 130)
+                            .clipped()
+                            .accessibilityHidden(true)
                         Text(card.1)
-                            .font(GojoFont.title(16))
+                            .font(GojoFont.title(15))
                             .foregroundStyle(GojoColor.ink)
                             .multilineTextAlignment(.center)
+                            .padding(.vertical, 10)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 150)
-                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(card.2.opacity(0.5)))
+                    .frame(maxWidth: .infinity)
+                    .background(card.2.opacity(0.5))
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .scaleEffect(shown ? 1 : 0.9)
                     .opacity(shown ? 1 : 0)
                     .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.12), value: shown)
@@ -246,8 +258,12 @@ struct BenefitsScreen: View {
                         .fill(Color.white)
                         .frame(width: geo.size.width * 0.62)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
-                    JoMascot(mood: .proud, size: geo.size.width * 0.5)
+                    Image("journey_happy")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: geo.size.height * 0.95)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                        .accessibilityHidden(true)
                     ForEach(items.indices, id: \.self) { n in
                         let item = items[n]
                         VStack(spacing: 4) {
@@ -308,15 +324,31 @@ struct ADHDFriendlyScreen: View {
 
 struct WantScreen: View {
     var title: String
-    var mood: JoMascot.Mood
+    var images: [String]
     var onAnswer: (Bool) -> Void
 
     var body: some View {
         StoryLayout(title: title) {
-            JoMascot(mood: mood, size: 230)
-                .padding(30)
-                .background(Circle().fill(Color.white))
-                .padding(.top, 20)
+            if images.count == 2 {
+                // Before and after, side by side
+                HStack(spacing: 6) {
+                    Image(images[0]).resizable().scaledToFill()
+                        .frame(maxWidth: .infinity).frame(height: 340).clipped()
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 60, bottomLeadingRadius: 60, bottomTrailingRadius: 12, topTrailingRadius: 12, style: .continuous))
+                    Image(images[1]).resizable().scaledToFill()
+                        .frame(maxWidth: .infinity).frame(height: 340).clipped()
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 60, topTrailingRadius: 60, style: .continuous))
+                }
+                .accessibilityHidden(true)
+                .padding(.top, 12)
+            } else if let first = images.first {
+                Image(first)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
+                    .accessibilityHidden(true)
+                    .padding(.top, 12)
+            }
         } bottom: {
             YesNoButtons(no: "No", yes: "Yes, let's go!", onAnswer: onAnswer)
         }
@@ -371,22 +403,35 @@ struct MomentumScreen: View {
             VStack(spacing: 28) {
                 Spacer()
                 (Text("Made for how you work, adhdy helps you ")
-                 + Text("build momentum").foregroundColor(GojoColor.orange)
+                 + Text("build momentum").foregroundColor(GojoColor.butter)
                  + Text(" with tiny habits"))
                     .font(GojoFont.display(30))
-                    .foregroundStyle(GojoColor.ink)
+                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
-                JoMascot(mood: .cool, size: 200)
+                    .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+                JoClipboard(writeTrigger: 1, width: 190)
                 Spacer()
             }
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
+            .background(PurpleBackdrop())
         }
         .buttonStyle(.plain)
         .task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             if !Task.isCancelled { onNext() }
         }
+    }
+}
+
+/// Full-screen dreamy purple background used on the momentum and starter-task screens.
+struct PurpleBackdrop: View {
+    var body: some View {
+        Image("journey_purple_cliffs")
+            .resizable()
+            .scaledToFill()
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 }

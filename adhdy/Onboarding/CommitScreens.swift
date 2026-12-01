@@ -98,10 +98,10 @@ struct StarterTasksScreen: View {
     ]
 
     var body: some View {
-        StoryLayout(title: "Pick a tiny task to start with right away") {
+        StoryLayout(title: "Pick a tiny task to start with right away", titleColor: .white) {
             Text("Pick as many as you like")
                 .font(GojoFont.body(15))
-                .foregroundStyle(GojoColor.inkSoft)
+                .foregroundStyle(.white.opacity(0.85))
                 .padding(.top, -12)
             VStack(spacing: 10) {
                 ForEach(tasks) { task in
@@ -136,6 +136,7 @@ struct StarterTasksScreen: View {
         } bottom: {
             PrimaryButton(title: "Continue", isEnabled: !selected.isEmpty, action: onNext)
         }
+        .background(PurpleBackdrop())
     }
 }
 
@@ -147,7 +148,7 @@ struct PlanReadyScreen: View {
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
-            JoMascot(mood: .excited, size: 200)
+            JoClipboard(writeTrigger: 1, width: 200)
             Text("Your plan is ready! 🎉")
                 .font(GojoFont.display(30))
                 .foregroundStyle(GojoColor.ink)

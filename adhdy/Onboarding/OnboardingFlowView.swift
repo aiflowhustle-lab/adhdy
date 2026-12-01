@@ -17,11 +17,11 @@ enum JourneyStep {
     case multi(id: String, title: String, options: [Option])
     case howItWorks
     case chart
-    case relate(text: String, mood: JoMascot.Mood, tint: Color)
+    case relate(text: String, image: String, tint: Color)
     case hereForYou
     case benefits
     case adhdFriendly
-    case want(title: String, mood: JoMascot.Mood)
+    case want(title: String, images: [String])
     case celebrate(title: String, big: String?)
     case contract
     case paywall
@@ -119,15 +119,15 @@ struct OnboardingFlowView: View {
             .init(id: "nothing", emoji: "🚀", title: "Nothing, I'm ready")
         ]),
         .relate(text: "“When I have a lot to do, I don't know where to start, and that makes me anxious.”",
-                mood: .curious, tint: GojoColor.blush),
+                image: "journey_anxious", tint: GojoColor.blush),
         .relate(text: "“It's hard to stick with one thing. Something else always grabs my attention.”",
-                mood: .sleepy, tint: GojoColor.sky),
+                image: "journey_distracted", tint: GojoColor.sky),
         .hereForYou,
         .benefits,
         .adhdFriendly,
-        .want(title: "Want help planning your day?", mood: .excited),
-        .want(title: "Want to build habits that actually stick?", mood: .cool),
-        .want(title: "Ready to meet a calmer, happier you?", mood: .happy),
+        .want(title: "Want help planning your day?", images: ["journey_organize"]),
+        .want(title: "Want to build habits that actually stick?", images: ["journey_habits"]),
+        .want(title: "Ready to meet a calmer, happier you?", images: ["journey_sad", "journey_happy"]),
         .celebrate(title: "This is a great start. Well done!", big: nil),
         .contract,
         .celebrate(title: "Start your 7-day", big: "free trial!"),
@@ -196,7 +196,7 @@ struct OnboardingFlowView: View {
             }
 
             if step.isQuiz {
-                JoWriting(answerCount: answerCount)
+                JoClipboard(writeTrigger: answerCount, width: 180)
             }
         }
         .padding(.horizontal, 16)
@@ -230,16 +230,16 @@ struct OnboardingFlowView: View {
             HowItWorksScreen(onNext: next)
         case .chart:
             SmallStepsChartScreen(onNext: next)
-        case let .relate(text, mood, tint):
-            RelateScreen(text: text, mood: mood, tint: tint, onAnswer: { _ in next() })
+        case let .relate(text, image, tint):
+            RelateScreen(text: text, image: image, tint: tint, onAnswer: { _ in next() })
         case .hereForYou:
             HereForYouScreen(onNext: next)
         case .benefits:
             BenefitsScreen(onNext: next)
         case .adhdFriendly:
             ADHDFriendlyScreen(onNext: next)
-        case let .want(title, mood):
-            WantScreen(title: title, mood: mood, onAnswer: { _ in next() })
+        case let .want(title, images):
+            WantScreen(title: title, images: images, onAnswer: { _ in next() })
         case let .celebrate(title, big):
             CelebrateScreen(title: title, big: big, onNext: next)
         case .contract:
@@ -277,31 +277,6 @@ struct OnboardingFlowView: View {
         defaults.set(true, forKey: "adhdy.didOnboard")
         Haptics.success()
         onFinished()
-    }
-}
-
-/// Jo above the quiz card. Each answer makes Jo hop and "write it down".
-struct JoWriting: View {
-    var answerCount: Int
-    @State private var hop = false
-
-    var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            JoMascot(mood: hop ? .excited : .curious, size: 150)
-            Text("✏️")
-                .font(.system(size: 28))
-                .rotationEffect(.degrees(hop ? -25 : 0))
-                .offset(x: 4, y: -18)
-        }
-        .offset(y: hop ? -10 : 0)
-        .onChange(of: answerCount) {
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { hop = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { hop = false }
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
