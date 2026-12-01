@@ -1,0 +1,163 @@
+import SwiftUI
+
+// MARK: - Promise with a finger signature
+
+struct ContractScreen: View {
+    var onNext: () -> Void
+
+    @State private var strokes: [[CGPoint]] = []
+    @State private var current: [CGPoint] = []
+
+    private let promises = [
+        "I'll take one tiny step at a time",
+        "I'll make the most of my day",
+        "I'll go easy on myself on hard days",
+        "I'll come back, even after a break",
+        "I'll take care of me (and Jo)"
+    ]
+
+    private var signed: Bool { strokes.contains { $0.count > 8 } }
+
+    var body: some View {
+        StoryLayout(title: "Let's make a promise") {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(promises, id: \.self) { promise in
+                    HStack(alignment: .top, spacing: 10) {
+                        Text("🐾")
+                        Text(promise).font(GojoFont.body(17)).foregroundStyle(GojoColor.ink)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Sign with your finger:")
+                        .font(GojoFont.body(15))
+                        .foregroundStyle(GojoColor.inkSoft)
+                    Spacer()
+                    if !strokes.isEmpty {
+                        Button("Clear") { strokes = [] }
+                            .font(GojoFont.body(15))
+                            .foregroundStyle(GojoColor.orange)
+                    }
+                }
+                signaturePad
+                Text("Your signature isn't saved anywhere.")
+                    .font(GojoFont.caption(12))
+                    .foregroundStyle(GojoColor.inkSoft)
+            }
+        } bottom: {
+            PrimaryButton(title: "Confirm", systemImage: "checkmark", isEnabled: signed, action: onNext)
+        }
+    }
+
+    private var signaturePad: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white)
+            if strokes.isEmpty && current.isEmpty {
+                Text("👆").font(.system(size: 34)).opacity(0.5)
+            }
+            Canvas { context, _ in
+                for stroke in strokes + [current] where stroke.count > 1 {
+                    var path = Path()
+                    path.addLines(stroke)
+                    context.stroke(path, with: .color(GojoColor.ink),
+                                   style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+        .frame(height: 160)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { current.append($0.location) }
+                .onEnded { _ in
+                    strokes.append(current)
+                    current = []
+                }
+        )
+        .accessibilityLabel("Signature pad")
+    }
+}
+
+// MARK: - Pick your first tiny tasks
+
+struct StarterTasksScreen: View {
+    @Binding var selected: Set<String>
+    var onNext: () -> Void
+
+    private let tasks: [Option] = [
+        .init(id: "breathe", emoji: "😮‍💨", title: "Take a deep breath"),
+        .init(id: "teeth", emoji: "🪥", title: "Brush teeth"),
+        .init(id: "face", emoji: "🧼", title: "Wash face"),
+        .init(id: "stretch", emoji: "🙆", title: "Stretch for 1 minute"),
+        .init(id: "bed", emoji: "🛏️", title: "Get out of bed"),
+        .init(id: "joy", emoji: "🥰", title: "Do one thing that brings me joy"),
+        .init(id: "water", emoji: "💧", title: "Drink a glass of water")
+    ]
+
+    var body: some View {
+        StoryLayout(title: "Pick a tiny task to start with right away") {
+            Text("Pick as many as you like")
+                .font(GojoFont.body(15))
+                .foregroundStyle(GojoColor.inkSoft)
+                .padding(.top, -12)
+            VStack(spacing: 10) {
+                ForEach(tasks) { task in
+                    let on = selected.contains(task.id)
+                    Button {
+                        Haptics.tap()
+                        if on { selected.remove(task.id) } else { selected.insert(task.id) }
+                    } label: {
+                        HStack(spacing: 14) {
+                            Text(task.emoji).font(.system(size: 28))
+                            Text(task.title)
+                                .font(GojoFont.body(17))
+                                .foregroundStyle(GojoColor.ink)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 26))
+                                .foregroundStyle(on ? GojoColor.orange : GojoColor.line)
+                        }
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 68)
+                        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .stroke(on ? GojoColor.butter : .clear, lineWidth: 3)
+                        )
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        } bottom: {
+            PrimaryButton(title: "Continue", isEnabled: !selected.isEmpty, action: onNext)
+        }
+    }
+}
+
+// MARK: - Plan ready
+
+struct PlanReadyScreen: View {
+    var onStart: () -> Void
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            JoMascot(mood: .excited, size: 200)
+            Text("Your plan is ready! 🎉")
+                .font(GojoFont.display(30))
+                .foregroundStyle(GojoColor.ink)
+            Text("Jo set up your first tiny steps. Let's do the first one together.")
+                .font(GojoFont.body(17))
+                .foregroundStyle(GojoColor.inkSoft)
+                .multilineTextAlignment(.center)
+            Spacer()
+            PrimaryButton(title: "Let's go", action: onStart)
+        }
+        .padding(24)
+    }
+}

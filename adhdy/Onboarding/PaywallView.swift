@@ -86,7 +86,7 @@ struct PaywallView: View {
                 .font(GojoFont.title(30))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
-            Text("Your plan is ready, \(name). Premium gives it everything it needs to stick.")
+            Text("Your plan is ready. Cat Club gives it everything it needs to stick.")
                 .font(GojoFont.body(16))
                 .foregroundStyle(GojoColor.inkSoft)
                 .multilineTextAlignment(.center)

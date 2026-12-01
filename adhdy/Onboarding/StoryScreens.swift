@@ -1,0 +1,392 @@
+import SwiftUI
+
+/// Standard layout for the non-quiz screens: title on top, content, button pinned at the bottom.
+struct StoryLayout<Content: View, Bottom: View>: View {
+    var title: String
+    @ViewBuilder var content: Content
+    @ViewBuilder var bottom: Bottom
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 24) {
+                    Text(title)
+                        .font(GojoFont.display(28))
+                        .foregroundStyle(GojoColor.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    content
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 64)
+                .padding(.bottom, 16)
+            }
+            bottom
+                .padding(.horizontal, 24)
+                .padding(.bottom, 12)
+        }
+    }
+}
+
+extension StoryLayout where Bottom == PrimaryButton {
+    init(title: String, onNext: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+        self.bottom = PrimaryButton(title: "Continue", action: onNext)
+    }
+}
+
+// MARK: - How adhdy works (no made-up stats)
+
+struct HowItWorksScreen: View {
+    var onNext: () -> Void
+
+    private let points: [(String, String, String)] = [
+        ("🪜", "Tiny steps", "Big tasks get cut into steps small enough to start right now."),
+        ("🔔", "Kind nudges", "Reminders in Jo's voice, at times you pick. Never guilt."),
+        ("🐟", "Real rewards", "Every step earns Fish Treats and makes Jo happier."),
+        ("🔁", "Comebacks count", "Missed a day? Your progress stays. Just pick up again.")
+    ]
+
+    var body: some View {
+        StoryLayout(title: "Small steps, a happy cat, better days", onNext: onNext) {
+            JoMascot(mood: .cool, size: 150)
+            VStack(spacing: 12) {
+                ForEach(points, id: \.1) { point in
+                    HStack(alignment: .top, spacing: 14) {
+                        Text(point.0).font(.system(size: 30))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(point.1).font(GojoFont.title(18)).foregroundStyle(GojoColor.ink)
+                            Text(point.2).font(GojoFont.body(15)).foregroundStyle(GojoColor.inkSoft)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Small steps chart (an illustration, not data)
+
+struct SmallStepsChartScreen: View {
+    var onNext: () -> Void
+    @State private var drawn: CGFloat = 0
+
+    var body: some View {
+        StoryLayout(title: "Tiny habits add up to more good days", onNext: onNext) {
+            VStack(alignment: .leading, spacing: 10) {
+                GeometryReader { geo in
+                    let w = geo.size.width, h = geo.size.height
+                    ZStack {
+                        // Without small habits: flat and bumpy
+                        Path { p in
+                            p.move(to: CGPoint(x: 0, y: h * 0.72))
+                            p.addCurve(to: CGPoint(x: w, y: h * 0.70),
+                                       control1: CGPoint(x: w * 0.35, y: h * 0.85),
+                                       control2: CGPoint(x: w * 0.65, y: h * 0.58))
+                        }
+                        .stroke(GojoColor.line, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+
+                        // With small habits: slow start, then climbing
+                        Path { p in
+                            p.move(to: CGPoint(x: 0, y: h * 0.80))
+                            p.addCurve(to: CGPoint(x: w, y: h * 0.08),
+                                       control1: CGPoint(x: w * 0.45, y: h * 0.78),
+                                       control2: CGPoint(x: w * 0.7, y: h * 0.35))
+                        }
+                        .trim(from: 0, to: drawn)
+                        .stroke(GojoColor.mint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+
+                        Text("🐟")
+                            .font(.system(size: 26))
+                            .position(x: w - 6, y: h * 0.08 - 18)
+                            .opacity(drawn > 0.95 ? 1 : 0)
+                    }
+                }
+                .frame(height: 200)
+                .padding(16)
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
+
+                HStack(spacing: 16) {
+                    legend(GojoColor.mint, "With tiny daily steps")
+                    legend(GojoColor.line, "Without")
+                }
+                Text("An illustration of the idea, not real data.")
+                    .font(GojoFont.caption(12))
+                    .foregroundStyle(GojoColor.inkSoft)
+            }
+            Text("Small wins build momentum. The first few days feel slow, then it gets easier to keep going.")
+                .font(GojoFont.body(16))
+                .foregroundStyle(GojoColor.inkSoft)
+                .multilineTextAlignment(.center)
+        }
+        .onAppear { withAnimation(.easeInOut(duration: 1.6).delay(0.2)) { drawn = 1 } }
+    }
+
+    private func legend(_ color: Color, _ text: String) -> some View {
+        HStack(spacing: 6) {
+            Capsule().fill(color).frame(width: 18, height: 5)
+            Text(text).font(GojoFont.caption(13)).foregroundStyle(GojoColor.inkSoft)
+        }
+    }
+}
+
+// MARK: - Do you relate?
+
+struct RelateScreen: View {
+    var text: String
+    var mood: JoMascot.Mood
+    var tint: Color
+    var onAnswer: (Bool) -> Void
+
+    var body: some View {
+        StoryLayout(title: "Does this sound like you?") {
+            VStack(spacing: 18) {
+                Text(text)
+                    .font(GojoFont.title(21))
+                    .foregroundStyle(GojoColor.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                JoMascot(mood: mood, size: 170)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(tint.opacity(0.45)))
+        } bottom: {
+            YesNoButtons(no: "No", yes: "Yes", onAnswer: onAnswer)
+        }
+    }
+}
+
+struct YesNoButtons: View {
+    var no: String
+    var yes: String
+    var onAnswer: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { Haptics.tap(); onAnswer(false) } label: {
+                Text(no)
+                    .font(GojoFont.title(18))
+                    .foregroundStyle(GojoColor.ink)
+                    .frame(maxWidth: .infinity, minHeight: 60)
+                    .background(Capsule().fill(Color.white))
+            }
+            Button { Haptics.tap(); onAnswer(true) } label: {
+                Text(yes)
+                    .font(GojoFont.title(18))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 60)
+                    .background(Capsule().fill(GojoColor.ink))
+            }
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+// MARK: - Here for you
+
+struct HereForYouScreen: View {
+    var onNext: () -> Void
+    @State private var shown = false
+
+    private let cards: [(String, String, Color)] = [
+        ("🌀", "Feeling scattered", GojoColor.blush),
+        ("⏰", "Never enough time", GojoColor.sky),
+        ("🦋", "Easily distracted", GojoColor.mint),
+        ("🪫", "Running on empty", GojoColor.butter)
+    ]
+
+    var body: some View {
+        StoryLayout(title: "Jo's got you. Let's make it easier.", onNext: onNext) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                ForEach(cards.indices, id: \.self) { n in
+                    let card = cards[n]
+                    VStack(spacing: 10) {
+                        Text(card.0).font(.system(size: 54))
+                        Text(card.1)
+                            .font(GojoFont.title(16))
+                            .foregroundStyle(GojoColor.ink)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 150)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(card.2.opacity(0.5)))
+                    .scaleEffect(shown ? 1 : 0.9)
+                    .opacity(shown ? 1 : 0)
+                    .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.12), value: shown)
+                }
+            }
+            JoSays(mood: .happy, text: "You're not lazy. Your brain just needs a different setup.")
+        }
+        .onAppear { shown = true }
+    }
+}
+
+// MARK: - Benefits
+
+struct BenefitsScreen: View {
+    var onNext: () -> Void
+    @State private var shown = false
+
+    private let items: [(String, String, CGPoint)] = [
+        ("⏳", "More done", CGPoint(x: 0.18, y: 0.12)),
+        ("📝", "More organized", CGPoint(x: 0.82, y: 0.12)),
+        ("💡", "More energy", CGPoint(x: 0.14, y: 0.78)),
+        ("🧘", "More calm", CGPoint(x: 0.86, y: 0.78))
+    ]
+
+    var body: some View {
+        StoryLayout(title: "Little by little, you'll feel the difference", onNext: onNext) {
+            GeometryReader { geo in
+                ZStack {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: geo.size.width * 0.62)
+                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    JoMascot(mood: .proud, size: geo.size.width * 0.5)
+                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    ForEach(items.indices, id: \.self) { n in
+                        let item = items[n]
+                        VStack(spacing: 4) {
+                            Text(item.0).font(.system(size: 34))
+                            Text(item.1).font(GojoFont.title(14)).foregroundStyle(GojoColor.ink)
+                        }
+                        .position(x: geo.size.width * item.2.x, y: geo.size.height * item.2.y)
+                        .scaleEffect(shown ? 1 : 0.8)
+                        .opacity(shown ? 1 : 0)
+                        .animation(.spring(response: 0.5, dampingFraction: 0.7).delay(Double(n) * 0.2), value: shown)
+                    }
+                }
+            }
+            .frame(height: 320)
+        }
+        .onAppear { shown = true }
+    }
+}
+
+// MARK: - Made for ADHD brains (no medical claims)
+
+struct ADHDFriendlyScreen: View {
+    var onNext: () -> Void
+
+    private let points = [
+        "Focus on one tiny thing at a time",
+        "A simple shape for your day",
+        "Gentle nudges, zero shame"
+    ]
+
+    var body: some View {
+        StoryLayout(title: "Made for ADHD brains", onNext: onNext) {
+            JoMascot(mood: .excited, size: 170)
+            VStack(alignment: .leading, spacing: 14) {
+                Text("adhdy helps you:")
+                    .font(GojoFont.title(18))
+                    .foregroundStyle(GojoColor.ink)
+                ForEach(points, id: \.self) { point in
+                    HStack(spacing: 12) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(GojoColor.mint)
+                        Text(point).font(GojoFont.body(17)).foregroundStyle(GojoColor.ink)
+                    }
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
+            Text("adhdy is a self-care app, not a medical treatment.")
+                .font(GojoFont.caption(12))
+                .foregroundStyle(GojoColor.inkSoft)
+        }
+    }
+}
+
+// MARK: - Do you want…?
+
+struct WantScreen: View {
+    var title: String
+    var mood: JoMascot.Mood
+    var onAnswer: (Bool) -> Void
+
+    var body: some View {
+        StoryLayout(title: title) {
+            JoMascot(mood: mood, size: 230)
+                .padding(30)
+                .background(Circle().fill(Color.white))
+                .padding(.top, 20)
+        } bottom: {
+            YesNoButtons(no: "No", yes: "Yes, let's go!", onAnswer: onAnswer)
+        }
+    }
+}
+
+// MARK: - Celebration (auto-advances)
+
+struct CelebrateScreen: View {
+    var title: String
+    var big: String?
+    var onNext: () -> Void
+
+    var body: some View {
+        Button(action: onNext) {
+            ZStack {
+                ConfettiView()
+                VStack(spacing: 18) {
+                    JoMascot(mood: .happy, size: 180)
+                    VStack(spacing: 4) {
+                        Text(title)
+                            .font(GojoFont.display(28))
+                        if let big {
+                            Text(big).font(GojoFont.display(40)).foregroundStyle(GojoColor.orange)
+                        }
+                    }
+                    .foregroundStyle(GojoColor.ink)
+                    .multilineTextAlignment(.center)
+                }
+                .padding(32)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Tap to continue")
+        .task {
+            Haptics.success()
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            if !Task.isCancelled { onNext() }
+        }
+    }
+}
+
+// MARK: - Momentum (auto-advances)
+
+struct MomentumScreen: View {
+    var onNext: () -> Void
+
+    var body: some View {
+        Button(action: onNext) {
+            VStack(spacing: 28) {
+                Spacer()
+                (Text("Made for how you work, adhdy helps you ")
+                 + Text("build momentum").foregroundColor(GojoColor.orange)
+                 + Text(" with tiny habits"))
+                    .font(GojoFont.display(30))
+                    .foregroundStyle(GojoColor.ink)
+                    .multilineTextAlignment(.center)
+                JoMascot(mood: .cool, size: 200)
+                Spacer()
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if !Task.isCancelled { onNext() }
+        }
+    }
+}

@@ -23,7 +23,7 @@ To see onboarding again: Home → gear icon (top right) → **Preview onboarding
 ## Build plan
 
 - [x] 1. Xcode project, tab bar, theme, color-changing cat
-- [x] 2. Onboarding (20 screens, Jo the cat, paywall)
+- [x] 2. Onboarding: the welcome journey (quiz with Jo, promise, paywall, first tiny tasks)
 - [ ] 2b. Home check-in
 - [ ] 3. Tiny steps, Fish Treats and cat mood
 - [ ] 4. Focus timer and reminders
