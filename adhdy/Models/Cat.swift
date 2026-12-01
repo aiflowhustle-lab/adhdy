@@ -10,7 +10,7 @@ final class Cat {
     var xp: Int
     var moodRaw: Int
 
-    init(name: String = "Sunny", furColor: FurColor = .white) {
+    init(name: String = "Jo", furColor: FurColor = .white) {
         self.name = name
         self.furColorRaw = furColor.rawValue
         self.level = 1

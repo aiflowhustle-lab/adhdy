@@ -3,6 +3,7 @@ import SwiftUI
 /// Your cat: rename it and pick its fur color. Outfits and the shop arrive in step 5.
 struct CatTabView: View {
     @Bindable var cat: Cat
+    @AppStorage("adhdy.didOnboard") private var didOnboard = false
 
     private let columns = [GridItem(.adaptive(minimum: 88), spacing: 12)]
 
@@ -36,6 +37,13 @@ struct CatTabView: View {
                         }
                     }
                     .card()
+
+                    #if DEBUG
+                    Button("Replay onboarding") { didOnboard = false }
+                        .font(Theme.body(15))
+                        .foregroundStyle(Theme.inkSoft)
+                        .padding(.top, 8)
+                    #endif
                 }
                 .padding(20)
             }
