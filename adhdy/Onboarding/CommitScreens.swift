@@ -119,7 +119,7 @@ struct StarterTasksScreen: View {
                             Spacer(minLength: 0)
                             Image(systemName: on ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 26))
-                                .foregroundStyle(on ? GojoColor.orange : GojoColor.line)
+                                .foregroundStyle(on ? GojoColor.ink : GojoColor.line)
                         }
                         .padding(.horizontal, 18)
                         .frame(minHeight: 68)

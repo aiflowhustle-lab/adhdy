@@ -245,7 +245,7 @@ private struct PlanCard: View {
             HStack(spacing: 14) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 24))
-                    .foregroundStyle(isSelected ? GojoColor.orange : GojoColor.line)
+                    .foregroundStyle(isSelected ? GojoColor.ink : GojoColor.line)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(title).font(GojoFont.title(18)).foregroundStyle(GojoColor.ink)

@@ -194,7 +194,7 @@ struct OnboardingFlowView: View {
                         .frame(width: 144, height: 5)
                         .overlay(alignment: .leading) {
                             Capsule()
-                                .fill(GojoColor.orange)
+                                .fill(GojoColor.ink)
                                 .frame(width: 144 * CGFloat(quizDone) / CGFloat(Self.quizTotal), height: 5)
                                 .animation(.easeOut(duration: 0.4), value: quizDone)
                         }

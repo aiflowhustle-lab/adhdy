@@ -66,7 +66,7 @@ struct QuestionScreen: View {
                                         .font(.system(size: 15, weight: .heavy))
                                         .foregroundStyle(.white)
                                         .frame(width: 34, height: 34)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(GojoColor.orange))
+                                        .background(RoundedRectangle(cornerRadius: 10).fill(GojoColor.ink))
                                         .transition(.scale.combined(with: .opacity))
                                 }
                             }
@@ -117,7 +117,7 @@ struct MultiScreen: View {
                             HStack(spacing: 14) {
                                 Image(systemName: on ? "checkmark.square.fill" : "square")
                                     .font(.system(size: 24))
-                                    .foregroundStyle(on ? GojoColor.orange : GojoColor.inkSoft.opacity(0.5))
+                                    .foregroundStyle(on ? GojoColor.ink : GojoColor.inkSoft.opacity(0.5))
                                 Text(option.emoji).font(.system(size: 22))
                                 Text(option.title)
                                     .font(GojoFont.body(17))
