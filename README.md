@@ -18,7 +18,7 @@ Built with SwiftUI, SwiftData and StoreKit 2. iOS 17+. All data stays on the pho
 
 Before release, create the same product IDs (`com.adhdy.premium.yearly`, `com.adhdy.premium.monthly`) in App Store Connect, and replace the placeholder privacy URL in `PaywallView.swift`.
 
-To see onboarding again, use **Replay onboarding** at the bottom of the Cat tab (Debug builds only).
+To see onboarding again: Home → gear icon (top right) → **Preview onboarding**.
 
 ## Build plan
 
