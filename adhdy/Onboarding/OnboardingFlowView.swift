@@ -119,9 +119,9 @@ struct OnboardingFlowView: View {
             .init(id: "nothing", emoji: "🚀", title: "Nothing, I'm ready")
         ]),
         .relate(text: "“When I have a lot to do, I don't know where to start, and that makes me anxious.”",
-                image: "journey_anxious", tint: GojoColor.blush),
+                image: "journey_anxious", tint: GojoColor.relatePeach),
         .relate(text: "“It's hard to stick with one thing. Something else always grabs my attention.”",
-                image: "journey_distracted", tint: GojoColor.sky),
+                image: "journey_distracted", tint: GojoColor.relateMauve),
         .hereForYou,
         .benefits,
         .adhdFriendly,
@@ -145,6 +145,14 @@ struct OnboardingFlowView: View {
     var body: some View {
         ZStack(alignment: .top) {
             GojoColor.cream.ignoresSafeArea()
+
+            // Light blue only behind Jo at the top of the quiz screens.
+            if step.isQuiz {
+                GojoColor.catSky
+                    .frame(height: 260)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea(edges: .top)
+            }
 
             screen
                 .id(index)

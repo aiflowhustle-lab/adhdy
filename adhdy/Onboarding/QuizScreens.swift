@@ -74,7 +74,7 @@ struct QuestionScreen: View {
                             .frame(minHeight: 76)
                             .background(
                                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .fill(on ? GojoColor.orange.opacity(0.16) : GojoColor.cream)
+                                    .fill(on ? GojoColor.selected : GojoColor.option)
                             )
                         }
                         .buttonStyle(PressableStyle())
@@ -128,7 +128,7 @@ struct MultiScreen: View {
                             .frame(minHeight: 60)
                             .background(
                                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .fill(on ? GojoColor.orange.opacity(0.16) : GojoColor.cream)
+                                    .fill(on ? GojoColor.selected : GojoColor.option)
                             )
                         }
                         .buttonStyle(PressableStyle())

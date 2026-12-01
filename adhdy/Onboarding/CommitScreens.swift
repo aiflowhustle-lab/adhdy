@@ -54,7 +54,7 @@ struct ContractScreen: View {
 
     private var signaturePad: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white)
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(GojoColor.option)
             if strokes.isEmpty && current.isEmpty {
                 Text("👆").font(.system(size: 34)).opacity(0.5)
             }

@@ -63,7 +63,7 @@ struct HowItWorksScreen: View {
                         Spacer(minLength: 0)
                     }
                     .padding(16)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white))
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(GojoColor.option))
                 }
             }
         }
@@ -109,7 +109,7 @@ struct SmallStepsChartScreen: View {
                 }
                 .frame(height: 200)
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(GojoColor.option))
 
                 HStack(spacing: 16) {
                     legend(GojoColor.mint, "With tiny daily steps")
@@ -158,7 +158,7 @@ struct RelateScreen: View {
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity)
-            .background(tint.opacity(0.45))
+            .background(tint)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         } bottom: {
             YesNoButtons(no: "No", yes: "Yes", onAnswer: onAnswer)
@@ -178,7 +178,7 @@ struct YesNoButtons: View {
                     .font(GojoFont.title(18))
                     .foregroundStyle(GojoColor.ink)
                     .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(Capsule().fill(Color.white))
+                    .background(Capsule().fill(GojoColor.option))
             }
             Button { Haptics.tap(); onAnswer(true) } label: {
                 Text(yes)
@@ -199,10 +199,10 @@ struct HereForYouScreen: View {
     @State private var shown = false
 
     private let cards: [(String, String, Color)] = [
-        ("journey_anxious", "Feeling scattered", GojoColor.blush),
-        ("journey_notime", "Never enough time", GojoColor.sky),
-        ("journey_distracted", "Easily distracted", GojoColor.mint),
-        ("journey_late_night", "Can't switch off", GojoColor.butter)
+        ("journey_anxious", "Feeling scattered", GojoColor.hereBrown),
+        ("journey_notime", "Never enough time", GojoColor.hereNavy),
+        ("journey_distracted", "Easily distracted", GojoColor.hereOlive),
+        ("journey_late_night", "Can't switch off", GojoColor.herePurple)
     ]
 
     var body: some View {
@@ -219,12 +219,12 @@ struct HereForYouScreen: View {
                             .accessibilityHidden(true)
                         Text(card.1)
                             .font(GojoFont.title(15))
-                            .foregroundStyle(GojoColor.ink)
+                            .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .padding(.vertical, 10)
                     }
                     .frame(maxWidth: .infinity)
-                    .background(card.2.opacity(0.5))
+                    .background(card.2)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .scaleEffect(shown ? 1 : 0.9)
                     .opacity(shown ? 1 : 0)
@@ -255,7 +255,7 @@ struct BenefitsScreen: View {
             GeometryReader { geo in
                 ZStack {
                     Circle()
-                        .fill(Color.white)
+                        .fill(GojoColor.option)
                         .frame(width: geo.size.width * 0.62)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
                     Image("journey_happy")
@@ -312,7 +312,7 @@ struct ADHDFriendlyScreen: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(GojoColor.option))
             Text("adhdy is a self-care app, not a medical treatment.")
                 .font(GojoFont.caption(12))
                 .foregroundStyle(GojoColor.inkSoft)
