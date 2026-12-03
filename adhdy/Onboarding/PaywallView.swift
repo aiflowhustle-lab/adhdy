@@ -269,11 +269,11 @@ private struct PlanCard: View {
             .padding(16)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(isSelected ? GojoColor.orange.opacity(0.1) : Color.white)
+                    .fill(isSelected ? GojoColor.selected : Color.white)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(isSelected ? GojoColor.orange : GojoColor.line, lineWidth: isSelected ? 2 : 1)
+                    .strokeBorder(isSelected ? GojoColor.ink : GojoColor.line, lineWidth: isSelected ? 2 : 1)
             )
         }
         .buttonStyle(PressableStyle())

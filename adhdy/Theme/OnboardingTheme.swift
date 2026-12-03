@@ -31,7 +31,7 @@ enum GojoColor {
     static let line      = Color(hex: 0xE2E8F0)   // borders
 
     static let option    = Color(hex: 0xF3F3F7)   // answer rows and soft cards
-    static let selected  = Color(hex: 0xE9D3FF)   // picked answer
+    static let selected  = Color(hex: 0xDBF5FA)   // picked answer (same light blue as behind Jo)
     static let relatePeach = Color(hex: 0xF8D7BE)
     static let relateMauve = Color(hex: 0xEFE1E0)
     static let hereBrown  = Color(hex: 0x5E362C)
