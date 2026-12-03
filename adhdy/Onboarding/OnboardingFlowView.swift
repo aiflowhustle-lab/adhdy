@@ -55,7 +55,8 @@ struct OnboardingFlowView: View {
     @State private var answers: [String: String] = [:]
     @State private var multiAnswers: [String: Set<String>] = [:]
     @State private var starterTasks: Set<String> = []
-    @State private var answerCount = 0
+    @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
+    @State private var isAdvancing = false
 
     static let steps: [JourneyStep] = [
         .question(id: "sleep", title: "👋 Hi! Let's get to know you. How long do you usually sleep?", options: [
@@ -149,7 +150,7 @@ struct OnboardingFlowView: View {
             // Light blue only behind Jo at the top of the quiz screens.
             if step.isQuiz {
                 GojoColor.catSky
-                    .frame(height: 260)
+                    .frame(height: 300)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea(edges: .top)
             }
@@ -165,6 +166,8 @@ struct OnboardingFlowView: View {
             topBar
         }
         .preferredColorScheme(.light)
+        .onAppear { tiltForNewQuestion() }
+        .onChange(of: index) { tiltForNewQuestion() }
     }
 
     // MARK: Top bar: back button, quiz progress and Jo with the clipboard
@@ -204,7 +207,9 @@ struct OnboardingFlowView: View {
             }
 
             if step.isQuiz {
-                JoClipboard(writeTrigger: answerCount, width: 180)
+                JoClipboardHeader(jo: jo)
+                    .frame(width: 200, height: 203)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 16)
@@ -217,9 +222,15 @@ struct OnboardingFlowView: View {
         switch step {
         case let .question(id, title, options):
             QuestionScreen(title: title, options: options, selected: answers[id]) { picked in
+                guard !isAdvancing else { return }   // ignore double taps while Jo writes
+                isAdvancing = true
                 answers[id] = picked
-                answerCount += 1
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { next() }
+                jo.play(.write)
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: UInt64((JoController.Clip.write.duration + 0.05) * 1_000_000_000))
+                    isAdvancing = false
+                    next()
+                }
             }
         case let .multi(id, title, options):
             MultiScreen(
@@ -230,7 +241,7 @@ struct OnboardingFlowView: View {
                     var set = multiAnswers[id, default: []]
                     if set.contains(optionID) { set.remove(optionID) } else { set.insert(optionID) }
                     multiAnswers[id] = set
-                    answerCount += 1
+                    jo.play(.write)
                 },
                 onNext: next
             )
@@ -265,6 +276,17 @@ struct OnboardingFlowView: View {
 
     // MARK: Navigation
 
+    /// Jo tilts their head a moment after a new question appears (skipped if Jo is busy).
+    private func tiltForNewQuestion() {
+        guard step.isQuiz else { return }
+        let shown = index
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard index == shown else { return }
+            jo.play(.tilt, onlyIfIdle: true)
+        }
+    }
+
     private func next() {
         guard index < Self.steps.count - 1 else { return }
         forward = true
@@ -272,7 +294,7 @@ struct OnboardingFlowView: View {
     }
 
     private func back() {
-        guard index > 0 else { return }
+        guard index > 0, !isAdvancing else { return }
         forward = false
         withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { index -= 1 }
     }
