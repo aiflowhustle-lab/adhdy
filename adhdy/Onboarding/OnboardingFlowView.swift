@@ -208,7 +208,7 @@ struct OnboardingFlowView: View {
 
             if step.isQuiz {
                 JoClipboardHeader(jo: jo)
-                    .frame(width: 200, height: 203)
+                    .frame(width: 200, height: 204)
                     .accessibilityHidden(true)
             }
         }
