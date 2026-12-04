@@ -4,37 +4,28 @@ import SwiftData
 @main
 struct AdhdyApp: App {
     @State private var store = GojoStore()
+    @StateObject private var habits = HabitStore()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
+                .environmentObject(habits)
                 .task { await store.refreshEntitlements() }
         }
         .modelContainer(for: [Cat.self])
     }
 }
 
-/// Shows onboarding the first time, then makes sure there is exactly one cat and shows the tab bar.
+/// Shows onboarding the first time, then the main app (Today screen + tab bar).
 struct RootView: View {
-    @Environment(\.modelContext) private var context
-    @Query private var cats: [Cat]
     @AppStorage("adhdy.didOnboard") private var didOnboard = false
 
     var body: some View {
-        Group {
-            if !didOnboard {
-                OnboardingFlowView { didOnboard = true }
-            } else if let cat = cats.first {
-                RootTabView(cat: cat)
-            } else {
-                Theme.background.ignoresSafeArea()
-            }
-        }
-        .task {
-            if cats.isEmpty {
-                context.insert(Cat())
-            }
+        if didOnboard {
+            MainTabsView()
+        } else {
+            OnboardingFlowView { didOnboard = true }
         }
     }
 }

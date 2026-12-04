@@ -13,7 +13,7 @@ struct SettingsView: View {
                         showOnboarding = true
                     } label: {
                         Label("Preview onboarding", systemImage: "play.circle.fill")
-                            .font(Theme.body())
+                            .font(Theme.font(17, .medium))
                             .foregroundStyle(Theme.ink)
                     }
                 } footer: {

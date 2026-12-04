@@ -1,47 +1,38 @@
 import SwiftUI
 
-/// Colors and fonts for the whole app. Pale cyan brand, soft pastel accents, navy text.
+// Color(hex:) lives in OnboardingTheme.swift.
+
+/// White + sky blue palette (same as the cool-cat videos).
 enum Theme {
-    static let background = Color(red: 0.86, green: 0.96, blue: 0.98)   // pale cyan
-    static let card = Color.white
-    static let ink = Color(red: 0.15, green: 0.24, blue: 0.38)          // dark navy
-    static let inkSoft = Color(red: 0.15, green: 0.24, blue: 0.38).opacity(0.6)
-    static let peach = Color(red: 1.00, green: 0.82, blue: 0.74)
-    static let lavender = Color(red: 0.84, green: 0.80, blue: 0.98)
-    static let mint = Color(red: 0.78, green: 0.95, blue: 0.86)
+    static let background = Color(hex: 0xF2FDFF)   // pale cyan page
+    static let card       = Color.white
+    static let sky        = Color(hex: 0x3FA9F5)   // main sky blue
+    static let skyDeep    = Color(hex: 0x2B7FD0)   // selected tab text
+    static let skySoft    = Color(hex: 0xA9D4FF)   // outlines, check circles
+    static let skyWash    = Color(hex: 0xE3F3FF)   // icon tiles, selected tab
+    static let track      = Color(hex: 0xE6F4FB)   // progress track
+    static let mint       = Color(hex: 0x6CCFA8)   // leaves
+    static let ink        = Color(hex: 0x1F3A5C)   // main text
+    static let muted      = Color(hex: 0x7F9BB8)   // secondary text
+    static let line       = Color(hex: 0xC6E3F1)
+    static let bell       = Color(hex: 0xFFC85C)
+    static let badge      = Color(hex: 0xE26D5C)
+    static let shadow     = Color(hex: 0x2A6A8F, opacity: 0.12)
 
-    static let corner: CGFloat = 24
-
-    static func title(_ size: CGFloat = 28) -> Font {
-        .system(size: size, weight: .bold, design: .rounded)
-    }
-
-    static func body(_ size: CGFloat = 17) -> Font {
-        .system(size: size, weight: .medium, design: .rounded)
-    }
-}
-
-/// A big, friendly, full-width button. One main action per screen.
-struct PrimaryButtonStyle: ButtonStyle {
-    var color: Color = Theme.ink
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.body(18).weight(.bold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(color, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    /// Rounded system font. Swap for Poppins if you add it to the project:
+    /// .custom("Poppins-SemiBold", size: size)
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        .system(size: size, weight: weight, design: .rounded)
     }
 }
 
 extension View {
-    /// White rounded card used across the app.
-    func card() -> some View {
-        self
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+    /// White rounded card with a soft blue shadow.
+    func cardStyle(radius: CGFloat = 28) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Theme.card)
+                .shadow(color: Theme.shadow, radius: 10, x: 0, y: 6)
+        )
     }
 }
