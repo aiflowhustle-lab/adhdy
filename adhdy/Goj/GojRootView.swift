@@ -29,6 +29,7 @@ struct GojRootView: View {
             case .today: TodayView()
             case .tools: ToolsView()
             case .focus: FocusView()
+            case .quests: QuestsView()
             default: ComingSoonView(tab: nav.tab)
             }
         }
