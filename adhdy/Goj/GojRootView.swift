@@ -30,7 +30,7 @@ struct GojRootView: View {
             case .tools: ToolsView()
             case .focus: FocusView()
             case .quests: QuestsView()
-            default: ComingSoonView(tab: nav.tab)
+            case .progress: ProgressTab()
             }
         }
         .environmentObject(nav)

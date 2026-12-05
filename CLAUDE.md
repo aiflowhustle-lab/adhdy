@@ -3,21 +3,29 @@
 Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj reacts, and they earn **paws** that move Goj along an adventure. The app is built for people with ADHD: little on screen at once, no shame, quick wins.
 
 ## Tech
-- SwiftUI, iOS 16+, Xcode 15+. No third-party packages.
+- SwiftUI, iOS 16+ code in an iOS 17 project, Xcode 16+. No third-party packages.
 - State: one `ObservableObject` (`HabitStore`) injected with `.environmentObject`. Saved as JSON in `UserDefaults` (key `goj.habits.v1`).
-- Images are in the asset catalog (`Assets/*.imageset`, @3x PNGs). The chime is `Sounds/chime.wav`.
+- Images are in `adhdy/Goj/Goj.xcassets` (@3x PNGs). The chime is `adhdy/Goj/Sounds/chime.wav`.
 - Font: Poppins if it's in the project, otherwise the rounded system font (`Theme.font`).
 
 ## Files
-- `Goj/GojApp.swift`: app entry, `RootView`, `GojTabBar` (Today, Tools, Focus = Goj's head in the middle, Quests, Progress), `ComingSoonView` placeholder.
-- `Goj/Theme.swift`: colours, pastel tiles, `Theme.font`, `.card()`.
-- `Goj/HabitStore.swift`: models (`Habit`, `TimeOfDay`, `RepeatRule`, `Completion`), batches of 3, paws and trips, streak with rest days, saving, starter habits.
-- `Goj/TodayView.swift`: the Today screen (`RoomHeader`, `SpeechBubble`, `AdventureCard`, `HabitCard`, `PawCheck`, `SectionTitle`, `EmptyToday`, `IconTile`, `RoundButton`).
-- `Goj/Celebration.swift`: `Chime`, `Haptics`, `ConfettiBurst`, `PawsBadge`.
-- `Goj/AddHabitView.swift`: the Quick add sheet, `TopRoundedShape`, `FlowLayout`.
-- `Design/mockups/`: the approved screen designs (PNG). Match them.
-- `Design/art/`: scene and Goj pose art for the screens not built yet.
-- `Design/source/`: Python scripts that draw Goj (`coolcat.py`), icons (`icons.py`) and scenes (`scenes.py`). They use `rsvg-convert`; fix the hard-coded `/home/claude/...` paths before running.
+Goj lives inside the `adhdy` Xcode project (scheme `adhdy`, iOS 17 target; Goj code stays iOS 16 friendly where it can). Onboarding, the paywall and Settings come from the older adhdy app; after onboarding `AdhdyApp` shows `GojRootView`. The project uses synced folders, so any file put under `adhdy/` is built automatically.
+- `adhdy/Goj/GojRootView.swift`: `GojRootView`, `AppTab`, `GojTabBar` (Today, Tools, Focus = Goj's head in the middle, Quests, Progress). Hides the tab bar while a focus session runs.
+- `adhdy/Theme/Theme.swift`: colours, pastel tiles, `Theme.font`, `.card()`. `Color(hex:)` and `Haptics` live in `adhdy/Theme/OnboardingTheme.swift`.
+- `adhdy/Goj/HabitStore.swift`: habits, batches of 3, paws and trips, stars, streak with rest days, focus sessions and logs, parked thoughts, moods, brain-tool lists, quests, events, closet, saving. Saved as JSON in `UserDefaults` under `goj.habits.v1`; every field added after v1 is optional so old saves load.
+- `adhdy/Goj/GojModels.swift`: `FocusSession`, `FocusLog`, `Mood`, `ListItem`, `Quest`, `SeasonalEvent`, `OutfitID`, `DayStatus`.
+- `adhdy/Goj/GojComponents.swift`: shared pieces (`GojNav`, `SceneImage`, `PrimaryPill`, `OutlinePill`, `TextChip`, `ChoicePill`, `GojProgressBar`, `TimerRing`, `Eyebrow`, `ScreenSectionTitle`, `EditableList`, `ToolSheet`, `CloseButton`). Not named Components.swift because onboarding already has one.
+- `adhdy/Goj/TodayView.swift`: the Today screen (`RoomHeader`, `SpeechBubble`, `AdventureCard`, `HabitCard`, `PawCheck`, `SectionTitle`, `EmptyToday`, `IconTile`, `RoundButton`).
+- `adhdy/Goj/AddHabitView.swift`: Quick add (`AddHabitView(startSplit:)`), `TopRoundedShape`, `FlowLayout`.
+- `adhdy/Goj/FocusView.swift`: Focus with Goj and `FocusTaskPicker`. `adhdy/Goj/RainSound.swift`: rain made in code.
+- `adhdy/Goj/ToolsView.swift`: Brain tools, `BreatheView`, `BrainDumpView`, `FunMenuView`, `WindDownView`.
+- `adhdy/Goj/QuestsView.swift`: event banner, daily quests, closet, `MoodCheckInView`.
+- `adhdy/Goj/ProgressTab.swift`: wins this week, streak card, mood this month, stat tiles.
+- `adhdy/Goj/Celebration.swift`: `Chime`, `ConfettiBurst`, `PawsBadge`.
+- `adhdy/Goj/Goj.xcassets`: Goj poses (`Pose*`, `GojHead`, `GojWave`, `GojCheer`, `GojThink`), scenes (`Scene*`, `RoomEmpty`) and drawn `icon-*` icons. `adhdy/Goj/Sounds/chime.wav`.
+- `design/goj/mockups/`: the approved screen designs (PNG). Match them.
+- `design/goj/art/`: source art for scenes and poses.
+- `design/goj/source/`: Python scripts that draw Goj (`coolcat.py`), icons (`icons.py`) and scenes (`scenes.py`). They use `rsvg-convert`; fix the hard-coded `/home/claude/...` paths before running.
 
 ## Design rules (decided with the owner)
 - Look: pastel drawn scenes, sky blue `#3FA9F5` and white, pale cyan skies `#D0FCFF` → `#E2FEFE`. Text `#1F3A5C`, secondary `#5A7894`.
