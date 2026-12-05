@@ -1,6 +1,590 @@
 import SwiftUI
+import UIKit
 
-/// Home: Goj's cloud house. (Step 3 replaces this stand-in.)
+// MARK: - Room layout (Rooms/room-bedroom.json)
+
+/// A room of Goj's cloud house: art, where Goj stands and every tappable object, in the room's own points.
+struct RoomLayout: Decodable {
+    struct Size: Decodable { let w: CGFloat; let h: CGFloat }
+    struct Frame: Decodable {
+        let x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat
+        func scaled(_ s: CGFloat) -> CGRect { CGRect(x: x * s, y: y * s, width: w * s, height: h * s) }
+    }
+    struct Point: Decodable { let x: CGFloat; let y: CGFloat }
+    struct Goj: Decodable { let frame: Frame; let images: [String: String] }
+    struct Object: Decodable, Identifiable {
+        let id: String
+        let label: String
+        let icon: String
+        let action: String
+        let frame: Frame
+        let labelAnchor: Point
+    }
+
+    let room: String
+    let image: String
+    let size: Size
+    let startOffsetX: CGFloat
+    let goj: Goj
+    let objects: [Object]
+
+    static let bedroom: RoomLayout = load("room-bedroom")
+
+    private static func load(_ name: String) -> RoomLayout {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let layout = try? JSONDecoder().decode(RoomLayout.self, from: data) else {
+            fatalError("\(name).json is missing from the app bundle or doesn't match RoomLayout")
+        }
+        return layout
+    }
+}
+
+/// What tapping a room object does (the `action` field in the JSON).
+enum RoomAction: String {
+    case closet, moodCheck, breathe, openTaskDrawer, windDown, brainDump, focus, quests
+}
+
+enum RoomSheet: String, Identifiable {
+    case closet, mood, breathe, windDown, brainDump
+    var id: String { rawValue }
+}
+
+/// The rooms of the house. Only the bedroom is open for now.
+enum HouseRoom: String, CaseIterable {
+    case bedroom = "Bedroom", kitchen = "Kitchen", garden = "Garden"
+    var unlocked: Bool { self == .bedroom }
+}
+
+// MARK: - Home
+
+/// Home: Goj's cloud house. A room you swipe left and right, Goj on his rug, and today's habits in a pull-up drawer.
 struct HomeView: View {
-    var body: some View { TodayView() }
+    @EnvironmentObject private var store: HabitStore
+    @EnvironmentObject private var nav: GojNav
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let layout = RoomLayout.bedroom
+    private static let anchorStep: CGFloat = 10
+
+    @State private var sheet: RoomSheet?
+    /// The invisible 10 pt column at the screen's left edge; drives the opening position and the arrows.
+    @State private var anchor: Int?
+    @State private var squished: String?
+
+    // Goj
+    @State private var cheering = false
+    @State private var blinking = false
+    @State private var breathing = false
+    @State private var cheer: String?
+    @State private var confetti = 0
+    @State private var showPaws = false
+    @State private var celebrationID = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let m = Metrics(geo: geo, room: layout.size)
+            ZStack(alignment: .topLeading) {
+                Theme.skyTop
+
+                roomScroller(m)
+                    .offset(y: m.roomTop)
+
+                arrows(m)
+
+                topBar
+                    .padding(.horizontal, 14)
+                    .padding(.top, m.safeTop + 4)
+                    .frame(width: m.screenW, alignment: .top)
+
+                drawerPill
+                    .frame(width: m.screenW)
+                    .offset(y: m.barTop - 20 - 50)
+
+                ConfettiBurst(trigger: confetti)
+                    .frame(width: m.screenW, height: m.screenH * 0.75)
+                    .allowsHitTesting(false)
+            }
+            .frame(width: m.screenW, height: m.screenH, alignment: .topLeading)
+            .position(x: m.screenW / 2, y: m.screenH / 2 - m.safeTop)
+            .onAppear {
+                guard anchor == nil else { return }
+                anchor = anchorID(layout.startOffsetX * m.scale)
+            }
+        }
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .closet: ClosetView().environmentObject(store)
+            case .mood: MoodCheckInView().environmentObject(store)
+            case .breathe: BreatheView()
+            case .windDown: WindDownView().environmentObject(store)
+            case .brainDump: BrainDumpView().environmentObject(store)
+            }
+        }
+        .task { await blinkLoop() }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { breathing = true }
+        }
+    }
+
+    // MARK: Layout numbers
+
+    struct Metrics {
+        let safeTop: CGFloat, safeBottom: CGFloat
+        let screenW: CGFloat, screenH: CGFloat
+        let roomTop: CGFloat, roomH: CGFloat, roomW: CGFloat
+        let barTop: CGFloat
+        let scale: CGFloat
+
+        init(geo: GeometryProxy, room: RoomLayout.Size) {
+            safeTop = geo.safeAreaInsets.top
+            safeBottom = geo.safeAreaInsets.bottom
+            screenW = geo.size.width
+            screenH = geo.size.height + safeTop + safeBottom
+            // The room starts just under the status bar; the top bar pills sit on its scalloped edge.
+            roomTop = max(0, safeTop - 6)
+            barTop = screenH - GojTabBar.bottomGap(safeBottom: safeBottom) - GojTabBar.height
+            // It fills down to the middle of the floating tab bar, like the mockups.
+            roomH = barTop + GojTabBar.height / 2 - roomTop
+            scale = roomH / room.h
+            roomW = room.w * scale
+        }
+
+        var maxOffset: CGFloat { max(0, roomW - screenW) }
+        var floorH: CGFloat { screenH - roomTop - roomH }
+    }
+
+    private func anchorID(_ x: CGFloat) -> Int { max(0, Int((x / Self.anchorStep).rounded())) }
+    private var offset: CGFloat { CGFloat(anchor ?? 0) * Self.anchorStep }
+
+    // MARK: Room
+
+    private func roomScroller(_ m: Metrics) -> some View {
+        let count = max(1, Int((m.roomW / Self.anchorStep).rounded(.up)))
+        let height = m.screenH - m.roomTop
+        return ScrollView(.horizontal, showsIndicators: false) {
+            // A row of invisible 10 pt columns is the scroll content, so the scroll position can be read and set
+            // as a column id (iOS 17). The room is drawn on top of it.
+            HStack(spacing: 0) {
+                ForEach(0..<count, id: \.self) { i in
+                    Color.clear
+                        .frame(width: i == count - 1 ? m.roomW - CGFloat(count - 1) * Self.anchorStep : Self.anchorStep,
+                               height: height)
+                        .id(i)
+                }
+            }
+            .scrollTargetLayout()
+            .overlay(alignment: .topLeading) {
+                VStack(spacing: 0) {
+                    room(m)
+                    RoomFloorFill(image: layout.image, roomHeight: layout.size.h, scale: m.scale, height: m.floorH)
+                        .frame(width: m.roomW, height: m.floorH)
+                        .clipped()
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .scrollPosition(id: $anchor, anchor: .leading)
+        .frame(width: m.screenW, height: height)
+    }
+
+    private func room(_ m: Metrics) -> some View {
+        let s = m.scale
+        return ZStack(alignment: .topLeading) {
+            Image(layout.image)
+                .resizable()
+                .frame(width: m.roomW, height: m.roomH)
+                .accessibilityHidden(true)
+
+            // Invisible buttons over each object (at least 44 pt).
+            ForEach(layout.objects) { obj in
+                let r = obj.frame.scaled(s)
+                Button { tap(obj) } label: {
+                    Color.clear.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(width: max(44, r.width), height: max(44, r.height))
+                .position(x: r.midX, y: r.midY)
+                .accessibilityLabel(obj.label)
+                .accessibilityHint(hint(for: obj))
+            }
+
+            goj(s)
+
+            // Name tags (tap them too).
+            ForEach(layout.objects) { obj in
+                RoomTag(icon: obj.icon, label: obj.label, squished: squished == obj.id) { tap(obj) }
+                    .pinned(at: CGPoint(x: obj.labelAnchor.x * s, y: obj.labelAnchor.y * s))
+                    .accessibilityHidden(true)
+            }
+
+            // Speech bubble to Goj's left, its tail corner pointing at him.
+            SpeechBubbleOutlined(name: "Goj", text: cheer ?? store.idleLine)
+                .frame(width: 136)
+                .pinned(at: CGPoint(x: 551 * s, y: 455 * s), alignment: .bottomTrailing)
+                .allowsHitTesting(false)
+                .animation(.spring(response: 0.35, dampingFraction: 0.7), value: cheer ?? store.idleLine)
+        }
+        .frame(width: m.roomW, height: m.roomH, alignment: .topLeading)
+    }
+
+    private func goj(_ s: CGFloat) -> some View {
+        let r = layout.goj.frame.scaled(s)
+        let name = cheering ? (layout.goj.images["cheer"] ?? "GojCheer")
+                 : blinking ? (layout.goj.images["blink"] ?? "GojBlink")
+                 : (layout.goj.images["idle"] ?? "GojIdle")
+        return Image(name)
+            .resizable()
+            .scaledToFit()
+            .frame(width: r.width, height: r.height)
+            .scaleEffect(x: breathing ? 1.012 : 1, y: breathing ? 0.982 : 1, anchor: .bottom)
+            .scaleEffect(cheering ? 1.05 : 1, anchor: .bottom)
+            .offset(y: cheering ? -18 * s : 0)
+            .offset(x: r.minX, y: r.minY)
+            .allowsHitTesting(false)
+            .accessibilityLabel(cheering ? "Goj, cheering" : "Goj")
+    }
+
+    private func hint(for obj: RoomLayout.Object) -> String {
+        switch RoomAction(rawValue: obj.action) {
+        case .openTaskDrawer: return "Opens today's tiny things"
+        case .focus: return "Opens Focus"
+        case .quests: return "Opens Quests"
+        case .closet: return "Opens Goj's closet"
+        case .moodCheck: return "Check in with your mood"
+        case .breathe: return "A short breathing break"
+        case .windDown: return "Your wind-down list"
+        case .brainDump: return "Write down what's on your mind"
+        case nil: return ""
+        }
+    }
+
+    // MARK: Edge arrows
+
+    @ViewBuilder
+    private func arrows(_ m: Metrics) -> some View {
+        let y = m.roomTop + m.roomH * 0.38
+        if offset > 4 {
+            EdgeArrow(left: true) { scroll(to: max(0, offset - m.screenW)) }
+                .position(x: 8 + 22, y: y)
+                .transition(.opacity)
+        }
+        if offset < m.maxOffset - 4 {
+            EdgeArrow(left: false) { scroll(to: min(m.maxOffset, offset + m.screenW)) }
+                .position(x: m.screenW - 8 - 22, y: y)
+                .transition(.opacity)
+        }
+    }
+
+    private func scroll(to x: CGFloat) {
+        withAnimation(.easeInOut(duration: 0.45)) { anchor = anchorID(x) }
+    }
+
+    // MARK: Top bar
+
+    private var topBar: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Image("icon-cloudsun").resizable().scaledToFit().frame(width: 28, height: 28)
+                Text(HouseRoom.bedroom.rawValue)
+                    .font(Theme.font(16, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                HStack(spacing: 5) {
+                    ForEach(HouseRoom.allCases, id: \.self) { room in
+                        if room.unlocked {
+                            Circle().fill(Theme.ink).frame(width: 8, height: 8)
+                        } else {
+                            Image("icon-lock").resizable().scaledToFit().frame(width: 16, height: 16)
+                        }
+                    }
+                }
+                .padding(.leading, 2)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .outlinedPill()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Bedroom. \(HouseRoom.allCases.filter { !$0.unlocked }.count) more rooms locked")
+
+            Spacer(minLength: 4)
+
+            statPill(icon: "icon-star", value: store.streak)
+                .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+
+            statPill(icon: "icon-paw", value: store.paws)
+                .accessibilityLabel("\(store.paws) paws")
+                .overlay(alignment: .bottomTrailing) {
+                    if showPaws {
+                        PawsBadge(amount: store.pawsPerHabit)
+                            .fixedSize()
+                            .offset(y: 46)
+                            .transition(.asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity),
+                                                    removal: .move(edge: .top).combined(with: .opacity)))
+                    }
+                }
+        }
+    }
+
+    private func statPill(icon: String, value: Int) -> some View {
+        HStack(spacing: 6) {
+            Image(icon).resizable().scaledToFit().frame(width: 24, height: 24)
+            Text("\(value)")
+                .font(Theme.font(16, .heavy))
+                .foregroundStyle(Theme.ink)
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(value)))
+                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: value)
+        }
+        .padding(.horizontal, 12)
+        .frame(minWidth: 44)
+        .frame(height: 44)
+        .outlinedPill()
+        .accessibilityElement(children: .ignore)
+    }
+
+    // MARK: Drawer pill (closed drawer)
+
+    private var drawerPill: some View {
+        let batch = store.currentBatch
+        let left = batch.filter { !$0.isDoneToday }.count
+        let title = batch.isEmpty ? "Add a tiny thing" : "\(batch.count) tiny \(batch.count == 1 ? "thing" : "things")"
+        return Button {
+            Haptics.tap()
+            nav.drawerOpen = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 14, weight: .heavy))
+                Text(title)
+                    .font(Theme.font(17, .heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                if left > 0 {
+                    Text("\(left)")
+                        .font(Theme.font(13, .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(Theme.sky))
+                        .overlay(Circle().stroke(Theme.ink, lineWidth: 2))
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 22)
+            .frame(height: 50)
+            .outlinedPill()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(batch.isEmpty ? "Add a tiny thing" : "\(title), \(left) left. Open")
+    }
+
+    // MARK: Actions
+
+    private func tap(_ obj: RoomLayout.Object) {
+        Haptics.tap()
+        withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { squished = obj.id }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { squished = nil }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { run(obj.action) }
+    }
+
+    private func run(_ action: String) {
+        switch RoomAction(rawValue: action) {
+        case .openTaskDrawer: nav.drawerOpen = true
+        case .focus: nav.go(.focus)
+        case .quests: nav.go(.quests)
+        case .closet: sheet = .closet
+        case .moodCheck: sheet = .mood
+        case .breathe: sheet = .breathe
+        case .windDown: sheet = .windDown
+        case .brainDump: sheet = .brainDump
+        case nil: break
+        }
+    }
+
+    private func blinkLoop() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64.random(in: 2_800_000_000...5_200_000_000))
+            guard !cheering else { continue }
+            blinking = true
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            blinking = false
+        }
+    }
+
+    // MARK: Ticking + celebration (called by the task drawer)
+
+    func celebrate(bigger: Bool) {
+        celebrationID += 1
+        let id = celebrationID
+
+        Haptics.success()
+        Chime.shared.play()
+        confetti += 1
+        cheer = bigger ? "Trip done. Gift's waiting. So cool." : store.cheerLine()
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { cheering = true }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { showPaws = true }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
+            guard id == celebrationID else { return }
+            withAnimation(.easeIn(duration: 0.4)) { showPaws = false }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+            guard id == celebrationID else { return }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { cheering = false }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+            guard id == celebrationID else { return }
+            withAnimation(.easeInOut) { cheer = nil }
+        }
+    }
+}
+
+// MARK: - Pieces
+
+/// Outlined name tag with a short stem down to its object.
+struct RoomTag: View {
+    var icon: String
+    var label: String
+    var squished: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(icon).resizable().scaledToFit().frame(width: 18, height: 18)
+                Text(label)
+                    .font(Theme.font(13, .bold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .outlinedTag()
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Theme.ink).frame(width: 2.5, height: 8).offset(y: 8)
+            }
+            .scaleEffect(x: squished ? 1.08 : 1, y: squished ? 0.86 : 1, anchor: .bottom)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Round outlined arrow at the screen edge: scrolls one screen.
+struct EdgeArrow: View {
+    var left: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: left ? "chevron.left" : "chevron.right")
+                .font(.system(size: 14, weight: .heavy))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 36, height: 36)
+                .outlinedRound()
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(left ? "Look left in the room" : "Look right in the room")
+    }
+}
+
+/// Outlined speech bubble with a sharp bottom-right corner that points at Goj.
+struct SpeechBubbleOutlined: View {
+    var name: String
+    var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(Theme.font(12, .heavy)).foregroundStyle(Theme.link)
+            Text(text)
+                .font(Theme.font(15, .bold))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .id(text)
+                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            ZStack {
+                TailBubbleShape().fill(Theme.edge).offset(y: 4)
+                TailBubbleShape().fill(Color.white)
+                TailBubbleShape().stroke(Theme.ink, lineWidth: 2.5)
+            }
+        )
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Rounded rectangle with a small bottom-right corner.
+struct TailBubbleShape: Shape {
+    func path(in r: CGRect) -> Path {
+        let big: CGFloat = 20, small: CGFloat = 3
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + big, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX - big, y: r.minY))
+        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY + big), control: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - small))
+        p.addQuadCurve(to: CGPoint(x: r.maxX - small, y: r.maxY), control: CGPoint(x: r.maxX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX + big, y: r.maxY))
+        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - big), control: CGPoint(x: r.minX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.minY + big))
+        p.addQuadCurve(to: CGPoint(x: r.minX + big, y: r.minY), control: CGPoint(x: r.minX, y: r.minY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Continues the room's floor under the tab bar by repeating the bottom band of the room art.
+struct RoomFloorFill: View {
+    var image: String
+    var roomHeight: CGFloat     // room height in room points
+    var scale: CGFloat
+    var height: CGFloat
+
+    private static let bandPoints: CGFloat = 39   // about one row of floorboards
+    private static var cache: [String: UIImage] = [:]
+
+    var body: some View {
+        let bandH = Self.bandPoints * scale
+        VStack(spacing: 0) {
+            if let band = Self.band(of: image), bandH > 0 {
+                ForEach(0..<max(1, Int((height / bandH).rounded(.up))), id: \.self) { _ in
+                    Image(uiImage: band).resizable().frame(height: bandH)
+                }
+            }
+        }
+        .frame(height: height, alignment: .top)
+    }
+
+    private static func band(of name: String) -> UIImage? {
+        if let hit = cache[name] { return hit }
+        guard let ui = UIImage(named: name), let cg = ui.cgImage else { return nil }
+        let px = Int(bandPoints * ui.scale)
+        guard let cut = cg.cropping(to: CGRect(x: 0, y: cg.height - px, width: cg.width, height: px)) else { return nil }
+        let img = UIImage(cgImage: cut, scale: ui.scale, orientation: .up)
+        cache[name] = img
+        return img
+    }
+}
+
+extension View {
+    /// Places this view (at its own size) so that its `alignment` point sits at `point` in the parent.
+    func pinned(at point: CGPoint, alignment: Alignment = .center) -> some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .overlay(alignment: alignment) { self.fixedSize(horizontal: true, vertical: true) }
+            .position(point)
+    }
 }

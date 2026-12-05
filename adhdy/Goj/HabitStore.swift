@@ -138,7 +138,10 @@ final class HabitStore: ObservableObject {
         if today.isEmpty { return "Add one tiny thing. I'll be here." }
         if allDoneToday { return "Done for today. Rest is part of it." }
         if currentBatch.allSatisfy(\.isDoneToday) { return "All three. Take a breather." }
-        if doneTodayCount == 0 { return "No rush. One thing. You got this." }
+        if doneTodayCount == 0 {
+            let n = currentBatch.count
+            return "Hey. Pull up your \(n) tiny \(n == 1 ? "thing" : "things")."
+        }
         return "Smooth. One more when you're ready."
     }
 
