@@ -10,7 +10,7 @@ Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj 
 
 ## Files
 Goj lives inside the `adhdy` Xcode project (scheme `adhdy`, iOS 17 target; Goj code stays iOS 16 friendly where it can). Onboarding, the paywall and Settings come from the older adhdy app; after onboarding `AdhdyApp` shows `GojRootView`. The project uses synced folders, so any file put under `adhdy/` is built automatically.
-- `adhdy/Goj/GojRootView.swift`: `GojRootView`, `AppTab`, floating `GojTabBar` (Home, Tools, Focus = Goj's head raised in the middle, Quests, Me) and `MeView` (progress + Settings gear). Hides the tab bar while a focus session runs.
+- `adhdy/Goj/GojRootView.swift`: `GojRootView`, `AppTab`, full-width `GojTabBar` (Home, Tools, Focus = Goj's head in the middle, Quests, Me) and `MeView` (progress + Settings gear). Hides the tab bar while a focus session runs.
 - `adhdy/Goj/HomeView.swift`: Home = Goj's cloud house. `RoomLayout` (reads `adhdy/Goj/Rooms/room-bedroom.json`), swipeable room, Goj layer (idle/blink/cheer), object buttons and `RoomTag`s, `EdgeArrow`, top bar pills, drawer pill, `RoomListSheet` (all objects as a list, for VoiceOver), `pinned(at:)`.
 - `adhdy/Goj/TaskDrawer.swift`: the pull-up task drawer (`TaskDrawer`, `DrawerHabitCard`, `PawButton`, `DrawerSection`).
 - `adhdy/Theme/Theme.swift`: colours, pastel tiles, `Theme.font`, `.card()`, and the outline style `.outlined(_:fill:edge:)` (`.card`, `.pill`, `.round`, `.tag`, `.tile(r)`). `Color(hex:)` and `Haptics` live in `adhdy/Theme/OnboardingTheme.swift`.
@@ -39,7 +39,7 @@ Goj lives inside the `adhdy` Xcode project (scheme `adhdy`, iOS 17 target; Goj c
 - Home = Goj's cloud house: a room you swipe left and right (~3 screens), opening on Goj (`startOffsetX`). Only Bedroom is unlocked; the room pill shows a dot per room and a lock on locked ones. Streak and paws pills top right. Tappable objects with outlined name tags; small round arrows at the edges. Goj is a separate layer (idle, blink, cheer) with a speech bubble.
 - Today's habits live in a pull-up drawer: closed = "3 tiny things" pill above the tab bar; open = sheet with **3 habits at once**, grouped Morning / Afternoon / Evening, "N more waiting for later", room dimmed. Ticked cards stay (crossed out, blue check); the next 3 show once all 3 are done.
 - Ticking: Goj cheers and jumps, confetti, soft chime, success haptic, "+5 paws" by the paws pill, bubble changes.
-- Tab bar (option A): Home, Tools, Focus (GojHead in a raised blue circle), Quests, Me. Floating white bar, 84 pt, radius 28, 12 pt side inset. Selected: `#E3F3FF` tile behind icon and label, label `#1F6FB5`; unselected icon desaturated, label `#7F97AE`.
+- Tab bar: Home, Tools, Focus (GojHead in a blue circle, lifted a little), Quests, Me. Full-width, edge-to-edge bar in pale sky `#D0FCFF` (runs under the home indicator), thin `#A9D4FF` line on top, no floating white card. Big full-colour `tab-*` icons with labels under them; selected tab gets a soft white rounded tile (radius 20) and a `#1F6FB5` label, unselected labels `#5A7894`. (Replaced the floating white option A bar on 2026-12-05 at the owner's request.)
 - Missing a day is never punished: one missed day a week becomes a rest day and keeps the streak.
 - Focus screen hides the tab bar.
 - Every screen has Goj in a pose that fits it. Drawn icons only (`icon-*`, `tab-*`), never emoji. Don't redraw or regenerate the art; use the assets as given.

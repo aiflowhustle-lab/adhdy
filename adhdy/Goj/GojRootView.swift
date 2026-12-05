@@ -15,7 +15,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Goj's main app after onboarding: the five tabs under a floating tab bar.
+/// Goj's main app after onboarding: the five tabs over a full-width tab bar.
 struct GojRootView: View {
     @EnvironmentObject private var store: HabitStore
     @StateObject private var nav = GojNav()
@@ -25,7 +25,6 @@ struct GojRootView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let gap = GojTabBar.bottomGap(safeBottom: geo.safeAreaInsets.bottom)
             Group {
                 switch nav.tab {
                 case .home: HomeView()
@@ -36,17 +35,16 @@ struct GojRootView: View {
                 }
             }
             .environmentObject(nav)
-            // Keeps scrolling content clear of the floating bar on the other tabs.
+            // Keeps scrolling content clear of the bar on the other tabs (Home lays itself out around it).
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !hideTabBar && nav.tab != .home {
-                    Color.clear.frame(height: max(0, GojTabBar.height + gap - geo.safeAreaInsets.bottom) + 8)
+                    Color.clear.frame(height: GojTabBar.height + 8)
                 }
             }
             .overlay(alignment: .bottom) {
                 if !hideTabBar {
-                    GojTabBar(selection: Binding(get: { nav.tab }, set: { nav.go($0) }))
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, gap)
+                    GojTabBar(selection: Binding(get: { nav.tab }, set: { nav.go($0) }),
+                              bottomInset: geo.safeAreaInsets.bottom)
                         .ignoresSafeArea(.container, edges: .bottom)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -56,26 +54,32 @@ struct GojRootView: View {
     }
 }
 
-/// Floating white tab bar (option A). Goj's head is the raised Focus button in the middle.
+/// Full-width tab bar in the pale sky of the house, edge to edge, so it reads as part of the scene.
+/// Big full-colour icons with labels under them; a soft white tile sits behind the selected tab.
+/// Goj's head is the Focus button in the middle, lifted a little above the bar.
 struct GojTabBar: View {
     @Binding var selection: AppTab
+    /// The home-indicator inset; the bar's colour runs down under it.
+    var bottomInset: CGFloat
 
-    static let height: CGFloat = 84
-    /// Distance from the bottom of the screen to the bar (sits inside the home-indicator area like the mockups).
-    static func bottomGap(safeBottom: CGFloat) -> CGFloat { max(safeBottom - 12, 10) }
+    /// Height of the bar above the home indicator.
+    static let height: CGFloat = 78
+    /// Distance from the bottom of the screen to the top of the bar's content area.
+    static func bottomGap(safeBottom: CGFloat) -> CGFloat { safeBottom }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 0) {
+        HStack(alignment: .center, spacing: 4) {
             ForEach(AppTab.allCases) { tab in
                 if tab == .focus { focusButton } else { tabButton(tab) }
             }
         }
         .padding(.horizontal, 8)
         .frame(height: Self.height)
+        .padding(.bottom, bottomInset)
+        .frame(maxWidth: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color.white)
-                .shadow(color: Theme.sky.opacity(0.18), radius: 16, x: 0, y: 6)
+            Theme.skyTop
+                .overlay(alignment: .top) { Rectangle().fill(Theme.skySoft).frame(height: 1.5) }
         )
     }
 
@@ -85,26 +89,26 @@ struct GojTabBar: View {
             Haptics.tap()
             selection = tab
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Image(tab.icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 30, height: 30)
-                    .saturation(selected ? 1 : 0.25)
-                    .opacity(selected ? 1 : 0.75)
+                    .frame(width: 34, height: 34)
+                    .scaleEffect(selected ? 1.06 : 1)
                 Text(tab.rawValue)
-                    .font(Theme.font(13, .bold))
-                    .foregroundStyle(selected ? Theme.link : Theme.doneText)
+                    .font(Theme.font(13, .heavy))
+                    .foregroundStyle(selected ? Theme.link : Theme.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .frame(width: 64, height: 64)
+            .frame(maxWidth: .infinity)
+            .frame(height: 68)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(selected ? Theme.skyWash : Color.clear)
+                    .fill(Color.white.opacity(selected ? 0.75 : 0))
             )
-            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.rawValue)
@@ -117,25 +121,25 @@ struct GojTabBar: View {
             Haptics.tap()
             selection = .focus
         } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 3) {
                 Image("GojHead")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 54)
-                    .offset(y: 14)
-                    .frame(width: 58, height: 58)
+                    .frame(width: 52)
+                    .offset(y: 13)
+                    .frame(width: 56, height: 56)
                     .background(Circle().fill(Theme.sky))
                     .clipShape(Circle())
-                    .padding(4)
-                    .background(Circle().fill(Color.white))
-                    .shadow(color: Theme.sky.opacity(0.35), radius: 10, x: 0, y: 4)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 4))
+                    .scaleEffect(selected ? 1.06 : 1)
                 Text("Focus")
-                    .font(Theme.font(13, .bold))
-                    .foregroundStyle(selected ? Theme.link : Theme.doneText)
+                    .font(Theme.font(13, .heavy))
+                    .foregroundStyle(selected ? Theme.link : Theme.muted)
             }
-            .offset(y: -14)
+            .offset(y: -12)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Focus with Goj")

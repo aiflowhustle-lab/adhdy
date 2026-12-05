@@ -189,8 +189,8 @@ struct HomeView: View {
             // The room starts just under the status bar; the top bar pills sit on its scalloped edge.
             roomTop = max(0, safeTop - 6)
             barTop = screenH - GojTabBar.bottomGap(safeBottom: safeBottom) - GojTabBar.height
-            // It fills down to the middle of the floating tab bar, like the mockups.
-            roomH = barTop + GojTabBar.height / 2 - roomTop
+            // It fills down to the top of the tab bar.
+            roomH = barTop - roomTop
             scale = roomH / room.h
             roomW = room.w * scale
         }
@@ -265,8 +265,8 @@ struct HomeView: View {
 
             // Speech bubble to Goj's left, its tail corner pointing at him.
             SpeechBubbleOutlined(name: "Goj", text: cheer ?? store.idleLine)
-                .frame(width: 136)
-                .pinned(at: CGPoint(x: 551 * s, y: 455 * s), alignment: .bottomTrailing)
+                .frame(width: 130)
+                .pinned(at: CGPoint(x: 562 * s, y: 458 * s), alignment: .bottomTrailing)
                 .allowsHitTesting(false)
                 .animation(.spring(response: 0.35, dampingFraction: 0.7), value: cheer ?? store.idleLine)
         }
