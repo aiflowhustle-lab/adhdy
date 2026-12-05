@@ -17,13 +17,13 @@ struct AdhdyApp: App {
     }
 }
 
-/// Shows onboarding the first time, then the main app (Today screen + tab bar).
+/// Shows onboarding the first time, then Goj's main app (Today + four tabs).
 struct RootView: View {
     @AppStorage("adhdy.didOnboard") private var didOnboard = false
 
     var body: some View {
         if didOnboard {
-            MainTabsView()
+            GojRootView()
         } else {
             OnboardingFlowView { didOnboard = true }
         }

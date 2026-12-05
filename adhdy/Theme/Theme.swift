@@ -1,38 +1,59 @@
 import SwiftUI
+import UIKit
 
 // Color(hex:) lives in OnboardingTheme.swift.
 
-/// White + sky blue palette (same as the cool-cat videos).
+/// Goj's palette: sky blue and white with pastel accents.
 enum Theme {
-    static let background = Color(hex: 0xF2FDFF)   // pale cyan page
-    static let card       = Color.white
-    static let sky        = Color(hex: 0x3FA9F5)   // main sky blue
-    static let skyDeep    = Color(hex: 0x2B7FD0)   // selected tab text
-    static let skySoft    = Color(hex: 0xA9D4FF)   // outlines, check circles
-    static let skyWash    = Color(hex: 0xE3F3FF)   // icon tiles, selected tab
-    static let track      = Color(hex: 0xE6F4FB)   // progress track
-    static let mint       = Color(hex: 0x6CCFA8)   // leaves
+    static let skyTop     = Color(hex: 0xD0FCFF)
+    static let skyMid     = Color(hex: 0xE2FEFE)
+    static let background = Color(hex: 0xF2FDFF)
+    static let sky        = Color(hex: 0x3FA9F5)   // main accent
+    static let skyLight   = Color(hex: 0x7CC6F2)
+    static let link       = Color(hex: 0x1F6FB5)   // blue text on white
+    static let skySoft    = Color(hex: 0xA9D4FF)
+    static let skyWash    = Color(hex: 0xE3F3FF)
+    static let chipLine   = Color(hex: 0xCDE6F3)
+    static let track      = Color(hex: 0xE6F4FB)
     static let ink        = Color(hex: 0x1F3A5C)   // main text
-    static let muted      = Color(hex: 0x7F9BB8)   // secondary text
-    static let line       = Color(hex: 0xC6E3F1)
-    static let bell       = Color(hex: 0xFFC85C)
-    static let badge      = Color(hex: 0xE26D5C)
-    static let shadow     = Color(hex: 0x2A6A8F, opacity: 0.12)
+    static let muted      = Color(hex: 0x5A7894)   // secondary text
+    static let doneText   = Color(hex: 0x7F97AE)
+    static let line       = Color(hex: 0xD6ECF6)
+    static let badge      = Color(hex: 0xFF7A6B)
+    static let shadow     = Color(hex: 0x2A6A8F, opacity: 0.13)
 
-    /// Rounded system font. Swap for Poppins if you add it to the project:
-    /// .custom("Poppins-SemiBold", size: size)
-    static func font(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+    // Pastel tiles behind icons
+    static let tileBlue     = Color(hex: 0xDDF2FD)
+    static let tileLavender = Color(hex: 0xEEE8FC)
+    static let tileButter   = Color(hex: 0xFFF2D2)
+    static let tileMint     = Color(hex: 0xE0F7EE)
+    static let tileCoral    = Color(hex: 0xFFE7E1)
+    static let tilePeri     = Color(hex: 0xE3E6FB)
+
+    /// Poppins if you add it to the project (see README), otherwise the rounded system font.
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
+        let name: String
+        switch weight {
+        case .black, .heavy: name = "Poppins-ExtraBold"
+        case .bold: name = "Poppins-Bold"
+        case .semibold: name = "Poppins-SemiBold"
+        case .medium: name = "Poppins-Medium"
+        default: name = "Poppins-Regular"
+        }
+        if UIFont(name: name, size: size) != nil {
+            return .custom(name, size: size)
+        }
+        return .system(size: size, weight: weight, design: .rounded)
     }
 }
 
 extension View {
     /// White rounded card with a soft blue shadow.
-    func cardStyle(radius: CGFloat = 28) -> some View {
+    func card(radius: CGFloat = 24) -> some View {
         background(
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(Theme.card)
-                .shadow(color: Theme.shadow, radius: 10, x: 0, y: 6)
+                .fill(Color.white)
+                .shadow(color: Theme.shadow, radius: 12, x: 0, y: 6)
         )
     }
 }
