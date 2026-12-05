@@ -7,11 +7,13 @@ import UIKit
 enum Theme {
     static let skyTop     = Color(hex: 0xD0FCFF)
     static let skyMid     = Color(hex: 0xE2FEFE)
+    static let wallBottom = Color(hex: 0xF2FEFF)   // cloud house walls: skyTop -> wallBottom
     static let background = Color(hex: 0xF2FDFF)
     static let sky        = Color(hex: 0x3FA9F5)   // main accent
     static let skyLight   = Color(hex: 0x7CC6F2)
     static let link       = Color(hex: 0x1F6FB5)   // blue text on white
     static let skySoft    = Color(hex: 0xA9D4FF)
+    static let edge       = skySoft                // solid light-blue edge under outlined pieces
     static let skyWash    = Color(hex: 0xE3F3FF)
     static let chipLine   = Color(hex: 0xCDE6F3)
     static let track      = Color(hex: 0xE6F4FB)
@@ -56,4 +58,61 @@ extension View {
                 .shadow(color: Theme.shadow, radius: 12, x: 0, y: 6)
         )
     }
+}
+
+// MARK: - Outline style
+
+/// The drawn look from the cloud house: a navy border with a solid light-blue edge underneath (no blur).
+enum OutlineStyle {
+    case card       // task cards, sheets' cards
+    case pill       // top-bar pills, drawer pill, chips
+    case round      // round buttons (edge arrows, + button)
+    case tag        // small name tags on room objects, "+5" chips
+    case tile(CGFloat) // rounded square with a given corner radius (icon tiles, paw buttons)
+
+    var border: CGFloat {
+        switch self {
+        case .card: return 2.5
+        case .pill, .round, .tile: return 2.5
+        case .tag: return 2
+        }
+    }
+
+    var edgeOffset: CGFloat {
+        switch self {
+        case .card: return 5
+        case .pill, .round, .tile: return 4
+        case .tag: return 3
+        }
+    }
+
+    var shape: AnyShape {
+        switch self {
+        case .card: return AnyShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        case .pill: return AnyShape(Capsule(style: .continuous))
+        case .round: return AnyShape(Circle())
+        case .tag: return AnyShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        case .tile(let r): return AnyShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+        }
+    }
+}
+
+extension View {
+    /// Navy border + solid light-blue edge underneath. Pass `edge: false` for flat chips that sit inside a card.
+    func outlined(_ style: OutlineStyle, fill: Color = .white, edge: Bool = true) -> some View {
+        background(
+            ZStack {
+                if edge {
+                    style.shape.fill(Theme.edge).offset(y: style.edgeOffset)
+                }
+                style.shape.fill(fill)
+                style.shape.stroke(Theme.ink, lineWidth: style.border)
+            }
+        )
+    }
+
+    func outlinedCard(fill: Color = .white) -> some View { outlined(.card, fill: fill) }
+    func outlinedPill(fill: Color = .white) -> some View { outlined(.pill, fill: fill) }
+    func outlinedRound(fill: Color = .white) -> some View { outlined(.round, fill: fill) }
+    func outlinedTag(fill: Color = .white, edge: Bool = true) -> some View { outlined(.tag, fill: fill, edge: edge) }
 }
