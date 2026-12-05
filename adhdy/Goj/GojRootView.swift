@@ -1,21 +1,21 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case today = "Today", tools = "Tools", focus = "Focus", quests = "Quests", progress = "Progress"
+    case home = "Home", tools = "Tools", focus = "Focus", quests = "Quests", me = "Me"
     var id: String { rawValue }
 
     var icon: String {
         switch self {
-        case .today: return "icon-home"
-        case .tools: return "icon-boxes"
+        case .home: return "tab-home"
+        case .tools: return "tab-tools"
         case .focus: return "GojHead"
-        case .quests: return "icon-map"
-        case .progress: return "icon-trophy"
+        case .quests: return "tab-quests"
+        case .me: return "tab-me"
         }
     }
 }
 
-/// Goj's main app after onboarding: the five tabs.
+/// Goj's main app after onboarding: the five tabs under a floating tab bar.
 struct GojRootView: View {
     @EnvironmentObject private var store: HabitStore
     @StateObject private var nav = GojNav()
@@ -24,71 +24,96 @@ struct GojRootView: View {
     private var hideTabBar: Bool { nav.tab == .focus && store.focusSession != nil }
 
     var body: some View {
-        Group {
-            switch nav.tab {
-            case .today: TodayView()
-            case .tools: ToolsView()
-            case .focus: FocusView()
-            case .quests: QuestsView()
-            case .progress: ProgressTab()
+        GeometryReader { geo in
+            let gap = GojTabBar.bottomGap(safeBottom: geo.safeAreaInsets.bottom)
+            Group {
+                switch nav.tab {
+                case .home: HomeView()
+                case .tools: ToolsView()
+                case .focus: FocusView()
+                case .quests: QuestsView()
+                case .me: MeView()
+                }
             }
-        }
-        .environmentObject(nav)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hideTabBar {
-                GojTabBar(selection: Binding(get: { nav.tab }, set: { nav.go($0) }))
-                    .transition(.move(edge: .bottom))
+            .environmentObject(nav)
+            // Keeps scrolling content clear of the floating bar on the other tabs.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !hideTabBar && nav.tab != .home {
+                    Color.clear.frame(height: max(0, GojTabBar.height + gap - geo.safeAreaInsets.bottom) + 8)
+                }
             }
+            .overlay(alignment: .bottom) {
+                if !hideTabBar {
+                    GojTabBar(selection: Binding(get: { nav.tab }, set: { nav.go($0) }))
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, gap)
+                        .ignoresSafeArea(.container, edges: .bottom)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: hideTabBar)
         }
-        .animation(.easeInOut(duration: 0.25), value: hideTabBar)
     }
 }
 
-/// Tab bar with drawn icons. Goj's head is the big Focus button in the middle.
+/// Floating white tab bar (option A). Goj's head is the raised Focus button in the middle.
 struct GojTabBar: View {
     @Binding var selection: AppTab
 
+    static let height: CGFloat = 84
+    /// Distance from the bottom of the screen to the bar (sits inside the home-indicator area like the mockups).
+    static func bottomGap(safeBottom: CGFloat) -> CGFloat { max(safeBottom - 12, 10) }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
+        HStack(alignment: .center, spacing: 0) {
             ForEach(AppTab.allCases) { tab in
-                if tab == .focus {
-                    focusButton
-                } else {
-                    Button {
-                        Haptics.tap()
-                        selection = tab
-                    } label: {
-                        VStack(spacing: 2) {
-                            Image(tab.icon)
-                                .resizable()
-                                .frame(width: 28, height: 28)
-                                .frame(width: 46, height: 34)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(selection == tab ? Theme.skyWash : Color.clear)
-                                )
-                            Text(tab.rawValue)
-                                .font(Theme.font(11, .bold))
-                                .foregroundStyle(selection == tab ? Theme.link : Theme.muted)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 4)
-                    }
-                    .buttonStyle(.plain)
-                }
+                if tab == .focus { focusButton } else { tabButton(tab) }
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.top, 6)
+        .padding(.horizontal, 8)
+        .frame(height: Self.height)
         .background(
-            Color.white
-                .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xDDEFF8)).frame(height: 1) }
-                .ignoresSafeArea(edges: .bottom)
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(Color.white)
+                .shadow(color: Theme.sky.opacity(0.18), radius: 16, x: 0, y: 6)
         )
     }
 
+    private func tabButton(_ tab: AppTab) -> some View {
+        let selected = selection == tab
+        return Button {
+            Haptics.tap()
+            selection = tab
+        } label: {
+            VStack(spacing: 3) {
+                Image(tab.icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 30, height: 30)
+                    .saturation(selected ? 1 : 0.25)
+                    .opacity(selected ? 1 : 0.75)
+                Text(tab.rawValue)
+                    .font(Theme.font(13, .bold))
+                    .foregroundStyle(selected ? Theme.link : Theme.doneText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(width: 64, height: 64)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(selected ? Theme.skyWash : Color.clear)
+            )
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.rawValue)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
     private var focusButton: some View {
-        Button {
+        let selected = selection == .focus
+        return Button {
             Haptics.tap()
             selection = .focus
         } label: {
@@ -96,45 +121,51 @@ struct GojTabBar: View {
                 Image("GojHead")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 50)
-                    .offset(y: 6)
-                    .frame(width: 64, height: 64)
+                    .frame(width: 54)
+                    .offset(y: 14)
+                    .frame(width: 58, height: 58)
                     .background(Circle().fill(Theme.sky))
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(Color.white, lineWidth: 4))
-                    .shadow(color: Theme.sky.opacity(0.45), radius: 8, x: 0, y: 5)
+                    .padding(4)
+                    .background(Circle().fill(Color.white))
+                    .shadow(color: Theme.sky.opacity(0.35), radius: 10, x: 0, y: 4)
                 Text("Focus")
-                    .font(Theme.font(11, .bold))
-                    .foregroundStyle(selection == .focus ? Theme.link : Theme.muted)
+                    .font(Theme.font(13, .bold))
+                    .foregroundStyle(selected ? Theme.link : Theme.doneText)
             }
+            .offset(y: -14)
             .frame(maxWidth: .infinity)
-            .offset(y: -24)
-            .padding(.bottom, -24)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Focus with Goj")
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
 
-/// Placeholder for the screens that come next (see CLAUDE_CODE_PROMPT.md).
-struct ComingSoonView: View {
-    var tab: AppTab
+/// Me: your progress (wins, streak, mood) plus settings.
+struct MeView: View {
+    @State private var showSettings = false
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image("GojThink").resizable().scaledToFit().frame(height: 160)
-            Text(tab.rawValue)
-                .font(Theme.font(26, .heavy))
-                .foregroundStyle(Theme.ink)
-            Text("Goj is still building this one.")
-                .font(Theme.font(15, .medium))
-                .foregroundStyle(Theme.muted)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            LinearGradient(colors: [Theme.skyTop, Theme.skyMid, .white], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        )
+        ProgressTab()
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    Haptics.tap()
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 44, height: 44)
+                        .outlinedRound()
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 16)
+                .padding(.top, 4)
+                .accessibilityLabel("Settings")
+            }
+            .sheet(isPresented: $showSettings) { SettingsView() }
     }
 }
 

@@ -112,7 +112,7 @@ struct QuestsView: View {
     private func open(_ quest: Quest) {
         Haptics.tap()
         switch quest.kind {
-        case .tickHabits: nav.go(.today)
+        case .tickHabits: nav.openTasks()
         case .focusMinutes: nav.openFocus(minutes: 10)
         case .moodCheckIn: showMood = true
         }

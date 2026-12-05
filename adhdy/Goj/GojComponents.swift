@@ -8,10 +8,12 @@ import SwiftUI
 
 /// Lets one tab open another, e.g. Brain tools opening Focus with 2 minutes.
 final class GojNav: ObservableObject {
-    @Published var tab: AppTab = .today
-    @Published var previousTab: AppTab = .today
+    @Published var tab: AppTab = .home
+    @Published var previousTab: AppTab = .home
     /// Minutes to preselect the next time Focus opens.
     @Published var focusPreset: Int? = nil
+    /// Set to open the task drawer on Home (for example from a quest).
+    @Published var drawerOpen = false
 
     func go(_ new: AppTab) {
         guard new != tab else { return }
@@ -24,8 +26,13 @@ final class GojNav: ObservableObject {
         go(.focus)
     }
 
+    func openTasks() {
+        go(.home)
+        drawerOpen = true
+    }
+
     func leaveFocus() {
-        tab = previousTab == .focus ? .today : previousTab
+        tab = previousTab == .focus ? .home : previousTab
     }
 }
 
