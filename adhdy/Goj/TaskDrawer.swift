@@ -17,15 +17,18 @@ struct TaskDrawer: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            grabber
                 .contentShape(Rectangle())
                 .gesture(closeDrag)
 
+            // The title scrolls with the list, so big text sizes still leave room for the cards.
             ScrollView(showsIndicators: false) {
-                list
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
-                    .padding(.bottom, bottomClearance + 16)
+                VStack(spacing: 8) {
+                    titleRow
+                    list.padding(.horizontal, 16)
+                }
+                .padding(.top, 2)
+                .padding(.bottom, bottomClearance + 16)
             }
         }
         .background(
@@ -41,15 +44,21 @@ struct TaskDrawer: View {
 
     // MARK: Header
 
-    private var header: some View {
-        let batch = store.currentBatch
-        return VStack(spacing: 12) {
-            Capsule()
-                .fill(Theme.muted)
-                .frame(width: 46, height: 5)
-                .padding(.top, 10)
-                .accessibilityHidden(true)
+    private var grabber: some View {
+        Capsule()
+            .fill(Theme.muted)
+            .frame(width: 46, height: 5)
+            .frame(maxWidth: .infinity)
+            .frame(height: 28)
+            .accessibilityElement()
+            .accessibilityLabel("Close tiny things")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onClose() }
+    }
 
+    private var titleRow: some View {
+        let batch = store.currentBatch
+        return VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(batch.isEmpty ? "Nothing yet" : "\(batch.count) tiny \(batch.count == 1 ? "thing" : "things")")

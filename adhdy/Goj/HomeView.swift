@@ -83,6 +83,7 @@ struct HomeView: View {
     @State private var showPaws = false
     @State private var celebrationID = 0
     @State private var showGift = false
+    @State private var showRoomList = false
 
     var body: some View {
         GeometryReader { geo in
@@ -92,11 +93,13 @@ struct HomeView: View {
 
                 roomScroller(m)
                     .offset(y: m.roomTop)
+                    .accessibilityHidden(nav.drawerOpen)
 
                 arrows(m)
                     .accessibilityHidden(nav.drawerOpen)
 
                 drawerPill
+                    .accessibilityHidden(nav.drawerOpen)
                     .frame(width: m.screenW)
                     .offset(y: m.barTop - 20 - 50 + (nav.drawerOpen ? 0 : max(0, -pillDrag) * -0.3))
                     .opacity(nav.drawerOpen ? 0 : 1)
@@ -115,6 +118,7 @@ struct HomeView: View {
                                dragOffset: $drawerDrag,
                                onClose: closeDrawer,
                                onTick: tick)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         .frame(width: m.screenW, height: drawerHeight(m))
                         .offset(y: m.screenH - drawerHeight(m) + drawerDrag)
                         .transition(.move(edge: .bottom))
@@ -148,6 +152,13 @@ struct HomeView: View {
             case .windDown: WindDownView().environmentObject(store)
             case .brainDump: BrainDumpView().environmentObject(store)
             }
+        }
+        .sheet(isPresented: $showRoomList) {
+            RoomListSheet(objects: layout.objects) { obj in
+                showRoomList = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { run(obj.action) }
+            }
+            .presentationDetents([.medium, .large])
         }
         .alert("Goj brought you a gift!", isPresented: $showGift) {
             Button("Open") { store.openGifts() }
@@ -362,6 +373,10 @@ struct HomeView: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
+            Button {
+                Haptics.tap()
+                showRoomList = true
+            } label: {
             HStack(spacing: 8) {
                 Image("icon-cloudsun").resizable().scaledToFit().frame(width: 28, height: 28)
                 Text(HouseRoom.bedroom.rawValue)
@@ -383,8 +398,12 @@ struct HomeView: View {
             .padding(.horizontal, 12)
             .frame(height: 44)
             .outlinedPill()
+            }
+            .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Bedroom. \(HouseRoom.allCases.filter { !$0.unlocked }.count) more rooms locked")
+            .accessibilityHint("Lists everything in the room")
+            .accessibilityAddTraits(.isButton)
 
             Spacer(minLength: 4)
 
@@ -521,6 +540,54 @@ struct HomeView: View {
 }
 
 // MARK: - Pieces
+
+/// Everything in the room as a plain list: the quick way to reach objects with VoiceOver, without swiping the room.
+struct RoomListSheet: View {
+    var objects: [RoomLayout.Object]
+    var onPick: (RoomLayout.Object) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("In the bedroom")
+                    .font(Theme.font(24, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                CloseButton { dismiss() }
+            }
+            ScrollView {
+                VStack(spacing: 12) {
+                    ForEach(objects) { obj in
+                        Button { onPick(obj) } label: {
+                            HStack(spacing: 12) {
+                                Image(obj.icon).resizable().scaledToFit().frame(width: 26, height: 26)
+                                    .accessibilityHidden(true)
+                                Text(obj.label)
+                                    .font(Theme.font(17, .bold))
+                                    .foregroundStyle(Theme.ink)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 13, weight: .heavy))
+                                    .foregroundStyle(Theme.muted)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 54)
+                            .outlined(.tile(18))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(obj.label)
+                    }
+                }
+                .padding(.bottom, 12)
+            }
+        }
+        .padding(20)
+        .background(Theme.wallBottom.ignoresSafeArea())
+    }
+}
 
 /// Outlined name tag with a short stem down to its object.
 struct RoomTag: View {
