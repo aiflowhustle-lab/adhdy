@@ -13,6 +13,11 @@ struct AddHabitView: View {
     @State private var duration = ""
     @FocusState private var titleFocused: Bool
 
+    /// Brain tools' "Task feels huge" opens this with Split it up already on.
+    init(startSplit: Bool = false) {
+        _split = State(initialValue: startSplit)
+    }
+
     private struct IconChoice: Identifiable {
         let icon: String
         let tile: UInt32

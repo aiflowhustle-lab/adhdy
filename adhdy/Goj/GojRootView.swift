@@ -27,6 +27,7 @@ struct GojRootView: View {
         Group {
             switch nav.tab {
             case .today: TodayView()
+            case .tools: ToolsView()
             case .focus: FocusView()
             default: ComingSoonView(tab: nav.tab)
             }
