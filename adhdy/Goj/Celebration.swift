@@ -2,26 +2,47 @@ import SwiftUI
 import AVFoundation
 import UIKit
 
+// MARK: - Audio
+
+/// All audio session and player work runs here, off the main thread, so it can't freeze the UI.
+enum GojAudio {
+    static let queue = DispatchQueue(label: "goj.audio", qos: .userInitiated)
+
+    private static var sessionReady = false
+
+    /// Sets the ambient category once (follows the silent switch, mixes with other audio). Call on `queue`.
+    static func prepareSession() {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard !sessionReady else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        sessionReady = true
+    }
+}
+
 // MARK: - Chime
 
 /// Plays the soft two-note chime (Sounds/chime.wav). Respects the silent switch.
 final class Chime {
     static let shared = Chime()
-    private var player: AVAudioPlayer?
+    private var player: AVAudioPlayer?     // only touched on GojAudio.queue
 
     private init() {
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        if let url = Bundle.main.url(forResource: "chime", withExtension: "wav") {
-            player = try? AVAudioPlayer(contentsOf: url)
-            player?.volume = 0.6
-            player?.prepareToPlay()
+        GojAudio.queue.async { [self] in
+            GojAudio.prepareSession()
+            if let url = Bundle.main.url(forResource: "chime", withExtension: "wav") {
+                player = try? AVAudioPlayer(contentsOf: url)
+                player?.volume = 0.6
+                player?.prepareToPlay()
+            }
         }
     }
 
     func play() {
-        guard let player else { return }
-        player.currentTime = 0
-        player.play()
+        GojAudio.queue.async { [self] in
+            guard let player else { return }
+            player.currentTime = 0
+            player.play()
+        }
     }
 }
 

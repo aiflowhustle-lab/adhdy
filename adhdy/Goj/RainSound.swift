@@ -8,6 +8,7 @@ final class RainSound: ObservableObject {
 
     @Published private(set) var isPlaying = false
 
+    // The engine and its nodes are only touched on GojAudio.queue (off the main thread).
     private let engine = AVAudioEngine()
     private var source: AVAudioSourceNode?
     private let eq = AVAudioUnitEQ(numberOfBands: 2)
@@ -16,27 +17,36 @@ final class RainSound: ObservableObject {
 
     func toggle() { isPlaying ? stop() : start() }
 
+    /// Main-thread API. The button flips at once; the audio work happens on GojAudio.queue.
     func start() {
         guard !isPlaying else { return }
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
-        if source == nil { build() }
-        engine.mainMixerNode.outputVolume = 0
-        do {
-            try engine.start()
-        } catch {
-            return
-        }
         isPlaying = true
-        fade(to: 0.55)
+        GojAudio.queue.async { [self] in
+            GojAudio.prepareSession()
+            try? AVAudioSession.sharedInstance().setActive(true)
+            if source == nil { build() }
+            engine.mainMixerNode.outputVolume = 0
+            do {
+                try engine.start()
+            } catch {
+                DispatchQueue.main.async { self.isPlaying = false }
+                return
+            }
+            fade(to: 0.55)
+        }
     }
 
     func stop() {
         guard isPlaying else { return }
         isPlaying = false
-        fade(to: 0) { [weak self] in
-            guard let self, !self.isPlaying else { return }
-            self.engine.pause()
+        GojAudio.queue.async { [self] in
+            fade(to: 0) { [weak self] in
+                guard let self else { return }
+                DispatchQueue.main.async {
+                    guard !self.isPlaying else { return }
+                    GojAudio.queue.async { self.engine.pause() }
+                }
+            }
         }
     }
 
@@ -93,7 +103,7 @@ final class RainSound: ObservableObject {
         let start = engine.mainMixerNode.outputVolume
         let steps = 20
         for i in 1...steps {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04 * Double(i)) { [weak self] in
+            GojAudio.queue.asyncAfter(deadline: .now() + 0.04 * Double(i)) { [weak self] in
                 guard let self else { return }
                 self.engine.mainMixerNode.outputVolume = start + (target - start) * Float(i) / Float(steps)
                 if i == steps { done?() }
