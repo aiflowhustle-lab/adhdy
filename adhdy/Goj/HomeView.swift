@@ -70,6 +70,8 @@ struct HomeView: View {
     @State private var sheet: RoomSheet?
     /// The invisible 10 pt column at the screen's left edge; drives the opening position and the arrows.
     @State private var anchor: Int?
+    @State private var drawerDrag: CGFloat = 0
+    @State private var pillDrag: CGFloat = 0
     @State private var squished: String?
 
     // Goj
@@ -80,6 +82,7 @@ struct HomeView: View {
     @State private var confetti = 0
     @State private var showPaws = false
     @State private var celebrationID = 0
+    @State private var showGift = false
 
     var body: some View {
         GeometryReader { geo in
@@ -91,20 +94,45 @@ struct HomeView: View {
                     .offset(y: m.roomTop)
 
                 arrows(m)
+                    .accessibilityHidden(nav.drawerOpen)
+
+                drawerPill
+                    .frame(width: m.screenW)
+                    .offset(y: m.barTop - 20 - 50 + (nav.drawerOpen ? 0 : max(0, -pillDrag) * -0.3))
+                    .opacity(nav.drawerOpen ? 0 : 1)
+                    .simultaneousGesture(openDrag)
+
+                // Dimmed room behind the open drawer; tap it to close.
+                Theme.ink
+                    .opacity(nav.drawerOpen ? 0.28 * dimFraction(m) : 0)
+                    .frame(width: m.screenW, height: m.screenH)
+                    .allowsHitTesting(nav.drawerOpen)
+                    .onTapGesture { closeDrawer() }
+                    .accessibilityHidden(true)
+
+                if nav.drawerOpen {
+                    TaskDrawer(bottomClearance: m.screenH - m.barTop,
+                               dragOffset: $drawerDrag,
+                               onClose: closeDrawer,
+                               onTick: tick)
+                        .frame(width: m.screenW, height: drawerHeight(m))
+                        .offset(y: m.screenH - drawerHeight(m) + drawerDrag)
+                        .transition(.move(edge: .bottom))
+                        .zIndex(1)
+                }
 
                 topBar
                     .padding(.horizontal, 14)
                     .padding(.top, m.safeTop + 4)
                     .frame(width: m.screenW, alignment: .top)
-
-                drawerPill
-                    .frame(width: m.screenW)
-                    .offset(y: m.barTop - 20 - 50)
+                    .zIndex(2)
 
                 ConfettiBurst(trigger: confetti)
                     .frame(width: m.screenW, height: m.screenH * 0.75)
                     .allowsHitTesting(false)
+                    .zIndex(3)
             }
+            .animation(.spring(response: 0.42, dampingFraction: 0.86), value: nav.drawerOpen)
             .frame(width: m.screenW, height: m.screenH, alignment: .topLeading)
             .position(x: m.screenW / 2, y: m.screenH / 2 - m.safeTop)
             .onAppear {
@@ -120,6 +148,11 @@ struct HomeView: View {
             case .windDown: WindDownView().environmentObject(store)
             case .brainDump: BrainDumpView().environmentObject(store)
             }
+        }
+        .alert("Goj brought you a gift!", isPresented: $showGift) {
+            Button("Open") { store.openGifts() }
+        } message: {
+            Text("You finished a trip. Gifts go in Goj's closet.")
         }
         .task { await blinkLoop() }
         .onAppear {
@@ -277,6 +310,50 @@ struct HomeView: View {
         }
     }
 
+    // MARK: Drawer
+
+    private func drawerHeight(_ m: Metrics) -> CGFloat {
+        // Leaves the top bar and the top of the room in view, like the mockup.
+        m.screenH - max(m.safeTop + 230, m.screenH * 0.34)
+    }
+
+    private func dimFraction(_ m: Metrics) -> CGFloat {
+        max(0, 1 - drawerDrag / max(1, drawerHeight(m)))
+    }
+
+    private var openDrag: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { v in pillDrag = min(0, v.translation.height) }
+            .onEnded { v in
+                pillDrag = 0
+                if v.translation.height < -24 || v.predictedEndTranslation.height < -120 { openDrawer() }
+            }
+    }
+
+    private func openDrawer() {
+        Haptics.tap()
+        drawerDrag = 0
+        nav.drawerOpen = true
+    }
+
+    private func closeDrawer() {
+        nav.drawerOpen = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { drawerDrag = 0 }
+    }
+
+    private func tick(_ habit: Habit) {
+        let wasDone = habit.isDoneToday
+        var finishedTrip = false
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
+            finishedTrip = store.toggle(habit)
+        }
+        if wasDone {
+            Haptics.tap()        // un-ticked: no party
+            return
+        }
+        celebrate(bigger: finishedTrip)
+    }
+
     private func scroll(to x: CGFloat) {
         withAnimation(.easeInOut(duration: 0.45)) { anchor = anchorID(x) }
     }
@@ -352,8 +429,7 @@ struct HomeView: View {
         let left = batch.filter { !$0.isDoneToday }.count
         let title = batch.isEmpty ? "Add a tiny thing" : "\(batch.count) tiny \(batch.count == 1 ? "thing" : "things")"
         return Button {
-            Haptics.tap()
-            nav.drawerOpen = true
+            openDrawer()
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "chevron.up")
@@ -393,7 +469,7 @@ struct HomeView: View {
 
     private func run(_ action: String) {
         switch RoomAction(rawValue: action) {
-        case .openTaskDrawer: nav.drawerOpen = true
+        case .openTaskDrawer: openDrawer()
         case .focus: nav.go(.focus)
         case .quests: nav.go(.quests)
         case .closet: sheet = .closet
@@ -439,6 +515,7 @@ struct HomeView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
             guard id == celebrationID else { return }
             withAnimation(.easeInOut) { cheer = nil }
+            if bigger { showGift = true }
         }
     }
 }
