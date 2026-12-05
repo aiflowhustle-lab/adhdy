@@ -1,0 +1,373 @@
+import SwiftUI
+
+// Shared pieces for the Focus, Brain tools, Quests and Progress screens.
+// (Named GojComponents.swift because the onboarding already has a Components.swift,
+// and Xcode won't build two files with the same name in one target.)
+
+// MARK: - Navigation between tabs
+
+/// Lets one tab open another, e.g. Brain tools opening Focus with 2 minutes.
+final class GojNav: ObservableObject {
+    @Published var tab: AppTab = .today
+    @Published var previousTab: AppTab = .today
+    /// Minutes to preselect the next time Focus opens.
+    @Published var focusPreset: Int? = nil
+
+    func go(_ new: AppTab) {
+        guard new != tab else { return }
+        if tab != .focus { previousTab = tab }
+        tab = new
+    }
+
+    func openFocus(minutes: Int) {
+        focusPreset = minutes
+        go(.focus)
+    }
+
+    func leaveFocus() {
+        tab = previousTab == .focus ? .today : previousTab
+    }
+}
+
+// MARK: - Scene header
+
+/// A full-width drawn scene that keeps its proportions and sits under the status bar.
+struct SceneImage: View {
+    var name: String
+    var aspect: CGFloat          // height / width of the art
+    var width: CGFloat
+
+    var body: some View {
+        Image(name)
+            .resizable()
+            .frame(width: width, height: width * aspect)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Buttons
+
+struct PrimaryPill: ButtonStyle {
+    var enabled = true
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.font(18, .bold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .padding(.horizontal, 12)
+            .background(Capsule().fill(enabled ? Theme.sky : Theme.skySoft))
+            .shadow(color: Theme.sky.opacity(enabled ? 0.35 : 0), radius: 10, x: 0, y: 6)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
+struct OutlinePill: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.font(18, .bold))
+            .foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.horizontal, 12)
+            .background(Capsule().fill(Color.white))
+            .overlay(Capsule().strokeBorder(Theme.chipLine, lineWidth: 2.5))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
+/// Round white "x" close button for sheets.
+struct CloseButton: View {
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 14, weight: .heavy))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color(hex: 0xEEF8FD)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close")
+    }
+}
+
+// MARK: - Chips
+
+/// A white rounded chip, used for parked thoughts.
+struct TextChip: View {
+    var text: String
+    var onRemove: (() -> Void)? = nil
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(text)
+                .font(Theme.font(15, .bold))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let onRemove {
+                Button(action: onRemove) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(text)")
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, onRemove == nil ? 14 : 4)
+        .frame(minHeight: 40)
+        .background(Capsule().fill(Color.white))
+    }
+}
+
+/// A selectable pill, e.g. focus durations.
+struct ChoicePill: View {
+    var label: String
+    var selected: Bool
+    var compact = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(Theme.font(compact ? 14 : 15, .bold))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(selected ? .white : Theme.ink)
+                .padding(.horizontal, compact ? 8 : 14)
+                .frame(minWidth: compact ? 60 : 56, minHeight: 44)
+                .background(Capsule().fill(selected ? Theme.sky : Color.white))
+                .overlay(Capsule().stroke(selected ? Theme.sky : Theme.chipLine, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+// MARK: - Progress
+
+/// The blue gradient bar from the mockups.
+struct GojProgressBar: View {
+    var fraction: CGFloat
+    var height: CGFloat = 12
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.track)
+                if fraction > 0 {
+                    Capsule()
+                        .fill(LinearGradient(colors: [Theme.skyLight, Theme.sky], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(height, geo.size.width * min(1, fraction)))
+                }
+            }
+        }
+        .frame(height: height)
+        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: fraction)
+    }
+}
+
+/// Circular timer ring.
+struct TimerRing: View {
+    var fraction: CGFloat          // 0...1 of the time left
+    var lineWidth: CGFloat = 16
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.track, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: max(0.001, fraction))
+                .stroke(Theme.sky, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 0.3), value: fraction)
+        }
+    }
+}
+
+// MARK: - Text
+
+/// Small uppercase label, e.g. "WORKING ON".
+struct Eyebrow: View {
+    var text: String
+    var color: Color = Theme.muted
+    var body: some View {
+        Text(text.uppercased())
+            .font(Theme.font(12, .heavy))
+            .tracking(1.2)
+            .foregroundStyle(color)
+    }
+}
+
+/// A section title with an optional trailing note or button.
+struct ScreenSectionTitle<Trailing: View>: View {
+    var title: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(Theme.font(22, .heavy))
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            trailing()
+        }
+    }
+}
+
+extension ScreenSectionTitle where Trailing == EmptyView {
+    init(title: String) {
+        self.title = title
+        self.trailing = { EmptyView() }
+    }
+}
+
+// MARK: - Editable list (brain dump, fun menu, wind-down)
+
+/// A list of lines you can add to, tick and delete.
+struct EditableList: View {
+    @Binding var items: [ListItem]
+    var placeholder: String
+    var tickable: Bool
+    var onToggle: (ListItem) -> Void = { _ in }
+
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                TextField(placeholder, text: $draft)
+                    .font(Theme.font(16, .semibold))
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 52)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(focused ? Theme.sky : Theme.chipLine, lineWidth: 2.5)
+                    )
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit(add)
+                Button(action: add) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 52, height: 52)
+                        .background(Circle().fill(draft.trimmingCharacters(in: .whitespaces).isEmpty ? Theme.skySoft : Theme.sky))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add")
+            }
+
+            ForEach(items) { item in
+                HStack(spacing: 12) {
+                    if tickable {
+                        Button {
+                            Haptics.tap()
+                            onToggle(item)
+                        } label: {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(item.isDoneToday ? Theme.sky : Color(hex: 0xF4FAFE))
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(item.isDoneToday ? Theme.sky : Theme.chipLine, lineWidth: 2)
+                                if item.isDoneToday {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 15, weight: .heavy))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .frame(width: 36, height: 36)
+                            .frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(item.isDoneToday ? "Undo \(item.text)" : "Mark \(item.text) done")
+                    }
+                    Text(item.text)
+                        .font(Theme.font(16, .bold))
+                        .strikethrough(tickable && item.isDoneToday, color: Theme.doneText)
+                        .foregroundStyle(tickable && item.isDoneToday ? Theme.doneText : Theme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        withAnimation { items.removeAll { $0.id == item.id } }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .heavy))
+                            .foregroundStyle(Theme.muted)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Delete \(item.text)")
+                }
+                .padding(.leading, tickable ? 6 : 16)
+                .padding(.vertical, 4)
+                .card(radius: 18)
+            }
+        }
+    }
+
+    private func add() {
+        let t = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        Haptics.tap()
+        withAnimation { items.append(ListItem(text: t)) }
+        draft = ""
+    }
+}
+
+/// The layout shared by the Brain tools sheets: Goj and a bubble on top, white sheet below.
+struct ToolSheet<Content: View>: View {
+    var title: String
+    var pose: String
+    var line: String
+    var tint: Color
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 12) {
+                Image(pose)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 96)
+                    .offset(y: 12)
+                    .accessibilityHidden(true)
+                SpeechBubble(name: "Goj", text: line)
+                    .padding(.bottom, 44)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 26)
+            .padding(.top, 28)
+            .zIndex(1)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text(title)
+                            .font(Theme.font(22, .heavy))
+                            .foregroundStyle(Theme.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        CloseButton { dismiss() }
+                    }
+                    content()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 22)
+                .padding(.bottom, 40)
+            }
+            .background(
+                TopRoundedShape(radius: 32)
+                    .fill(Color.white)
+                    .shadow(color: Theme.shadow, radius: 14, x: 0, y: -6)
+                    .ignoresSafeArea(edges: .bottom)
+            )
+        }
+        .background(LinearGradient(colors: [tint, Theme.skyTop], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .presentationDragIndicator(.visible)
+    }
+}

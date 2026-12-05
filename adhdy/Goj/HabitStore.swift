@@ -63,15 +63,36 @@ final class HabitStore: ObservableObject {
     @Published private(set) var tripIndex = 0         // which adventure Goj is on
     @Published private(set) var giftsReady = 0        // finished trips not opened yet
 
+    // Added for Focus, Brain tools, Quests and Progress
+    @Published private(set) var startDate = Date()    // first launch, so days before it aren't "missed"
+    @Published private(set) var stars = 0             // spent in Goj's closet
+    @Published private(set) var focusSession: FocusSession? = nil
+    @Published private(set) var focusLogs: [FocusLog] = []
+    @Published private(set) var parkedThoughts: [String] = []
+    @Published private(set) var moods: [MoodEntry] = []
+    @Published var brainDump: [ListItem] = [] { didSet { save() } }
+    @Published var funMenu: [ListItem] = [] { didSet { save() } }
+    @Published var windDown: [ListItem] = [] { didSet { save() } }
+    @Published private(set) var questClaims: [String: [QuestKind]] = [:]   // day key -> claimed quests
+    @Published private(set) var joinedEvents: [String] = []
+    @Published private(set) var eventDays: [String: [String]] = [:]        // event id -> day keys with all quests done
+    @Published private(set) var eventsWon: [String] = []
+    @Published private(set) var ownedOutfits: [OutfitID] = []
+    @Published private(set) var wearing: OutfitID? = nil
+
     let pawsPerHabit = 5
     let pawsPerTrip = 25
+    let starsPerTrip = 20
     let batchSize = 3                                 // habits shown at once
     let trips = ["Cloud Garden", "Starry Hill", "Rainbow Lake", "Snow Peak", "Moon Beach"]
 
     private let saveKey = "goj.habits.v1"
+    private var loading = false
 
     init() {
-        if !load() { seedStarterHabits() }
+        loading = true
+        if !load() { seedStarterContent() }
+        loading = false
     }
 
     // MARK: Today
@@ -107,6 +128,7 @@ final class HabitStore: ObservableObject {
         return today.filter { !ids.contains($0.id) && !$0.isDoneToday }
     }
 
+    var unfinishedToday: [Habit] { today.filter { !$0.isDoneToday } }
     var doneTodayCount: Int { today.filter(\.isDoneToday).count }
     var allDoneToday: Bool { !today.isEmpty && today.allSatisfy(\.isDoneToday) }
     var tripName: String { trips[tripIndex % trips.count] }
@@ -143,13 +165,8 @@ final class HabitStore: ObservableObject {
         } else {
             habits[i].doneOn = Date()
             completions.append(Completion(habitID: habit.id, date: Date()))
-            paws += pawsPerHabit
-            if paws >= pawsPerTrip {
-                paws -= pawsPerTrip
-                tripIndex += 1
-                giftsReady += 1
-                finishedTrip = true
-            }
+            finishedTrip = addPaws(pawsPerHabit)
+            if checkQuests() { finishedTrip = true }
         }
         save()
         return finishedTrip
@@ -170,33 +187,285 @@ final class HabitStore: ObservableObject {
         save()
     }
 
-    // MARK: Streak (one missed day a week counts as a rest day)
+    /// Adds paws. Returns true if that finished a trip (which also gives stars).
+    @discardableResult
+    private func addPaws(_ amount: Int) -> Bool {
+        paws += amount
+        var finished = false
+        while paws >= pawsPerTrip {
+            paws -= pawsPerTrip
+            tripIndex += 1
+            giftsReady += 1
+            stars += starsPerTrip
+            finished = true
+        }
+        return finished
+    }
+
+    // MARK: Days and weeks
+
+    static func dayKey(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// Weeks start on Monday.
+    var weekCalendar: Calendar {
+        var cal = Calendar.current
+        cal.firstWeekday = 2
+        return cal
+    }
+
+    /// Monday to Sunday of this week.
+    var thisWeek: [Date] {
+        let cal = weekCalendar
+        guard let start = cal.dateInterval(of: .weekOfYear, for: Date())?.start else { return [] }
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    func wins(on day: Date) -> Int {
+        completions.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }.count
+    }
 
     private func didWin(on day: Date) -> Bool {
         completions.contains { Calendar.current.isDate($0.date, inSameDayAs: day) }
     }
 
+    var winsThisWeek: Int {
+        guard let week = weekCalendar.dateInterval(of: .weekOfYear, for: Date()) else { return 0 }
+        return completions.filter { week.contains($0.date) }.count
+    }
+
+    // MARK: Streak (one missed day a week counts as a rest day)
+
+    /// The rest day of the week that holds `day`: the first missed day of that week
+    /// (between your first day and yesterday). Missing another day that week breaks the streak.
+    func restDay(inWeekOf day: Date) -> Date? {
+        let cal = weekCalendar
+        guard let week = cal.dateInterval(of: .weekOfYear, for: day) else { return nil }
+        let first = cal.startOfDay(for: startDate)
+        let todayStart = cal.startOfDay(for: Date())
+        var d = week.start
+        while d < week.end && d < todayStart {
+            if d >= first && !didWin(on: d) { return d }
+            guard let next = cal.date(byAdding: .day, value: 1, to: d) else { break }
+            d = next
+        }
+        return nil
+    }
+
+    func status(of day: Date) -> DayStatus {
+        let cal = Calendar.current
+        let d = cal.startOfDay(for: day)
+        let todayStart = cal.startOfDay(for: Date())
+        if d == todayStart { return .today(wins(on: d)) }
+        if d > todayStart || d < cal.startOfDay(for: startDate) { return .future }
+        if didWin(on: d) { return .done }
+        if let rest = restDay(inWeekOf: d), cal.isDate(rest, inSameDayAs: d) { return .rest }
+        return .missed
+    }
+
+    /// Rest days still free this week (0 or 1).
+    var restDaysLeftThisWeek: Int { restDay(inWeekOf: Date()) == nil ? 1 : 0 }
+
     var streak: Int {
-        var cal = Calendar.current
-        cal.firstWeekday = 2
+        let cal = Calendar.current
         var count = didWin(on: Date()) ? 1 : 0
-        var restUsed: [Int: Int] = [:]
         guard var day = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date())) else { return count }
-        for _ in 0..<365 {
-            if didWin(on: day) {
-                count += 1
-            } else {
-                let week = cal.component(.weekOfYear, from: day)
-                if restUsed[week, default: 0] < 1 {
-                    restUsed[week, default: 0] += 1
-                } else {
-                    break
-                }
+        let first = cal.startOfDay(for: startDate)
+        while day >= first {
+            switch status(of: day) {
+            case .done: count += 1
+            case .rest: break
+            default: return count
             }
             guard let prev = cal.date(byAdding: .day, value: -1, to: day) else { break }
             day = prev
         }
         return count
+    }
+
+    // MARK: Focus
+
+    func startFocus(task: String, habitID: UUID?, minutes: Int) {
+        let now = Date()
+        focusSession = FocusSession(task: task, habitID: habitID, minutes: minutes,
+                                    startedAt: now, endDate: now.addingTimeInterval(TimeInterval(minutes * 60)))
+        save()
+    }
+
+    func pauseFocus() {
+        guard var s = focusSession, !s.isPaused else { return }
+        let now = Date()
+        s.pausedRemaining = s.remaining(at: now)
+        focusSession = s
+        save()
+    }
+
+    func resumeFocus() {
+        guard var s = focusSession, let left = s.pausedRemaining else { return }
+        s.endDate = Date().addingTimeInterval(left)
+        s.pausedRemaining = nil
+        focusSession = s
+        save()
+    }
+
+    /// Ends the session and logs the minutes spent. Returns the minutes logged.
+    @discardableResult
+    func endFocus() -> Int {
+        guard let s = focusSession else { return 0 }
+        let minutes = Int((s.elapsed() / 60).rounded())
+        focusSession = nil
+        if minutes > 0 {
+            focusLogs.append(FocusLog(date: Date(), minutes: minutes))
+            checkQuests()
+        }
+        save()
+        return minutes
+    }
+
+    func focusMinutes(on day: Date) -> Int {
+        focusLogs.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }.reduce(0) { $0 + $1.minutes }
+    }
+
+    var focusMinutesThisWeek: Int {
+        guard let week = weekCalendar.dateInterval(of: .weekOfYear, for: Date()) else { return 0 }
+        return focusLogs.filter { week.contains($0.date) }.reduce(0) { $0 + $1.minutes }
+    }
+
+    func parkThought(_ text: String) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        parkedThoughts.append(t)
+        save()
+    }
+
+    func removeThought(at index: Int) {
+        guard parkedThoughts.indices.contains(index) else { return }
+        parkedThoughts.remove(at: index)
+        save()
+    }
+
+    func clearThoughts() {
+        parkedThoughts = []
+        save()
+    }
+
+    /// Moves parked thoughts into the brain dump list.
+    func moveThoughtsToBrainDump() {
+        brainDump.append(contentsOf: parkedThoughts.map { ListItem(text: $0) })
+        clearThoughts()
+    }
+
+    // MARK: Mood
+
+    var moodToday: Mood? { mood(on: Date()) }
+
+    func mood(on day: Date) -> Mood? {
+        moods.last { Calendar.current.isDate($0.date, inSameDayAs: day) }?.mood
+    }
+
+    /// One check-in a day; checking in again changes today's mood.
+    func checkIn(_ mood: Mood) {
+        moods.removeAll { Calendar.current.isDateInToday($0.date) }
+        moods.append(MoodEntry(date: Date(), mood: mood))
+        checkQuests()
+        save()
+    }
+
+    // MARK: Lists
+
+    func toggleDone(_ item: ListItem, in keyPath: ReferenceWritableKeyPath<HabitStore, [ListItem]>) {
+        guard let i = self[keyPath: keyPath].firstIndex(where: { $0.id == item.id }) else { return }
+        self[keyPath: keyPath][i].doneOn = self[keyPath: keyPath][i].isDoneToday ? nil : Date()
+    }
+
+    // MARK: Quests (3 a day, new ones at midnight)
+
+    var todaysQuests: [Quest] {
+        let claimed = questClaims[Self.dayKey(Date())] ?? []
+        let habitGoal = max(1, min(3, today.count))
+        return [
+            Quest(kind: .tickHabits, title: "Tick \(habitGoal) tiny \(habitGoal == 1 ? "thing" : "things")",
+                  icon: "icon-paw", tile: Theme.tileBlue,
+                  progress: min(habitGoal, wins(on: Date())), goal: habitGoal, reward: 10,
+                  claimed: claimed.contains(.tickHabits)),
+            Quest(kind: .focusMinutes, title: "Focus with Goj for 10 min",
+                  icon: "icon-clock", tile: Theme.tileCoral,
+                  progress: min(10, focusMinutes(on: Date())), goal: 10, reward: 15,
+                  claimed: claimed.contains(.focusMinutes)),
+            Quest(kind: .moodCheckIn, title: "Check in with your mood",
+                  icon: "icon-heart", tile: Color(hex: 0xFFE6EE),
+                  progress: moodToday == nil ? 0 : 1, goal: 1, reward: 5,
+                  claimed: claimed.contains(.moodCheckIn)),
+        ]
+    }
+
+    /// Gives paws for quests that just got done. Returns true if that finished a trip.
+    @discardableResult
+    private func checkQuests() -> Bool {
+        let key = Self.dayKey(Date())
+        var claimed = questClaims[key] ?? []
+        var finishedTrip = false
+        for q in todaysQuests where q.isDone && !claimed.contains(q.kind) {
+            claimed.append(q.kind)
+            if addPaws(q.reward) { finishedTrip = true }
+        }
+        questClaims[key] = claimed
+        if claimed.count == QuestKind.allCases.count { recordEventDay(key) }
+        return finishedTrip
+    }
+
+    // MARK: Events
+
+    func hasJoined(_ event: SeasonalEvent) -> Bool { joinedEvents.contains(event.id) }
+    func hasWon(_ event: SeasonalEvent) -> Bool { eventsWon.contains(event.id) }
+    func eventProgress(_ event: SeasonalEvent) -> Int { eventDays[event.id]?.count ?? 0 }
+
+    func join(_ event: SeasonalEvent) {
+        guard !hasJoined(event) else { return }
+        joinedEvents.append(event.id)
+        // Today counts if all three quests are already done.
+        if (questClaims[Self.dayKey(Date())] ?? []).count == QuestKind.allCases.count {
+            recordEventDay(Self.dayKey(Date()))
+        }
+        save()
+    }
+
+    private func recordEventDay(_ key: String) {
+        guard let event = SeasonalEvent.current(), event.isRunning(), hasJoined(event), !hasWon(event) else { return }
+        var days = eventDays[event.id] ?? []
+        if !days.contains(key) { days.append(key) }
+        eventDays[event.id] = days
+        if days.count >= event.daysNeeded {
+            eventsWon.append(event.id)
+            if let outfit = event.prizeOutfit, !ownedOutfits.contains(outfit) {
+                ownedOutfits.append(outfit)
+            } else {
+                stars += max(event.prizeStars, event.prizeOutfit?.price ?? 0)
+            }
+        }
+    }
+
+    // MARK: Closet
+
+    func owns(_ outfit: OutfitID) -> Bool { ownedOutfits.contains(outfit) }
+
+    /// Buys with stars. Returns false if there aren't enough.
+    @discardableResult
+    func buy(_ outfit: OutfitID) -> Bool {
+        guard !owns(outfit), stars >= outfit.price else { return false }
+        stars -= outfit.price
+        ownedOutfits.append(outfit)
+        save()
+        return true
+    }
+
+    /// Puts it on, or takes it off if Goj is already wearing it.
+    func wear(_ outfit: OutfitID) {
+        guard owns(outfit) else { return }
+        wearing = wearing == outfit ? nil : outfit
+        save()
     }
 
     // MARK: Saving
@@ -207,10 +476,32 @@ final class HabitStore: ObservableObject {
         var paws: Int
         var tripIndex: Int
         var giftsReady: Int
+        // Added later. Optional so saves from the first version still load.
+        var startDate: Date?
+        var stars: Int?
+        var focusSession: FocusSession?
+        var focusLogs: [FocusLog]?
+        var parkedThoughts: [String]?
+        var moods: [MoodEntry]?
+        var brainDump: [ListItem]?
+        var funMenu: [ListItem]?
+        var windDown: [ListItem]?
+        var questClaims: [String: [QuestKind]]?
+        var joinedEvents: [String]?
+        var eventDays: [String: [String]]?
+        var eventsWon: [String]?
+        var ownedOutfits: [OutfitID]?
+        var wearing: OutfitID?
     }
 
     private func save() {
-        let snap = Snapshot(habits: habits, completions: completions, paws: paws, tripIndex: tripIndex, giftsReady: giftsReady)
+        guard !loading else { return }
+        let snap = Snapshot(habits: habits, completions: completions, paws: paws, tripIndex: tripIndex,
+                            giftsReady: giftsReady, startDate: startDate, stars: stars,
+                            focusSession: focusSession, focusLogs: focusLogs, parkedThoughts: parkedThoughts,
+                            moods: moods, brainDump: brainDump, funMenu: funMenu, windDown: windDown,
+                            questClaims: questClaims, joinedEvents: joinedEvents, eventDays: eventDays,
+                            eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: wearing)
         if let data = try? JSONEncoder().encode(snap) {
             UserDefaults.standard.set(data, forKey: saveKey)
         }
@@ -224,11 +515,39 @@ final class HabitStore: ObservableObject {
         paws = s.paws
         tripIndex = s.tripIndex
         giftsReady = s.giftsReady
+        // Old saves have no start date: use the first tick, or today.
+        startDate = s.startDate ?? s.completions.map(\.date).min() ?? Date()
+        stars = s.stars ?? s.tripIndex * starsPerTrip
+        focusSession = s.focusSession
+        focusLogs = s.focusLogs ?? []
+        parkedThoughts = s.parkedThoughts ?? []
+        moods = s.moods ?? []
+        brainDump = s.brainDump ?? []
+        funMenu = s.funMenu ?? Self.starterFunMenu
+        windDown = s.windDown ?? Self.starterWindDown
+        questClaims = s.questClaims ?? [:]
+        joinedEvents = s.joinedEvents ?? []
+        eventDays = s.eventDays ?? [:]
+        eventsWon = s.eventsWon ?? []
+        ownedOutfits = s.ownedOutfits ?? []
+        wearing = s.wearing
         return true
     }
 
-    /// Starter habits for the first launch.
-    private func seedStarterHabits() {
+    // MARK: Starter content (first launch only)
+
+    static let starterFunMenu: [ListItem] = [
+        "Dance to one song", "Doodle for 5 minutes", "Make a fancy drink",
+        "Step outside and look at the sky", "Build something tiny", "Text a friend a meme",
+    ].map { ListItem(text: $0) }
+
+    static let starterWindDown: [ListItem] = [
+        "Dim the lights", "Put my phone on the charger", "Write tomorrow's one thing",
+        "Wash my face", "Stretch like a cat",
+    ].map { ListItem(text: $0) }
+
+    private func seedStarterContent() {
+        startDate = Date()
         habits = [
             Habit(title: "Drink a glass of water", duration: "1 min", icon: "icon-water", tileHex: 0xDDF2FD, time: .morning),
             Habit(title: "Stretch like a cat", duration: "2 min", icon: "icon-stretch", tileHex: 0xEEE8FC, time: .morning),
@@ -238,7 +557,10 @@ final class HabitStore: ObservableObject {
             Habit(title: "Reply to one text", duration: "1 min", icon: "icon-phone", tileHex: 0xE3E6FB, time: .afternoon),
             Habit(title: "Brain dump for 2 min", duration: "2 min", icon: "icon-notebook", tileHex: 0xEEE8FC, time: .evening),
         ]
+        funMenu = Self.starterFunMenu
+        windDown = Self.starterWindDown
         paws = 10
+        loading = false
         save()
     }
 }

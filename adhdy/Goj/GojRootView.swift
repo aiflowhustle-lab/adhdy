@@ -17,18 +17,28 @@ enum AppTab: String, CaseIterable, Identifiable {
 
 /// Goj's main app after onboarding: the five tabs.
 struct GojRootView: View {
-    @State private var tab: AppTab = .today
+    @EnvironmentObject private var store: HabitStore
+    @StateObject private var nav = GojNav()
+
+    /// Focus hides the tab bar while a session is running.
+    private var hideTabBar: Bool { nav.tab == .focus && store.focusSession != nil }
 
     var body: some View {
         Group {
-            switch tab {
+            switch nav.tab {
             case .today: TodayView()
-            default: ComingSoonView(tab: tab)
+            case .focus: FocusView()
+            default: ComingSoonView(tab: nav.tab)
             }
         }
+        .environmentObject(nav)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            GojTabBar(selection: $tab)
+            if !hideTabBar {
+                GojTabBar(selection: Binding(get: { nav.tab }, set: { nav.go($0) }))
+                    .transition(.move(edge: .bottom))
+            }
         }
+        .animation(.easeInOut(duration: 0.25), value: hideTabBar)
     }
 }
 
