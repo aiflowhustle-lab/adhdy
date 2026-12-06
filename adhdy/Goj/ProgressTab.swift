@@ -4,72 +4,102 @@ import SwiftUI
 struct ProgressTab: View {
     @EnvironmentObject private var store: HabitStore
     @State private var showMood = false
+    var onSettings: (() -> Void)? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        GeometryReader { geo in
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    header(width: geo.size.width, topInset: geo.safeAreaInsets.top)
-
-                    StreakCard()
-                        .padding(.horizontal, 16)
-                        .offset(y: -36)
-                        .padding(.bottom, -36)
-
-                    MoodMonthCard { showMood = true }
-                        .padding(.horizontal, 16)
-
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 12) { tiles }
-                        VStack(spacing: 12) { tiles }
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Me", subtitle: "Your wins, no pressure", pose: "PoseCheer",
+                             trailingWidth: onSettings == nil ? 0 : 52) {
+                    if let onSettings {
+                        Button {
+                            Haptics.tap()
+                            onSettings()
+                        } label: {
+                            Image(systemName: "gearshape.fill")
+                                .font(.system(size: 19, weight: .bold))
+                                .foregroundStyle(Theme.muted)
+                                .frame(width: 46, height: 46)
+                                .outlinedRound()
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Settings")
                     }
-                    .padding(.horizontal, 16)
                 }
-                .padding(.bottom, 30)
+                .padding(.top, 8)
+
+                winsCard
+                    .padding(.horizontal, 16)
+
+                SectionHeading(title: "This week")
+
+                StreakCard()
+                    .padding(.horizontal, 16)
+
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        VStack(spacing: 16) { tiles }
+                    } else {
+                        HStack(alignment: .top, spacing: 16) { tiles }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+
+                SectionHeading(title: "Mood")
+
+                MoodMonthCard { showMood = true }
+                    .padding(.horizontal, 16)
             }
-            .ignoresSafeArea(edges: .top)
-            .background(Theme.background.ignoresSafeArea())
+            .padding(.bottom, 30)
         }
+        .background(GojPageBackground())
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
     }
 
-    private func header(width: CGFloat, topInset: CGFloat) -> some View {
+    /// Like a profile card: Goj's face, then this week's wins in big type.
+    private var winsCard: some View {
         let wins = store.winsThisWeek
-        return SceneImage(name: "SceneProgress", aspect: 720 / 1170, width: width)
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("This week")
-                        .font(Theme.font(18, .heavy))
-                        .foregroundStyle(Theme.muted)
-                    Text("\(wins) \(wins == 1 ? "win" : "wins")")
-                        .font(Theme.font(50, .heavy))
-                        .foregroundStyle(Theme.link)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .contentTransition(.numericText())
-                    Text(wins == 0 ? "Fresh week.\nOne tiny tick starts it." : "Every tick counts.\nEven tiny ones.")
-                        .font(Theme.font(16, .bold))
-                        .foregroundStyle(Theme.ink)
-                        .lineSpacing(4)
-                }
-                .frame(maxWidth: width * 0.5, alignment: .leading)
-                .padding(.leading, 20)
-                .padding(.top, topInset + 12)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+        return HStack(spacing: 18) {
+            Image("GojHead")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 66)
+                .offset(y: 10)
+                .frame(width: 76, height: 76)
+                .background(Circle().fill(Theme.skyWash))
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(wins) \(wins == 1 ? "win" : "wins")")
+                    .font(Theme.font(36, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
+                Text(wins == 0 ? "Fresh week. One tiny tick starts it." : "Every tick counts. Even tiny ones.")
+                    .font(Theme.font(15, .bold))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
+        }
+        .padding(22)
+        .card(radius: 32)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
     private var tiles: some View {
         StatTile(icon: bestTime?.icon ?? "icon-cloudsun",
                  tile: Theme.tileButter,
-                 label: "Best time of day",
+                 label: "Best time",
                  value: bestTime.map { $0 == .anytime ? "Anytime" : "\($0.rawValue)s" } ?? "Not sure yet",
                  note: bestTime == nil ? "Tick a few things and Goj will spot it" : "When you tick the most")
         StatTile(icon: "icon-clock",
                  tile: Theme.tileCoral,
-                 label: "Focus this week",
+                 label: "Focus",
                  value: Self.minutesText(store.focusMinutesThisWeek),
                  note: store.focusMinutesThisWeek == 0 ? "Try 2 minutes with Goj" : "Time with Goj")
     }
@@ -104,10 +134,10 @@ struct StreakCard: View {
         let restDay = store.restDay(inWeekOf: Date())
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
-                HStack(spacing: 8) {
-                    Image("icon-star").resizable().frame(width: 28, height: 28).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 6 }
-                    Text(store.streak > 0 ? "\(store.streak)-day streak" : "Start a streak")
-                        .font(Theme.font(21, .heavy))
+                VStack(alignment: .leading, spacing: 6) {
+                    CardLabel(icon: "icon-star", title: "Streak")
+                    Text(store.streak > 0 ? "\(store.streak) \(store.streak == 1 ? "day" : "days")" : "Start one")
+                        .font(Theme.font(30, .heavy))
                         .foregroundStyle(Theme.ink)
                 }
                 Spacer(minLength: 6)
@@ -137,8 +167,8 @@ struct StreakCard: View {
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(20)
-        .card(radius: 28)
+        .padding(22)
+        .card(radius: 30)
     }
 
     private func label(for day: Date, status: DayStatus) -> String {
@@ -201,21 +231,13 @@ struct MoodMonthCard: View {
         let cells = Int((Double(list.count) / 7).rounded(.up)) * 7
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Mood in \(Date().formatted(.dateTime.month(.wide)))")
-                    .font(Theme.font(21, .heavy))
-                    .foregroundStyle(Theme.ink)
+                CardLabel(icon: "icon-heart", title: Date().formatted(.dateTime.month(.wide)))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button {
+                MiniPlusButton(label: store.moodToday == nil ? "Check in with your mood" : "Change today's mood") {
                     Haptics.tap()
                     onCheckIn()
-                } label: {
-                    Image("icon-heart")
-                        .resizable()
-                        .frame(width: 30, height: 30)
-                        .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(store.moodToday == nil ? "Check in with your mood" : "Change today's mood")
             }
 
@@ -256,8 +278,8 @@ struct MoodMonthCard: View {
                     .buttonStyle(OutlinePill())
             }
         }
-        .padding(20)
-        .card(radius: 28)
+        .padding(22)
+        .card(radius: 30)
     }
 }
 
@@ -272,23 +294,21 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            IconTile(icon: icon, tile: tile, size: 48)
-            Text(label)
-                .font(Theme.font(13, .bold))
-                .foregroundStyle(Theme.muted)
+            CardLabel(icon: icon, title: label)
             Text(value)
-                .font(Theme.font(22, .heavy))
+                .font(Theme.font(26, .heavy))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
             Text(note)
-                .font(Theme.font(12, .semibold))
-                .foregroundStyle(Theme.muted)
+                .font(Theme.font(13, .bold))
+                .foregroundStyle(Theme.doneText)
                 .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .card(radius: 24)
+        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+        .padding(20)
+        .card(radius: 30)
         .accessibilityElement(children: .combine)
     }
 }

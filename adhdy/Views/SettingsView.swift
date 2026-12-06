@@ -5,33 +5,67 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showOnboarding = false
 
+    private var version: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "Goj v\(v) (\(b))"
+    }
+
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Button {
-                        showOnboarding = true
-                    } label: {
-                        Label("Preview onboarding", systemImage: "play.circle.fill")
-                            .font(Theme.font(17, .medium))
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Settings", pose: "PoseWave", trailingWidth: 52) {
+                    CloseButton { dismiss() }
+                        .background(Circle().fill(Color.white).shadow(color: Theme.softShadow, radius: 8, y: 3))
+                }
+                .padding(.top, 24)
+
+                HStack(spacing: 16) {
+                    Image("GojHead")
+                        .resizable().scaledToFit().frame(width: 58).offset(y: 8)
+                        .frame(width: 66, height: 66)
+                        .background(Circle().fill(Theme.skyWash))
+                        .clipShape(Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("You and Goj")
+                            .font(Theme.font(24, .heavy))
                             .foregroundStyle(Theme.ink)
+                        Text("No rush. One thing at a time.")
+                            .font(Theme.font(15, .bold))
+                            .foregroundStyle(Theme.muted)
                     }
-                } footer: {
-                    Text("Plays the full welcome flow again, including the paywall. Your cat and progress stay as they are.")
+                    Spacer(minLength: 0)
                 }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                .padding(22)
+                .card(radius: 32)
+                .padding(.horizontal, 16)
+
+                GroupHeading(title: "General")
+                GroupedCard {
+                    GroupedRow(icon: "icon-star", title: "Preview onboarding") {
+                        Haptics.tap()
+                        showOnboarding = true
+                    }
                 }
+                Text("Plays the full welcome flow again, including the paywall. Your cat and progress stay as they are.")
+                    .font(Theme.font(14, .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 36)
+                    .padding(.top, 12)
+
+                Text(version)
+                    .font(Theme.font(14, .bold))
+                    .foregroundStyle(Theme.doneText)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 40)
             }
-            .fullScreenCover(isPresented: $showOnboarding) {
-                OnboardingFlowView { showOnboarding = false }
-            }
+            .padding(.bottom, 40)
+        }
+        .background(GojPageBackground())
+        .presentationDragIndicator(.visible)
+        .fullScreenCover(isPresented: $showOnboarding) {
+            OnboardingFlowView { showOnboarding = false }
         }
     }
 }

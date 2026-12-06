@@ -662,9 +662,8 @@ struct SpeechBubbleOutlined: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             ZStack {
-                TailBubbleShape().fill(Theme.edge).offset(y: 4)
                 TailBubbleShape().fill(Color.white)
-                TailBubbleShape().stroke(Theme.ink, lineWidth: 2.5)
+                    .shadow(color: Theme.softShadow.opacity(1.6), radius: 12, x: 0, y: 5)
             }
         )
         .accessibilityElement(children: .combine)

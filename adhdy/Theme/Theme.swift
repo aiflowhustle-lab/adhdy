@@ -23,6 +23,7 @@ enum Theme {
     static let line       = Color(hex: 0xD6ECF6)
     static let badge      = Color(hex: 0xFF7A6B)
     static let shadow     = Color(hex: 0x2A6A8F, opacity: 0.13)
+    static let softShadow = Color(hex: 0x2A6A8F, opacity: 0.09)   // big soft card shadow
 
     // Pastel tiles behind icons
     static let tileBlue     = Color(hex: 0xDDF2FD)
@@ -50,13 +51,29 @@ enum Theme {
 }
 
 extension View {
-    /// White rounded card with a soft blue shadow.
-    func card(radius: CGFloat = 24) -> some View {
+    /// Big white rounded card with a wide, very soft shadow. The main surface on every screen.
+    func card(radius: CGFloat = 30) -> some View {
+        softCard(radius: radius)
+    }
+
+    func softCard(radius: CGFloat = 30, fill: Color = .white) -> some View {
         background(
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(Color.white)
-                .shadow(color: Theme.shadow, radius: 12, x: 0, y: 6)
+                .fill(fill)
+                .shadow(color: Theme.softShadow, radius: 18, x: 0, y: 8)
         )
+    }
+}
+
+/// The page behind every screen: pale sky fading to near white.
+struct GojPageBackground: View {
+    var body: some View {
+        LinearGradient(stops: [
+            .init(color: Theme.skyTop, location: 0),
+            .init(color: Theme.wallBottom, location: 0.45),
+            .init(color: Theme.background, location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        .ignoresSafeArea()
     }
 }
 
@@ -86,9 +103,16 @@ enum OutlineStyle {
         }
     }
 
+    var isSmall: Bool {
+        switch self {
+        case .card: return false
+        default: return true
+        }
+    }
+
     var shape: AnyShape {
         switch self {
-        case .card: return AnyShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        case .card: return AnyShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         case .pill: return AnyShape(Capsule(style: .continuous))
         case .round: return AnyShape(Circle())
         case .tag: return AnyShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -98,16 +122,15 @@ enum OutlineStyle {
 }
 
 extension View {
-    /// Navy border + solid light-blue edge underneath. Pass `edge: false` for flat chips that sit inside a card.
+    /// Soft surface for cards, pills, tags and round buttons: a solid fill and a soft shadow.
+    /// (Was a navy border with a hard edge; changed to the soft style on 2026-12-06.)
+    /// Pass `edge: false` for flat chips that sit inside a card.
     func outlined(_ style: OutlineStyle, fill: Color = .white, edge: Bool = true) -> some View {
         background(
-            ZStack {
-                if edge {
-                    style.shape.fill(Theme.edge).offset(y: style.edgeOffset)
-                }
-                style.shape.fill(fill)
-                style.shape.stroke(Theme.ink, lineWidth: style.border)
-            }
+            style.shape
+                .fill(fill)
+                .shadow(color: edge ? Theme.softShadow.opacity(style.isSmall ? 1.4 : 1) : .clear,
+                        radius: style.isSmall ? 8 : 16, x: 0, y: style.isSmall ? 3 : 7)
         )
     }
 

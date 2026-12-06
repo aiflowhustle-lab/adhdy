@@ -14,58 +14,51 @@ struct ToolsView: View {
 
     struct Tool: Identifiable {
         let id: String
+        let feeling: String
         let title: String
         let subtitle: String
         let icon: String
         let pose: String
-        let tile: Color
         let action: Action
         enum Action { case sheet(Sheet), focus(Int) }
     }
 
     private let tools: [Tool] = [
-        Tool(id: "overwhelmed", title: "Overwhelmed", subtitle: "Breathe with Goj", icon: "icon-wind",
-             pose: "PoseDizzy", tile: Color(hex: 0xD3F3E6), action: .sheet(.breathe)),
-        Tool(id: "thoughts", title: "Too many thoughts", subtitle: "Brain dump", icon: "icon-thoughts",
-             pose: "PoseThink", tile: Color(hex: 0xE8DDF8), action: .sheet(.brainDump)),
-        Tool(id: "bored", title: "Bored and restless", subtitle: "Fun menu", icon: "icon-bolt",
-             pose: "PoseWow", tile: Color(hex: 0xFFF0C4), action: .sheet(.funMenu)),
-        Tool(id: "huge", title: "Task feels huge", subtitle: "Split it up", icon: "icon-boxes",
-             pose: "PoseCheer", tile: Color(hex: 0xFFE1DA), action: .sheet(.split)),
-        Tool(id: "time", title: "Lost track of time", subtitle: "Focus for 10 min", icon: "icon-clock",
-             pose: "PoseCalm", tile: Color(hex: 0xDDEEFC), action: .focus(10)),
-        Tool(id: "switchoff", title: "Can't switch off", subtitle: "Wind down", icon: "icon-moon",
-             pose: "PoseSleepy", tile: Color(hex: 0xE3E6FB), action: .sheet(.windDown)),
+        Tool(id: "overwhelmed", feeling: "Overwhelmed", title: "Breathe", subtitle: "1 minute with Goj",
+             icon: "icon-wind", pose: "PoseDizzy", action: .sheet(.breathe)),
+        Tool(id: "thoughts", feeling: "Too many thoughts", title: "Brain dump", subtitle: "Get it out",
+             icon: "icon-thoughts", pose: "PoseThink", action: .sheet(.brainDump)),
+        Tool(id: "bored", feeling: "Bored", title: "Fun menu", subtitle: "Goj picks one",
+             icon: "icon-bolt", pose: "PoseWow", action: .sheet(.funMenu)),
+        Tool(id: "huge", feeling: "Task feels huge", title: "Split it", subtitle: "Tiny steps",
+             icon: "icon-boxes", pose: "PoseCheer", action: .sheet(.split)),
+        Tool(id: "time", feeling: "Lost track of time", title: "Focus", subtitle: "10 minutes",
+             icon: "icon-clock", pose: "PoseCalm", action: .focus(10)),
+        Tool(id: "switchoff", feeling: "Can't switch off", title: "Wind down", subtitle: "Slow it down",
+             icon: "icon-moon", pose: "PoseSleepy", action: .sheet(.windDown)),
     ]
 
     var body: some View {
-        GeometryReader { geo in
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    header(width: geo.size.width, topInset: geo.safeAreaInsets.top)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Brain tools", subtitle: "Help for right now", pose: "PoseWave")
+                    .padding(.top, 8)
 
-                    stuckCard
-                        .padding(.horizontal, 16)
-                        .offset(y: -18)
-                        .padding(.bottom, -18)
-
-                    ScreenSectionTitle(title: "How does your brain feel?")
-                        .padding(.horizontal, 20)
-                        .padding(.top, 26)
-                        .padding(.bottom, 14)
-
-                    LazyVGrid(columns: columns, spacing: 14) {
-                        ForEach(tools) { tool in
-                            ToolCard(tool: tool) { open(tool) }
-                        }
-                    }
+                stuckCard
                     .padding(.horizontal, 16)
+
+                SectionHeading(title: "How does your brain feel?")
+
+                LazyVGrid(columns: columns, spacing: 16) {
+                    ForEach(tools) { tool in
+                        ToolCard(tool: tool) { open(tool) }
+                    }
                 }
-                .padding(.bottom, 30)
+                .padding(.horizontal, 16)
             }
-            .ignoresSafeArea(edges: .top)
-            .background(Theme.background.ignoresSafeArea())
+            .padding(.bottom, 30)
         }
+        .background(GojPageBackground())
         .sheet(item: $sheet) { s in
             switch s {
             case .breathe: BreatheView()
@@ -80,55 +73,50 @@ struct ToolsView: View {
     private var columns: [GridItem] {
         typeSize.isAccessibilitySize
             ? [GridItem(.flexible())]
-            : [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
+            : [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
     }
 
-    private func header(width: CGFloat, topInset: CGFloat) -> some View {
-        SceneImage(name: "SceneCloudGarden", aspect: 780 / 1170, width: width)
-            .overlay(alignment: .topLeading) {
-                Text("Brain tools")
-                    .font(Theme.font(36, .heavy))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.leading, 20)
-                    .padding(.top, topInset + 4)
-                    .accessibilityAddTraits(.isHeader)
-            }
-    }
-
+    /// The blue banner: Goj's head peeks in from the left edge.
     private var stuckCard: some View {
         Button {
             Haptics.tap()
             nav.openFocus(minutes: 2)
         } label: {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Eyebrow(text: "Stuck?", color: .white.opacity(0.9))
-                    Text("Start with Goj for 2 minutes")
-                        .font(Theme.font(22, .heavy))
+            HStack(spacing: 12) {
+                if !typeSize.isAccessibilitySize {
+                    Image("GojHead")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 104)
+                        .offset(x: -14, y: 12)
+                        .frame(width: 78, height: 104, alignment: .leading)
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Stuck?")
+                        .font(Theme.font(26, .heavy))
                         .foregroundStyle(.white)
+                    Text("Start with Goj for 2 minutes")
+                        .font(Theme.font(16, .bold))
+                        .foregroundStyle(.white.opacity(0.92))
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Goj sits with you while you begin")
-                        .font(Theme.font(14, .bold))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(.vertical, 22)
                 Spacer(minLength: 4)
-                Image(systemName: "play.fill")
+                Image(systemName: "chevron.right")
                     .font(.system(size: 22, weight: .heavy))
-                    .foregroundStyle(Theme.sky)
-                    .offset(x: 2)
-                    .frame(width: 62, height: 62)
-                    .background(Circle().fill(Color.white))
+                    .foregroundStyle(.white)
+                    .padding(.trailing, 22)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 20)
+            .padding(.leading, typeSize.isAccessibilitySize ? 22 : 0)
+            .frame(minHeight: 104)
             .background(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(LinearGradient(colors: [Theme.sky, Color(hex: 0x5DB8F7)], startPoint: .leading, endPoint: .trailing))
-                    .shadow(color: Theme.sky.opacity(0.35), radius: 12, x: 0, y: 8)
+                LinearGradient(colors: [Theme.sky, Theme.skyLight], startPoint: .leading, endPoint: .trailing)
             )
+            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .shadow(color: Theme.sky.opacity(0.28), radius: 16, x: 0, y: 8)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Stuck? Start with Goj for 2 minutes")
@@ -145,47 +133,47 @@ struct ToolsView: View {
 
 // MARK: - Card
 
+/// A white dashboard card: icon and feeling on top, the tool in big type, Goj tucked in the corner.
 struct ToolCard: View {
     var tool: ToolsView.Tool
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(tool.tile)
-
-                Image(tool.pose)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 92)
-                    .offset(x: 6, y: 30)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tool.title)
-                        .font(Theme.font(18, .heavy))
-                        .foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(tool.subtitle)
-                        .font(Theme.font(14, .bold))
-                        .foregroundStyle(Theme.muted)
-                    Spacer(minLength: 8)
-                    Image(tool.icon)
-                        .resizable()
-                        .frame(width: 34, height: 34)
-                        .accessibilityHidden(true)
-                }
-                .padding(16)
+            VStack(alignment: .leading, spacing: 10) {
+                CardLabel(icon: tool.icon, title: tool.feeling)
+                Text(tool.title)
+                    .font(Theme.font(27, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(tool.subtitle)
+                    .font(Theme.font(15, .bold))
+                    .foregroundStyle(Theme.doneText)
+                Spacer(minLength: 0)
             }
-            .frame(minHeight: 160)
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .padding(18)
+            .frame(maxWidth: .infinity, minHeight: 222, alignment: .topLeading)
+            .overlay(alignment: .bottomTrailing) {
+                CornerGoj(pose: tool.pose, size: 76)
+                    .padding(12)
+            }
+            .card(radius: 30)
+            .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(tool.title). \(tool.subtitle)")
+        .accessibilityLabel("\(tool.feeling). \(tool.title), \(tool.subtitle)")
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Cards squish a little when pressed.
+struct PressScale: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 

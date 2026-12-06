@@ -152,23 +152,7 @@ struct MeView: View {
     @State private var showSettings = false
 
     var body: some View {
-        ProgressTab()
-            .overlay(alignment: .topTrailing) {
-                Button {
-                    Haptics.tap()
-                    showSettings = true
-                } label: {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: 44, height: 44)
-                        .outlinedRound()
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, 16)
-                .padding(.top, 4)
-                .accessibilityLabel("Settings")
-            }
+        ProgressTab(onSettings: { showSettings = true })
             .sheet(isPresented: $showSettings) { SettingsView() }
     }
 }

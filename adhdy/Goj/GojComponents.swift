@@ -378,3 +378,200 @@ struct ToolSheet<Content: View>: View {
         .presentationDragIndicator(.visible)
     }
 }
+
+// MARK: - Screen header (big title, Goj peeking over the first card)
+
+/// Big chunky screen title. Goj stands on the right and the card under the header hides his feet,
+/// so he looks like he's peeking over it. Put the card straight after this in a VStack with spacing 0.
+struct ScreenHeader<Trailing: View>: View {
+    var title: String
+    var subtitle: String? = nil
+    var pose: String? = nil
+    var poseWidth: CGFloat = 116
+    /// How much of Goj the next card covers.
+    var poseHidden: CGFloat = 44
+    /// Space kept free on the right for the trailing control.
+    var trailingWidth: CGFloat = 0
+    @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(Theme.font(40, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(Theme.font(16, .bold))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.bottom, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let pose, !typeSize.isAccessibilitySize {
+                Image(pose)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: poseWidth)
+                    .padding(.bottom, -poseHidden)
+                    .padding(.trailing, trailingWidth > 0 ? trailingWidth - 18 : 0)
+                    .accessibilityHidden(true)
+            }
+        }
+        .overlay(alignment: .topTrailing) { trailing() }
+        .padding(.horizontal, 20)
+    }
+}
+
+extension ScreenHeader where Trailing == EmptyView {
+    init(title: String, subtitle: String? = nil, pose: String? = nil, poseWidth: CGFloat = 116, poseHidden: CGFloat = 44) {
+        self.init(title: title, subtitle: subtitle, pose: pose, poseWidth: poseWidth, poseHidden: poseHidden, trailingWidth: 0) { EmptyView() }
+    }
+}
+
+/// Big section heading between card groups, like "How does your brain feel?".
+struct SectionHeading<Trailing: View>: View {
+    var title: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(Theme.font(26, .heavy))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 30)
+        .padding(.bottom, 14)
+    }
+}
+
+extension SectionHeading where Trailing == EmptyView {
+    init(title: String) {
+        self.title = title
+        self.trailing = { EmptyView() }
+    }
+}
+
+/// Small grey heading above a grouped list card ("General").
+struct GroupHeading: View {
+    var title: String
+    var body: some View {
+        Text(title)
+            .font(Theme.font(18, .heavy))
+            .foregroundStyle(Theme.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 36)
+            .padding(.top, 26)
+            .padding(.bottom, 10)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The label at the top of a dashboard card: a drawn icon and a name.
+struct CardLabel: View {
+    var icon: String
+    var title: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(icon).resizable().scaledToFit().frame(width: 26, height: 26)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(Theme.font(17, .bold))
+                .foregroundStyle(Theme.ink.opacity(0.85))
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Goj in a soft pale circle, tucked into the corner of a card.
+struct CornerGoj: View {
+    var pose: String
+    var size: CGFloat = 92
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.skyWash.opacity(0.8)).frame(width: size, height: size)
+            Image(pose).resizable().scaledToFit().frame(width: size * 0.86)
+                .offset(y: size * 0.12)
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+}
+
+/// A white card holding rows, like the settings lists.
+struct GroupedCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .padding(.vertical, 8)
+            .card(radius: 30)
+            .padding(.horizontal, 16)
+    }
+}
+
+/// One row in a grouped card: drawn icon, bold title, optional value, chevron.
+struct GroupedRow: View {
+    var icon: String
+    var title: String
+    var value: String? = nil
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                Image(icon).resizable().scaledToFit().frame(width: 30, height: 30)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(Theme.font(18, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let value {
+                    Text(value)
+                        .font(Theme.font(16, .semibold))
+                        .foregroundStyle(Theme.muted)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(Theme.doneText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 22)
+            .frame(minHeight: 62)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Small round "+" in the corner of a card.
+struct MiniPlusButton: View {
+    var label: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "plus")
+                .font(.system(size: 17, weight: .heavy))
+                .foregroundStyle(Theme.muted)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(Theme.skyWash))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}

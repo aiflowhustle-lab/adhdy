@@ -11,65 +11,61 @@ struct QuestsView: View {
     @State private var notEnough: OutfitID? = nil
 
     var body: some View {
-        GeometryReader { geo in
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    header(width: geo.size.width, topInset: geo.safeAreaInsets.top)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Quests", subtitle: "Little goals, real rewards", pose: "PoseHappy",
+                             trailingWidth: 96) {
+                    StarsBadge(stars: store.stars)
+                }
+                .padding(.top, 8)
 
-                    if let event = SeasonalEvent.current() {
-                        EventCard(event: event)
-                            .padding(.horizontal, 16)
-                            .offset(y: -50)
-                            .padding(.bottom, -50)
+                if let event = SeasonalEvent.current() {
+                    EventCard(event: event)
+                        .padding(.horizontal, 16)
+                } else {
+                    Color.clear.frame(height: 1)
+                }
+
+                SectionHeading(title: "Today's quests") {
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        Text("New in \(Self.untilMidnight(from: context.date))")
+                            .font(Theme.font(15, .bold))
+                            .foregroundStyle(Theme.muted)
                     }
+                }
 
-                    ScreenSectionTitle(title: "Today's quests") {
-                        TimelineView(.periodic(from: .now, by: 60)) { context in
-                            Text("New ones in \(Self.untilMidnight(from: context.date))")
-                                .font(Theme.font(14, .bold))
-                                .foregroundStyle(Theme.muted)
-                        }
+                VStack(spacing: 14) {
+                    ForEach(store.todaysQuests) { quest in
+                        QuestRow(quest: quest) { open(quest) }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 26)
-                    .padding(.bottom, 14)
+                }
+                .padding(.horizontal, 16)
 
-                    VStack(spacing: 12) {
-                        ForEach(store.todaysQuests) { quest in
-                            QuestRow(quest: quest) { open(quest) }
+                SectionHeading(title: "Goj's closet") {
+                    Button("See all") {
+                        Haptics.tap()
+                        showCloset = true
+                    }
+                    .font(Theme.font(16, .heavy))
+                    .foregroundStyle(Theme.link)
+                    .frame(minHeight: 44)
+                }
+                .padding(.bottom, -6)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(OutfitID.allCases) { outfit in
+                            OutfitCard(outfit: outfit) { tap(outfit) }
+                                .frame(width: 124)
                         }
                     }
                     .padding(.horizontal, 16)
-
-                    ScreenSectionTitle(title: "Goj's closet") {
-                        Button("See all") {
-                            Haptics.tap()
-                            showCloset = true
-                        }
-                        .font(Theme.font(16, .bold))
-                        .foregroundStyle(Theme.link)
-                        .frame(minHeight: 44)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 26)
-                    .padding(.bottom, 8)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(OutfitID.allCases) { outfit in
-                                OutfitCard(outfit: outfit) { tap(outfit) }
-                                    .frame(width: 112)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 6)
-                    }
+                    .padding(.vertical, 14)
                 }
-                .padding(.bottom, 30)
             }
-            .ignoresSafeArea(edges: .top)
-            .background(Theme.background.ignoresSafeArea())
+            .padding(.bottom, 30)
         }
+        .background(GojPageBackground())
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
         .sheet(isPresented: $showCloset) {
             ClosetView().environmentObject(store)
@@ -90,23 +86,6 @@ struct QuestsView: View {
         } message: {
             Text(notEnough.map { "The \($0.name.lowercased()) is \($0.price) stars. You have \(store.stars). Finish a trip with Goj for \(store.starsPerTrip) more." } ?? "")
         }
-    }
-
-    private func header(width: CGFloat, topInset: CGFloat) -> some View {
-        SceneImage(name: "SceneStargazing", aspect: 900 / 1170, width: width)
-            .overlay(alignment: .top) {
-                HStack(alignment: .center) {
-                    Text("Quests")
-                        .font(Theme.font(36, .heavy))
-                        .foregroundStyle(.white)
-                        .shadow(color: Color(hex: 0x173A66, opacity: 0.35), radius: 6, x: 0, y: 2)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    StarsBadge(stars: store.stars)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, topInset + 4)
-            }
     }
 
     private func open(_ quest: Quest) {
@@ -152,7 +131,7 @@ struct StarsBadge: View {
         .padding(.leading, 10)
         .padding(.trailing, 16)
         .frame(minHeight: 44)
-        .background(Capsule().fill(Color.white).shadow(color: Theme.shadow, radius: 8, x: 0, y: 4))
+        .outlinedPill()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(stars) stars")
     }
@@ -220,13 +199,9 @@ struct EventCard: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 18)
-        .background(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color.white.opacity(0.96))
-                .shadow(color: Theme.shadow, radius: 12, x: 0, y: 6)
-        )
+        .padding(.horizontal, 22)
+        .padding(.vertical, 22)
+        .card(radius: 30)
     }
 }
 
@@ -239,7 +214,9 @@ struct QuestRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                IconTile(icon: quest.icon, tile: quest.tile, size: 56)
+                Image(quest.icon).resizable().scaledToFit().frame(width: 34, height: 34)
+                    .frame(width: 56, height: 56)
+                    .background(Circle().fill(Theme.skyWash))
                 VStack(alignment: .leading, spacing: 10) {
                     Text(quest.title)
                         .font(Theme.font(17, .heavy))
@@ -266,13 +243,13 @@ struct QuestRow: View {
                         .font(Theme.font(14, .heavy))
                         .foregroundStyle(quest.claimed ? .white : Theme.ink)
                 }
-                .frame(width: 52, height: 56)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(quest.claimed ? Theme.sky : Theme.tileButter))
+                .frame(width: 56, height: 60)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(quest.claimed ? Theme.sky : Theme.skyWash))
             }
-            .padding(12)
-            .card()
+            .padding(16)
+            .card(radius: 28)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(quest.title). \(quest.progress) of \(quest.goal). \(quest.claimed ? "Done, earned" : "Earns") \(quest.reward) paws")
         .accessibilityAddTraits(.isButton)
@@ -292,8 +269,10 @@ struct OutfitCard: View {
                 Image(outfit.icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 54, height: 54)
-                    .padding(.top, 6)
+                    .frame(width: 50, height: 50)
+                    .frame(width: 72, height: 72)
+                    .background(Circle().fill(outfit.tile))
+                    .padding(.top, 4)
                 Text(outfit.name)
                     .font(Theme.font(16, .heavy))
                     .foregroundStyle(Theme.ink)
@@ -302,11 +281,11 @@ struct OutfitCard: View {
                 status
             }
             .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 150)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(outfit.tile))
+            .frame(maxWidth: .infinity, minHeight: 160)
+            .card(radius: 28)
             .overlay(alignment: .topTrailing) {
                 if !store.owns(outfit) {
-                    Image("icon-lock").resizable().frame(width: 22, height: 22).padding(10)
+                    Image("icon-lock").resizable().frame(width: 20, height: 20).padding(12)
                 }
             }
         }

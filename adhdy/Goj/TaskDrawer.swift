@@ -272,7 +272,7 @@ struct PawButton: View {
                 }
             }
             .frame(width: 50, height: 50)
-            .outlined(.tile(16), fill: done ? Theme.sky : Theme.background)
+            .outlined(.tile(18), fill: done ? Theme.sky : Theme.skyWash, edge: false)
             .scaleEffect(pop ? 0.85 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.5), value: pop)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: done)
