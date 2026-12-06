@@ -44,9 +44,8 @@ struct FocusView: View {
                         scene(width: geo.size.width, topInset: geo.safeAreaInsets.top)
                         sheet
                             .background(
-                                TopRoundedShape(radius: 36)
+                                TopRoundedShape(radius: 34)
                                     .fill(Color.white)
-                                    .shadow(color: Theme.shadow, radius: 14, x: 0, y: -6)
                             )
                             .padding(.top, -sheetOverlap(width: geo.size.width))
                     }
@@ -77,6 +76,9 @@ struct FocusView: View {
         }
         .onAppear(perform: setUp)
         .onChange(of: nav.focusPreset) { applyPreset() }
+        .onChange(of: task) { _, new in
+            if store.focusSession != nil, !new.isEmpty { store.changeFocusTask(new, habitID: habitID) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { checkFinished() }
         }
@@ -106,46 +108,57 @@ struct FocusView: View {
                 HStack(spacing: 10) {
                     Button(action: back) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 20, weight: .heavy))
+                            .font(.system(size: 19, weight: .heavy))
                             .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(Color.white.opacity(0.18)))
+                            .frame(width: 46, height: 46)
+                            .background(Circle().fill(Self.nightGlass))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScale())
                     .accessibilityLabel("Back")
 
-                    Spacer()
+                    Spacer(minLength: 0)
 
                     Text("Focus with Goj")
-                        .font(Theme.font(17, .heavy))
+                        .font(Theme.font(18, .heavy))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .padding(.horizontal, 18)
-                        .frame(minHeight: 40)
-                        .background(Capsule().fill(Color(hex: 0x173A66, opacity: 0.85)))
+                        .frame(minHeight: 42)
+                        .background(Capsule().fill(Self.nightGlass))
                         .accessibilityAddTraits(.isHeader)
 
-                    Spacer()
+                    Spacer(minLength: 0)
 
                     Button {
                         Haptics.tap()
                         rain.toggle()
                     } label: {
-                        Image("icon-rain")
-                            .resizable()
-                            .frame(width: 28, height: 28)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(rain.isPlaying ? Theme.skyWash : Color.white))
-                            .overlay(Circle().stroke(rain.isPlaying ? Theme.sky : .clear, lineWidth: 2.5))
+                        HStack(spacing: 6) {
+                            Image(systemName: rain.isPlaying ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                                .font(.system(size: 15, weight: .heavy))
+                                .foregroundStyle(rain.isPlaying ? Color(hex: 0x6EE7B7) : Color.white.opacity(0.7))
+                                .frame(width: 22)
+                            Text("Rain")
+                                .font(Theme.font(16, .heavy))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 46)
+                        .background(Capsule().fill(rain.isPlaying ? Color.white.opacity(0.32) : Self.nightGlass))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(rain.isPlaying ? "Stop rain sound" : "Play rain sound")
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel("Rain sound")
+                    .accessibilityValue(rain.isPlaying ? "On" : "Off")
+                    .accessibilityAddTraits(rain.isPlaying ? .isSelected : [])
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, topInset + 4)
+                .padding(.top, topInset + 6)
             }
     }
+
+    /// See-through white over the night scene.
+    static let nightGlass = Color.white.opacity(0.2)
 
     // MARK: Sheet
 
@@ -172,7 +185,7 @@ struct FocusView: View {
 
     private var workingOn: some View {
         HStack(spacing: 14) {
-            Image("icon-notebook").resizable().frame(width: 40, height: 40).accessibilityHidden(true)
+            GlossyIcon(name: "glossy-note", size: 34).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Eyebrow(text: "Working on")
                 Text(currentTask)
@@ -180,21 +193,21 @@ struct FocusView: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 6)
-            if store.focusSession == nil {
-                Button("Change") {
-                    Haptics.tap()
-                    showPicker = true
-                }
-                .font(Theme.font(16, .bold))
-                .foregroundStyle(Theme.link)
-                .frame(minWidth: 44, minHeight: 44)
+            Button("Change") {
+                Haptics.tap()
+                showPicker = true
             }
+            .font(Theme.font(16, .heavy))
+            .foregroundStyle(Theme.link)
+            .frame(minWidth: 44, minHeight: 44)
+            .accessibilityLabel("Change task")
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, 18)
+        .padding(.trailing, 14)
         .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0xF0F8FC)))
-        .accessibilityElement(children: .combine)
+        .rowFill(radius: 24)
     }
 
     private var durationPicker: some View {
@@ -218,15 +231,11 @@ struct FocusView: View {
     }
 
     private var timerRow: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 18) {
-                ring.frame(width: 160, height: 160)
-                buttons
-            }
-            VStack(spacing: 18) {
-                ring.frame(width: 180, height: 180)
-                buttons
-            }
+        VStack(spacing: 22) {
+            ring
+                .frame(width: 210, height: 210)
+                .frame(maxWidth: .infinity)
+            buttons
         }
     }
 
@@ -235,53 +244,51 @@ struct FocusView: View {
             let session = store.focusSession
             let total = session?.total ?? TimeInterval(minutes * 60)
             let left = session?.remaining(at: context.date) ?? total
+            let finished = session?.isFinished(at: context.date) == true
             ZStack {
-                TimerRing(fraction: CGFloat(left / max(total, 1)))
-                VStack(spacing: 0) {
+                GradientTimerRing(fraction: CGFloat(left / max(total, 1)))
+                VStack(spacing: 2) {
                     Text(Self.clock(left))
-                        .font(Theme.font(38, .heavy))
+                        .font(Theme.font(52, .heavy))
                         .monospacedDigit()
                         .foregroundStyle(Theme.ink)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(0.5)
                         .lineLimit(1)
-                    Text(session?.isFinished(at: context.date) == true ? "Time's up" : "of \(Int(total / 60)) min")
-                        .font(Theme.font(14, .bold))
+                    Text(finished ? "Time's up" : (session?.isPaused == true ? "Paused" : "of \(Int(total / 60)) minutes"))
+                        .font(Theme.font(15, .heavy))
                         .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
-                .padding(24)
+                .padding(30)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(Int(ceil(left / 60))) minutes left of \(Int(total / 60))")
+            .accessibilityLabel(finished ? "Time's up" : "\(Int(ceil(left / 60))) minutes left of \(Int(total / 60))")
         }
     }
 
     @ViewBuilder
     private var buttons: some View {
-        VStack(spacing: 12) {
+        Group {
             if let session = store.focusSession {
-                didItButton
-                if session.isFinished() {
-                    Button("Done for now") { finish(didIt: false) }
-                        .buttonStyle(OutlinePill())
-                } else {
-                    Button(session.isPaused ? "Resume" : "Pause") {
-                        Haptics.tap()
-                        if session.isPaused { store.resumeFocus() } else { store.pauseFocus() }
-                    }
-                    .buttonStyle(OutlinePill())
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { secondaryButton(session).frame(width: 140); didItButton }
+                    VStack(spacing: 12) { didItButton; secondaryButton(session) }
                 }
             } else {
-                Button(action: start) {
-                    HStack(spacing: 8) {
-                        Text("Start")
-                        Image(systemName: "play.fill").font(.system(size: 15, weight: .heavy))
+                VStack(spacing: 10) {
+                    Button(action: start) {
+                        HStack(spacing: 8) {
+                            Text("Start")
+                            Image(systemName: "play.fill").font(.system(size: 15, weight: .heavy))
+                        }
                     }
+                    .buttonStyle(PrimaryPill())
+                    Text("Goj will sit with you.")
+                        .font(Theme.font(13, .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PrimaryPill())
-                Text("Goj will sit with you.")
-                    .font(Theme.font(13, .semibold))
-                    .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity)
             }
         }
         .frame(maxWidth: .infinity)
@@ -294,11 +301,27 @@ struct FocusView: View {
         }
     }
 
+    @ViewBuilder
+    private func secondaryButton(_ session: FocusSession) -> some View {
+        if session.isFinished() {
+            Button("Done") { finish(didIt: false) }
+                .buttonStyle(OutlinePill())
+        } else {
+            Button(session.isPaused ? "Resume" : "Pause") {
+                Haptics.tap()
+                if session.isPaused { store.resumeFocus() } else { store.pauseFocus() }
+            }
+            .buttonStyle(OutlinePill())
+        }
+    }
+
     private var didItButton: some View {
         Button { finish(didIt: true) } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Text("I did it!")
-                Image("icon-paw").resizable().frame(width: 26, height: 26)
+                Image("icon-paw").renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .foregroundStyle(.white)
             }
         }
         .buttonStyle(PrimaryPill())
@@ -309,8 +332,9 @@ struct FocusView: View {
     private var parkedThoughts: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Image("icon-thoughts").resizable().frame(width: 36, height: 36).accessibilityHidden(true)
+                GlossyIcon(name: "glossy-spark", size: 28).accessibilityHidden(true)
                 Text("Parked thoughts").font(Theme.font(19, .heavy)).foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("for later").font(Theme.font(14, .bold)).foregroundStyle(Theme.muted)
             }
@@ -326,10 +350,7 @@ struct FocusView: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 52)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Color(hex: 0xF2DB8A), style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
-                )
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.7)))
                 .focused($thoughtFocused)
                 .submitLabel(.done)
                 .onSubmit {
@@ -340,8 +361,10 @@ struct FocusView: View {
                 }
         }
         .padding(18)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(hex: 0xFFF6DC)))
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Self.cream))
     }
+
+    static let cream = Color(hex: 0xFFF7E6)
 
     // MARK: Summary
 
@@ -367,7 +390,7 @@ struct FocusView: View {
             if !store.parkedThoughts.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
-                        Image("icon-thoughts").resizable().frame(width: 32, height: 32).accessibilityHidden(true)
+                        GlossyIcon(name: "glossy-spark", size: 26).accessibilityHidden(true)
                         Text("Your parked thoughts").font(Theme.font(18, .heavy)).foregroundStyle(Theme.ink)
                     }
                     FlowLayout(spacing: 8) {
@@ -387,7 +410,7 @@ struct FocusView: View {
                     }
                 }
                 .padding(18)
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(hex: 0xFFF6DC)))
+                .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Self.cream))
             }
 
             Button("Start another") {
@@ -553,5 +576,30 @@ struct FocusTaskPicker: View {
         task = t
         habitID = nil
         dismiss()
+    }
+}
+
+/// Time-left ring: soft track, blue gradient arc with round caps.
+struct GradientTimerRing: View {
+    var fraction: CGFloat
+    var lineWidth: CGFloat = 20
+
+    /// Dark at the head, lighter toward the tail. A full ring uses a plain gradient so there is no seam.
+    private var arcStyle: AnyShapeStyle {
+        if fraction >= 0.995 { return AnyShapeStyle(Theme.accent) }
+        return AnyShapeStyle(AngularGradient(colors: [Theme.accentBottom, Theme.accentTop, Color(hex: 0x8FD6FF)],
+                                             center: .center, startAngle: .degrees(0),
+                                             endAngle: .degrees(360 * Double(max(fraction, 0.01)))))
+    }
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.secondaryFill, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: max(0.001, fraction))
+                .stroke(arcStyle, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 0.3), value: fraction)
+        }
     }
 }

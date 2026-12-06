@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 import UIKit
 
 // Color(hex:) lives in OnboardingTheme.swift.
@@ -54,20 +55,34 @@ enum Theme {
     static let tileCoral    = Color(hex: 0xFFE7E1)
     static let tilePeri     = Color(hex: 0xE3E6FB)
 
-    /// Poppins if you add it to the project (see README), otherwise the rounded system font.
+    /// Nunito, the app's main font (bundled in Theme/Fonts, registered at launch).
+    /// Falls back to the rounded system font if a face is missing.
     static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
-        let name: String
-        switch weight {
-        case .black, .heavy: name = "Poppins-ExtraBold"
-        case .bold: name = "Poppins-Bold"
-        case .semibold: name = "Poppins-SemiBold"
-        case .medium: name = "Poppins-Medium"
-        default: name = "Poppins-Regular"
-        }
+        let name = nunitoName(weight)
         if UIFont(name: name, size: size) != nil {
-            return .custom(name, size: size)
+            return .custom(name, fixedSize: size)
         }
         return .system(size: size, weight: weight, design: .rounded)
+    }
+
+    static func nunitoName(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .black: return "Nunito-Black"
+        case .heavy: return "Nunito-ExtraBold"
+        case .bold: return "Nunito-Bold"
+        case .semibold: return "Nunito-SemiBold"
+        case .medium: return "Nunito-Medium"
+        default: return "Nunito-Regular"
+        }
+    }
+
+    /// Registers the bundled Nunito files once, so no Info.plist entry is needed.
+    static func registerFonts() {
+        for face in ["Regular", "Medium", "SemiBold", "Bold", "ExtraBold", "Black"] {
+            guard UIFont(name: "Nunito-\(face)", size: 12) == nil,
+                  let url = Bundle.main.url(forResource: "Nunito-\(face)", withExtension: "ttf") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
     }
 }
 

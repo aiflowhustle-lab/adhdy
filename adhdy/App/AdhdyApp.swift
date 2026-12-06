@@ -6,9 +6,12 @@ struct AdhdyApp: App {
     @State private var store = GojoStore()
     @StateObject private var habits = HabitStore()
 
+    init() { Theme.registerFonts() }
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .font(Theme.font(17, .semibold))
                 .environment(store)
                 .environmentObject(habits)
                 .task { await store.refreshEntitlements() }

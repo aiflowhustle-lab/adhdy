@@ -111,7 +111,7 @@ struct TextChip: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(text)
-                .font(Theme.font(15, .bold))
+                .font(Theme.font(16, .heavy))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let onRemove {
@@ -142,14 +142,14 @@ struct ChoicePill: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(Theme.font(compact ? 14 : 15, .bold))
+                .font(Theme.font(compact ? 15 : 16, .heavy))
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(selected ? .white : Theme.ink)
                 .padding(.horizontal, compact ? 8 : 14)
-                .frame(minWidth: compact ? 60 : 56, minHeight: 44)
-                .background(Capsule().fill(selected ? Theme.sky : Color.white))
-                .overlay(Capsule().stroke(selected ? Theme.sky : Theme.chipLine, lineWidth: 2))
+                .frame(minWidth: compact ? 62 : 56, minHeight: 44)
+                .background(Capsule().fill(selected ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.secondaryFill)))
+                .shadow(color: selected ? Theme.accentBottom.opacity(0.28) : .clear, radius: 8, x: 0, y: 5)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

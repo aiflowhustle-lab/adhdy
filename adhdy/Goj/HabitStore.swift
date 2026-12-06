@@ -297,6 +297,15 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    /// Switch what the running session is for, without touching the timer.
+    func changeFocusTask(_ task: String, habitID: UUID?) {
+        guard var s = focusSession else { return }
+        s.task = task
+        s.habitID = habitID
+        focusSession = s
+        save()
+    }
+
     func pauseFocus() {
         guard var s = focusSession, !s.isPaused else { return }
         let now = Date()
