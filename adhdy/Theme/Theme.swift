@@ -19,8 +19,8 @@ enum Theme {
     static let chipLine   = Color(hex: 0xCDE6F3)
     static let track      = Color(hex: 0xE6F4FB)
     static let ink        = Color(hex: 0x142B4D)   // main text (navy)
-    static let muted      = Color(hex: 0x6E86A0)   // secondary text
-    static let doneText   = Color(hex: 0x7F97AE)
+    static let muted      = Color(hex: 0x5A7894)   // secondary text (4.6:1 on white)
+    static let doneText   = Color(hex: 0x6E86A0)
     static let line       = Color(hex: 0xD6ECF6)
     static let badge      = Color(hex: 0xFF7A6B)
     static let shadow     = Color(hex: 0x2A6A8F, opacity: 0.13)
@@ -57,12 +57,39 @@ enum Theme {
 
     /// Nunito, the app's main font (bundled in Theme/Fonts, registered at launch).
     /// Falls back to the rounded system font if a face is missing.
-    static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
+    /// Scales with Dynamic Type. Pass `scales: false` where the size already comes from `@ScaledMetric`
+    /// or the layout can't grow (tab bar labels).
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .bold, scales: Bool = true) -> Font {
         let name = nunitoName(weight)
         if UIFont(name: name, size: size) != nil {
-            return .custom(name, fixedSize: size)
+            return scales ? .custom(name, size: size, relativeTo: textStyle(for: size)) : .custom(name, fixedSize: size)
         }
-        return .system(size: size, weight: weight, design: .rounded)
+        let scaled = scales ? UIFontMetrics(forTextStyle: uiTextStyle(for: size)).scaledValue(for: size) : size
+        return .system(size: scaled, weight: weight, design: .rounded)
+    }
+
+    private static func textStyle(for size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case 30...: return .largeTitle
+        case 24..<30: return .title
+        case 20..<24: return .title3
+        case 17..<20: return .body
+        case 15..<17: return .subheadline
+        case 13..<15: return .footnote
+        default: return .caption
+        }
+    }
+
+    private static func uiTextStyle(for size: CGFloat) -> UIFont.TextStyle {
+        switch size {
+        case 30...: return .largeTitle
+        case 24..<30: return .title1
+        case 20..<24: return .title3
+        case 17..<20: return .body
+        case 15..<17: return .subheadline
+        case 13..<15: return .footnote
+        default: return .caption1
+        }
     }
 
     static func nunitoName(_ weight: Font.Weight) -> String {

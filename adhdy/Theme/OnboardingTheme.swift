@@ -42,10 +42,10 @@ enum GojoColor {
 }
 
 enum GojoFont {
-    static func display(_ size: CGFloat) -> Font { Theme.font(size, .heavy) }
-    static func title(_ size: CGFloat = 28) -> Font { Theme.font(size, .bold) }
-    static func body(_ size: CGFloat = 17) -> Font { Theme.font(size, .medium) }
-    static func caption(_ size: CGFloat = 13) -> Font { Theme.font(size, .regular) }
+    static func display(_ size: CGFloat) -> Font { Theme.font(size, .heavy, scales: false) }
+    static func title(_ size: CGFloat = 28) -> Font { Theme.font(size, .bold, scales: false) }
+    static func body(_ size: CGFloat = 17) -> Font { Theme.font(size, .medium, scales: false) }
+    static func caption(_ size: CGFloat = 13) -> Font { Theme.font(size, .regular, scales: false) }
 }
 
 enum Haptics {

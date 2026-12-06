@@ -117,17 +117,18 @@ struct TextChip: View {
             if let onRemove {
                 Button(action: onRemove) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .heavy))
+                        .font(.system(size: 11, weight: .heavy))
                         .foregroundStyle(Theme.muted)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 40, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove \(text)")
             }
         }
         .padding(.leading, 14)
-        .padding(.trailing, onRemove == nil ? 14 : 4)
-        .frame(minHeight: 40)
+        .padding(.trailing, onRemove == nil ? 14 : 0)
+        .frame(minHeight: 44)
         .background(Capsule().fill(Color.white))
     }
 }

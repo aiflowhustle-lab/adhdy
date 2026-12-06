@@ -97,8 +97,8 @@ struct GojTabBar: View {
                     .scaledToFit()
                     .frame(width: 28, height: 28)
                 Text(tab.rawValue)
-                    .font(Theme.font(13, selected ? .heavy : .bold))
-                    .foregroundStyle(selected ? Theme.link : Theme.tabOff)
+                    .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
+                    .foregroundStyle(selected ? Theme.link : Theme.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -138,8 +138,8 @@ struct GojTabBar: View {
                     .shadow(color: Theme.sky.opacity(0.35), radius: 10, x: 0, y: 6)
                     .scaleEffect(selected ? 1.05 : 1)
                 Text("Focus")
-                    .font(Theme.font(13, selected ? .heavy : .bold))
-                    .foregroundStyle(selected ? Theme.link : Theme.tabOff)
+                    .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
+                    .foregroundStyle(selected ? Theme.link : Theme.muted)
             }
             .offset(y: -16)
             .frame(maxWidth: .infinity)

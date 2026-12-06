@@ -43,5 +43,5 @@ Goj lives inside the `adhdy` Xcode project (scheme `adhdy`, iOS 17 target; Goj c
 - Missing a day is never punished: one missed day a week becomes a rest day and keeps the streak.
 - Focus screen hides the tab bar.
 - Every screen has Goj in a pose that fits it. Drawn icons only (`icon-*`, `tab-*`), never emoji. Don't redraw or regenerate the art; use the assets as given.
-- Touch targets at least 44 pt. Every object and icon-only button has an `accessibilityLabel`. VoiceOver users can reach every room object without swiping (the Bedroom pill opens a list). Dynamic Type must not break the drawer.
+- Touch targets at least 44 pt. Every object and icon-only button has an `accessibilityLabel`. VoiceOver users can reach every room object without swiping (the Bedroom pill opens a list). Dynamic Type must not break the drawer. `Theme.font` scales with Dynamic Type; pass `scales: false` only where the size already comes from `@ScaledMetric` (drawer) or the layout can't grow (tab bar, onboarding). Art-pinned text (room tags, Goj's bubble, the Focus glass bar) is capped with `.dynamicTypeSize(...)`. Secondary text is `#5A7894` (4.6:1 on white).
 - Don't copy any other app's screens or characters. Goj and all art here are original.

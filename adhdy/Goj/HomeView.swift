@@ -260,12 +260,15 @@ struct HomeView: View {
             // Name tags (tap them too).
             ForEach(layout.objects) { obj in
                 RoomTag(icon: obj.icon, label: obj.label, squished: squished == obj.id) { tap(obj) }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .pinned(at: CGPoint(x: obj.labelAnchor.x * s, y: obj.labelAnchor.y * s))
                     .accessibilityHidden(true)
             }
 
             // Speech bubble to Goj's left, its tail corner pointing at him.
+            // Pinned to the art, so its text stops growing at xLarge.
             SpeechBubbleOutlined(name: "Goj", text: cheer ?? store.idleLine)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .frame(width: 130)
                 .pinned(at: CGPoint(x: 562 * s, y: 458 * s), alignment: .bottomTrailing)
                 .allowsHitTesting(false)

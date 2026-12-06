@@ -7,6 +7,7 @@ struct FocusView: View {
     @EnvironmentObject private var nav: GojNav
     @ObservedObject private var rain = RainSound.shared
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     static let durations = [2, 5, 10, 20, 25]
 
@@ -154,6 +155,7 @@ struct FocusView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, topInset + 6)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
     }
 
@@ -184,7 +186,10 @@ struct FocusView: View {
     }
 
     private var workingOn: some View {
-        HStack(spacing: 14) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             GlossyIcon(name: "glossy-note", size: 34).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Eyebrow(text: "Working on")
@@ -204,6 +209,7 @@ struct FocusView: View {
             .frame(minWidth: 44, minHeight: 44)
             .accessibilityLabel("Change task")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 18)
         .padding(.trailing, 14)
         .padding(.vertical, 12)

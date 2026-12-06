@@ -62,11 +62,11 @@ struct TaskDrawer: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(batch.isEmpty ? "Nothing yet" : "\(batch.count) tiny \(batch.count == 1 ? "thing" : "things")")
-                        .font(Theme.font(titleSize, .heavy))
+                        .font(Theme.font(titleSize, .heavy, scales: false))
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text(subtitle)
-                        .font(Theme.font(subtitleSize, .heavy))
+                        .font(Theme.font(subtitleSize, .heavy, scales: false))
                         .foregroundStyle(Theme.muted)
                         .padding(.top, 2)
                 }
@@ -162,7 +162,7 @@ struct DrawerSection: View {
         HStack(spacing: 10) {
             Image(icon).resizable().scaledToFit().frame(width: 22, height: 22)
             Text(time.rawValue)
-                .font(Theme.font(size, .heavy))
+                .font(Theme.font(size, .heavy, scales: false))
                 .foregroundStyle(Theme.muted)
             Spacer(minLength: 0)
         }
@@ -193,7 +193,7 @@ struct DrawerHabitCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(habit.title)
                     .strikethrough(habit.isDoneToday, color: Theme.doneText)
-                    .font(Theme.font(titleSize, .heavy))
+                    .font(Theme.font(titleSize, .heavy, scales: false))
                     .foregroundStyle(habit.isDoneToday ? Theme.doneText : Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -250,11 +250,11 @@ struct DrawerHabitCard: View {
     @ViewBuilder
     private var meta: some View {
         Text(habit.isDoneToday ? "Done" : (habit.duration.isEmpty ? habit.time.rawValue : habit.duration))
-            .font(Theme.font(metaSize, .bold))
+            .font(Theme.font(metaSize, .bold, scales: false))
             .foregroundStyle(Theme.muted)
         HStack(spacing: 4) {
             GlossyIcon(name: "glossy-paw", size: 15)
-            Text("+5").font(Theme.font(metaSize, .heavy)).foregroundStyle(Theme.link)
+            Text("+5").font(Theme.font(metaSize, .heavy, scales: false)).foregroundStyle(Theme.link)
         }
         .padding(.horizontal, 9)
         .frame(minHeight: 24)

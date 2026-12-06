@@ -115,11 +115,11 @@ struct ProgressTab: View {
                         Text("Level \(level) · \(levelName)")
                             .font(Theme.font(14, .heavy))
                             .foregroundStyle(Theme.link)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 10)
+                            .padding(.vertical, 3)
                             .frame(minHeight: 24)
-                            .background(Capsule().fill(Theme.tabTile))
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.tabTile))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
@@ -134,7 +134,7 @@ struct ProgressTab: View {
             .accessibilityHint("Change your name")
             .accessibilityAddTraits(.isButton)
 
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
                 statChip(icon: "glossy-star", value: store.streak, label: "streak")
                 statChip(icon: "glossy-paw", value: totalPaws, label: "paws")
@@ -252,7 +252,8 @@ struct ProgressTab: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
                     Text("SOON")
-                        .font(Theme.font(10, .heavy))
+                        .font(Theme.font(10, .heavy, scales: false))
+                        .fixedSize()
                         .tracking(0.8)
                         .foregroundStyle(Theme.link)
                         .padding(.horizontal, 7)

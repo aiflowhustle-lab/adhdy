@@ -28,6 +28,8 @@ struct ToolsView: View {
                     Text("How's your brain right now?")
                         .font(Theme.font(15, .bold))
                         .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.trailing, typeSize.isAccessibilitySize ? 0 : 110)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 14)
