@@ -564,7 +564,7 @@ enum ComingSoon: String, Identifiable {
         }
     }
 
-    var pose: String { self == .plus ? "GojPlus" : "GojWave" }
+    var pose: String { self == .plus ? "GojPlus" : "GojPoint" }
 }
 
 struct ComingSoonSheet: View {

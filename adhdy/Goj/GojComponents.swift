@@ -12,8 +12,6 @@ final class GojNav: ObservableObject {
     @Published var previousTab: AppTab = .home
     /// Minutes to preselect the next time Focus opens.
     @Published var focusPreset: Int? = nil
-    /// Set to open the task drawer on Home (for example from a quest).
-    @Published var drawerOpen = false
 
     func go(_ new: AppTab) {
         guard new != tab else { return }
@@ -26,9 +24,9 @@ final class GojNav: ObservableObject {
         go(.focus)
     }
 
+    /// Today's tiny things live on Home.
     func openTasks() {
         go(.home)
-        drawerOpen = true
     }
 
     func leaveFocus() {
@@ -576,5 +574,67 @@ struct MiniPlusButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Speech bubble and icon tile
+
+struct SpeechBubble: View {
+    var name: String
+    var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(Theme.font(11, .heavy)).foregroundStyle(Theme.link)
+            Text(text)
+                .font(Theme.font(13, .bold))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .id(text)
+                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 9)
+        .background(
+            BubbleShape()
+                .fill(Color.white)
+                .shadow(color: Theme.shadow, radius: 10, x: 0, y: 5)
+        )
+    }
+}
+
+/// Rounded rectangle with a small bottom-left corner, pointing at Goj.
+struct BubbleShape: Shape {
+    func path(in r: CGRect) -> Path {
+        let big: CGFloat = 18, small: CGFloat = 4
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + big, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX - big, y: r.minY))
+        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY + big), control: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - big))
+        p.addQuadCurve(to: CGPoint(x: r.maxX - big, y: r.maxY), control: CGPoint(x: r.maxX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX + small, y: r.maxY))
+        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - small), control: CGPoint(x: r.minX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.minY + big))
+        p.addQuadCurve(to: CGPoint(x: r.minX + big, y: r.minY), control: CGPoint(x: r.minX, y: r.minY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+
+struct IconTile: View {
+    var icon: String
+    var tile: Color
+    var size: CGFloat
+
+    var body: some View {
+        Image(icon)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size * 0.66, height: size * 0.66)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.34, style: .continuous).fill(tile))
+            .accessibilityHidden(true)
     }
 }

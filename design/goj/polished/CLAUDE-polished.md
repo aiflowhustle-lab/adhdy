@@ -8,9 +8,8 @@ Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj 
 - Images live in the asset catalog (@3x PNGs). The chime is `chime.wav`.
 
 ## Design source of truth
-- `Design/mockups/*.png` — approved screens: `Goj-Home`, `Goj-Home-drawer`, `Goj-Tools`, `Goj-Focus`, `Goj-Quests`, `Goj-Me`, plus `Room-whole-bedroom`. Match them closely.
-- `Design/room-bedroom.json` — the room's size, where Goj stands, every tappable object (frame, label anchor, icon, action), in the room's own points (1170 x 844).
-- `Design/source/` — scripts that drew the art and the HTML mockups (`mockup-polish.py`, `mockup-more.py` hold exact sizes, colours and spacing). Reference only.
+- `Design/mockups/*.png` — approved screens: `Goj-Home`, `Goj-Tools`, `Goj-Focus`, `Goj-Quests`, `Goj-Me`. Match them closely.
+- `Design/source/` — scripts that drew the art and the HTML mockups (`mockup-home.py`, `mockup-polish.py`, `mockup-more.py` hold exact sizes, colours and spacing; ignore the old room Home inside `mockup-more.py`). Reference only.
 
 ## Visual style: "polished soft" (sky blue and white)
 The UI must feel premium and calm, never generic. The rules that create that:
@@ -20,7 +19,7 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - **Glossy icons.** Use `glossy-*` assets (gradient + white highlight, no outline) for labels, cards, settings rows and stats, at 24–30 pt.
 - **Goj lives on the cards.** He sits on top of hero cards (`GojPoint` on Tools, `GojPeek` on the Me profile card) — drawn behind the card so the card's top edge covers his feet. `GojPlus` (beanie and scarf) on the Goj Plus banner. `GojEmpty` (faded grey face) for empty states like "Mood: Not yet".
 - **Cards show real state:** values, rings, chips, progress — not just a button.
-- **Glass pills** over art (room, focus scene, quests): white at 86% with background blur, radius 22, soft shadow.
+- **Glass pills** over art (home scene, focus scene, quests): white at 86% with background blur, radius 22, soft shadow.
 - **Primary buttons:** blue gradient, capsule, white bold text, coloured shadow. Secondary: `#EEF3F8` capsule with navy text.
 - No outlines on UI elements (the drawn art has its own outlines — that's fine). No emoji. No fake status bar.
 - Goj's voice: chill and cool, short. "No rush. One thing. You got this." Never guilt.
@@ -31,12 +30,15 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - Selected tab: pale tile `#E6F4FF` (radius 18) behind icon and label, label `#1F6FB5` bold. Unselected labels `#A3B1C2`.
 - Focus: `GojHead` in a raised 62 pt circle (radial gradient `#8FD6FF` → `#3FA9F5`, 4 pt white ring, blue shadow), sticking up above the bar.
 
-## Home = Goj's cloud house
-- A room you **swipe left and right** (about 3 screens wide), opening in the middle on Goj (`startOffsetX` 390).
-- Several rooms; only **Bedroom** is unlocked. Glass pill top-left: cloud badge, "Bedroom", page dots. Top-right glass pills: streak (`glossy-star`) and paws (`glossy-paw`).
-- Tappable objects with small glass labels (glossy icon + name). Small white round arrow buttons at the screen edges.
-- Goj is a separate layer (`GojIdle`, `GojCheer`, `GojBlink`) for idle breathing, blinking and cheering. White speech bubble with a small "GOJ" caption.
-- **Habits drawer.** Closed: a white rounded card above the tab bar — paw tile, "3 tiny things", 3 progress dots, up-chevron. Open: white sheet (radius 34) with grabber, title, "1 done · 4 more waiting for later", gradient progress bar, time-of-day heading, task rows. The next task has a pale blue gradient fill, a 2 pt `#7CC6F2` inner ring and an "UP NEXT" gradient tag; done tasks get a filled gradient check and a crossed-out title; others show a grey paw button.
+## Home: simple day view (mockup `Goj-Home.png`)
+Keep it calm and simple. From top to bottom:
+- **Day switcher:** "◀ Today ▶" — title 44 pt heavy, filled triangle arrows (left navy, right faded `#9FB3C8` when on today). Arrows move one day back/forward; the title becomes "Yesterday", "Tomorrow" or a date ("Fri 4 Dec"). Past days are read-only (ticks shown, can't change); future days show what's planned.
+- **Actions row** (right-aligned under the title): "Add habit" glass capsule with a small blue gradient plus badge (opens Quick add), and a round glass calendar button (opens a simple month picker; small `#FF7A6B` dot when there's something new).
+- **Hero scene** (about 300 pt tall, no card, part of the page): sky gradient `#BCE5FF` → `#D6F0FF` → `#EAF6FD` with a soft white radial glow where Goj stands; soft white blurred cloud bars (75% white, height 30, radius 15); pale blue 4-point sparkles and small white dots, drifting slowly. Goj in the centre (`GojHomeIdle`, ~150 pt wide) on a glowing cloud floor; `HomePlant` on the left; paws counter on the right (white circle with `glossy-paw` + number, 28 pt heavy navy).
+- **Goj's line** under the scene, centred, 15 pt bold navy (from `HabitStore`'s chill lines).
+- **"3 tiny things" card** (white, radius 30): header with `glossy-paw` + "3 tiny things" and "0 of 3" on the right; three rows divided by thin `#EEF2F6` lines: pastel icon tile (48 pt, radius 16), title 16 pt bold, caption (the next one says "Up next · 1 min"), and a 44 pt round paw button — blue gradient with a white paw for the next task, `#F1F5F9` with a grey paw for the others, blue gradient with a white check when done (title crossed out in `#9AAFC3`). If more habits wait, a quiet "N more later" row at the bottom expands them.
+- **Idle life:** Goj breathes (tiny scale), tail sways; sparkles drift.
+- **On tick:** swap to `GojHomeCheer` with a bounce, confetti burst over the scene, chime, success haptic, "+5" floats up to the paws counter and the number counts up, Goj's line changes.
 
 ## Habits rules
 - 3 habits visible at once; ticked ones stay; next 3 appear when all 3 are done.
@@ -44,4 +46,4 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - +5 paws per habit, 25 paws finish a trip; one missed day a week is a rest day and keeps the streak.
 
 ## Accessibility
-- Touch targets ≥ 44 pt. Every room object and icon-only button has an `accessibilityLabel`. VoiceOver users can reach all room objects without swiping. Text keeps 4.5:1 contrast on its background. Dynamic Type must not break the drawer or cards.
+- Touch targets ≥ 44 pt. Every icon-only button has an `accessibilityLabel` (the day arrows say "Previous day" / "Next day"). Text keeps 4.5:1 contrast on its background. Dynamic Type must not break the cards.

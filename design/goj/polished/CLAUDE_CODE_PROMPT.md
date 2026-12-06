@@ -4,24 +4,24 @@ Before pasting: copy everything in this folder (CLAUDE.md, Design/, Assets/) int
 
 ---
 
-You're working on **Goj**, an ADHD-friendly habit app for iOS in SwiftUI (iOS 16+, no third-party packages). The visual design has been upgraded to a polished, premium "soft" style, and Home is now Goj's swipeable cloud house. Read `CLAUDE.md` first — it is the source of truth and replaces older notes. The bar for this work is "looks like a top App Store app", not "a generic template".
+You're working on **Goj**, an ADHD-friendly habit app for iOS in SwiftUI (iOS 16+, no third-party packages). The visual design has been upgraded to a polished, premium "soft" style with a simple Home. Read `CLAUDE.md` first — it is the source of truth and replaces older notes (ignore anything earlier about a swipeable room or a pull-up drawer). The bar for this work is "looks like a top App Store app", not "a generic template".
 
 **First**
-1. Read `CLAUDE.md`, every Swift file in the project, `Design/room-bedroom.json`, and look at every PNG in `Design/mockups/`. The HTML mockup sources in `Design/source/mockup-*.py` have the exact sizes, colours and spacing — use them when a value isn't in `CLAUDE.md`.
-2. Add every folder in `Assets/` to `Assets.xcassets`, replacing assets with the same name. Remove the old `tab-home`, `tab-tools`, `tab-quests`, `tab-me` sets if they exist.
+1. Read `CLAUDE.md`, every Swift file in the project, and look at every PNG in `Design/mockups/`. The HTML mockup sources in `Design/source/mockup-*.py` have the exact sizes, colours and spacing — use them when a value isn't in `CLAUDE.md`.
+2. Add every folder in `Assets/` to `Assets.xcassets`, replacing assets with the same name. Remove old assets that are no longer used (`RoomScene`, `RoomEmpty`, `GojWave`, `GojCheer`, `GojThink` and the old `tab-home`, `tab-tools`, `tab-quests`, `tab-me` sets) once nothing references them.
 3. Build (`xcodebuild -scheme Goj -destination 'platform=iOS Simulator,name=iPhone 15' build`, or the nearest simulator) and fix any errors before changing anything. Tell me what you fixed.
 
-**Keep:** `HabitStore` (habits, batches of 3, paws, trips, streak with rest days, saving) and `Celebration.swift` (chime, haptics, confetti, paws badge).
+**Keep:** `HabitStore` (habits, batches of 3, paws, trips, streak with rest days, saving), `Celebration.swift` (chime, haptics, confetti, paws badge) and the Quick add sheet's logic (restyle it to match).
 
 **Build one step at a time. After each step: build, run in the simulator, take a screenshot, compare it side by side with the matching mockup, and fix differences before moving on.**
 
-1. **Design system** — rewrite `Theme` for the polished style: page gradient, accent gradient, text colours, type scale (34/26/16/13), card style (radius 30, soft blue shadow, no border), glass pill, primary and secondary capsule buttons, glossy icon helper (`Image("glossy-…")`). Put them in `Theme.swift` and `Components.swift`.
+1. **Design system** — rewrite `Theme` for the polished style: page gradient, accent gradient, text colours, type scale (44/34/26/16/13), card style (radius 30, soft blue shadow, no border), glass capsule, primary and secondary capsule buttons, glossy icon helper (`Image("glossy-…")`). Put them in `Theme.swift` and `Components.swift`.
 
-2. **Tab bar** (`Goj-Home.png` and the others) — Home, Tools, Focus (raised Goj head), Quests, Me with `tab-*-on/off` icons and the pale selected tile. The Focus screen hides the tab bar.
+2. **Tab bar** — Home, Tools, Focus (raised Goj head), Quests, Me with `tab-*-on/off` icons and the pale selected tile. The Focus screen hides the tab bar.
 
-3. **Home: cloud house** (`Goj-Home.png`, `Room-whole-bedroom.png`) — horizontal room scroll from `RoomBedroom`, scaled to fill from the top of the screen to the tab bar; scale every frame in `room-bedroom.json` by the same factor; open at `startOffsetX`; free scrolling with gentle bounce. Goj layer with breathing, blinking (`GojBlink` for ~0.15 s every few seconds) and cheering. Glass top pills, glass object labels with glossy icons, edge arrows, speech bubble. One button per object (min 44 pt) with a small squish and light haptic: `openTaskDrawer` opens the drawer, `focus` and `quests` switch tabs, the rest (`closet`, `moodCheck`, `breathe`, `windDown`, `brainDump`) open simple placeholder sheets in the polished style (title, Goj, "Coming soon"). Tell me which are placeholders.
+3. **Home** (`Goj-Home.png`) — replace the current Today screen with the simple day view described in `CLAUDE.md`: "◀ Today ▶" day switcher (add a selected date to the store or view; past days read-only), "Add habit" capsule (opens Quick add), calendar button (simple month picker sheet), the hero sky scene drawn in SwiftUI (gradients, blurred cloud bars, sparkles, glow) with `GojHomeIdle`, `HomePlant` and the paws counter, Goj's line, and the "3 tiny things" card driven by `HabitStore`'s current batch. Idle life (Goj breathing, tail sway, drifting sparkles) and the full tick celebration (`GojHomeCheer` bounce, confetti over the scene, chime, haptic, "+5" floating to the paws counter which counts up). Respect Reduce Motion.
 
-4. **Habits drawer** (`Goj-Home.png` closed, `Goj-Home-drawer.png` open) — custom sheet (not a system sheet) that keeps the tab bar visible. Drag or tap to open/close; tapping the dimmed room closes it. Uses `HabitStore`'s current batch, the existing "+" Quick add, and the existing celebration; Goj cheers in the room behind.
+4. **Quick add** — restyle the existing sheet to the polished style (white sheet, radius 34, glossy icons, gradient primary button). Keep its logic.
 
 5. **Tools** (`Goj-Tools.png`) — title and subtitle, the blue "Stuck? Start with Goj for 2 minutes" card with `GojPoint` sitting on it (Start → Focus with 2 minutes), then the bento grid: Mood (not-yet state with `GojEmpty`), Breathe (rings), Brain dump (thought chips), Focus (today's minutes + ring), Fun menu ("Pick for me"), Wind-down (time). Use real data where the store has it; otherwise simple local state, and tell me which.
 
@@ -31,7 +31,7 @@ You're working on **Goj**, an ADHD-friendly habit app for iOS in SwiftUI (iOS 16
 
 8. **Me** (`Goj-Me.png`) — profile card with `GojPeek` on top, name, level chip, and 3 stats (streak, paws, outfits); Goj Plus banner with `GojPlus` (tap shows a simple "coming soon" sheet — no payments); 3 widget tiles (can be "coming soon"); Settings list with glossy icons (Notifications, Reminder times, Sounds and haptics, Language).
 
-9. **Accessibility pass** — 44 pt targets, labels on every object and icon button, VoiceOver access to room objects without swiping, contrast, Dynamic Type.
+9. **Accessibility pass** — 44 pt targets, labels on every icon-only button (day arrows: "Previous day" / "Next day"), contrast, Dynamic Type, Reduce Motion.
 
 **Rules**
 - Match the mockups and `CLAUDE.md`. If they disagree, ask me.

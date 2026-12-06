@@ -38,9 +38,9 @@ struct GojRootView: View {
                 }
             }
             .environmentObject(nav)
-            // Keeps scrolling content clear of the bar on the other tabs (Home lays itself out around it).
+            // Keeps scrolling content clear of the bar.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !hideTabBar && nav.tab != .home {
+                if !hideTabBar {
                     Color.clear.frame(height: GojTabBar.height + 8)
                 }
             }

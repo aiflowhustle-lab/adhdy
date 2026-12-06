@@ -139,8 +139,7 @@ final class HabitStore: ObservableObject {
         if allDoneToday { return "Done for today. Rest is part of it." }
         if currentBatch.allSatisfy(\.isDoneToday) { return "All three. Take a breather." }
         if doneTodayCount == 0 {
-            let n = currentBatch.count
-            return "Hey. Pull up your \(n) tiny \(n == 1 ? "thing" : "things")."
+            return "No rush. One thing. You got this."
         }
         return "Smooth. One more when you're ready."
     }
@@ -150,6 +149,37 @@ final class HabitStore: ObservableObject {
         if allDoneToday { return "That's everything. So cool." }
         if currentBatch.allSatisfy(\.isDoneToday) { return "All three. Take a breather." }
         return ["Nice. That's one. Easy.", "Smooth. Keep it chill.", "Look at you. Cool.", "Yep. You did that."].randomElement()!
+    }
+
+    // MARK: Other days (Home's day switcher)
+
+    /// Habits for any day: today's list for today; for other days, what was due (past) or is planned (future).
+    func habits(on day: Date) -> [Habit] {
+        let cal = Calendar.current
+        if cal.isDateInToday(day) { return today }
+        let past = cal.startOfDay(for: day) < cal.startOfDay(for: Date())
+        let order = TimeOfDay.allCases
+        return habits.enumerated()
+            .filter { pair in
+                let h = pair.element
+                switch h.repeatRule {
+                case .daily: return true
+                case .weekdays: return !cal.isDateInWeekend(day)
+                case .once: return past ? isDone(h, on: day) : h.doneOn == nil
+                }
+            }
+            .sorted {
+                let a = order.firstIndex(of: $0.element.time) ?? 0
+                let b = order.firstIndex(of: $1.element.time) ?? 0
+                return a == b ? $0.offset < $1.offset : a < b
+            }
+            .map { $0.element }
+    }
+
+    /// Whether a habit was ticked on that day.
+    func isDone(_ habit: Habit, on day: Date) -> Bool {
+        if Calendar.current.isDateInToday(day) { return habit.isDoneToday }
+        return completions.contains { $0.habitID == habit.id && Calendar.current.isDate($0.date, inSameDayAs: day) }
     }
 
     // MARK: Actions
