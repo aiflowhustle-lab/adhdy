@@ -4,35 +4,40 @@ import SwiftUI
 struct ProgressTab: View {
     @EnvironmentObject private var store: HabitStore
     @State private var showMood = false
+    @State private var showName = false
+    @State private var showOnboarding = false
+    @State private var comingSoon: ComingSoon? = nil
+    /// Kept for older call sites; the settings list now lives on this screen.
     var onSettings: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("goj.profileName") private var name = ""
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "Me", subtitle: "Your wins, no pressure", pose: "PoseCheer",
-                             trailingWidth: onSettings == nil ? 0 : 52) {
-                    if let onSettings {
-                        Button {
-                            Haptics.tap()
-                            onSettings()
-                        } label: {
-                            Image(systemName: "gearshape.fill")
-                                .font(.system(size: 19, weight: .bold))
-                                .foregroundStyle(Theme.muted)
-                                .frame(width: 46, height: 46)
-                                .outlinedRound()
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Settings")
-                    }
-                }
-                .padding(.top, 8)
+                Text("Me")
+                    .font(Theme.font(40, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 14)
 
-                winsCard
-                    .padding(.horizontal, 16)
+                profileCard
+                    .padding(.horizontal, 20)
+                    .padding(.top, typeSize.isAccessibilitySize ? 12 : 30)
 
-                SectionHeading(title: "This week")
+                plusBanner
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+
+                widgetRow
+                    .padding(.horizontal, 20)
+                    .padding(.top, 14)
+
+                GroupHeading(title: "Settings")
+                settingsList
+
+                SectionHeading(title: "Your week")
 
                 StreakCard()
                     .padding(.horizontal, 16)
@@ -51,43 +56,256 @@ struct ProgressTab: View {
 
                 MoodMonthCard { showMood = true }
                     .padding(.horizontal, 16)
+
+                Text(Self.version)
+                    .font(Theme.font(13, .bold))
+                    .foregroundStyle(Theme.tabOff)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 28)
             }
-            .padding(.bottom, 30)
+            .padding(.bottom, 130)
         }
         .background(GojPageBackground())
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
+        .sheet(isPresented: $showName) { NameSheet(name: $name) }
+        .sheet(item: $comingSoon) { ComingSoonSheet(item: $0) }
+        .fullScreenCover(isPresented: $showOnboarding) {
+            OnboardingFlowView { showOnboarding = false }
+        }
     }
 
-    /// Like a profile card: Goj's face, then this week's wins in big type.
-    private var winsCard: some View {
-        let wins = store.winsThisWeek
-        return HStack(spacing: 18) {
-            Image("GojHead")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 66)
-                .offset(y: 10)
-                .frame(width: 76, height: 76)
-                .background(Circle().fill(Theme.skyWash))
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(wins) \(wins == 1 ? "win" : "wins")")
-                    .font(Theme.font(36, .heavy))
+    static var version: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "Goj v\(v) (\(b))"
+    }
+
+    // MARK: Profile
+
+    private var level: Int { store.tripIndex + 1 }
+    private var levelName: String {
+        let names = ["Cloud newbie", "Cloud walker", "Cloud explorer", "Sky roamer", "Star chaser", "Moon friend"]
+        return names[min(level - 1, names.count - 1)]
+    }
+    private var totalPaws: Int { store.tripIndex * store.pawsPerTrip + store.paws }
+
+    private var profileCard: some View {
+        VStack(spacing: 18) {
+            Button {
+                Haptics.tap()
+                showName = true
+            } label: {
+                HStack(spacing: 14) {
+                    Image("GojHead")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 58)
+                        .offset(y: 8)
+                        .frame(width: 64, height: 64)
+                        .background(Circle().fill(RadialGradient(colors: [Color(hex: 0x8FD6FF), Theme.accentTop],
+                                                                 center: .topLeading, startRadius: 4, endRadius: 70)))
+                        .clipShape(Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(name.isEmpty ? "Add your name" : name)
+                            .font(Theme.font(name.isEmpty ? 22 : 28, .heavy))
+                            .foregroundStyle(name.isEmpty ? Theme.muted : Theme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text("Level \(level) · \(levelName)")
+                            .font(Theme.font(14, .heavy))
+                            .foregroundStyle(Theme.link)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 24)
+                            .background(Capsule().fill(Theme.tabTile))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 15, weight: .heavy))
+                        .foregroundStyle(Theme.tabOff)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(name.isEmpty ? "No name yet" : name). Level \(level), \(levelName)")
+            .accessibilityHint("Change your name")
+            .accessibilityAddTraits(.isButton)
+
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                statChip(icon: "glossy-star", value: store.streak, label: "streak")
+                statChip(icon: "glossy-paw", value: totalPaws, label: "paws")
+                statChip(icon: "glossy-heart", value: store.ownedOutfits.count, label: store.ownedOutfits.count == 1 ? "outfit" : "outfits")
+            }
+        }
+        .padding(18)
+        .card(radius: 30)
+        .background(alignment: .topTrailing) {
+            if !typeSize.isAccessibilitySize {
+                Image("GojPeek")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 118)
+                    .offset(x: -22, y: -98)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func statChip(icon: String, value: Int, label: String) -> some View {
+        HStack(spacing: 8) {
+            GlossyIcon(name: icon, size: 24)
+            VStack(alignment: .leading, spacing: -2) {
+                Text("\(value)")
+                    .font(Theme.font(20, .heavy))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .contentTransition(.numericText())
-                Text(wins == 0 ? "Fresh week. One tiny tick starts it." : "Every tick counts. Even tiny ones.")
-                    .font(Theme.font(15, .bold))
+                Text(label)
+                    .font(Theme.font(13, .heavy))
                     .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
         }
-        .padding(22)
-        .card(radius: 32)
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 58)
+        .rowFill(radius: 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(value) \(label)")
+    }
+
+    // MARK: Goj Plus
+
+    private var plusBanner: some View {
+        Button {
+            Haptics.tap()
+            comingSoon = .plus
+        } label: {
+            HStack(spacing: 10) {
+                Color.clear.frame(width: typeSize.isAccessibilitySize ? 0 : 112)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Goj Plus")
+                        .font(Theme.font(26, .heavy))
+                        .foregroundStyle(.white)
+                    Text("Every room, every outfit, cozy sounds")
+                        .font(Theme.font(15, .heavy))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 16, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Color.white.opacity(0.22)))
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 16)
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity, minHeight: 116)
+            .background(alignment: .bottomLeading) {
+                ZStack(alignment: .topLeading) {
+                    LinearGradient(colors: [Theme.accentBottom, Theme.accentTop, Color(hex: 0x8FD6FF)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    if !typeSize.isAccessibilitySize {
+                        Image("GojPlus")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 118)
+                            .offset(x: 4, y: 10)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .shadow(color: Theme.accentBottom.opacity(0.25), radius: 14, x: 0, y: 8)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel("Goj Plus. Every room, every outfit, cozy sounds. Coming soon")
+    }
+
+    // MARK: Widgets
+
+    private var widgetRow: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            widgetTile(.homeWidget) { Image("GojHead").resizable().scaledToFit().frame(width: 30) }
+            widgetTile(.lockWidget) {
+                Text("9:41").font(Theme.font(13, .heavy)).foregroundStyle(.white)
+            }
+            widgetTile(.liveActivity) {
+                Image(systemName: "timer").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
+            }
+        }
+    }
+
+    private func widgetTile<Inner: View>(_ item: ComingSoon, @ViewBuilder inner: () -> Inner) -> some View {
+        Button {
+            Haptics.tap()
+            comingSoon = item
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top) {
+                    Text("SOON")
+                        .font(Theme.font(10, .heavy))
+                        .tracking(0.8)
+                        .foregroundStyle(Theme.link)
+                        .padding(.horizontal, 7)
+                        .frame(height: 18)
+                        .background(Capsule().fill(Color.white.opacity(0.8)))
+                    Spacer(minLength: 0)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Theme.accent)
+                        .frame(width: 38, height: 54)
+                        .overlay(inner())
+                        .rotationEffect(.degrees(6))
+                        .shadow(color: Theme.accentBottom.opacity(0.25), radius: 6, x: 0, y: 4)
+                }
+                Spacer(minLength: 0)
+                Text(item.title)
+                    .font(Theme.font(14, .heavy))
+                    .foregroundStyle(Theme.link)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(LinearGradient(colors: [Color.white.opacity(0.75), Theme.tabTile], startPoint: .top, endPoint: .bottom))
+            )
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel("\(item.title). Coming soon")
+    }
+
+    // MARK: Settings
+
+    private var settingsList: some View {
+        GroupedCard {
+            GroupedRow(icon: "glossy-bell", title: "Notifications") { open(.notifications) }
+            Rectangle().fill(Theme.secondaryFill).frame(height: 1.5).padding(.leading, 68)
+            GroupedRow(icon: "glossy-clock", title: "Reminder times") { open(.reminders) }
+            Rectangle().fill(Theme.secondaryFill).frame(height: 1.5).padding(.leading, 68)
+            GroupedRow(icon: "glossy-sound", title: "Sounds and haptics") { open(.sounds) }
+            Rectangle().fill(Theme.secondaryFill).frame(height: 1.5).padding(.leading, 68)
+            GroupedRow(icon: "glossy-globe", title: "Language", value: "English") { open(.language) }
+            Rectangle().fill(Theme.secondaryFill).frame(height: 1.5).padding(.leading, 68)
+            GroupedRow(icon: "glossy-help", title: "Preview onboarding") {
+                Haptics.tap()
+                showOnboarding = true
+            }
+        }
+    }
+
+    private func open(_ item: ComingSoon) {
+        Haptics.tap()
+        comingSoon = item
     }
 
     @ViewBuilder
@@ -310,5 +528,118 @@ struct StatTile: View {
         .padding(20)
         .card(radius: 30)
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Coming soon
+
+enum ComingSoon: String, Identifiable {
+    case plus, homeWidget, lockWidget, liveActivity, notifications, reminders, sounds, language
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .plus: return "Goj Plus"
+        case .homeWidget: return "Home Screen widget"
+        case .lockWidget: return "Lock Screen widget"
+        case .liveActivity: return "Focus Live Activity"
+        case .notifications: return "Notifications"
+        case .reminders: return "Reminder times"
+        case .sounds: return "Sounds and haptics"
+        case .language: return "Language"
+        }
+    }
+
+    var line: String {
+        switch self {
+        case .plus: return "Every room, every outfit, cozy sounds. Coming soon. No rush."
+        case .homeWidget: return "Goj and your next tiny thing, right on your Home Screen. Coming soon."
+        case .lockWidget: return "Your streak and paws on the Lock Screen. Coming soon."
+        case .liveActivity: return "Your focus timer on the Lock Screen and Dynamic Island. Coming soon."
+        case .notifications: return "Gentle nudges, never pushy. Coming soon."
+        case .reminders: return "Pick when Goj checks in. Coming soon."
+        case .sounds: return "Turn the chime and haptics on or off. Coming soon."
+        case .language: return "More languages are on the way."
+        }
+    }
+
+    var pose: String { self == .plus ? "GojPlus" : "GojWave" }
+}
+
+struct ComingSoonSheet: View {
+    var item: ComingSoon
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(item.pose)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 130, height: 140)
+                .padding(.top, 28)
+                .layoutPriority(1)
+                .accessibilityHidden(true)
+            Text(item.title)
+                .font(Theme.font(26, .heavy))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(item.line)
+                .font(Theme.font(16, .bold))
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 28)
+            Spacer(minLength: 16)
+            Button("Cool") { dismiss() }
+                .buttonStyle(PrimaryPill())
+                .padding(.horizontal, 24)
+                .padding(.bottom, 12)
+        }
+        .frame(maxWidth: .infinity)
+        .background(Color.white.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+struct NameSheet: View {
+    @Binding var name: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("What should Goj call you?")
+                .font(Theme.font(24, .heavy))
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            TextField("Your name", text: $draft)
+                .font(Theme.font(18, .bold))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 54)
+                .rowFill(radius: 18)
+                .focused($focused)
+                .submitLabel(.done)
+                .onSubmit(save)
+            Button("Save", action: save)
+                .buttonStyle(PrimaryPill())
+        }
+        .padding(24)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.white.ignoresSafeArea())
+        .presentationDetents([.height(260)])
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            draft = name
+            focused = true
+        }
+    }
+
+    private func save() {
+        name = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+        dismiss()
     }
 }

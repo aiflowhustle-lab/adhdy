@@ -473,7 +473,7 @@ struct GroupHeading: View {
             .font(Theme.font(18, .heavy))
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 36)
+            .padding(.horizontal, 26)
             .padding(.top, 26)
             .padding(.bottom, 10)
             .accessibilityAddTraits(.isHeader)
@@ -521,7 +521,7 @@ struct GroupedCard<Content: View>: View {
         VStack(spacing: 0) { content() }
             .padding(.vertical, 8)
             .card(radius: 30)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
     }
 }
 
