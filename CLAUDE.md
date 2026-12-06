@@ -6,7 +6,7 @@ Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj 
 - SwiftUI, iOS 16+ code in an iOS 17 project, Xcode 16+. No third-party packages.
 - State: one `ObservableObject` (`HabitStore`) injected with `.environmentObject`. Saved as JSON in `UserDefaults` (key `goj.habits.v1`).
 - Images are in `adhdy/Goj/Goj.xcassets` (@3x PNGs). The chime is `adhdy/Goj/Sounds/chime.wav`.
-- Font: Poppins if it's in the project, otherwise the rounded system font (`Theme.font`).
+- Font: **Nunito** (owner's pick, 2026-12-06), bundled in `adhdy/Theme/Fonts/` (Regular to Black, OFL licence) and registered at launch by `Theme.registerFonts()`. Always go through `Theme.font(size, weight)`; it falls back to the rounded system font.
 
 ## Files
 Goj lives inside the `adhdy` Xcode project (scheme `adhdy`, iOS 17 target; Goj code stays iOS 16 friendly where it can). Onboarding, the paywall and Settings come from the older adhdy app; after onboarding `AdhdyApp` shows `GojRootView`. The project uses synced folders, so any file put under `adhdy/` is built automatically.
