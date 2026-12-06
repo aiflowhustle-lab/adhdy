@@ -58,26 +58,28 @@ struct PrimaryPill: ButtonStyle {
     var enabled = true
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.font(18, .bold))
+            .font(Theme.font(18, .heavy))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 56)
             .padding(.horizontal, 12)
-            .background(Capsule().fill(enabled ? Theme.sky : Theme.skySoft))
-            .shadow(color: Theme.sky.opacity(enabled ? 0.35 : 0), radius: 10, x: 0, y: 6)
+            .background(Capsule().fill(enabled ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.skySoft)))
+            .shadow(color: Theme.accentBottom.opacity(enabled ? 0.3 : 0), radius: 12, x: 0, y: 8)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 
+/// Secondary capsule: pale grey-blue fill, navy text, no border.
+typealias SecondaryPill = OutlinePill
+
 struct OutlinePill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.font(18, .bold))
+            .font(Theme.font(18, .heavy))
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 52)
             .padding(.horizontal, 12)
-            .background(Capsule().fill(Color.white))
-            .overlay(Capsule().strokeBorder(Theme.chipLine, lineWidth: 2.5))
+            .background(Capsule().fill(Theme.secondaryFill))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
     }
@@ -164,10 +166,10 @@ struct GojProgressBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.track)
+                Capsule().fill(Theme.secondaryFill)
                 if fraction > 0 {
                     Capsule()
-                        .fill(LinearGradient(colors: [Theme.skyLight, Theme.sky], startPoint: .leading, endPoint: .trailing))
+                        .fill(LinearGradient(colors: [Theme.skyLight, Theme.accentBottom], startPoint: .leading, endPoint: .trailing))
                         .frame(width: max(height, geo.size.width * min(1, fraction)))
                 }
             }
@@ -399,7 +401,7 @@ struct ScreenHeader<Trailing: View>: View {
         HStack(alignment: .bottom, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(Theme.font(40, .heavy))
+                    .font(Theme.font(Theme.titleSize, .heavy))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
@@ -487,8 +489,8 @@ struct CardLabel: View {
             Image(icon).resizable().scaledToFit().frame(width: 26, height: 26)
                 .accessibilityHidden(true)
             Text(title)
-                .font(Theme.font(17, .bold))
-                .foregroundStyle(Theme.ink.opacity(0.85))
+                .font(Theme.font(17, .heavy))
+                .foregroundStyle(Theme.ink)
                 .lineLimit(2)
                 .minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)

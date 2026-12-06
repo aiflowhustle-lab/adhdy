@@ -13,6 +13,9 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .me: return "tab-me"
         }
     }
+
+    /// `tab-<name>-on` (blue gradient) when selected, `-off` (soft grey) otherwise.
+    func icon(selected: Bool) -> String { "\(icon)-\(selected ? "on" : "off")" }
 }
 
 /// Goj's main app after onboarding: the five tabs over a full-width tab bar.
@@ -54,16 +57,15 @@ struct GojRootView: View {
     }
 }
 
-/// Full-width tab bar in the pale sky of the house, edge to edge, so it reads as part of the scene.
-/// Big full-colour icons with labels under them; a soft white tile sits behind the selected tab.
-/// Goj's head is the Focus button in the middle, lifted a little above the bar.
+/// White tab bar with a soft top shadow, edge to edge (runs under the home indicator).
+/// Grey icons; the selected tab gets the blue icon on a pale tile. Goj's head is the raised Focus button.
 struct GojTabBar: View {
     @Binding var selection: AppTab
-    /// The home-indicator inset; the bar's colour runs down under it.
+    /// The home-indicator inset; the bar's white runs down under it.
     var bottomInset: CGFloat
 
-    /// Height of the bar above the home indicator.
-    static let height: CGFloat = 78
+    /// Height of the bar above the home indicator (about 96 with it).
+    static let height: CGFloat = 64
     /// Distance from the bottom of the screen to the top of the bar's content area.
     static func bottomGap(safeBottom: CGFloat) -> CGFloat { safeBottom }
 
@@ -73,13 +75,13 @@ struct GojTabBar: View {
                 if tab == .focus { focusButton } else { tabButton(tab) }
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 10)
         .frame(height: Self.height)
         .padding(.bottom, bottomInset)
         .frame(maxWidth: .infinity)
         .background(
-            Theme.skyTop
-                .overlay(alignment: .top) { Rectangle().fill(Theme.skySoft).frame(height: 1.5) }
+            Color.white
+                .shadow(color: Theme.accentBottom.opacity(0.10), radius: 16, x: 0, y: -4)
         )
     }
 
@@ -89,23 +91,22 @@ struct GojTabBar: View {
             Haptics.tap()
             selection = tab
         } label: {
-            VStack(spacing: 4) {
-                Image(tab.icon)
+            VStack(spacing: 3) {
+                Image(tab.icon(selected: selected))
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 34, height: 34)
-                    .scaleEffect(selected ? 1.06 : 1)
+                    .frame(width: 28, height: 28)
                 Text(tab.rawValue)
-                    .font(Theme.font(13, .heavy))
-                    .foregroundStyle(selected ? Theme.link : Theme.muted)
+                    .font(Theme.font(13, selected ? .heavy : .bold))
+                    .foregroundStyle(selected ? Theme.link : Theme.tabOff)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 68)
+            .frame(height: 58)
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.white.opacity(selected ? 0.75 : 0))
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Theme.tabTile.opacity(selected ? 1 : 0))
             )
             .contentShape(Rectangle())
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
@@ -121,22 +122,26 @@ struct GojTabBar: View {
             Haptics.tap()
             selection = .focus
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 Image("GojHead")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 52)
+                    .frame(width: 56)
                     .offset(y: 13)
-                    .frame(width: 56, height: 56)
-                    .background(Circle().fill(Theme.sky))
+                    .frame(width: 62, height: 62)
+                    .background(
+                        Circle().fill(RadialGradient(colors: [Color(hex: 0x8FD6FF), Theme.sky],
+                                                     center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 44))
+                    )
                     .clipShape(Circle())
                     .overlay(Circle().stroke(Color.white, lineWidth: 4))
-                    .scaleEffect(selected ? 1.06 : 1)
+                    .shadow(color: Theme.sky.opacity(0.35), radius: 10, x: 0, y: 6)
+                    .scaleEffect(selected ? 1.05 : 1)
                 Text("Focus")
-                    .font(Theme.font(13, .heavy))
-                    .foregroundStyle(selected ? Theme.link : Theme.muted)
+                    .font(Theme.font(13, selected ? .heavy : .bold))
+                    .foregroundStyle(selected ? Theme.link : Theme.tabOff)
             }
-            .offset(y: -12)
+            .offset(y: -16)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)

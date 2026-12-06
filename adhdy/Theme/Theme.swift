@@ -17,13 +17,34 @@ enum Theme {
     static let skyWash    = Color(hex: 0xE3F3FF)
     static let chipLine   = Color(hex: 0xCDE6F3)
     static let track      = Color(hex: 0xE6F4FB)
-    static let ink        = Color(hex: 0x1F3A5C)   // main text
-    static let muted      = Color(hex: 0x5A7894)   // secondary text
+    static let ink        = Color(hex: 0x142B4D)   // main text (navy)
+    static let muted      = Color(hex: 0x6E86A0)   // secondary text
     static let doneText   = Color(hex: 0x7F97AE)
     static let line       = Color(hex: 0xD6ECF6)
     static let badge      = Color(hex: 0xFF7A6B)
     static let shadow     = Color(hex: 0x2A6A8F, opacity: 0.13)
-    static let softShadow = Color(hex: 0x2A6A8F, opacity: 0.09)   // big soft card shadow
+    static let softShadow = Color(hex: 0x2F8FE0, opacity: 0.07)   // card shadow: radius 15, y 10
+
+    // Polished soft style (design pack, 2026-12-06)
+    static let pageTop     = Color(hex: 0xBEE6FF)
+    static let pageMid     = Color(hex: 0xDCF1FF)
+    static let pageLow     = Color(hex: 0xEDF5FC)
+    static let pageBottom  = Color(hex: 0xF1F4F9)
+    static let accentTop   = Color(hex: 0x5BB8F7)
+    static let accentBottom = Color(hex: 0x2F8FE0)
+    static let accentRing  = Color(hex: 0x7CC6F2)    // inner ring on the "up next" row
+    static let rowFill     = Color(hex: 0xF5F9FD)    // rows inside sheets and cards
+    static let secondaryFill = Color(hex: 0xEEF3F8)  // secondary buttons
+    static let tabTile     = Color(hex: 0xE6F4FF)    // selected tab tile
+    static let tabOff      = Color(hex: 0xA3B1C2)    // unselected tab label
+    static let accent = LinearGradient(colors: [accentTop, accentBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let accentBar = LinearGradient(colors: [accentTop, accentBottom], startPoint: .leading, endPoint: .trailing)
+
+    // Type scale: titles 34, card values 26, labels 16, captions 13.
+    static let titleSize: CGFloat = 34
+    static let valueSize: CGFloat = 26
+    static let labelSize: CGFloat = 16
+    static let captionSize: CGFloat = 13
 
     // Pastel tiles behind icons
     static let tileBlue     = Color(hex: 0xDDF2FD)
@@ -60,8 +81,41 @@ extension View {
         background(
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(fill)
-                .shadow(color: Theme.softShadow, radius: 18, x: 0, y: 8)
+                .shadow(color: Theme.softShadow, radius: 15, x: 0, y: 10)
         )
+    }
+
+    /// A row inside a card or sheet: pale fill, radius 24.
+    func rowFill(radius: CGFloat = 24) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.rowFill))
+    }
+
+    /// Glass pill over art: white at 86% on a background blur, soft shadow.
+    func glass<S: Shape>(_ shape: S) -> some View {
+        background(
+            ZStack {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(Color.white.opacity(0.86))
+            }
+            .compositingGroup()
+            .shadow(color: Theme.accentBottom.opacity(0.12), radius: 12, x: 0, y: 6)
+        )
+    }
+
+    func glassPill() -> some View { glass(Capsule(style: .continuous)) }
+    func glassRound(_ r: CGFloat = 22) -> some View { glass(RoundedRectangle(cornerRadius: r, style: .continuous)) }
+}
+
+/// A glossy icon from the asset catalog (`glossy-<name>`), square.
+struct GlossyIcon: View {
+    var name: String
+    var size: CGFloat = 26
+    var body: some View {
+        Image(name.hasPrefix("glossy-") ? name : "glossy-\(name)")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 
@@ -69,9 +123,10 @@ extension View {
 struct GojPageBackground: View {
     var body: some View {
         LinearGradient(stops: [
-            .init(color: Theme.skyTop, location: 0),
-            .init(color: Theme.wallBottom, location: 0.45),
-            .init(color: Theme.background, location: 1),
+            .init(color: Theme.pageTop, location: 0),
+            .init(color: Theme.pageMid, location: 0.26),
+            .init(color: Theme.pageLow, location: 0.52),
+            .init(color: Theme.pageBottom, location: 1),
         ], startPoint: .top, endPoint: .bottom)
         .ignoresSafeArea()
     }
