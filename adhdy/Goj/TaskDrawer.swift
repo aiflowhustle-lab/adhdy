@@ -11,7 +11,7 @@ struct TaskDrawer: View {
     var onTick: (Habit) -> Void
 
     @State private var showAdd = false
-    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 28
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 30
     @ScaledMetric(relativeTo: .subheadline) private var subtitleSize: CGFloat = 15
     @ScaledMetric(relativeTo: .headline) private var sectionSize: CGFloat = 16
 
@@ -32,9 +32,9 @@ struct TaskDrawer: View {
             }
         }
         .background(
-            UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous)
-                .fill(Theme.wallBottom)
-                .shadow(color: Theme.ink.opacity(0.12), radius: 14, x: 0, y: -4)
+            UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous)
+                .fill(Color.white)
+                .shadow(color: Theme.accentBottom.opacity(0.12), radius: 18, x: 0, y: -4)
                 .ignoresSafeArea(edges: .bottom)
         )
         .sheet(isPresented: $showAdd) { AddHabitView().environmentObject(store) }
@@ -46,8 +46,8 @@ struct TaskDrawer: View {
 
     private var grabber: some View {
         Capsule()
-            .fill(Theme.muted)
-            .frame(width: 46, height: 5)
+            .fill(Theme.secondaryFill)
+            .frame(width: 40, height: 5)
             .frame(maxWidth: .infinity)
             .frame(height: 28)
             .accessibilityElement()
@@ -66,8 +66,9 @@ struct TaskDrawer: View {
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text(subtitle)
-                        .font(Theme.font(subtitleSize, .bold))
+                        .font(Theme.font(subtitleSize, .heavy))
                         .foregroundStyle(Theme.muted)
+                        .padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -78,22 +79,32 @@ struct TaskDrawer: View {
                     Image(systemName: "plus")
                         .font(.system(size: 20, weight: .heavy))
                         .foregroundStyle(.white)
-                        .frame(width: 46, height: 46)
-                        .outlinedRound(fill: Theme.sky)
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(Theme.accent))
+                        .shadow(color: Theme.accentBottom.opacity(0.3), radius: 10, x: 0, y: 6)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Quick add a habit")
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 20)
+
+            if !batch.isEmpty {
+                GojProgressBar(fraction: CGFloat(batch.filter(\.isDoneToday).count) / CGFloat(batch.count), height: 10)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                    .accessibilityHidden(true)
+            }
         }
+        .padding(.bottom, 6)
     }
 
     private var subtitle: String {
         let later = store.waitingForLater.count
         if store.allDoneToday { return "All done today. Nice." }
         if store.today.isEmpty { return "Add one tiny thing to start" }
-        return later > 0 ? "\(later) more waiting for later" : "That's all for today"
+        let done = store.currentBatch.filter(\.isDoneToday).count
+        let rest = later > 0 ? "\(later) more waiting for later" : "That's all for today"
+        return done > 0 ? "\(done) done · \(rest)" : rest
     }
 
     private var closeDrag: some Gesture {
@@ -133,36 +144,33 @@ struct TaskDrawer: View {
     }
 }
 
-/// "Morning" with its icon and a dashed line.
+/// "Morning" with a glossy icon.
 struct DrawerSection: View {
     var time: TimeOfDay
     var size: CGFloat
 
+    private var icon: String {
+        switch time {
+        case .morning: return "glossy-spark"
+        case .afternoon: return "icon-cloudsun"
+        case .evening: return "glossy-moon"
+        case .anytime: return "glossy-clock"
+        }
+    }
+
     var body: some View {
         HStack(spacing: 10) {
-            Image(time.icon).resizable().scaledToFit().frame(width: 24, height: 24)
+            Image(icon).resizable().scaledToFit().frame(width: 22, height: 22)
             Text(time.rawValue)
-                .font(Theme.font(size, .bold))
+                .font(Theme.font(size, .heavy))
                 .foregroundStyle(Theme.muted)
-                .fixedSize()
-            Line()
-                .stroke(Theme.skySoft, style: StrokeStyle(lineWidth: 2, dash: [7, 6]))
-                .frame(height: 2)
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 2)
-        .padding(.top, 4)
+        .padding(.top, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(time.rawValue)
         .accessibilityAddTraits(.isHeader)
-    }
-
-    private struct Line: Shape {
-        func path(in r: CGRect) -> Path {
-            var p = Path()
-            p.move(to: CGPoint(x: r.minX, y: r.midY))
-            p.addLine(to: CGPoint(x: r.maxX, y: r.midY))
-            return p
-        }
     }
 }
 
@@ -199,23 +207,32 @@ struct DrawerHabitCard: View {
             PawButton(done: habit.isDoneToday, action: onTick)
                 .accessibilityLabel(habit.isDoneToday ? "Undo \(habit.title)" : "Mark \(habit.title) done")
         }
-        .padding(14)
-        .outlinedCard(fill: isNext ? Theme.skyWash : .white)
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(isNext
+                      ? AnyShapeStyle(LinearGradient(colors: [Theme.tabTile, Color(hex: 0xDCEFFF)], startPoint: .top, endPoint: .bottom))
+                      : AnyShapeStyle(Theme.rowFill))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(isNext ? Theme.accentRing : .clear, lineWidth: 2)
+        )
         .overlay(alignment: .topLeading) {
             if isNext {
                 Text("UP NEXT")
-                    .font(Theme.font(13, .heavy))
+                    .font(Theme.font(12, .heavy))
+                    .tracking(0.8)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
-                    .frame(height: 26)
-                    .outlined(.tag, fill: Theme.sky, edge: false)
-                    .offset(x: 18, y: -14)
+                    .frame(height: 22)
+                    .background(Capsule().fill(Theme.accent))
+                    .offset(x: 16, y: -11)
                     .transition(.scale.combined(with: .opacity))
                     .accessibilityHidden(true)
             }
         }
-        .padding(.top, isNext ? 10 : 0)
-        .padding(.bottom, 5)   // room for the edge underneath
+        .padding(.top, isNext ? 8 : 0)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(isNext ? "Up next: \(habit.title)" : habit.title)
     }
@@ -226,7 +243,7 @@ struct DrawerHabitCard: View {
             .scaledToFit()
             .frame(width: 34, height: 34)
             .frame(width: 52, height: 52)
-            .outlined(.tile(16), fill: habit.tile, edge: false)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(habit.tile))
             .accessibilityHidden(true)
     }
 
@@ -236,18 +253,18 @@ struct DrawerHabitCard: View {
             .font(Theme.font(metaSize, .bold))
             .foregroundStyle(Theme.muted)
         HStack(spacing: 4) {
-            Image("icon-paw").resizable().scaledToFit().frame(width: 16, height: 16)
-            Text("+5").font(Theme.font(metaSize, .heavy)).foregroundStyle(Theme.ink)
+            GlossyIcon(name: "glossy-paw", size: 15)
+            Text("+5").font(Theme.font(metaSize, .heavy)).foregroundStyle(Theme.link)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 9)
         .frame(minHeight: 24)
-        .outlined(.tag, fill: Theme.skyWash, edge: false)
+        .background(Capsule().fill(Theme.tabTile))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Earns 5 paws")
     }
 }
 
-/// Outlined square paw button; turns into a blue check when done.
+/// Round paw button: white with a grey paw; turns into a gradient circle with a check when done.
 struct PawButton: View {
     var done: Bool
     var action: () -> Void
@@ -263,16 +280,21 @@ struct PawButton: View {
         } label: {
             ZStack {
                 if done {
+                    Circle().fill(Theme.accent)
+                        .shadow(color: Theme.accentBottom.opacity(0.3), radius: 8, x: 0, y: 5)
                     Image(systemName: "checkmark")
-                        .font(.system(size: 20, weight: .heavy))
+                        .font(.system(size: 19, weight: .heavy))
                         .foregroundStyle(.white)
                         .transition(.scale.combined(with: .opacity))
                 } else {
-                    Image("icon-paw").resizable().scaledToFit().frame(width: 26, height: 26)
+                    Circle().fill(Color.white)
+                        .shadow(color: Theme.softShadow, radius: 6, x: 0, y: 3)
+                    GlossyIcon(name: "glossy-paw", size: 24)
+                        .saturation(0)
+                        .opacity(0.45)
                 }
             }
             .frame(width: 50, height: 50)
-            .outlined(.tile(18), fill: done ? Theme.sky : Theme.skyWash, edge: false)
             .scaleEffect(pop ? 0.85 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.5), value: pop)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: done)

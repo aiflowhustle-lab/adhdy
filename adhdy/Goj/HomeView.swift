@@ -89,7 +89,7 @@ struct HomeView: View {
         GeometryReader { geo in
             let m = Metrics(geo: geo, room: layout.size)
             ZStack(alignment: .topLeading) {
-                Theme.skyTop
+                Theme.skyTop   // the colour of the room's top band
 
                 roomScroller(m)
                     .offset(y: m.roomTop)
@@ -101,7 +101,7 @@ struct HomeView: View {
                 drawerPill
                     .accessibilityHidden(nav.drawerOpen)
                     .frame(width: m.screenW)
-                    .offset(y: m.barTop - 20 - 50 + (nav.drawerOpen ? 0 : max(0, -pillDrag) * -0.3))
+                    .offset(y: m.barTop - 14 - 64 + (nav.drawerOpen ? 0 : max(0, -pillDrag) * -0.3))
                     .opacity(nav.drawerOpen ? 0 : 1)
                     .simultaneousGesture(openDrag)
 
@@ -127,7 +127,7 @@ struct HomeView: View {
 
                 topBar
                     .padding(.horizontal, 14)
-                    .padding(.top, m.safeTop + 4)
+                    .padding(.top, m.safeTop + 2)
                     .frame(width: m.screenW, alignment: .top)
                     .zIndex(2)
 
@@ -186,11 +186,12 @@ struct HomeView: View {
             safeBottom = geo.safeAreaInsets.bottom
             screenW = geo.size.width
             screenH = geo.size.height + safeTop + safeBottom
-            // The room starts just under the status bar; the top bar pills sit on its scalloped edge.
-            roomTop = max(0, safeTop - 6)
+            // The room starts near the top of the screen, placed like the mockup (drawn for a 47 pt status bar),
+            // so the scalloped edge sits behind the top pills.
+            roomTop = max(0, safeTop - 47)
             barTop = screenH - GojTabBar.bottomGap(safeBottom: safeBottom) - GojTabBar.height
-            // It fills down to the top of the tab bar.
-            roomH = barTop - roomTop
+            // It fills the whole screen height, like the mockup (the floor runs on under the tab bar).
+            roomH = screenH - roomTop
             scale = roomH / room.h
             roomW = room.w * scale
         }
@@ -377,29 +378,33 @@ struct HomeView: View {
                 Haptics.tap()
                 showRoomList = true
             } label: {
-            HStack(spacing: 8) {
-                Image("icon-cloudsun").resizable().scaledToFit().frame(width: 28, height: 28)
-                Text(HouseRoom.bedroom.rawValue)
-                    .font(Theme.font(16, .heavy))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                HStack(spacing: 5) {
-                    ForEach(HouseRoom.allCases, id: \.self) { room in
-                        if room.unlocked {
-                            Circle().fill(Theme.ink).frame(width: 8, height: 8)
-                        } else {
-                            Image("icon-lock").resizable().scaledToFit().frame(width: 16, height: 16)
+                HStack(spacing: 10) {
+                    Image(systemName: "cloud.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(Theme.accent))
+                        .accessibilityHidden(true)
+                    Text(HouseRoom.bedroom.rawValue)
+                        .font(Theme.font(17, .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    HStack(spacing: 5) {
+                        ForEach(HouseRoom.allCases, id: \.self) { room in
+                            Circle()
+                                .fill(room == .bedroom ? Theme.link : Theme.tabOff.opacity(0.45))
+                                .frame(width: 7, height: 7)
                         }
                     }
+                    .padding(.leading, 2)
                 }
-                .padding(.leading, 2)
+                .padding(.leading, 7)
+                .padding(.trailing, 14)
+                .frame(height: 46)
+                .glassPill()
             }
-            .padding(.horizontal, 12)
-            .frame(height: 44)
-            .outlinedPill()
-            }
-            .buttonStyle(.plain)
+            .buttonStyle(PressScale())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Bedroom. \(HouseRoom.allCases.filter { !$0.unlocked }.count) more rooms locked")
             .accessibilityHint("Lists everything in the room")
@@ -407,16 +412,16 @@ struct HomeView: View {
 
             Spacer(minLength: 4)
 
-            statPill(icon: "icon-star", value: store.streak)
+            statPill(icon: "glossy-star", value: store.streak)
                 .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
 
-            statPill(icon: "icon-paw", value: store.paws)
+            statPill(icon: "glossy-paw", value: store.paws)
                 .accessibilityLabel("\(store.paws) paws")
                 .overlay(alignment: .bottomTrailing) {
                     if showPaws {
                         PawsBadge(amount: store.pawsPerHabit)
                             .fixedSize()
-                            .offset(y: 46)
+                            .offset(y: 48)
                             .transition(.asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity),
                                                     removal: .move(edge: .top).combined(with: .opacity)))
                     }
@@ -425,24 +430,25 @@ struct HomeView: View {
     }
 
     private func statPill(icon: String, value: Int) -> some View {
-        HStack(spacing: 6) {
-            Image(icon).resizable().scaledToFit().frame(width: 24, height: 24)
+        HStack(spacing: 7) {
+            GlossyIcon(name: icon, size: 24)
             Text("\(value)")
-                .font(Theme.font(16, .heavy))
+                .font(Theme.font(17, .heavy))
                 .foregroundStyle(Theme.ink)
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(value)))
                 .animation(.spring(response: 0.4, dampingFraction: 0.7), value: value)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .frame(minWidth: 44)
-        .frame(height: 44)
-        .outlinedPill()
+        .frame(height: 46)
+        .glassPill()
         .accessibilityElement(children: .ignore)
     }
 
     // MARK: Drawer pill (closed drawer)
 
+    /// Closed drawer: a white card above the tab bar with a paw tile, the title, one dot per habit and an up chevron.
     private var drawerPill: some View {
         let batch = store.currentBatch
         let left = batch.filter { !$0.isDoneToday }.count
@@ -450,28 +456,43 @@ struct HomeView: View {
         return Button {
             openDrawer()
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 14, weight: .heavy))
-                Text(title)
-                    .font(Theme.font(17, .heavy))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if left > 0 {
-                    Text("\(left)")
-                        .font(Theme.font(13, .heavy))
-                        .foregroundStyle(.white)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(Theme.sky))
-                        .overlay(Circle().stroke(Theme.ink, lineWidth: 2))
+            HStack(spacing: 14) {
+                GlossyIcon(name: "glossy-paw", size: 28)
+                    .frame(width: 42, height: 42)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(LinearGradient(colors: [Theme.tabTile, Theme.skyWash], startPoint: .top, endPoint: .bottom))
+                    )
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title)
+                        .font(Theme.font(19, .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    if !batch.isEmpty {
+                        HStack(spacing: 5) {
+                            ForEach(batch) { h in
+                                Circle()
+                                    .fill(h.isDoneToday ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.secondaryFill))
+                                    .frame(width: 9, height: 9)
+                            }
+                        }
+                    }
                 }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(Theme.link)
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(Theme.rowFill))
             }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 22)
-            .frame(height: 50)
-            .outlinedPill()
+            .padding(.leading, 12)
+            .padding(.trailing, 14)
+            .frame(height: 64)
+            .card(radius: 26)
+            .padding(.horizontal, 18)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale())
         .accessibilityLabel(batch.isEmpty ? "Add a tiny thing" : "\(title), \(left) left. Open")
     }
 
@@ -562,7 +583,7 @@ struct RoomListSheet: View {
                     ForEach(objects) { obj in
                         Button { onPick(obj) } label: {
                             HStack(spacing: 12) {
-                                Image(obj.icon).resizable().scaledToFit().frame(width: 26, height: 26)
+                                GlossyIcon(name: obj.icon, size: 26)
                                     .accessibilityHidden(true)
                                 Text(obj.label)
                                     .font(Theme.font(17, .bold))
@@ -575,7 +596,7 @@ struct RoomListSheet: View {
                             }
                             .padding(.horizontal, 16)
                             .frame(minHeight: 54)
-                            .outlined(.tile(18))
+                            .rowFill(radius: 20)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(obj.label)
@@ -585,11 +606,11 @@ struct RoomListSheet: View {
             }
         }
         .padding(20)
-        .background(Theme.wallBottom.ignoresSafeArea())
+        .background(Color.white.ignoresSafeArea())
     }
 }
 
-/// Outlined name tag with a short stem down to its object.
+/// Small glass label over a room object: glossy icon and name. Squishes when tapped.
 struct RoomTag: View {
     var icon: String
     var label: String
@@ -599,18 +620,16 @@ struct RoomTag: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(icon).resizable().scaledToFit().frame(width: 18, height: 18)
+                Image(icon).resizable().scaledToFit().frame(width: 20, height: 20)
                 Text(label)
-                    .font(Theme.font(13, .bold))
+                    .font(Theme.font(14, .heavy))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 9)
-            .frame(height: 28)
-            .outlinedTag()
-            .overlay(alignment: .bottom) {
-                Rectangle().fill(Theme.ink).frame(width: 2.5, height: 8).offset(y: 8)
-            }
+            .padding(.leading, 9)
+            .padding(.trailing, 12)
+            .frame(height: 30)
+            .glassPill()
             .scaleEffect(x: squished ? 1.08 : 1, y: squished ? 0.86 : 1, anchor: .bottom)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -631,9 +650,9 @@ struct EdgeArrow: View {
         } label: {
             Image(systemName: left ? "chevron.left" : "chevron.right")
                 .font(.system(size: 14, weight: .heavy))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.link)
                 .frame(width: 36, height: 36)
-                .outlinedRound()
+                .glass(Circle())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -649,7 +668,7 @@ struct SpeechBubbleOutlined: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(name).font(Theme.font(12, .heavy)).foregroundStyle(Theme.link)
+            Text(name.uppercased()).font(Theme.font(12, .heavy)).tracking(0.6).foregroundStyle(Theme.sky)
             Text(text)
                 .font(Theme.font(15, .bold))
                 .foregroundStyle(Theme.ink)
@@ -673,7 +692,7 @@ struct SpeechBubbleOutlined: View {
 /// Rounded rectangle with a small bottom-right corner.
 struct TailBubbleShape: Shape {
     func path(in r: CGRect) -> Path {
-        let big: CGFloat = 20, small: CGFloat = 3
+        let big: CGFloat = 20, small: CGFloat = 8
         var p = Path()
         p.move(to: CGPoint(x: r.minX + big, y: r.minY))
         p.addLine(to: CGPoint(x: r.maxX - big, y: r.minY))
