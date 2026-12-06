@@ -135,16 +135,16 @@ struct SeasonalEvent: Identifiable {
         for y in [year - 1, year, year + 1] {
             list.append(SeasonalEvent(id: "cloud-picnic-\(y)", name: "Cloud Picnic", season: "Spring event",
                                       start: d(y, 3, 20), end: d(y, 3, 30),
-                                      prize: "Finish quests, win 50 stars", prizeOutfit: nil, prizeStars: 50, daysNeeded: 5))
+                                      prize: "Win 50 stars", prizeOutfit: nil, prizeStars: 50, daysNeeded: 5))
             list.append(SeasonalEvent(id: "rainbow-lake-\(y)", name: "Rainbow Lake Days", season: "Summer event",
                                       start: d(y, 6, 21), end: d(y, 7, 1),
-                                      prize: "Finish quests, win 50 stars", prizeOutfit: nil, prizeStars: 50, daysNeeded: 5))
+                                      prize: "Win 50 stars", prizeOutfit: nil, prizeStars: 50, daysNeeded: 5))
             list.append(SeasonalEvent(id: "leaf-pile-\(y)", name: "Leaf Pile Week", season: "Autumn event",
                                       start: d(y, 9, 22), end: d(y, 10, 2),
-                                      prize: "Finish quests, win 50 stars", prizeOutfit: nil, prizeStars: 50, daysNeeded: 5))
+                                      prize: "Win 50 stars", prizeOutfit: nil, prizeStars: 50, daysNeeded: 5))
             list.append(SeasonalEvent(id: "stargazing-\(y)", name: "Stargazing Week", season: "Winter event",
                                       start: d(y, 12, 1), end: d(y, 12, 14),
-                                      prize: "Finish quests, win Goj's star scarf", prizeOutfit: .scarf, prizeStars: 0, daysNeeded: 5))
+                                      prize: "Win Goj's star scarf", prizeOutfit: .scarf, prizeStars: 0, daysNeeded: 5))
         }
         return list.sorted { $0.start < $1.start }
     }

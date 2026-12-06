@@ -4,42 +4,43 @@ import SwiftUI
 struct QuestsView: View {
     @EnvironmentObject private var store: HabitStore
     @EnvironmentObject private var nav: GojNav
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var showMood = false
     @State private var showCloset = false
     @State private var buying: OutfitID? = nil
     @State private var notEnough: OutfitID? = nil
 
+    /// The three looks shown on the page; "See all" opens every one.
+    private let featured: [OutfitID] = [.scarf, .beanie, .bowTie]
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "Quests", subtitle: "Little goals, real rewards", pose: "PoseHappy",
-                             trailingWidth: 96) {
-                    StarsBadge(stars: store.stars)
-                }
-                .padding(.top, 8)
+                header
+                    .padding(.horizontal, 20)
+                    .padding(.top, 14)
+                    .padding(.bottom, 18)
 
                 if let event = SeasonalEvent.current() {
                     EventCard(event: event)
-                        .padding(.horizontal, 16)
-                } else {
-                    Color.clear.frame(height: 1)
+                        .padding(.horizontal, 20)
                 }
 
-                SectionHeading(title: "Today's quests") {
+                SectionHeading(title: "Today") {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         Text("New in \(Self.untilMidnight(from: context.date))")
-                            .font(Theme.font(15, .bold))
+                            .font(Theme.font(15, .heavy))
                             .foregroundStyle(Theme.muted)
                     }
                 }
 
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
                     ForEach(store.todaysQuests) { quest in
                         QuestRow(quest: quest) { open(quest) }
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
 
                 SectionHeading(title: "Goj's closet") {
                     Button("See all") {
@@ -49,21 +50,14 @@ struct QuestsView: View {
                     .font(Theme.font(16, .heavy))
                     .foregroundStyle(Theme.link)
                     .frame(minHeight: 44)
+                    .accessibilityLabel("See all of Goj's closet")
                 }
-                .padding(.bottom, -6)
+                .padding(.bottom, -4)
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(OutfitID.allCases) { outfit in
-                            OutfitCard(outfit: outfit) { tap(outfit) }
-                                .frame(width: 124)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                }
+                closetRow
+                    .padding(.horizontal, 20)
             }
-            .padding(.bottom, 30)
+            .padding(.bottom, 130)
         }
         .background(GojPageBackground())
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
@@ -85,6 +79,31 @@ struct QuestsView: View {
             Button("OK", role: .cancel) { notEnough = nil }
         } message: {
             Text(notEnough.map { "The \($0.name.lowercased()) is \($0.price) stars. You have \(store.stars). Finish a trip with Goj for \(store.starsPerTrip) more." } ?? "")
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            Text("Quests")
+                .font(Theme.font(40, .heavy))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            StarsBadge(stars: store.stars)
+        }
+    }
+
+    @ViewBuilder
+    private var closetRow: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            ForEach(featured) { outfit in
+                OutfitCard(outfit: outfit) { tap(outfit) }
+            }
         }
     }
 
@@ -121,17 +140,18 @@ struct QuestsView: View {
 struct StarsBadge: View {
     var stars: Int
     var body: some View {
-        HStack(spacing: 6) {
-            Image("icon-star").resizable().frame(width: 26, height: 26)
+        HStack(spacing: 8) {
+            GlossyIcon(name: "glossy-star", size: 26)
             Text("\(stars)")
-                .font(Theme.font(17, .heavy))
+                .font(Theme.font(18, .heavy))
                 .foregroundStyle(Theme.ink)
+                .monospacedDigit()
                 .contentTransition(.numericText())
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 16)
-        .frame(minHeight: 44)
-        .outlinedPill()
+        .padding(.leading, 14)
+        .padding(.trailing, 18)
+        .frame(minHeight: 46)
+        .glassPill()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(stars) stars")
     }
@@ -141,6 +161,7 @@ struct StarsBadge: View {
 
 struct EventCard: View {
     @EnvironmentObject private var store: HabitStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     var event: SeasonalEvent
 
     private var running: Bool { event.isRunning() }
@@ -158,50 +179,114 @@ struct EventCard: View {
 
     private var subtitle: String {
         if won { return event.prizeOutfit.map { "You won Goj's star \($0.name.lowercased()). So cool." } ?? "You won \(event.prizeStars) stars. So cool." }
-        if joined { return "Do all 3 quests on \(event.daysNeeded) days. \(store.eventProgress(event)) of \(event.daysNeeded) so far." }
+        if joined { return "All 3 quests on \(event.daysNeeded) days. \(store.eventProgress(event)) of \(event.daysNeeded) so far." }
         return event.prize
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Eyebrow(text: eyebrow, color: Theme.link)
+        ZStack(alignment: .topLeading) {
+            scene
+            VStack(alignment: .leading, spacing: 0) {
+                Text(eyebrow.uppercased())
+                    .font(Theme.font(12, .heavy))
+                    .tracking(1.4)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 26)
+                    .background(Capsule().fill(Color.white.opacity(0.2)))
                 Text(event.name)
-                    .font(Theme.font(22, .heavy))
-                    .foregroundStyle(Theme.ink)
+                    .font(Theme.font(26, .heavy))
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(.white)
+                    .shadow(color: Color(hex: 0x142B4D, opacity: 0.25), radius: 6, x: 0, y: 2)
+                    .padding(.top, 14)
                 Text(subtitle)
-                    .font(Theme.font(14, .bold))
-                    .foregroundStyle(Theme.muted)
+                    .font(Theme.font(15, .heavy))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .shadow(color: Color(hex: 0x142B4D, opacity: 0.25), radius: 4, x: 0, y: 1)
+                    .frame(maxWidth: 190, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
                 if joined && !won {
-                    GojProgressBar(fraction: CGFloat(store.eventProgress(event)) / CGFloat(event.daysNeeded), height: 10)
-                        .padding(.top, 6)
+                    GojProgressBar(fraction: CGFloat(store.eventProgress(event)) / CGFloat(event.daysNeeded), height: 8)
+                        .frame(width: 150)
+                        .padding(.top, 10)
                 }
             }
-            Spacer(minLength: 4)
-            if running && !joined {
-                Button("Join") {
-                    Haptics.success()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { store.join(event) }
-                }
-                .font(Theme.font(18, .heavy))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 22)
-                .frame(minHeight: 52)
-                .background(Capsule().fill(Theme.sky))
-                .buttonStyle(.plain)
-            } else if won || joined {
-                Image(systemName: won ? "checkmark" : "sparkles")
-                    .font(.system(size: 18, weight: .heavy))
-                    .foregroundStyle(won ? .white : Theme.sky)
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(won ? Theme.sky : Theme.skyWash))
-                    .accessibilityHidden(true)
+            .padding(.leading, 18)
+            .padding(.top, 16)
+            .padding(.trailing, 40)
+            .accessibilityElement(children: .combine)
+        }
+        .frame(maxWidth: .infinity, minHeight: 206, maxHeight: typeSize.isAccessibilitySize ? nil : 206, alignment: .topLeading)
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .shadow(color: Theme.accentBottom.opacity(0.18), radius: 16, x: 0, y: 10)
+        .overlay(alignment: .bottomTrailing) { action.padding(.trailing, 16).padding(.bottom, 18) }
+    }
+
+    /// Stargazing art, shifted right so Goj sits on the right half; the left is the same sky and snow.
+    private var scene: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            ZStack(alignment: .topLeading) {
+                // Same sky as the art's left edge, so the shifted art blends in.
+                LinearGradient(stops: [.init(color: Color(hex: 0x2A5087), location: 0),
+                                       .init(color: Color(hex: 0x4A7FBD), location: 0.42),
+                                       .init(color: Color(hex: 0x77B1E8), location: 0.82),
+                                       .init(color: Color(hex: 0x8FC4F0), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                Ellipse()
+                    .fill(Color(hex: 0xE8F7FF))
+                    .frame(width: w * 0.85, height: 110)
+                    .offset(x: -w * 0.18, y: geo.size.height - 40)
+                Image("SceneStargazing")
+                    .resizable()
+                    .frame(width: w, height: w * 900 / 1170)
+                    .mask(
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)],
+                                       startPoint: .leading, endPoint: .trailing)
+                    )
+                    .offset(x: w * 0.21, y: -10)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 22)
-        .card(radius: 30)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var action: some View {
+        if running && !joined {
+            Button {
+                Haptics.success()
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { store.join(event) }
+            } label: {
+                Text("Join")
+                    .font(Theme.font(18, .heavy))
+                    .foregroundStyle(Theme.link)
+                    .padding(.horizontal, 26)
+                    .frame(minHeight: 48)
+                    .background(Capsule().fill(Color.white))
+                    .shadow(color: Color(hex: 0x142B4D, opacity: 0.18), radius: 10, x: 0, y: 6)
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel("Join \(event.name)")
+        } else if won {
+            Image(systemName: "checkmark")
+                .font(.system(size: 18, weight: .heavy))
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Theme.accent))
+                .accessibilityLabel("Won")
+        } else if joined {
+            Text("Joined")
+                .font(Theme.font(15, .heavy))
+                .foregroundStyle(Theme.link)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(Color.white.opacity(0.9)))
+        }
     }
 }
 
@@ -211,12 +296,20 @@ struct QuestRow: View {
     var quest: Quest
     var action: () -> Void
 
+    private var glossy: String {
+        switch quest.kind {
+        case .tickHabits: return "glossy-paw"
+        case .focusMinutes: return "glossy-timer"
+        case .moodCheckIn: return "glossy-heart"
+        }
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(quest.icon).resizable().scaledToFit().frame(width: 34, height: 34)
-                    .frame(width: 56, height: 56)
-                    .background(Circle().fill(Theme.skyWash))
+                GlossyIcon(name: glossy, size: 34)
+                    .frame(width: 54, height: 54)
+                    .rowFill(radius: 18)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(quest.title)
                         .font(Theme.font(17, .heavy))
@@ -224,29 +317,30 @@ struct QuestRow: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
-                        GojProgressBar(fraction: quest.fraction, height: 10)
+                        GojProgressBar(fraction: quest.fraction, height: 9)
                         Text("\(quest.progress)/\(quest.goal)")
-                            .font(Theme.font(14, .heavy))
+                            .font(Theme.font(15, .heavy))
                             .foregroundStyle(Theme.muted)
                             .monospacedDigit()
                     }
                 }
-                VStack(spacing: 2) {
+                VStack(spacing: 3) {
                     if quest.claimed {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 16, weight: .heavy))
+                            .font(.system(size: 13, weight: .heavy))
                             .foregroundStyle(.white)
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(Theme.accent))
                     } else {
-                        Image("icon-paw").resizable().frame(width: 22, height: 22)
+                        GlossyIcon(name: "glossy-paw", size: 26)
                     }
                     Text("+\(quest.reward)")
-                        .font(Theme.font(14, .heavy))
-                        .foregroundStyle(quest.claimed ? .white : Theme.ink)
+                        .font(Theme.font(16, .heavy))
+                        .foregroundStyle(Theme.link)
                 }
-                .frame(width: 56, height: 60)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(quest.claimed ? Theme.sky : Theme.skyWash))
+                .frame(width: 48)
             }
-            .padding(16)
+            .padding(14)
             .card(radius: 28)
         }
         .buttonStyle(PressScale())
@@ -269,27 +363,26 @@ struct OutfitCard: View {
                 Image(outfit.icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 50, height: 50)
-                    .frame(width: 72, height: 72)
-                    .background(Circle().fill(outfit.tile))
-                    .padding(.top, 4)
+                    .frame(width: 46, height: 46)
+                    .frame(width: 64, height: 64)
+                    .background(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(LinearGradient(colors: [outfit.tile.opacity(0.55), outfit.tile],
+                                                 startPoint: .top, endPoint: .bottom))
+                    )
                 Text(outfit.name)
                     .font(Theme.font(16, .heavy))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.75)
                 status
             }
             .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 160)
-            .card(radius: 28)
-            .overlay(alignment: .topTrailing) {
-                if !store.owns(outfit) {
-                    Image("icon-lock").resizable().frame(width: 20, height: 20).padding(12)
-                }
-            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 150)
+            .card(radius: 26)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
@@ -299,29 +392,33 @@ struct OutfitCard: View {
     private var status: some View {
         if store.wearing == outfit {
             Text("Wearing")
-                .font(Theme.font(14, .heavy))
+                .font(Theme.font(13, .heavy))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 12)
-                .frame(minHeight: 28)
-                .background(Capsule().fill(Theme.sky))
+                .frame(minHeight: 26)
+                .background(Capsule().fill(Theme.accent))
         } else if store.owns(outfit) {
             Text("Owned")
-                .font(Theme.font(14, .heavy))
+                .font(Theme.font(13, .heavy))
                 .foregroundStyle(Theme.link)
-                .frame(minHeight: 28)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 26)
+                .background(Capsule().fill(Theme.tabTile))
         } else {
             HStack(spacing: 4) {
-                Image("icon-star").resizable().frame(width: 18, height: 18)
+                GlossyIcon(name: "glossy-star", size: 17)
                 Text("\(outfit.price)").font(Theme.font(15, .heavy)).foregroundStyle(Theme.ink)
             }
-            .frame(minHeight: 28)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 26)
+            .background(Capsule().fill(Theme.secondaryFill))
         }
     }
 
     private var label: String {
         if store.wearing == outfit { return "\(outfit.name), wearing. Tap to take off." }
         if store.owns(outfit) { return "\(outfit.name), owned. Tap to wear." }
-        return "\(outfit.name), \(outfit.price) stars. Locked."
+        return "\(outfit.name), \(outfit.price) stars."
     }
 }
 
