@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 // The Chore Wheel tab, built from the owner's design files (design/chore-wheel/Main.dc.html and
@@ -85,7 +86,7 @@ struct ChoreWheelView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let wheel = min(380, geo.size.width - 10, max(240, geo.size.height - 340))
+            let wheel = max(0, min(380, geo.size.width - 10, max(240, geo.size.height - 340)))
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     BigTitle(lines: ["Fun Chore", "Wheel"])
@@ -108,7 +109,7 @@ struct ChoreWheelView: View {
 
                             resultBar(spinning ? live : index).padding(.top, 10)
                         }
-                        .onChange(of: live) { _ in
+                        .onChange(of: live) {
                             if spinning {
                                 UISelectionFeedbackGenerator().selectionChanged()
                                 WheelSounds.shared.tick()      // one tick per slice, slowing with the wheel
@@ -380,7 +381,7 @@ struct ChoreActionView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let cardWidth = min(352, geo.size.width - 38)
+            let cardWidth = max(0, min(352, geo.size.width - 38))
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
                     HStack {

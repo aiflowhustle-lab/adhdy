@@ -47,7 +47,7 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     topSection
                     header
-                    chain(width: min(340, geo.size.width - 50))
+                    chain(width: max(0, min(340, geo.size.width - 50)))
                 }
                 .padding(.bottom, 126)      // the + button sits under the chain at the end
             }
@@ -88,7 +88,7 @@ struct HomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             day = cal.startOfDay(for: Date())     // midnight: back to the new today
         }
-        .onChange(of: store.currentBatch.map(\.id)) { _ in showMore = false }
+        .onChange(of: store.currentBatch.map(\.id)) { showMore = false }
     }
 
     // MARK: Top: status card, scene
@@ -150,7 +150,7 @@ struct HomeView: View {
                 .background(GeometryReader { g in
                     Color.clear
                         .onAppear { tabSize = g.size }
-                        .onChange(of: g.size) { tabSize = $0 }
+                        .onChange(of: g.size) { _, s in tabSize = s }
                 })
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
@@ -247,7 +247,7 @@ struct HomeView: View {
                     .init(color: Color(hex: 0xF1F9FF), location: 0.55),
                     .init(color: Color(hex: 0xF1F9FF).opacity(0), location: 0.72),
                 ], center: .init(x: 0.5, y: 0.4))
-                    .frame(width: w - 60, height: 64)
+                    .frame(width: max(0, w - 60), height: 64)
                     .position(x: w / 2, y: 192)
 
                 Image("HomePlant")
@@ -642,7 +642,7 @@ struct ChainCard: View {
                                    duration: ChainMotion.swingDuration, pivotY: -24))
             .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)")
                                          : "\(habit.title), \(done ? "done" : "not done")")
-            .onChange(of: done) { now in
+            .onChange(of: done) { _, now in
                 guard now, !reduceMotion else { return }
                 let start = Date()
                 popStart = start
