@@ -64,14 +64,14 @@ final class WheelSounds {
             if let url = Bundle.main.url(forResource: "wheel_tick", withExtension: "wav") {
                 ticks = (0..<4).compactMap { _ in
                     let p = try? AVAudioPlayer(contentsOf: url)
-                    p?.volume = 0.35
+                    p?.volume = 0.15
                     p?.prepareToPlay()
                     return p
                 }
             }
             if let url = Bundle.main.url(forResource: "wheel_land", withExtension: "wav") {
                 land = try? AVAudioPlayer(contentsOf: url)
-                land?.volume = 0.45
+                land?.volume = 0.25
                 land?.prepareToPlay()
             }
         }

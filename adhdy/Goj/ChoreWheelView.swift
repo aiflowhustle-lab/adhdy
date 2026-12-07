@@ -111,7 +111,7 @@ struct ChoreWheelView: View {
                         }
                         .onChange(of: live) {
                             if spinning {
-                                UISelectionFeedbackGenerator().selectionChanged()
+                                Haptics.slice()                 // soft bump per slice
                                 WheelSounds.shared.tick()      // one tick per slice, slowing with the wheel
                             }
                         }

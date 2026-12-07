@@ -50,5 +50,8 @@ enum GojoFont {
 
 enum Haptics {
     static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    /// A soft, light bump for each wheel slice passing the pointer.
+    static func slice() { sliceGenerator.impactOccurred(intensity: 0.55) }
+    private static let sliceGenerator = UIImpactFeedbackGenerator(style: .soft)
     static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
