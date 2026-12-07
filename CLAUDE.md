@@ -42,7 +42,7 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - Tabs: **Home, Tools, Focus, Quests, Me**. White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
 - Icons: `tab-<name>-on` (blue gradient) for the selected tab, `tab-<name>-off` (soft grey) for the rest, 28 pt.
 - Selected tab: pale tile `#E6F4FF` (radius 18) behind icon and label, label `#1F6FB5` bold. Unselected labels `#5A7894` (the pack says `#A3B1C2`; darkened for 4.5:1 contrast).
-- Focus: `GojHead` in a raised 62 pt circle (radial gradient `#8FD6FF` → `#3FA9F5`, 4 pt white ring, blue shadow), sticking up above the bar.
+- Focus: a white timer symbol (no cat face, owner 2026-12-07) in a raised 62 pt circle (radial gradient `#8FD6FF` → `#3FA9F5`, 4 pt white ring, blue shadow), sticking up above the bar.
 
 ## Home (owner's reference, 2026-12-07; replaces the simple day view mockup)
 Layout from the owner's web reference (a Lovable mockup of Home), kept in Nunito and Goj's art. Top to bottom:

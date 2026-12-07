@@ -8,7 +8,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "tab-home"
         case .tools: return "tab-tools"
-        case .focus: return "GojHead"
+        case .focus: return "glossy-timer"
         case .quests: return "tab-quests"
         case .me: return "tab-me"
         }
@@ -123,11 +123,9 @@ struct GojTabBar: View {
             selection = .focus
         } label: {
             VStack(spacing: 2) {
-                Image("GojHead")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 56)
-                    .offset(y: 13)
+                Image(systemName: "timer")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(.white)
                     .frame(width: 62, height: 62)
                     .background(
                         Circle().fill(RadialGradient(colors: [Color(hex: 0x8FD6FF), Theme.sky],
