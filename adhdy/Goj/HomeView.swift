@@ -8,8 +8,8 @@ struct HomeView: View {
 
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var showAdd = false
-    @State private var showCalendar = false
     @State private var showMore = false
+    @State private var shortcut: HomeShortcut?
     /// The red dot on the calendar button shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
 
@@ -49,11 +49,6 @@ struct HomeView: View {
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
         .sheet(isPresented: $showAdd) { AddHabitView().environmentObject(store) }
-        .sheet(isPresented: $showCalendar) {
-            DayPickerSheet(day: $day)
-                .presentationDetents([.large])
-                .presentationCornerRadius(34)
-        }
         .alert("Goj brought you a gift!", isPresented: $showGift) {
             Button("Open") { store.openGifts() }
         } message: {
@@ -74,7 +69,8 @@ struct HomeView: View {
     private var topSection: some View {
         VStack(spacing: 0) {
             dayHeader
-                .padding(.horizontal, 20)
+                .padding(.leading, 20)
+                .padding(.trailing, 84)
                 .padding(.top, 6)
                 .zIndex(1)
             actionsRow
@@ -98,6 +94,11 @@ struct HomeView: View {
         .overlay {
             ConfettiBurst(trigger: confetti)
                 .allowsHitTesting(false)
+        }
+        .overlay(alignment: .topTrailing) {
+            shortcutColumn
+                .padding(.trailing, 12)
+                .padding(.top, 2)
         }
     }
 
@@ -139,7 +140,6 @@ struct HomeView: View {
 
     private var actionsRow: some View {
         HStack(spacing: 10) {
-            Spacer(minLength: 0)
             Button {
                 Haptics.tap()
                 showAdd = true
@@ -162,25 +162,71 @@ struct HomeView: View {
                 .glassPill()
             }
             .buttonStyle(PressScale())
+            Spacer(minLength: 84)
+        }
+    }
 
-            Button {
-                Haptics.tap()
-                calendarSeen = true
-                showCalendar = true
-            } label: {
-                CalendarGlyph()
-                    .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                    .frame(width: 22, height: 22)
-                    .frame(width: 44, height: 44)
-                    .glass(Circle())
-                    .overlay(alignment: .topTrailing) {
-                        if !calendarSeen {
-                            Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: -8, y: 8)
-                        }
+    // MARK: Shortcuts (top right)
+
+    /// Round glass buttons with small labels down the top-right corner: the extras that aren't tabs.
+    private var shortcutColumn: some View {
+        VStack(spacing: 2) {
+            ForEach(HomeShortcut.allCases) { item in
+                Button {
+                    Haptics.tap()
+                    if item == .calendar { calendarSeen = true }
+                    shortcut = item
+                } label: {
+                    VStack(spacing: 2) {
+                        icon(for: item)
+                            .frame(width: 46, height: 46)
+                            .glass(Circle())
+                            .overlay(alignment: .topTrailing) {
+                                if item == .calendar && !calendarSeen {
+                                    Circle().fill(Theme.badge).frame(width: 9, height: 9).offset(x: -4, y: 4)
+                                }
+                            }
+                        Text(item.title)
+                            .font(Theme.font(11, .heavy, scales: false))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
+                    .frame(width: 64)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.accessibilityLabel)
+                .accessibilityAddTraits(.isButton)
             }
-            .buttonStyle(PressScale())
-            .accessibilityLabel("Pick a day")
+        }
+        .sheet(item: $shortcut) { item in
+            switch item {
+            case .calendar:
+                DayPickerSheet(day: $day)
+                    .presentationDetents([.large])
+                    .presentationCornerRadius(34)
+            case .closet: ClosetView().environmentObject(store)
+            case .mood: MoodCheckInView().environmentObject(store)
+            case .breathe: BreatheView()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func icon(for item: HomeShortcut) -> some View {
+        switch item {
+        case .calendar:
+            CalendarGlyph()
+                .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                .frame(width: 22, height: 22)
+        case .closet:
+            Image("icon-scarf").resizable().scaledToFit().frame(width: 28, height: 28)
+        case .mood:
+            GlossyIcon(name: "glossy-heart", size: 26)
+        case .breathe:
+            GlossyIcon(name: "glossy-wind", size: 26)
         }
     }
 
@@ -219,7 +265,7 @@ struct HomeView: View {
                     .position(x: w / 2, y: 76 + 79.5)
 
                 pawsCounter
-                    .position(x: w - 22 * sx - 50, y: 168 + 25)
+                    .position(x: w - 22 * sx - 50, y: 182 + 25)
             }
         }
     }
@@ -450,6 +496,31 @@ struct HomeView: View {
         var from: CGPoint
         var to: CGPoint
         var landed = false
+    }
+}
+
+// MARK: - Shortcuts
+
+enum HomeShortcut: String, CaseIterable, Identifiable {
+    case calendar, closet, mood, breathe
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .calendar: return "Calendar"
+        case .closet: return "Closet"
+        case .mood: return "Mood"
+        case .breathe: return "Breathe"
+        }
+    }
+
+    var accessibilityLabel: String {
+        switch self {
+        case .calendar: return "Pick a day"
+        case .closet: return "Goj's closet"
+        case .mood: return "Mood check-in"
+        case .breathe: return "Breathe with Goj"
+        }
     }
 }
 
