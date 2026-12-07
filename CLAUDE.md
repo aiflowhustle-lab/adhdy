@@ -5,7 +5,7 @@ Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj 
 ## Tech
 - SwiftUI, iOS 16+ code in an iOS 17 project, Xcode 16+. No third-party packages.
 - State: one `ObservableObject` (`HabitStore`) injected with `.environmentObject`. Saved as JSON in `UserDefaults` (key `goj.habits.v1`); every field added after v1 is optional so old saves load.
-- Images are in `adhdy/Goj/Goj.xcassets` (@3x PNGs). The chime is `adhdy/Goj/Sounds/chime.wav`.
+- Images are in `adhdy/Goj/Goj.xcassets` (@3x PNGs). The chime is `adhdy/Goj/Sounds/chime.wav`; the Chore Wheel's tick and landing sounds are next to it.
 - Font: **Nunito** (owner's pick, 2026-12-06), bundled in `adhdy/Theme/Fonts/` (Regular to Black, OFL licence) and registered at launch by `Theme.registerFonts()`. Always go through `Theme.font(size, weight)`; it falls back to the rounded system font.
 - Build: `xcodebuild -project adhdy.xcodeproj -scheme adhdy -destination 'platform=iOS Simulator,name=iPhone 17' build`.
 
@@ -63,6 +63,7 @@ Top from the owner's Lovable reference (kept on purpose: owner, 2026-12-07); bel
 Ported from `design/chore-wheel/Main.dc.html` and `Action.dc.html` (HTML sent in chat; not in the repo). It keeps its own colours (sky gradient `#4aa8f0` to white, badge `#4377f2`/`#6b93f5`, pink `#f0609f`, black `#1c1c1e` buttons, card `#fbd8f6`): owner's pick, outside the sky-blue family above.
 - 10 chores in `Chore.all`. 3 spins per window; the 30-minute refresh starts at the window's first spin. Spins left, refresh time and done chores (`ChoreLog`) are saved in `HabitStore`.
 - Spin 4.2 s ease-out (1.2 s with Reduce Motion), lands exactly on a random slice; 0.7 s later "Time to take action!" opens. Mark as Done logs the chore and closes after 1 s.
+- Sound (owner, 2026-12-07): a soft wooden tick each time a slice passes the pointer (with the selection haptic, so it slows with the wheel) and a small C-E-G chime when it lands. `WheelSounds` in `Celebration.swift` (4 tick players so fast ticks overlap), files `Sounds/wheel_tick.wav` and `wheel_land.wav`, synthesized by `design/chore-wheel/sounds/make_wheel_sounds.py`. Ambient session, so the silent switch mutes them.
 - Motion: the spin is driven frame by frame (`SpinMotion` in a `TimelineView`), so the result bar shows the slice under the pointer live, with a selection haptic per slice. Sparkles twinkle (`.twinkle`). The action card pops in after the screen slides up. Reduce Motion: no twinkle, card just fades.
 - Debug builds only (`#if DEBUG`): a reset arrow at the top right calls `store.resetWheel()` (3 spins, no countdown) for testing. Not in release builds.
 - The cat on the action screen is the owner's `cat_peek.png` (asset `CatPeek`, copy in `design/chore-wheel/`).

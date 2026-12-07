@@ -109,7 +109,10 @@ struct ChoreWheelView: View {
                             resultBar(spinning ? live : index).padding(.top, 10)
                         }
                         .onChange(of: live) { _ in
-                            if spinning { UISelectionFeedbackGenerator().selectionChanged() }
+                            if spinning {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                                WheelSounds.shared.tick()      // one tick per slice, slowing with the wheel
+                            }
                         }
                     }
                     spinButton.padding(.top, 20)
@@ -144,7 +147,7 @@ struct ChoreWheelView: View {
             .accessibilityLabel("Reset spins")
         }
         #endif
-        .onAppear { store.refreshWheelIfNeeded() }
+        .onAppear { store.refreshWheelIfNeeded(); WheelSounds.shared.warmUp() }
         .onReceive(tick) { date in
             now = date
             store.refreshWheelIfNeeded(now: date)
@@ -270,6 +273,7 @@ struct ChoreWheelView: View {
             index = pick
             spinning = false
             Haptics.success()
+            WheelSounds.shared.landed()
             try? await Task.sleep(nanoseconds: 700_000_000)
             action = chores[pick]
         }

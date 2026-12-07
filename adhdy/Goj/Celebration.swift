@@ -46,6 +46,59 @@ final class Chime {
     }
 }
 
+// MARK: - Chore Wheel sounds
+
+/// The Chore Wheel's tick (one per slice passing the pointer) and landing chime
+/// (Sounds/wheel_tick.wav, wheel_land.wav, synthesized by design/chore-wheel/sounds/make_wheel_sounds.py).
+/// Ticks rotate through a few players so fast ticks overlap instead of cutting each other off.
+/// Respects the silent switch (ambient session).
+final class WheelSounds {
+    static let shared = WheelSounds()
+    private var ticks: [AVAudioPlayer] = []      // only touched on GojAudio.queue
+    private var next = 0
+    private var land: AVAudioPlayer?
+
+    private init() {
+        GojAudio.queue.async { [self] in
+            GojAudio.prepareSession()
+            if let url = Bundle.main.url(forResource: "wheel_tick", withExtension: "wav") {
+                ticks = (0..<4).compactMap { _ in
+                    let p = try? AVAudioPlayer(contentsOf: url)
+                    p?.volume = 0.35
+                    p?.prepareToPlay()
+                    return p
+                }
+            }
+            if let url = Bundle.main.url(forResource: "wheel_land", withExtension: "wav") {
+                land = try? AVAudioPlayer(contentsOf: url)
+                land?.volume = 0.45
+                land?.prepareToPlay()
+            }
+        }
+    }
+
+    /// Call once when the wheel screen appears, so the first tick isn't late.
+    func warmUp() { _ = WheelSounds.shared }
+
+    func tick() {
+        GojAudio.queue.async { [self] in
+            guard !ticks.isEmpty else { return }
+            let p = ticks[next % ticks.count]
+            next += 1
+            p.currentTime = 0
+            p.play()
+        }
+    }
+
+    func landed() {
+        GojAudio.queue.async { [self] in
+            guard let land else { return }
+            land.currentTime = 0
+            land.play()
+        }
+    }
+}
+
 // Haptics lives in OnboardingTheme.swift.
 
 // MARK: - Confetti
