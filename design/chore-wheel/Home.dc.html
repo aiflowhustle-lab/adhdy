@@ -18,6 +18,12 @@ body{margin:0}
 @keyframes jigA{0%{transform:rotate(0)}15%{transform:rotate(10deg)}35%{transform:rotate(-8deg)}55%{transform:rotate(5deg)}75%{transform:rotate(-2deg)}100%{transform:rotate(0)}}
 @keyframes jigB{0%{transform:rotate(0)}15%{transform:rotate(-10deg)}35%{transform:rotate(8deg)}55%{transform:rotate(-5deg)}75%{transform:rotate(2deg)}100%{transform:rotate(0)}}
 .cw-chain{position:relative;display:block;width:100%;height:54px;margin:-12px 0;z-index:1;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.012,1.025)}}
+@keyframes hopA{0%{transform:translateY(0) scale(1,1)}25%{transform:translateY(0) scale(1.06,0.92)}55%{transform:translateY(-22px) scale(0.97,1.04)}80%{transform:translateY(0) scale(1.04,0.96)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes hopB{0%{transform:translateY(0) scale(1,1)}25%{transform:translateY(0) scale(1.06,0.92)}55%{transform:translateY(-22px) scale(0.97,1.04)}80%{transform:translateY(0) scale(1.04,0.96)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes floatA{0%{opacity:0;transform:translateY(10px) scale(0.5)}20%{opacity:1;transform:translateY(-10px) scale(1.1)}100%{opacity:0;transform:translateY(-90px) scale(0.9)}}
+@keyframes floatB{0%{opacity:0;transform:translateY(10px) scale(0.5)}20%{opacity:1;transform:translateY(-10px) scale(1.1)}100%{opacity:0;transform:translateY(-90px) scale(0.9)}}
+.cw-cat{position:absolute;left:45px;bottom:-8px;width:300px;height:187px;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes pop{0%{transform:scale(0.4)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
 </style>
 </helmet>
@@ -62,10 +68,28 @@ body{margin:0}
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" style="position: absolute; right: 30px; bottom: -36px; z-index: 3"><path d="M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z" fill="#ffffff"/></svg>
   </div>
 
-  <img src="/_blob/0277d1bed62b5ef7fdaa039c3bdf0dad" alt="White cat peeking up from the bottom of the screen" style="position: absolute; left: 50px; bottom: -6px; width: 290px; display: block">
+  <button class="cw-cat" aria-label="{{catAria}}" onClick="{{petCat}}">
+    <div style="position: absolute; left: 0; top: 0; width: 300px; height: 187px; transform-origin: 50% 100%; animation: {{catAnim}}">
+      <sc-for list="{{catFrames}}" as="f" hint-placeholder-count="7">
+        <img src="{{f.src}}" alt="" style="position: absolute; left: 0; top: 0; width: 300px; display: block; opacity: {{f.op}}">
+      </sc-for>
+    </div>
+    <sc-for list="{{hearts}}" as="h" hint-placeholder-count="3">
+      <svg aria-hidden="true" width="{{h.size}}" height="{{h.size}}" viewBox="-32 -32 64 50" style="position: absolute; left: {{h.x}}px; top: 6px; opacity: 0; animation: {{h.anim}}"><path d="M0,14 C-26,-4 -30,-22 -16,-30 C-8,-35 0,-30 0,-22 C0,-30 8,-35 16,-30 C30,-22 26,-4 0,14 Z" fill="#ffb3c6" stroke="#a8546f" stroke-width="4" stroke-linejoin="round"/></svg>
+    </sc-for>
+  </button>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const CAT = {
+  idle: '/_blob/d5795244ab48b76f8067e1ba7f4e8bab',
+  blink: '/_blob/91b6c0cb6827ed80998446702a053d40',
+  sleepy: '/_blob/3338c2ffa02f67bfe12ae2935bc2444d',
+  lookL: '/_blob/4817423c5a5af11d67ada7e7f22b4d98',
+  lookR: '/_blob/35bd1279eba92cce53db7de816af0bbf',
+  ear: '/_blob/519801d69090dc035f4f4a1170d86a52',
+  happy: '/_blob/c713fb17a2625adc52a7243de17ac3ed'
+};
 const TASKS = [
   ['Clean the shower caddy', 'M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0', 'rotate(-2deg)'],
   ['Wipe the door knobs', 'M6 21V3h12v18M3 21h18M14 12h.01', 'rotate(1.5deg)'],
@@ -73,11 +97,40 @@ const TASKS = [
   ['Wipe down the kettle', 'M5 20h14M6 20l1-10h10l1 10M9 10V8a3 3 0 0 1 6 0v2M17 13l3-2', 'rotate(2deg)']
 ];
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { done: {}, swing: {}, chain: {} }; }
+  constructor(p) { super(p); this.state = { done: {}, swing: {}, chain: {}, face: 'idle', pets: 0, hopping: false }; }
+  componentDidMount() { this.loop(); }
+  componentWillUnmount() { clearTimeout(this.lt); clearTimeout(this.ft); clearTimeout(this.ht); clearTimeout(this.ft2); }
+  show(face, ms, then) { clearTimeout(this.ft); this.setState({ face }); this.ft = setTimeout(() => { this.setState({ face: 'idle' }); if (then) then(); }, ms); }
+  loop() {
+    this.lt = setTimeout(() => {
+      if (this.state.face === 'idle') {
+        const r = Math.random();
+        if (r < 0.55) this.show('blink', 140);
+        else if (r < 0.68) this.show('blink', 120, () => { this.ft2 = setTimeout(() => this.show('blink', 120), 160); });
+        else if (r < 0.79) this.show('lookL', 1400);
+        else if (r < 0.9) this.show('lookR', 1400);
+        else if (r < 0.96) this.show('ear', 320);
+        else this.show('sleepy', 1800);
+      }
+      this.loop();
+    }, 2200 + Math.random() * 2200);
+   }
   renderVals() {
     const done = this.state.done, swing = this.state.swing, ch = this.state.chain;
     const bump = (obj, keys) => { const o = Object.assign({}, obj); keys.forEach(k => { if (k >= 0) o[k] = (o[k] || 0) + 1; }); return o; };
+    const st = this.state;
+    const pets = st.pets;
     return {
+      catFrames: Object.keys(CAT).map(k => ({ src: CAT[k], op: k === st.face ? 1 : 0 })),
+      catAnim: st.hopping ? ((pets % 2 ? 'hopA' : 'hopB') + ' 0.6s ease-out') : 'breathe 3.2s ease-in-out infinite',
+      catAria: 'Pet the cat',
+      hearts: [[96, 26, 0], [140, 34, 0.12], [190, 24, 0.24]].map(h => ({ x: h[0], size: h[1], anim: pets ? ((pets % 2 ? 'floatA' : 'floatB') + ' 1.3s ease-out ' + h[2] + 's forwards') : 'none' })),
+      petCat: () => {
+        clearTimeout(this.ht);
+        this.setState({ pets: this.state.pets + 1, hopping: true });
+        this.show('happy', 1500);
+        this.ht = setTimeout(() => this.setState({ hopping: false }), 620);
+      },
       tasks: TASKS.map((t, i) => ({
         name: t[0], icon: t[1], tilt: t[2],
         done: !!done[i], open: !done[i],

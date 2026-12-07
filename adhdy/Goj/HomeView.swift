@@ -43,13 +43,28 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { geo in
-            ScrollView(showsIndicators: false) {
+            let catWidth = min(250, geo.size.width * 0.62)
+            ZStack(alignment: .bottomLeading) {
                 VStack(spacing: 0) {
-                    topSection
-                    header
-                    chain(width: min(340, geo.size.width - 50))
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 0) {
+                            topSection
+                            header
+                            chain(width: min(340, geo.size.width - 50))
+                        }
+                        .padding(.bottom, 44)   // room for the sparkles under the last card
+                    }
+                    // The list ends above the cat and fades out there, so cards never sit behind him.
+                    .mask(VStack(spacing: 0) {
+                        Color.black.padding(.top, -300)     // the top scrolls up under the status bar
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 28)
+                    })
+                    Color.clear.frame(height: catWidth * HomeCat.aspect - Self.catTuck)
                 }
-                .padding(.bottom, 126)      // the + button sits under the chain at the end
+                HomeCat(width: catWidth)
+                    .offset(y: Self.catTuck)        // his cut-off bottom edge hides behind the tab bar
+                    .padding(.leading, 14)          // left of centre: the raised Chores button stays off his face
             }
         }
         .coordinateSpace(name: Self.space)
@@ -60,7 +75,7 @@ struct HomeView: View {
             }
             .ignoresSafeArea()
         )
-        .overlay(alignment: .bottom) { addButton }
+        .overlay(alignment: .bottomTrailing) { addButton }
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
@@ -120,11 +135,9 @@ struct HomeView: View {
         }
     }
 
-    /// The tabbed status card: Goj + streak on the left tab, today's count on the right,
-    /// then the level bar (paws toward the next trip) and the gift button.
+    /// The tabbed status card: Goj + streak on the left tab (the owner removed the "done / 3" pill
+    /// on the right, 2026-12-07), then the level bar (paws toward the next trip) and the gift button.
     private var statusCard: some View {
-        let batch = store.currentBatch
-        let done = batch.filter(\.isDoneToday).count
         let level = store.tripIndex + 1
         let value = shownPaws ?? store.paws
         return VStack(spacing: 0) {
@@ -158,21 +171,6 @@ struct HomeView: View {
                 .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
 
                 Spacer(minLength: 8)
-
-                HStack(spacing: 6) {
-                    Image("glossy-bell").renderingMode(.template).resizable().scaledToFit()
-                        .frame(width: 18, height: 18)
-                    Text("\(done) / \(batch.count)")
-                        .font(Theme.font(16, .black))
-                        .monospacedDigit()
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 38)
-                .background(Capsule().fill(Self.blue))
-                .padding(.bottom, 8)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(done) of \(batch.count) tiny things done today")
             }
 
             HStack(spacing: 8) {
@@ -289,6 +287,9 @@ struct HomeView: View {
             .offset(y: bounce ? -18 : 0)
             .accessibilityLabel(cheering ? "Goj cheering" : "Goj, chilling in the clouds")
     }
+
+    /// How far the peeking cat's bottom edge tucks behind the tab bar (8 pt gap + 14 pt hidden).
+    static let catTuck: CGFloat = 22
 
     // MARK: Goj's line
 
@@ -517,7 +518,8 @@ struct HomeView: View {
                 .shadow(color: Self.blue.opacity(0.35), radius: 12, x: 0, y: 8)
         }
         .buttonStyle(PressScale())
-        .padding(.bottom, 44)           // clears the raised Chores button
+        .padding(.trailing, 20)
+        .padding(.bottom, 14)           // bottom right, clear of the cat and the raised Chores button
         .accessibilityLabel("Add a habit")
     }
 
