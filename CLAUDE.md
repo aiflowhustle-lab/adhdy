@@ -12,7 +12,7 @@ Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj 
 ## Files
 Goj lives inside the `adhdy` Xcode project (scheme `adhdy`). Onboarding, the paywall and Settings come from the older adhdy app; after onboarding `AdhdyApp` shows `GojRootView`. The project uses synced folders, so any file put under `adhdy/` is built automatically.
 - `adhdy/Goj/GojRootView.swift`: `GojRootView`, `AppTab`, `GojTabBar` and `MeView`. Hides the tab bar while a focus session runs.
-- `adhdy/Goj/HomeView.swift`: Home day view (`HomeView`, `HomeHabitRow`, sky scene pieces, `DayPickerSheet`).
+- `adhdy/Goj/HomeView.swift`: Home day view (`HomeView`, the chore chain: `ChainCard`, `ChainLinks`, `ChainSparkle`, `ChainSky`; `DayPickerSheet`).
 - `adhdy/Goj/AddHabitView.swift`: Quick add (`AddHabitView(startSplit:)`), `TopRoundedShape`, `FlowLayout`.
 - `adhdy/Goj/HabitStore.swift`: habits, batches of 3, other days (`habits(on:)`, `isDone(_:on:)`), paws and trips, stars, streak with rest days, focus, parked thoughts, moods, brain-tool lists, quests, events, closet, saving.
 - `adhdy/Goj/GojModels.swift`: `FocusSession`, `FocusLog`, `Mood`, `ListItem`, `Quest`, `SeasonalEvent`, `OutfitID`, `DayStatus`.
@@ -45,13 +45,15 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - Selected tab: pale tile `#E6F4FF` (radius 18) behind icon and label, label `#1F6FB5` bold. Unselected labels `#5A7894` (the pack says `#A3B1C2`; darkened for 4.5:1 contrast).
 - Chores: a white wheel glyph (`WheelGlyph`: circle, 10 slice lines, pointer) in a raised 62 pt circle (radial gradient `#8FD6FF` → `#3FA9F5`, 4 pt white ring, blue shadow), sticking up above the bar.
 
-## Home (owner's reference, 2026-12-07; replaces the simple day view mockup)
-Layout from the owner's web reference (a Lovable mockup of Home), kept in Nunito and Goj's art. Top to bottom:
-- **Status card:** one white shape (`StatusCardShape`): a tab on the left that flows into the bar below through a soft concave curve (GojHead avatar, "GOJ", streak "N days") with a solid blue pill on the right (bell + "done / 3"); under it a white bar with the **level bar** (31 pt tall, solid blue `#2F8FE0` fill on 70% blue track, "Lv.N" = trip + 1, "paws / 25" + paw) and a gift button (opens the gift when one is ready, otherwise the closet).
-- **Scene:** sky, clouds, sparkles, plant on the left, Goj (`GojHomeIdle` / `GojHomeCheer`, 175 pt) in the middle. No brand pill and no shortcut buttons (owner removed them, 2026-12-07). Goj's line under it.
-- **Today board:** white card (radius 36 on all corners, inset 16, ends with space below): day title + glossy-note (tap to go back to today), a "Calendar" chip (month picker; `#FF7A6B` dot until first opened), a milestone row (one "+5" step per tiny thing, then "All done"), and task rows: pale rounded row, round tinted icon, title, grey chip with the length, round check button (grey, blue when done). "N more later" expands the rest.
-- A round blue **+** button (64 pt) floats centred above the raised Focus button and opens Quick add; at the end of the list it sits under the board.
-- **On tick:** `GojHomeCheer` + bounce, confetti, chime, haptic, "+5" flies to the level bar and the number counts up, Goj's line changes.
+## Home (owner's references, 2026-12-07)
+Status card from the owner's Lovable reference; below it the **chore chain** from `design/chore-wheel/Home.dc.html` (owner, 2026-12-07). The chain keeps the Chore Wheel's own colours, outside the sky-blue family. Same data and saving as before (`currentBatch` / `habits(on:)`, `store.toggle`). Top to bottom:
+- **Status card:** one white shape (`StatusCardShape`): a tab on the left that flows into the bar below through a soft concave curve (GojHead avatar, "GOJ", streak "N days") with a solid blue pill on the right (bell + "done / 3"); under it a white bar with the **level bar** (31 pt tall, solid blue `#2F8FE0` fill on 70% blue track, "Lv.N" = trip + 1, "paws / 25" + paw) and a gift button (opens the gift when one is ready, otherwise the closet). It stays put; everything under it scrolls.
+- **Background** (`ChainSky`): `#4aa8f0` → `#74bff5` → `#a9d9fa` → `#d6effd` → white (0/22/42/62/80%), two faint white light beams (22%) in the top half.
+- **Title row:** day title 40 pt black white (tap to go back to today), white "Calendar" chip (month picker; `#FF7A6B` dot until first opened). Goj's line under it in `#1a1a1a`. The old Goj scene, white board and milestone row are gone.
+- **Cards** (`ChainCard`): `#fbd8f6`, 6 pt white border, radius 28, white glow; tilts -2°, 1.5°, -1.5°, 2° repeating. Habit icon in a 48 pt white circle, title 18 pt heavy, check circle 30 pt (outline, then `#1c1c1e` with a white tick; title struck through). Two white chains (`ChainLinks`, 56 pt in from each side) tuck 12 pt behind both cards. White sparkles (`ChainSparkle`) by the first and last card. "N more later" is a white pill under the chain.
+- **Cat:** `CatPeek` (240 pt, left of centre so the raised Chores button misses his face) peeks up from behind the tab bar. The list ends above him with a short fade, so cards never sit behind him. He bounces on a tick.
+- A round blue **+** button (64 pt) sits at the bottom right and opens Quick add.
+- **On tick:** cat bounce, confetti, chime, haptic, "+5" flies to the level bar and the number counts up, Goj's line changes.
 
 ## Chore Wheel (owner's design, 2026-12-07)
 Ported from `design/chore-wheel/Main.dc.html` and `Action.dc.html` (HTML sent in chat; not in the repo). It keeps its own colours (sky gradient `#4aa8f0` to white, badge `#4377f2`/`#6b93f5`, pink `#f0609f`, black `#1c1c1e` buttons, card `#fbd8f6`): owner's pick, outside the sky-blue family above.
@@ -63,7 +65,7 @@ Ported from `design/chore-wheel/Main.dc.html` and `Action.dc.html` (HTML sent in
 
 ## Habits rules
 - 3 habits visible at once; ticked ones stay; next 3 appear when all 3 are done.
-- Ticking: Goj cheers (swap to `GojHomeCheer` + bounce), confetti, soft chime, success haptic, "+5 paws" by the paws pill, bubble line changes.
+- Ticking: the peeking cat bounces, confetti, soft chime, success haptic, "+5 paws" flies to the level bar, Goj's line changes.
 - +5 paws per habit, 25 paws finish a trip; one missed day a week is a rest day and keeps the streak.
 
 ## Accessibility

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home chore chain</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.cw-card{display:block;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:transform .12s ease;-webkit-tap-highlight-color:transparent}
+.cw-card:active{transform:scale(0.95)}
+@keyframes swingA{0%{transform:rotate(0)}20%{transform:rotate(4deg)}45%{transform:rotate(-3deg)}70%{transform:rotate(1.5deg)}100%{transform:rotate(0)}}
+@keyframes swingB{0%{transform:rotate(0)}20%{transform:rotate(-4deg)}45%{transform:rotate(3deg)}70%{transform:rotate(-1.5deg)}100%{transform:rotate(0)}}
+@keyframes jigA{0%{transform:rotate(0)}15%{transform:rotate(10deg)}35%{transform:rotate(-8deg)}55%{transform:rotate(5deg)}75%{transform:rotate(-2deg)}100%{transform:rotate(0)}}
+@keyframes jigB{0%{transform:rotate(0)}15%{transform:rotate(-10deg)}35%{transform:rotate(8deg)}55%{transform:rotate(-5deg)}75%{transform:rotate(2deg)}100%{transform:rotate(0)}}
+.cw-chain{position:relative;display:block;width:100%;height:54px;margin:-12px 0;z-index:1;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@keyframes pop{0%{transform:scale(0.4)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #1a1a1a; background: linear-gradient(180deg, #4aa8f0 0%, #74bff5 22%, #a9d9fa 42%, #d6effd 62%, #ffffff 80%); display: flex; flex-direction: column; align-items: center">
+  <svg aria-hidden="true" width="390" height="520" viewBox="0 0 390 520" style="position: absolute; top: 80px; left: 0; opacity: 0.22"><path d="M0 80 L150 160 L60 520 L0 520 Z" fill="#ffffff"/><path d="M390 0 L390 160 L300 520 L230 520 Z" fill="#ffffff"/></svg>
+
+  <div style="width: 100%; box-sizing: border-box; padding: 10px 14px 0; display: flex; position: relative">
+    <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  </div>
+
+  <h1 style="margin: 0; font-size: 40px; line-height: 1.02; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: -0.5px; position: relative">Time to take<br>action!</h1>
+
+  <div style="position: relative; width: 340px; margin-top: 30px; display: flex; flex-direction: column">
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position: absolute; left: -10px; top: -14px; z-index: 3"><path d="M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z" fill="#ffffff"/></svg>
+    <sc-for list="{{tasks}}" as="t" hint-placeholder-count="4">
+      <div style="position: relative; z-index: 2; transform-origin: 50% -24px; animation: {{t.anim}}">
+        <button class="cw-card" aria-label="{{t.aria}}" onClick="{{t.toggle}}">
+        <div style="transform: {{t.tilt}}; background: #fbd8f6; border: 6px solid #ffffff; border-radius: 28px; box-shadow: 0 8px 28px rgba(255,255,255,0.85); padding: 12px 16px 12px 12px; display: flex; align-items: center; gap: 12px">
+          <div style="width: 48px; height: 48px; border-radius: 50%; background: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7f4af5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"/></svg>
+          </div>
+          <span style="display: block; margin: 0; flex: 1; font-size: 18px; line-height: 1.2; font-weight: 800; color: #1a1a1a; text-decoration: {{t.strike}}">{{t.name}}</span>
+          <span style="width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+            <sc-if value="{{t.done}}" hint-placeholder-val="{{ false }}">
+              <span style="width: 30px; height: 30px; border-radius: 50%; background: #1c1c1e; display: flex; align-items: center; justify-content: center; animation: pop 0.35s ease-out"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            </sc-if>
+            <sc-if value="{{t.open}}" hint-placeholder-val="{{ true }}">
+              <span style="width: 30px; height: 30px; border-radius: 50%; border: 2px solid #1a1a1a; box-sizing: border-box; display: block"></span>
+            </sc-if>
+          </span>
+        </div>
+        </button>
+      </div>
+      <sc-if value="{{t.chain}}" hint-placeholder-val="{{ true }}">
+        <button class="cw-chain" aria-label="{{t.chainAria}}" onClick="{{t.jiggle}}">
+          <svg aria-hidden="true" width="18" height="54" viewBox="0 0 18 54" style="position: absolute; left: 56px; top: 0; transform-origin: 50% 0; animation: {{t.chainAnim}}" fill="none" stroke="#ffffff" stroke-linecap="round"><ellipse cx="9" cy="9" rx="5.5" ry="8.5" stroke-width="3.4"/><path d="M9 16v10" stroke-width="4.4"/><ellipse cx="9" cy="33" rx="5.5" ry="8.5" stroke-width="3.4"/><path d="M9 40v12" stroke-width="4.4"/></svg>
+          <svg aria-hidden="true" width="18" height="54" viewBox="0 0 18 54" style="position: absolute; right: 56px; top: 0; transform-origin: 50% 0; animation: {{t.chainAnim2}}" fill="none" stroke="#ffffff" stroke-linecap="round"><ellipse cx="9" cy="9" rx="5.5" ry="8.5" stroke-width="3.4"/><path d="M9 16v10" stroke-width="4.4"/><ellipse cx="9" cy="33" rx="5.5" ry="8.5" stroke-width="3.4"/><path d="M9 40v12" stroke-width="4.4"/></svg>
+        </button>
+      </sc-if>
+    </sc-for>
+    <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" style="position: absolute; right: -8px; bottom: -30px; z-index: 3"><path d="M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z" fill="#ffffff"/></svg>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" style="position: absolute; right: 30px; bottom: -36px; z-index: 3"><path d="M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z" fill="#ffffff"/></svg>
+  </div>
+
+  <img src="/_blob/0277d1bed62b5ef7fdaa039c3bdf0dad" alt="White cat peeking up from the bottom of the screen" style="position: absolute; left: 50px; bottom: -6px; width: 290px; display: block">
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const TASKS = [
+  ['Clean the shower caddy', 'M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0', 'rotate(-2deg)'],
+  ['Wipe the door knobs', 'M6 21V3h12v18M3 21h18M14 12h.01', 'rotate(1.5deg)'],
+  ['Arrange the bookshelf', 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0 0 4h12', 'rotate(-1.5deg)'],
+  ['Wipe down the kettle', 'M5 20h14M6 20l1-10h10l1 10M9 10V8a3 3 0 0 1 6 0v2M17 13l3-2', 'rotate(2deg)']
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: {}, swing: {}, chain: {} }; }
+  renderVals() {
+    const done = this.state.done, swing = this.state.swing, ch = this.state.chain;
+    const bump = (obj, keys) => { const o = Object.assign({}, obj); keys.forEach(k => { if (k >= 0) o[k] = (o[k] || 0) + 1; }); return o; };
+    return {
+      tasks: TASKS.map((t, i) => ({
+        name: t[0], icon: t[1], tilt: t[2],
+        done: !!done[i], open: !done[i],
+        strike: done[i] ? 'line-through' : 'none',
+        aria: (done[i] ? 'Mark not done: ' : 'Mark done: ') + t[0],
+        chain: i < TASKS.length - 1,
+        chainAnim: ch[i] ? ((ch[i] % 2 ? 'jigA' : 'jigB') + ' 0.9s ease-out') : 'none',
+        chainAnim2: ch[i] ? ((ch[i] % 2 ? 'jigB' : 'jigA') + ' 0.9s ease-out') : 'none',
+        chainAria: 'Shake the chain under ' + t[0],
+        jiggle: () => this.setState({ chain: bump(this.state.chain, [i]), swing: bump(this.state.swing, [i, i + 1]) }),
+        anim: swing[i] ? ((swing[i] % 2 ? 'swingA' : 'swingB') + ' 0.8s ease-out') : 'none',
+        toggle: () => this.setState({ done: Object.assign({}, this.state.done, { [i]: !this.state.done[i] }), swing: bump(this.state.swing, [i]), chain: bump(this.state.chain, [i - 1, i]) })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

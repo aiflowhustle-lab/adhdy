@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Home, laid out like the owner's 2026-12-07 reference: a sky scene with Goj, a status card on top
-/// (streak, today's count, level bar with paws, gifts) and a white
-/// "Today" board with milestones and the tiny things. A round + button adds a habit.
+/// Home: the status card on top (streak, today's count, level bar with paws, gifts), then the
+/// owner's "chore chain" (design/chore-wheel/Home.dc.html): today's tiny things as tilted pink cards
+/// hanging from each other by white chains on a sky gradient, with the cat peeking up from the
+/// tab bar. A round + button adds a habit.
 struct HomeView: View {
     @EnvironmentObject private var store: HabitStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -30,28 +31,46 @@ struct HomeView: View {
 
     static let space = "home"
     static let blue = Theme.accentBottom                 // the reference's solid blue
-    static let chipGrey = Color(hex: 0xE6ECF3)           // track, meta chips, empty check
 
     private var cal: Calendar { Calendar.current }
     private var isToday: Bool { cal.isDateInToday(day) }
     private var isPast: Bool { day < cal.startOfDay(for: Date()) }
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 0) {
-                topSection
-                board
+        GeometryReader { geo in
+            let catWidth = min(240, geo.size.width * 0.6)
+            ZStack(alignment: .bottomLeading) {
+                VStack(spacing: 0) {
+                    statusCard
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .zIndex(1)
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 0) {
+                            header
+                            chain(width: min(340, geo.size.width - 50))
+                        }
+                        .padding(.bottom, 44)       // room for the sparkles under the last card
+                    }
+                    // The list ends above the cat and fades out there, so cards never sit behind it.
+                    .mask(VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 28)
+                    })
+                    Color.clear.frame(height: catWidth * Self.catAspect - Self.catTuck)
+                }
+                catPeek(width: catWidth)
+                    .padding(.leading, 14)          // left of centre: the raised Chores button stays off his face
             }
         }
         .coordinateSpace(name: Self.space)
-        .background(
-            VStack(spacing: 0) {
-                GojPageBackground().frame(height: 520)
-                Theme.pageBottom
-            }
-            .ignoresSafeArea()
-        )
-        .overlay(alignment: .bottom) { addButton }
+        .background(ChainSky().ignoresSafeArea())
+        .overlay {
+            ConfettiBurst(trigger: confetti)
+                .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottomTrailing) { addButton }
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
@@ -80,35 +99,6 @@ struct HomeView: View {
             day = cal.startOfDay(for: Date())     // midnight: back to the new today
         }
         .onChange(of: store.currentBatch.map(\.id)) { _ in showMore = false }
-    }
-
-    // MARK: Top: status card, scene
-
-    private var topSection: some View {
-        VStack(spacing: 0) {
-            statusCard
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .zIndex(1)
-            scene
-                .frame(height: 214)
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            Text(cheer ?? line)
-                .font(Theme.font(15, .heavy))
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 24)
-                .id(cheer ?? line)
-                .transition(.opacity)
-                .accessibilityLabel("Goj says: \(cheer ?? line)")
-                .padding(.bottom, 14)
-        }
-        .background(alignment: .top) { SkyBackdrop() }
-        .overlay {
-            ConfettiBurst(trigger: confetti)
-                .allowsHitTesting(false)
-        }
     }
 
     /// The tabbed status card: Goj + streak on the left tab, today's count on the right,
@@ -236,49 +226,22 @@ struct HomeView: View {
         .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
     }
 
-    // MARK: Scene
+    // MARK: The cat
 
-    private var scene: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let sx = w / 390
-            ZStack(alignment: .topLeading) {
-                EllipticalGradient(colors: [Color.white.opacity(0.85), Color.white.opacity(0)],
-                                   center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-                    .frame(width: w * 1.4, height: 280)
-                    .position(x: w / 2, y: 120)
+    /// cat_peek.png is 700 x 407.
+    static let catAspect: CGFloat = 407.0 / 700.0
+    /// How far the cat's cut-off bottom edge tucks behind the tab bar (8 pt gap + 14 pt hidden).
+    static let catTuck: CGFloat = 22
 
-                SkyDrift(width: w, scaleX: sx, animate: !reduceMotion)
-
-                EllipticalGradient(stops: [
-                    .init(color: .white, location: 0),
-                    .init(color: Color(hex: 0xF1F9FF), location: 0.55),
-                    .init(color: Color(hex: 0xF1F9FF).opacity(0), location: 0.72),
-                ], center: .init(x: 0.5, y: 0.4))
-                    .frame(width: w - 60, height: 64)
-                    .position(x: w / 2, y: 192)
-
-                Image("HomePlant")
-                    .resizable()
-                    .frame(width: 70, height: 96)
-                    .position(x: 30 * sx + 35, y: 138)
-                    .accessibilityHidden(true)
-
-                gojImage
-                    .frame(width: 175, height: 185)
-                    .position(x: w / 2, y: 8 + 92)
-            }
-        }
-    }
-
-    private var gojImage: some View {
-        Image(cheering ? "GojHomeCheer" : "GojHomeIdle")
+    private func catPeek(width: CGFloat) -> some View {
+        Image("CatPeek")
             .resizable()
             .scaledToFit()
-            .shadow(color: Theme.accentBottom.opacity(0.18), radius: 10, x: 0, y: 8)
-            .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
-            .offset(y: bounce ? -18 : 0)
-            .accessibilityLabel(cheering ? "Goj cheering" : "Goj, chilling in the clouds")
+            .frame(width: width)
+            .scaleEffect(x: 1, y: breathing && !cheering ? 1.015 : 1, anchor: .bottom)
+            .offset(y: Self.catTuck + (bounce ? -16 : 0))
+            .allowsHitTesting(false)
+            .accessibilityLabel(cheering ? "Goj cheering" : "Goj peeking up")
     }
 
     // MARK: Goj's line
@@ -310,25 +273,22 @@ struct HomeView: View {
         return store.habits(on: day)
     }
 
-    private var board: some View {
-        let list = rows
-        let later = isToday ? store.waitingForLater.count : 0
+    // MARK: Title
 
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
                 Button {
                     guard !isToday else { return }
                     Haptics.tap()
                     withAnimation(.easeInOut(duration: 0.25)) { day = cal.startOfDay(for: Date()) }
                 } label: {
-                    HStack(spacing: 8) {
-                        Text(dayTitle)
-                            .font(Theme.font(26, .black))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        GlossyIcon(name: "glossy-note", size: 24)
-                    }
+                    Text(dayTitle)
+                        .font(Theme.font(40, .black))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .shadow(color: Self.blue.opacity(0.3), radius: 8, x: 0, y: 3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isToday ? "Today" : "\(dayTitle). Back to today")
@@ -343,15 +303,15 @@ struct HomeView: View {
                 } label: {
                     HStack(spacing: 6) {
                         CalendarGlyph()
-                            .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                            .stroke(ChainCard.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                             .frame(width: 17, height: 17)
                         Text("Calendar")
-                            .font(Theme.font(14, .bold))
-                            .foregroundStyle(Theme.ink)
+                            .font(Theme.font(14, .heavy))
+                            .foregroundStyle(ChainCard.ink)
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 36)
-                    .background(Capsule().fill(Theme.rowFill))
+                    .background(Capsule().fill(Color.white.opacity(0.9)))
                     .overlay(alignment: .topTrailing) {
                         if !calendarSeen {
                             Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: -2, y: 1)
@@ -364,107 +324,108 @@ struct HomeView: View {
                 .accessibilityLabel("Calendar. Pick a day")
             }
 
-            if isToday && !store.currentBatch.isEmpty {
-                milestones.padding(.top, 12)
-            }
-
-            VStack(spacing: 12) {
-                if list.isEmpty {
-                    emptyState
-                } else {
-                    ForEach(list) { habit in
-                        HomeHabitRow(habit: habit,
-                                     done: store.isDone(habit, on: day),
-                                     editable: isToday) { tick(habit) }
-                    }
-                    if later > 0 {
-                        Button {
-                            Haptics.tap()
-                            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showMore.toggle() }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Text(showMore ? "Show less" : "\(later) more later")
-                                    .font(Theme.font(13, .bold))
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: 11, weight: .heavy))
-                                    .rotationEffect(.degrees(showMore ? 180 : 0))
-                                    .accessibilityHidden(true)
-                            }
-                            .foregroundStyle(Theme.muted)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .padding(.top, 14)
-            .animation(.spring(response: 0.45, dampingFraction: 0.85), value: list.map(\.id))
+            Text(cheer ?? line)
+                .font(Theme.font(15, .heavy))
+                .foregroundStyle(ChainCard.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .id(cheer ?? line)
+                .transition(.opacity)
+                .accessibilityLabel("Goj says: \(cheer ?? line)")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 22)
-        .padding(.bottom, 24)
+        .padding(.horizontal, 25)
+        .padding(.top, 14)
+        .padding(.bottom, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: 420, alignment: .top)
-        .background(
-            RoundedRectangle(cornerRadius: 36, style: .continuous)
-                .fill(Color.white)
-                .shadow(color: Theme.softShadow, radius: 15, x: 0, y: 4)
-        )
-        .padding(.horizontal, 16)
-        .padding(.bottom, 126)          // the + button sits under the board at the end
     }
 
-    /// One step per tiny thing in today's batch (+5 paws each), then "All done".
-    private var milestones: some View {
-        let batch = store.currentBatch
-        let done = batch.filter(\.isDoneToday).count
-        return HStack(spacing: 6) {
-            ForEach(Array(batch.enumerated()), id: \.element.id) { i, _ in
-                milestone(label: "+\(store.pawsPerHabit)", reached: i < done) {
-                    GlossyIcon(name: "glossy-paw", size: 18)
+    // MARK: The chore chain
+
+    /// The tilt pattern from the design: -2°, 1.5°, -1.5°, 2°, then repeat.
+    static let tilts: [Double] = [-2, 1.5, -1.5, 2]
+
+    private func chain(width: CGFloat) -> some View {
+        let list = rows
+        let later = isToday ? store.waitingForLater.count : 0
+
+        return VStack(spacing: 0) {
+            if list.isEmpty {
+                emptyState
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { i, habit in
+                        ChainCard(habit: habit,
+                                  done: store.isDone(habit, on: day),
+                                  editable: isToday,
+                                  tilt: Self.tilts[i % Self.tilts.count]) { tick(habit) }
+                            .zIndex(2)
+                        if i < list.count - 1 {
+                            ChainLinks().zIndex(1)
+                        }
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    ChainSparkle(size: 26).offset(x: -10, y: -14)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    ZStack(alignment: .bottomTrailing) {
+                        ChainSparkle(size: 34).offset(x: 8, y: 30)
+                        ChainSparkle(size: 18).offset(x: -30, y: 36)
+                    }
                 }
             }
-            milestone(label: "All done", reached: done == batch.count) {
-                GlossyIcon(name: "glossy-star", size: 18)
+
+            if later > 0 {
+                Button {
+                    Haptics.tap()
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showMore.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(showMore ? "Show less" : "\(later) more later")
+                            .font(Theme.font(14, .heavy))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .heavy))
+                            .rotationEffect(.degrees(showMore ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(ChainCard.ink)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 40)
+                    .background(Capsule().fill(Color.white))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .padding(.top, 36)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(done) of \(batch.count) steps reached today")
-    }
-
-    private func milestone<I: View>(label: String, reached: Bool, @ViewBuilder icon: () -> I) -> some View {
-        VStack(spacing: 4) {
-            icon()
-                .opacity(reached ? 1 : 0.55)
-                .frame(maxWidth: .infinity, minHeight: 32)
-                .background(Capsule().fill(reached ? Theme.tileButter : Theme.rowFill))
-                .overlay(Capsule().strokeBorder(reached ? Color(hex: 0xF2C14E) : Self.chipGrey, lineWidth: 2))
-            Text(label)
-                .font(Theme.font(11, .bold, scales: false))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-        }
-        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: reached)
+        .frame(width: width)
+        .animation(.spring(response: 0.45, dampingFraction: 0.85), value: list.map(\.id))
     }
 
     @ViewBuilder
     private var emptyState: some View {
-        if isPast {
-            Text("Nothing was planned. That's fine.")
-                .font(Theme.font(15, .semibold))
-                .foregroundStyle(Theme.muted)
-                .frame(maxWidth: .infinity, minHeight: 60)
-        } else {
-            VStack(spacing: 12) {
-                Text("What's one tiny thing?")
-                    .font(Theme.font(15, .semibold))
-                    .foregroundStyle(Theme.muted)
-                Button("Add a habit") { showAdd = true }
-                    .buttonStyle(PrimaryPill())
+        Group {
+            if isPast {
+                Text("Nothing was planned. That's fine.")
+                    .font(Theme.font(16, .heavy))
+                    .foregroundStyle(ChainCard.ink)
+                    .frame(maxWidth: .infinity, minHeight: 60)
+            } else {
+                VStack(spacing: 12) {
+                    Text("What's one tiny thing?")
+                        .font(Theme.font(16, .heavy))
+                        .foregroundStyle(ChainCard.ink)
+                    Button("Add a habit") { showAdd = true }
+                        .buttonStyle(PrimaryPill())
+                }
+                .padding(.vertical, 12)
             }
-            .padding(.vertical, 12)
         }
+        .padding(18)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(ChainCard.pink))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white, lineWidth: 6))
+        .shadow(color: Color.white.opacity(0.85), radius: 14, x: 0, y: 8)
     }
 
     private var addButton: some View {
@@ -480,7 +441,8 @@ struct HomeView: View {
                 .shadow(color: Self.blue.opacity(0.35), radius: 12, x: 0, y: 8)
         }
         .buttonStyle(PressScale())
-        .padding(.bottom, 44)           // clears the raised Focus button
+        .padding(.trailing, 20)
+        .padding(.bottom, 14)           // bottom right, clear of the cat and the raised Chores button
         .accessibilityLabel("Add a habit")
     }
 
@@ -601,52 +563,50 @@ enum HomeShortcut: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Habit row
+// MARK: - Chore chain pieces
 
-/// A task row like the reference: pale rounded row, round tinted icon, title, a small grey
-/// chip with the length, and a round check button.
-struct HomeHabitRow: View {
+/// One tiny thing as a card in the chain: pink, thick white border, soft white glow, a slight tilt.
+/// Icon in a white circle, the name in heavy rounded text, and a check circle that fills black.
+struct ChainCard: View {
     let habit: Habit
     let done: Bool
     let editable: Bool
+    let tilt: Double
     let onTick: () -> Void
+
+    static let pink = Color(hex: 0xFBD8F6)
+    static let ink = Color(hex: 0x1A1A1A)
+    static let checkFill = Color(hex: 0x1C1C1E)
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var meta: String {
-        if done { return "Done" }
-        return habit.duration.isEmpty ? habit.time.rawValue : habit.duration
-    }
-
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
                 Image(habit.icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 30, height: 30)
-                    .frame(width: 50, height: 50)
-                    .background(Circle().fill(habit.tile))
+                    .frame(width: 28, height: 28)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Color.white))
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(habit.title)
-                    .strikethrough(done, color: Theme.doneText)
-                    .font(Theme.font(16, .black))
-                    .foregroundStyle(done ? Theme.doneText : Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(meta)
-                    .font(Theme.font(12, .bold))
-                    .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity, minHeight: 22)
-                    .background(Capsule().fill(HomeView.chipGrey))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
+            Text(habit.title)
+                .font(Theme.font(18, .heavy))
+                .strikethrough(done, color: Self.ink)
+                .foregroundStyle(Self.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(.easeInOut(duration: 0.2), value: done)
             checkButton
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.rowFill))
+        .padding(.leading, 18)          // 12 pt padding + the 6 pt border, as in the design
+        .padding(.trailing, 22)
+        .padding(.vertical, 18)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Self.pink))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white, lineWidth: 6))
+        .shadow(color: Color.white.opacity(0.85), radius: 14, x: 0, y: 8)
+        .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .contain)
     }
 
@@ -654,104 +614,107 @@ struct HomeHabitRow: View {
         Button {
             onTick()
         } label: {
-            Image(systemName: "checkmark")
-                .font(.system(size: 20, weight: .heavy))
-                .foregroundStyle(done ? Color.white : Theme.muted)
-                .frame(width: 50, height: 50)
-                .background(Circle().fill(done ? HomeView.blue : HomeView.chipGrey))
-                .shadow(color: done ? HomeView.blue.opacity(0.3) : .clear, radius: 8, x: 0, y: 5)
-                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: done)
-                .background(GeometryReader { g in
-                    Color.clear.preference(key: PawButtonFrames.self,
-                                           value: [habit.id: g.frame(in: .named(HomeView.space))])
-                })
+            ZStack {
+                if done {
+                    Circle().fill(Self.checkFill)
+                    SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                        .stroke(Color.white, style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
+                        .frame(width: 16, height: 16)
+                        .transition(.scale(scale: 0.3).combined(with: .opacity))
+                } else {
+                    Circle().strokeBorder(Self.ink, lineWidth: 2)
+                }
+            }
+            .frame(width: 30, height: 30)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: done)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .background(GeometryReader { g in
+                Color.clear.preference(key: PawButtonFrames.self,
+                                       value: [habit.id: g.frame(in: .named(HomeView.space))])
+            })
         }
         .buttonStyle(PressScale())
         .disabled(!editable)
-        .accessibilityLabel(editable ? (done ? "Undo \(habit.title)" : "Mark \(habit.title) done")
+        .padding(-5)
+        .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)")
                                      : "\(habit.title), \(done ? "done" : "not done")")
     }
 }
 
-// MARK: - Scene pieces
-
-/// The sky behind the top of Home. Runs up under the status bar and fades into the page at the bottom.
-private struct SkyBackdrop: View {
+/// Two short white chains (one near each side) joining a card to the next. 54 pt tall, pulled
+/// 12 pt into each card so they tuck behind both.
+private struct ChainLinks: View {
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            LinearGradient(stops: [
-                .init(color: Color(hex: 0xBCE5FF), location: 0),
-                .init(color: Color(hex: 0xBCE5FF), location: 0.3),
-                .init(color: Color(hex: 0xD6F0FF), location: 0.6),
-                .init(color: Color(hex: 0xEAF6FD), location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-            GeometryReader { g in
-                RadialGradient(colors: [Color(hex: 0x8FD6FF).opacity(0.45), Color(hex: 0x8FD6FF).opacity(0)],
-                               center: .init(x: 0.2, y: 0.5), startRadius: 0, endRadius: 180)
-                    .frame(width: g.size.width, height: 380)
-                    .offset(y: 200 + 94 - 190)
-            }
+        HStack {
+            link
+            Spacer(minLength: 0)
+            link
         }
-        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88),
-                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-        .frame(height: 200 + 450)
-        .offset(y: -200)
+        .padding(.horizontal, 56)
+        .frame(height: 54)
+        .padding(.vertical, -12)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private var link: some View {
+        ZStack {
+            Path { p in
+                p.addEllipse(in: CGRect(x: 3.5, y: 0.5, width: 11, height: 17))
+                p.addEllipse(in: CGRect(x: 3.5, y: 24.5, width: 11, height: 17))
+            }
+            .stroke(Color.white, lineWidth: 3.4)
+            Path { p in
+                p.move(to: CGPoint(x: 9, y: 16)); p.addLine(to: CGPoint(x: 9, y: 26))
+                p.move(to: CGPoint(x: 9, y: 40)); p.addLine(to: CGPoint(x: 9, y: 52))
+            }
+            .stroke(Color.white, style: StrokeStyle(lineWidth: 4.4, lineCap: .round))
+        }
+        .frame(width: 18, height: 54)
     }
 }
 
-/// Clouds, 4-point sparkles and small dots, drifting slowly (still with Reduce Motion).
-private struct SkyDrift: View {
-    var width: CGFloat
-    var scaleX: CGFloat
-    var animate: Bool
-
-    // x, y (scene points, mockup layout), width, opacity
-    private let clouds: [(CGFloat, CGFloat, CGFloat, Double)] = [
-        (-20, 46, 70, 0.8), (48, 78, 150, 0.85), (220, 28, 110, 0.8),
-        (262, 66, 130, 0.75), (300, 102, 90, 0.7), (120, 110, 70, 0.6),
-    ]
-    // x, y (top-left), size, opacity, paler blue
-    private let sparkles: [(CGFloat, CGFloat, CGFloat, Double, Bool)] = [
-        (78, 10, 24, 0.9, false), (276, -8, 22, 0.8, false), (330, 132, 14, 0.7, false), (40, 162, 12, 0.6, true),
-    ]
-    // x, y (top-left), radius, opacity
-    private let dots: [(CGFloat, CGFloat, CGFloat, Double)] = [
-        (130, -8, 4, 0.9), (240, -28, 3.5, 0.8), (360, 2, 3, 0.7), (18, 102, 3, 0.7), (290, 50, 4, 0.8),
-    ]
-
+/// The design's white four-point sparkle.
+private struct ChainSparkle: View {
+    var size: CGFloat
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate)) { tl in
-            let t = animate ? tl.date.timeIntervalSinceReferenceDate : 0
+        SVGShape(d: "M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z",
+                 viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+            .fill(Color.white)
+            .frame(width: size, height: size)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The chore chain's sky: #4aa8f0 → #74bff5 → #a9d9fa → #d6effd → white, with two faint white
+/// light beams in the top half.
+private struct ChainSky: View {
+    var body: some View {
+        GeometryReader { g in
+            let sx = g.size.width / 390
             ZStack(alignment: .topLeading) {
-                ForEach(clouds.indices, id: \.self) { i in
-                    let c = clouds[i]
-                    Capsule()
-                        .fill(Color.white.opacity(0.75 * c.3))
-                        .frame(width: c.2 * scaleX, height: 30)
-                        .blur(radius: 1.5)
-                        .position(x: (c.0 + c.2 / 2) * scaleX + CGFloat(sin(t / 7 + Double(i))) * 6, y: c.1 + 15)
+                LinearGradient(stops: [
+                    .init(color: Color(hex: 0x4AA8F0), location: 0),
+                    .init(color: Color(hex: 0x74BFF5), location: 0.22),
+                    .init(color: Color(hex: 0xA9D9FA), location: 0.42),
+                    .init(color: Color(hex: 0xD6EFFD), location: 0.62),
+                    .init(color: .white, location: 0.80),
+                ], startPoint: .top, endPoint: .bottom)
+                Path { p in
+                    // Beams from the design (390 x 520 box, 80 pt from the top), stretched to the width.
+                    p.addLines([CGPoint(x: 0, y: 80), CGPoint(x: 150 * sx, y: 160),
+                                CGPoint(x: 60 * sx, y: 520), CGPoint(x: 0, y: 520)])
+                    p.closeSubpath()
+                    p.addLines([CGPoint(x: 390 * sx, y: 0), CGPoint(x: 390 * sx, y: 160),
+                                CGPoint(x: 300 * sx, y: 520), CGPoint(x: 230 * sx, y: 520)])
+                    p.closeSubpath()
                 }
-                ForEach(sparkles.indices, id: \.self) { i in
-                    let s = sparkles[i]
-                    Sparkle()
-                        .fill(Color(hex: s.4 ? 0xB9E2FF : 0x9FD2FF))
-                        .frame(width: s.2, height: s.2)
-                        .opacity(s.3 * (0.75 + 0.25 * sin(t * 1.3 + Double(i) * 2)))
-                        .position(x: (s.0 + s.2 / 2) * scaleX,
-                                  y: s.1 + s.2 / 2 + CGFloat(sin(t / 1.8 + Double(i) * 1.7)) * 4)
-                }
-                ForEach(dots.indices, id: \.self) { i in
-                    let d = dots[i]
-                    Circle()
-                        .fill(Color.white.opacity(d.3))
-                        .frame(width: d.2 * 2, height: d.2 * 2)
-                        .position(x: (d.0 + d.2) * scaleX, y: d.1 + d.2 + CGFloat(sin(t / 2.3 + Double(i) * 1.1)) * 3)
-                }
+                .offsetBy(dx: 0, dy: 80)
+                .fill(Color.white.opacity(0.22))
             }
-            .frame(width: width, alignment: .topLeading)
         }
-        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
