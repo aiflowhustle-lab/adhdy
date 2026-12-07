@@ -412,7 +412,7 @@ struct HomeView: View {
                 .shadow(color: Theme.softShadow, radius: 15, x: 0, y: 4)
         )
         .padding(.horizontal, 16)
-        .padding(.bottom, 116)          // the + button sits under the board at the end
+        .padding(.bottom, 126)          // the + button sits under the board at the end
     }
 
     /// One step per tiny thing in today's batch (+5 paws each), then "All done".
@@ -480,7 +480,7 @@ struct HomeView: View {
                 .shadow(color: Self.blue.opacity(0.35), radius: 12, x: 0, y: 8)
         }
         .buttonStyle(PressScale())
-        .padding(.bottom, 34)           // clears the raised Focus button
+        .padding(.bottom, 44)           // clears the raised Focus button
         .accessibilityLabel("Add a habit")
     }
 

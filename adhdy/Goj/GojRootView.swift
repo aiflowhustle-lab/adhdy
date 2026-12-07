@@ -25,7 +25,7 @@ struct GojRootView: View {
     private var hideTabBar: Bool { nav.tab == .focus && store.focusSession != nil }
 
     var body: some View {
-        GeometryReader { geo in
+        ZStack(alignment: .bottom) {
             Group {
                 switch nav.tab {
                 case .home: HomeView()
@@ -40,16 +40,16 @@ struct GojRootView: View {
                     Color.clear.frame(height: GojTabBar.height + 8)
                 }
             }
-            .overlay(alignment: .bottom) {
-                if !hideTabBar {
-                    GojTabBar(selection: Binding(get: { nav.tab }, set: { nav.go($0) }),
-                              bottomInset: geo.safeAreaInsets.bottom)
-                        .ignoresSafeArea(.container, edges: .bottom)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+
+            if !hideTabBar {
+                // The bar sits on the safe area; its white runs on down under the home indicator,
+                // so it reaches the bottom edge on every iPhone.
+                GojTabBar(selection: Binding(get: { nav.tab }, set: { nav.go($0) }))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .animation(.easeInOut(duration: 0.25), value: hideTabBar)
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .animation(.easeInOut(duration: 0.25), value: hideTabBar)
     }
 }
 
@@ -57,13 +57,9 @@ struct GojRootView: View {
 /// Grey icons; the selected tab gets the blue icon on a pale tile. Goj's head is the raised Focus button.
 struct GojTabBar: View {
     @Binding var selection: AppTab
-    /// The home-indicator inset; the bar's white runs down under it.
-    var bottomInset: CGFloat
 
     /// Height of the bar above the home indicator (about 96 with it).
     static let height: CGFloat = 64
-    /// Distance from the bottom of the screen to the top of the bar's content area.
-    static func bottomGap(safeBottom: CGFloat) -> CGFloat { safeBottom }
 
     var body: some View {
         HStack(alignment: .center, spacing: 4) {
@@ -73,11 +69,11 @@ struct GojTabBar: View {
         }
         .padding(.horizontal, 10)
         .frame(height: Self.height)
-        .padding(.bottom, bottomInset)
         .frame(maxWidth: .infinity)
         .background(
             Color.white
                 .shadow(color: Theme.accentBottom.opacity(0.10), radius: 16, x: 0, y: -4)
+                .ignoresSafeArea(.container, edges: .bottom)
         )
     }
 
