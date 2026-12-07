@@ -73,7 +73,7 @@ Ported from `design/chore-wheel/Main.dc.html` and `Action.dc.html` (HTML sent in
 - +5 paws per habit, 25 paws finish a trip; one missed day a week is a rest day and keeps the streak.
 
 ## Accessibility
-- Touch targets ≥ 44 pt. Every icon-only button has an `accessibilityLabel` (the + button says "Add a habit"). Text keeps 4.5:1 contrast on its background. Dynamic Type must not break the cards.
+- Touch targets ≥ 44 pt. Every icon-only button has an `accessibilityLabel` (the "Add a goal" row says "Add a goal"). Text keeps 4.5:1 contrast on its background. Dynamic Type must not break the cards.
 - `Theme.font` scales with Dynamic Type; pass `scales: false` only where the size already comes from `@ScaledMetric` or the layout can't grow (tab bar, onboarding). Text pinned to art (Home's scene, the Focus glass bar) is capped with `.dynamicTypeSize(...)`. Secondary text is `#5A7894` (4.6:1 on white).
 - Reduce Motion: no breathing, bounce, drifting sparkles or "+5" flight.
 - Don't redraw or regenerate the art; use the assets as given. Drawn icons only, never emoji. Don't copy any other app's screens or characters.
