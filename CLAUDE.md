@@ -1,6 +1,6 @@
 # Goj — ADHD-friendly habit app (iOS, SwiftUI)
 
-Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj reacts, and they earn **paws**. Built for people with ADHD: little on screen at once, no shame, quick wins. Keep all game features: paws and trips, daily quests, seasonal events, Goj's closet (outfits bought with stars).
+Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj reacts, and they earn **paws**. Built for people with ADHD: little on screen at once, no shame, quick wins. Game features: paws and trips, Goj's closet (outfits bought with stars). The Tools and Quests tabs were removed by the owner on 2026-12-07.
 
 ## Tech
 - SwiftUI, iOS 16+ code in an iOS 17 project, Xcode 16+. No third-party packages.
@@ -17,7 +17,7 @@ Goj lives inside the `adhdy` Xcode project (scheme `adhdy`). Onboarding, the pay
 - `adhdy/Goj/HabitStore.swift`: habits, batches of 3, other days (`habits(on:)`, `isDone(_:on:)`), paws and trips, stars, streak with rest days, focus, parked thoughts, moods, brain-tool lists, quests, events, closet, saving.
 - `adhdy/Goj/GojModels.swift`: `FocusSession`, `FocusLog`, `Mood`, `ListItem`, `Quest`, `SeasonalEvent`, `OutfitID`, `DayStatus`.
 - `adhdy/Goj/GojComponents.swift`: shared pieces (`GojNav`, buttons, chips, progress, headers, `ToolSheet`, `SpeechBubble`, `IconTile`). Not named Components.swift because onboarding already has one.
-- `adhdy/Goj/ToolsView.swift`, `FocusView.swift` (+ `RainSound.swift`), `QuestsView.swift`, `ProgressTab.swift` (Me), `Celebration.swift` (`Chime`, `ConfettiBurst`, `PawsBadge`).
+- `adhdy/Goj/FocusView.swift` (+ `RainSound.swift`), `ProgressTab.swift` (Me), `Celebration.swift` (`Chime`, `ConfettiBurst`, `PawsBadge`), `ClosetView.swift` (`ClosetView`, `OutfitCard`, `StarsBadge`, `MoodCheckInView`), `BreatheView.swift` (`BreatheView`, `PressScale`).
 - `adhdy/Theme/Theme.swift`: colours, `Theme.font`, `.card()`, glass pills, `GlossyIcon`, `GojPageBackground`. `Color(hex:)` and `Haptics` are in `adhdy/Theme/OnboardingTheme.swift`.
 - `design/goj/polished/`: the owner's current design pack (`mockups/`, `source/`, `CLAUDE-polished.md` = the pack's own notes, `CLAUDE_CODE_PROMPT.md` = the brief). `design/goj/art/` and `design/goj/source/` hold the source art and drawing scripts.
 
@@ -39,7 +39,7 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - Goj's voice: chill and cool, short. "No rush. One thing. You got this." Never guilt.
 
 ## Tab bar
-- Tabs: **Home, Tools, Focus, Quests, Me**. White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
+- Tabs: **Home, Focus, Me** (Tools and Quests removed by the owner, 2026-12-07). White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
 - Icons: `tab-<name>-on` (blue gradient) for the selected tab, `tab-<name>-off` (soft grey) for the rest, 28 pt.
 - Selected tab: pale tile `#E6F4FF` (radius 18) behind icon and label, label `#1F6FB5` bold. Unselected labels `#5A7894` (the pack says `#A3B1C2`; darkened for 4.5:1 contrast).
 - Focus: a white timer symbol (no cat face, owner 2026-12-07) in a raised 62 pt circle (radial gradient `#8FD6FF` → `#3FA9F5`, 4 pt white ring, blue shadow), sticking up above the bar.

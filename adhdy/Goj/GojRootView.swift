@@ -1,15 +1,13 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case home = "Home", tools = "Tools", focus = "Focus", quests = "Quests", me = "Me"
+    case home = "Home", focus = "Focus", me = "Me"
     var id: String { rawValue }
 
     var icon: String {
         switch self {
         case .home: return "tab-home"
-        case .tools: return "tab-tools"
         case .focus: return "glossy-timer"
-        case .quests: return "tab-quests"
         case .me: return "tab-me"
         }
     }
@@ -18,7 +16,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     func icon(selected: Bool) -> String { "\(icon)-\(selected ? "on" : "off")" }
 }
 
-/// Goj's main app after onboarding: the five tabs over a full-width tab bar.
+/// Goj's main app after onboarding: the three tabs over a full-width tab bar.
 struct GojRootView: View {
     @EnvironmentObject private var store: HabitStore
     @StateObject private var nav = GojNav()
@@ -31,9 +29,7 @@ struct GojRootView: View {
             Group {
                 switch nav.tab {
                 case .home: HomeView()
-                case .tools: ToolsView()
                 case .focus: FocusView()
-                case .quests: QuestsView()
                 case .me: MeView()
                 }
             }
