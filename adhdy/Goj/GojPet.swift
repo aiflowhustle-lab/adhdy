@@ -123,12 +123,12 @@ struct GojPet: View {
     private func hopScale(_ t: Double?) -> CGSize {
         guard let t, t < Self.hopDuration else { return CGSize(width: 1, height: 1) }
         let p = t / Self.hopDuration
-        return CGSize(width: ChainMotion.value(p, Self.hopX), height: ChainMotion.value(p, Self.hopH))
+        return CGSize(width: Keyframes.value(p, Self.hopX), height: Keyframes.value(p, Self.hopH))
     }
 
     private func hopLift(_ t: Double?) -> CGFloat {
         guard let t, t < Self.hopDuration else { return 0 }
-        return CGFloat(ChainMotion.value(t / Self.hopDuration, Self.hopY))
+        return CGFloat(Keyframes.value(t / Self.hopDuration, Self.hopY))
     }
 
     // MARK: Hearts
@@ -150,10 +150,10 @@ struct GojPet: View {
                 if p > 0, p < 1 {
                     GojHeart()
                         .frame(width: spot.2, height: spot.2 * 50 / 64)
-                        .scaleEffect(ChainMotion.value(p, Self.floatScale))
-                        .opacity(ChainMotion.value(p, Self.floatOpacity))
+                        .scaleEffect(Keyframes.value(p, Self.floatScale))
+                        .opacity(Keyframes.value(p, Self.floatOpacity))
                         .offset(x: size.width * spot.0 - spot.2 / 2,
-                                y: size.height * spot.1 + CGFloat(ChainMotion.value(p, Self.floatY)))
+                                y: size.height * spot.1 + CGFloat(Keyframes.value(p, Self.floatY)))
                 }
             }
             .allowsHitTesting(false)

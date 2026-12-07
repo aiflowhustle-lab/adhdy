@@ -37,12 +37,12 @@ enum WheelColors {
     static let button = Color(hex: 0x1C1C1E)
     static let buttonOff = Color(hex: 0x8A8A92)
     static let caption = Color(hex: 0x6E6E78)
-    static let badgeOuter = Color(hex: 0x4377F2)
-    static let badgeInner = Color(hex: 0x6B93F5)
+    static let badgeOuter = Color(hex: 0x3D5AD6)
+    static let badgeInner = Color(hex: 0x5873E3)
     static let pointer = Color(hex: 0xF0609F)
-    static let resultBand = Color(hex: 0xF6D6EE)
-    static let resultIcon = Color(hex: 0xE0679F)
-    static let card = Color(hex: 0xFBD8F6)
+    static let resultBand = Color(hex: 0xE8EDFE)
+    static let resultIcon = Color(hex: 0x3D5AD6)
+    static let card = Color.white
     static let cardIcon = Color(hex: 0x7F4AF5)
 
     static func sky(_ stops: [(UInt32, CGFloat)]) -> LinearGradient {
@@ -90,7 +90,7 @@ struct ChoreWheelView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     BigTitle(lines: ["Fun Chore", "Wheel"])
-                        .shadow(color: Color(hex: 0x2F7FD0).opacity(0.25), radius: 6, x: 0, y: 2)
+                        .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
 
@@ -168,7 +168,7 @@ struct ChoreWheelView: View {
 
     private var background: some View {
         ZStack(alignment: .top) {
-            WheelColors.sky([(0x4AA8F0, 0), (0x74BFF5, 0.24), (0xA9D9FA, 0.42), (0xD6EFFD, 0.54), (0xFFFFFF, 0.66)])
+            WheelColors.sky([(0x86A2F8, 0), (0x6C8CF5, 0.24), (0x93ABF9, 0.42), (0xD3DDFD, 0.56), (0xFFFFFF, 0.68)])
             SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                 .stroke(.white, style: StrokeStyle(lineWidth: 2.2 * 70 / 24, lineJoin: .round))
                 .frame(width: 70, height: 70)
@@ -398,7 +398,7 @@ struct ChoreActionView: View {
                     .padding(.top, 4)
 
                     BigTitle(lines: ["Time to take", "action!"])
-                        .shadow(color: Color(hex: 0x2F7FD0).opacity(0.25), radius: 6, x: 0, y: 2)
+                        .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 4)
                         .accessibilityAddTraits(.isHeader)
 
@@ -452,7 +452,7 @@ struct ChoreActionView: View {
 
     private var background: some View {
         ZStack(alignment: .top) {
-            WheelColors.sky([(0x4AA8F0, 0), (0x74BFF5, 0.22), (0xA9D9FA, 0.42), (0xD6EFFD, 0.62), (0xFFFFFF, 0.80)])
+            WheelColors.sky([(0x86A2F8, 0), (0x6C8CF5, 0.22), (0x93ABF9, 0.42), (0xD3DDFD, 0.62), (0xFFFFFF, 0.80)])
             ZStack {
                 SVGShape(d: "M0 80 L150 160 L60 520 L0 520 Z", viewBox: CGRect(x: 0, y: 0, width: 390, height: 520)).fill(.white)
                 SVGShape(d: "M390 0 L390 160 L300 520 L230 520 Z", viewBox: CGRect(x: 0, y: 0, width: 390, height: 520)).fill(.white)

@@ -41,6 +41,18 @@ enum Theme {
     static let accent = LinearGradient(colors: [accentTop, accentBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let accentBar = LinearGradient(colors: [accentTop, accentBottom], startPoint: .leading, endPoint: .trailing)
 
+    // Periwinkle system (owner, 2026-12-07): bold periwinkle page so white cards and white Goj pop.
+    // One accent for buttons and progress, one for paws, green for done, pink only in small accents.
+    static let peri       = Color(hex: 0x6C8CF5)    // page background (Home, Chore Wheel)
+    static let periLight  = Color(hex: 0x86A2F8)    // top of the page gradient
+    static let periWash   = Color(hex: 0xE8EDFE)    // pale tiles on white (avatar, gift, tab)
+    static let periShadow = Color(hex: 0x2F45A8, opacity: 0.22)  // card shadow on periwinkle
+    static let periInset  = Color(hex: 0x3F5BD0, opacity: 0.42)  // pressed-in rows on periwinkle
+    static let action     = Color(hex: 0x3D5AD6)    // buttons, progress, selected (white text 5.7:1)
+    static let paw        = Color(hex: 0xFFB43C)    // paws only
+    static let doneGreen  = Color(hex: 0x2FBF71)    // ticked check
+    static let checkWell  = Color(hex: 0xE2E7F8)    // empty check, pressed in
+
     // Type scale: titles 34, card values 26, labels 16, captions 13.
     static let titleSize: CGFloat = 34
     static let valueSize: CGFloat = 26

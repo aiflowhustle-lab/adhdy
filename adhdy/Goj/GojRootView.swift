@@ -96,7 +96,7 @@ struct GojTabBar: View {
                     .frame(width: 28, height: 28)
                 Text(tab.rawValue)
                     .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
-                    .foregroundStyle(selected ? Theme.link : Theme.muted)
+                    .foregroundStyle(selected ? Theme.action : Theme.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -104,7 +104,7 @@ struct GojTabBar: View {
             .frame(height: 58)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Theme.tabTile.opacity(selected ? 1 : 0))
+                    .fill(Theme.periWash.opacity(selected ? 1 : 0))
             )
             .contentShape(Rectangle())
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
@@ -126,16 +126,16 @@ struct GojTabBar: View {
                     .frame(width: 30, height: 30)
                     .frame(width: 62, height: 62)
                     .background(
-                        Circle().fill(RadialGradient(colors: [Color(hex: 0x8FD6FF), Theme.sky],
+                        Circle().fill(RadialGradient(colors: [Color(hex: 0x9DB4FF), Theme.action],
                                                      center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 44))
                     )
                     .clipShape(Circle())
                     .overlay(Circle().stroke(Color.white, lineWidth: 4))
-                    .shadow(color: Theme.sky.opacity(0.35), radius: 10, x: 0, y: 6)
+                    .shadow(color: Theme.action.opacity(0.35), radius: 10, x: 0, y: 6)
                     .scaleEffect(selected ? 1.05 : 1)
                 Text("Chores")
                     .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
-                    .foregroundStyle(selected ? Theme.link : Theme.muted)
+                    .foregroundStyle(selected ? Theme.action : Theme.muted)
             }
             .offset(y: -16)
             .frame(maxWidth: .infinity)
