@@ -73,7 +73,8 @@ struct ChoreWheelView: View {
     @EnvironmentObject private var store: HabitStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var rotation: Double = 0
+    @State private var rotation: Double = 0          // resting angle
+    @State private var spin: SpinMotion? = nil       // the spin in progress
     @State private var spinning = false
     @State private var index = 0
     @State private var action: Chore? = nil
@@ -92,15 +93,25 @@ struct ChoreWheelView: View {
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
 
-                    WheelStack(chores: chores, rotation: rotation)
-                        .frame(width: 380, height: 380)
-                        .scaleEffect(wheel / 380)
-                        .frame(width: wheel, height: wheel)
-                        .padding(.top, 14)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Chore wheel with ten chores")
+                    // Frame by frame while spinning, so the result bar can follow the pointer.
+                    TimelineView(.animation(paused: spin == nil)) { context in
+                        let angle = spin?.angle(at: context.date) ?? rotation
+                        let live = sliceUnderPointer(angle)
+                        VStack(spacing: 0) {
+                            WheelStack(chores: chores, rotation: angle)
+                                .frame(width: 380, height: 380)
+                                .scaleEffect(wheel / 380)
+                                .frame(width: wheel, height: wheel)
+                                .padding(.top, 14)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("Chore wheel with ten chores")
 
-                    resultBar.padding(.top, 10)
+                            resultBar(spinning ? live : index).padding(.top, 10)
+                        }
+                        .onChange(of: live) { _ in
+                            if spinning { UISelectionFeedbackGenerator().selectionChanged() }
+                        }
+                    }
                     spinButton.padding(.top, 20)
                     Text(refreshText)
                         .font(Theme.font(15, .bold))
@@ -127,14 +138,28 @@ struct ChoreWheelView: View {
         }
     }
 
+    /// Small sparkles around the title (offsets from the top centre).
+    private static let bgSparkles: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [
+        (-150, 90, 16), (150, 150, 20), (-120, 230, 12), (160, 60, 12),
+    ]
+
     private var background: some View {
         ZStack(alignment: .top) {
             WheelColors.sky([(0x4AA8F0, 0), (0x74BFF5, 0.24), (0xA9D9FA, 0.42), (0xD6EFFD, 0.54), (0xFFFFFF, 0.66)])
             SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                 .stroke(.white, style: StrokeStyle(lineWidth: 2.2 * 70 / 24, lineJoin: .round))
                 .frame(width: 70, height: 70)
+                .twinkle(delay: 0)
                 .opacity(0.35)
                 .offset(x: 36, y: 60)
+            ForEach(Array(Self.bgSparkles.enumerated()), id: \.offset) { i, sp in
+                SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                    .fill(.white)
+                    .frame(width: sp.size, height: sp.size)
+                    .twinkle(delay: 0.4 + Double(i) * 0.55)
+                    .opacity(0.7)
+                    .offset(x: sp.x, y: sp.y)
+            }
             ZStack {
                 SVGShape(d: "M-10 70 C 30 140, 70 170, 120 180 M100 168 l22 12 -14 20",
                          viewBox: CGRect(x: 0, y: 0, width: 390, height: 260))
@@ -151,15 +176,20 @@ struct ChoreWheelView: View {
         .accessibilityHidden(true)
     }
 
-    private var resultBar: some View {
-        let chore = chores[index]
+    /// The slice under the pointer for a wheel angle.
+    private func sliceUnderPointer(_ angle: Double) -> Int {
+        let slice = 360.0 / Double(chores.count)
+        let a = ((-angle).truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+        return Int((a / slice).rounded()) % chores.count
+    }
+
+    private func resultBar(_ shown: Int) -> some View {
+        let chore = chores[shown]
         return HStack(spacing: 10) {
             SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                 .stroke(WheelColors.resultIcon, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
                 .frame(width: 22, height: 22)
-                .frame(width: spinning ? 0 : 22)
-                .opacity(spinning ? 0 : 1)
-            Text(spinning ? "Spinning…" : chore.label)
+            Text(chore.label)
                 .font(Theme.font(22, .heavy, scales: false))
                 .foregroundStyle(WheelColors.ink)
         }
@@ -182,7 +212,7 @@ struct ChoreWheelView: View {
     private var canSpin: Bool { spinsLeft > 0 && !spinning }
 
     private var spinButton: some View {
-        Button(action: spin) {
+        Button(action: startSpin) {
             Text(spinning ? "Good luck!" : (spinsLeft > 0 ? "Let's Spin (\(spinsLeft)/3)" : "No spins left"))
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(.white)
@@ -202,7 +232,7 @@ struct ChoreWheelView: View {
         return "Chances Refresh in \(secs / 60):" + String(format: "%02d", secs % 60)
     }
 
-    private func spin() {
+    private func startSpin() {
         guard canSpin, store.useWheelSpin() else { return }
         Haptics.tap()
         let pick = Int.random(in: 0..<chores.count)
@@ -211,12 +241,13 @@ struct ChoreWheelView: View {
         let target = ((-Double(pick) * slice - cur).truncatingRemainder(dividingBy: 360) + 360)
             .truncatingRemainder(dividingBy: 360)
         let duration = reduceMotion ? 1.2 : 4.2
+        let end = cur + (reduceMotion ? 360 : 1800) + target
         spinning = true
-        withAnimation(.timingCurve(0.15, 0.85, 0.2, 1, duration: duration)) {
-            rotation = cur + (reduceMotion ? 360 : 1800) + target
-        }
+        spin = SpinMotion(from: cur, to: end, start: Date(), duration: duration)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64((duration + 0.1) * 1_000_000_000))
+            rotation = end
+            spin = nil
             index = pick
             spinning = false
             Haptics.success()
@@ -321,6 +352,8 @@ struct ChoreActionView: View {
     let onClose: (Bool) -> Void
 
     @State private var checked = false
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
@@ -347,6 +380,11 @@ struct ChoreActionView: View {
 
                     card
                         .frame(width: cardWidth)
+                        // Pops in: drops from a bigger tilt and settles at -2°.
+                        .scaleEffect(shown || reduceMotion ? 1 : 0.4)
+                        .rotationEffect(.degrees(shown || reduceMotion ? 0 : -14))
+                        .offset(y: shown || reduceMotion ? 0 : 40)
+                        .opacity(shown ? 1 : 0)
                         .padding(.top, geo.size.height < 700 ? 32 : 52)
 
                     VStack(spacing: 16) {
@@ -371,6 +409,9 @@ struct ChoreActionView: View {
                         .disabled(checked)
                     }
                     .padding(.top, geo.size.height < 700 ? 60 : 88)
+                    .offset(y: shown || reduceMotion ? 0 : 30)
+                    .opacity(shown ? 1 : 0)
+                    .animation((reduceMotion ? Animation.easeOut(duration: 0.25) : .easeOut(duration: 0.4)).delay(0.7), value: shown)
                     Spacer(minLength: 0)
                 }
             }
@@ -378,6 +419,11 @@ struct ChoreActionView: View {
         }
         .background { background }
         .overlay(alignment: .bottom) { catPeek }
+        .onAppear {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.55, dampingFraction: 0.58).delay(0.4)) {
+                shown = true
+            }
+        }
     }
 
     private var background: some View {
@@ -428,21 +474,24 @@ struct ChoreActionView: View {
         .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(.white, lineWidth: 7))
         .shadow(color: .white.opacity(0.9), radius: 20, x: 0, y: 10)
         .rotationEffect(.degrees(-2))
-        .overlay(alignment: .topLeading) { sparkle(30).offset(x: -6, y: -18) }
+        .overlay(alignment: .topLeading) { sparkle(30, delay: 0.5).offset(x: -6, y: -18) }
         .overlay(alignment: .bottomTrailing) {
             ZStack(alignment: .bottomTrailing) {
-                sparkle(22).offset(x: -56, y: 44)
-                sparkle(40).offset(x: -8, y: 40)
+                sparkle(22, delay: 1.1).offset(x: -56, y: 44)
+                sparkle(40, delay: 0.8).offset(x: -8, y: 40)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(chore.sentence). \(checked ? "Done" : "Not done yet")")
     }
 
-    private func sparkle(_ size: CGFloat) -> some View {
+    private func sparkle(_ size: CGFloat, delay: Double) -> some View {
         SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
             .fill(.white)
             .frame(width: size, height: size)
+            .twinkle(delay: delay)
+            .scaleEffect(shown ? 1 : 0.01)
+            .animation(.spring(response: 0.4, dampingFraction: 0.5).delay(0.6 + delay * 0.4), value: shown)
             .accessibilityHidden(true)
     }
 
@@ -468,6 +517,58 @@ struct ChoreActionView: View {
             onClose(true)
         }
     }
+}
+
+// MARK: - Motion helpers
+
+/// One spin: eases out like the design (cubic-bezier 0.15, 0.85, 0.2, 1) from one angle to another.
+struct SpinMotion {
+    let from: Double
+    let to: Double
+    let start: Date
+    let duration: Double
+
+    func angle(at date: Date) -> Double {
+        let t = min(1, max(0, date.timeIntervalSince(start) / duration))
+        return from + (to - from) * Self.ease(t)
+    }
+
+    /// y for x on the bezier curve, found by bisection.
+    static func ease(_ x: Double) -> Double {
+        let (x1, y1, x2, y2) = (0.15, 0.85, 0.2, 1.0)
+        func bez(_ t: Double, _ a: Double, _ b: Double) -> Double {
+            let u = 1 - t
+            return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t
+        }
+        var lo = 0.0, hi = 1.0
+        for _ in 0..<30 {
+            let mid = (lo + hi) / 2
+            if bez(mid, x1, x2) < x { lo = mid } else { hi = mid }
+        }
+        return bez((lo + hi) / 2, y1, y2)
+    }
+}
+
+/// A slow twinkle: the sparkle grows, shrinks and dims on a loop. Still with Reduce Motion.
+private struct Twinkle: ViewModifier {
+    let delay: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var on = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(on ? 1.15 : 0.75)
+            .opacity(on ? 1 : 0.45)
+            .rotationEffect(.degrees(on ? 12 : 0))
+            .onAppear {
+                guard !reduceMotion else { on = true; return }
+                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true).delay(delay)) { on = true }
+            }
+    }
+}
+
+extension View {
+    fileprivate func twinkle(delay: Double) -> some View { modifier(Twinkle(delay: delay)) }
 }
 
 // MARK: - Tab icon
