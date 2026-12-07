@@ -175,11 +175,11 @@ struct HomeView: View {
                     Image("icon-gift")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 24, height: 24)
-                        .frame(width: 44, height: 44)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.tabTile))
+                        .frame(width: 20, height: 20)
+                        .frame(width: 38, height: 31)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.tabTile))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
                                 .strokeBorder(Self.blue, lineWidth: 2)
                         )
                         .overlay(alignment: .topTrailing) {
@@ -187,6 +187,9 @@ struct HomeView: View {
                                 Circle().fill(Theme.badge).frame(width: 10, height: 10).offset(x: 3, y: -3)
                             }
                         }
+                        .padding(7)                 // 44 pt touch target around the 31 pt tile
+                        .contentShape(Rectangle())
+                        .padding(-7)
                 }
                 .buttonStyle(PressScale())
                 .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Rewards: Goj's closet")
@@ -206,7 +209,7 @@ struct HomeView: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Self.blue.opacity(0.7))
                 Capsule().fill(Self.blue)
-                    .frame(width: max(44, g.size.width * fraction))
+                    .frame(width: max(31, g.size.width * fraction))
                     .opacity(fraction > 0 ? 1 : 0)
                 HStack {
                     Text("Lv.\(level)")
@@ -222,12 +225,12 @@ struct HomeView: View {
                             })
                     }
                 }
-                .font(Theme.font(16, .black, scales: false))
+                .font(Theme.font(14, .black, scales: false))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
             }
         }
-        .frame(height: 44)
+        .frame(height: 31)
         .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
