@@ -1,0 +1,498 @@
+import SwiftUI
+
+// The Chore Wheel tab, built from the owner's design files (design/chore-wheel/Main.dc.html and
+// Action.dc.html, 2026-12-07). Spin for a small chore, then do it now or later.
+// 3 spins per window; the window's 30-minute countdown starts at its first spin.
+
+struct Chore: Identifiable {
+    let id: Int
+    let label: String       // on the wheel
+    let sentence: String    // on the action card
+    let fill: Color
+    let ink: Color
+    let icon: String        // SVG path, 24x24 line icon
+
+    static let all: [Chore] = [
+        ("Room Sweep", "Sweep the room", 0xEEF8DF, 0x5B8A2A, "M17 2l-6 10M5 12h10l2 9H3z"),
+        ("Remotes", "Organize the remotes", 0xDCF4FB, 0x2A7FA0,
+         "M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 7h.01M10 12h.01M14 12h.01M10 16h.01M14 16h.01"),
+        ("Door Knobs", "Wipe the door knobs", 0xE9ECFF, 0x4C5BC4, "M6 21V3h12v18M3 21h18M14 12h.01"),
+        ("Put Away", "Put items back where they go", 0xE3F6EC, 0x2F8A5B, "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"),
+        ("Kettle Wipe", "Wipe down the kettle", 0xEFE8FF, 0x7451C4, "M5 20h14M6 20l1-10h10l1 10M9 10V8a3 3 0 0 1 6 0v2M17 13l3-2"),
+        ("Bookshelf", "Arrange the bookshelf", 0xFFF3C4, 0x9A7410, "M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0 0 4h12"),
+        ("Caddy Clean", "Clean the shower caddy", 0xDCF3FB, 0x2A7FA0, "M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0"),
+        ("Phone Wipe", "Wipe your phone", 0xFDE6D6, 0xB0562A,
+         "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"),
+        ("Spice Rack", "Organize the spice rack", 0xFBE4F3, 0xB33F86, "M8 2h8v4H8zM7 6h10v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM10 12h4"),
+        ("Appliances", "Clean the appliances", 0xFFF5CF, 0x9A7410, "M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"),
+    ].enumerated().map { i, c in
+        Chore(id: i, label: c.0, sentence: c.1, fill: Color(hex: c.2), ink: Color(hex: c.3), icon: c.4)
+    }
+}
+
+/// Colours from the Chore Wheel design (owner's pick; outside the app's usual sky-blue family).
+enum WheelColors {
+    static let ink = Color(hex: 0x1A1A1A)
+    static let button = Color(hex: 0x1C1C1E)
+    static let buttonOff = Color(hex: 0x8A8A92)
+    static let caption = Color(hex: 0x6E6E78)
+    static let badgeOuter = Color(hex: 0x4377F2)
+    static let badgeInner = Color(hex: 0x6B93F5)
+    static let pointer = Color(hex: 0xF0609F)
+    static let resultBand = Color(hex: 0xF6D6EE)
+    static let resultIcon = Color(hex: 0xE0679F)
+    static let card = Color(hex: 0xFBD8F6)
+    static let cardIcon = Color(hex: 0x7F4AF5)
+
+    static func sky(_ stops: [(UInt32, CGFloat)]) -> LinearGradient {
+        LinearGradient(stops: stops.map { .init(color: Color(hex: $0.0), location: $0.1) },
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// The white 4-point sparkle used across both screens.
+private let sparklePath = "M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z"
+
+/// White 44 pt Nunito Black title, lines set tight like the design (line-height 1.02).
+private struct BigTitle: View {
+    let lines: [String]
+    var body: some View {
+        VStack(spacing: -8) {
+            ForEach(lines, id: \.self) { Text($0) }
+        }
+        .font(Theme.font(44, .black, scales: false))
+        .foregroundStyle(.white)
+        .multilineTextAlignment(.center)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Wheel screen
+
+struct ChoreWheelView: View {
+    @EnvironmentObject private var store: HabitStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var rotation: Double = 0
+    @State private var spinning = false
+    @State private var index = 0
+    @State private var action: Chore? = nil
+    @State private var now = Date()
+
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    private let chores = Chore.all
+
+    var body: some View {
+        GeometryReader { geo in
+            let wheel = min(380, geo.size.width - 10, max(240, geo.size.height - 340))
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    BigTitle(lines: ["Fun Chore", "Wheel"])
+                        .shadow(color: Color(hex: 0x2F7FD0).opacity(0.25), radius: 6, x: 0, y: 2)
+                        .padding(.top, 12)
+                        .accessibilityAddTraits(.isHeader)
+
+                    WheelStack(chores: chores, rotation: rotation)
+                        .frame(width: 380, height: 380)
+                        .scaleEffect(wheel / 380)
+                        .frame(width: wheel, height: wheel)
+                        .padding(.top, 14)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Chore wheel with ten chores")
+
+                    resultBar.padding(.top, 10)
+                    spinButton.padding(.top, 20)
+                    Text(refreshText)
+                        .font(Theme.font(15, .bold))
+                        .foregroundStyle(WheelColors.caption)
+                        .monospacedDigit()
+                        .padding(.top, 12)
+                        .padding(.bottom, 20)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: geo.size.height, alignment: .top)
+            }
+        }
+        .background(alignment: .top) { background }
+        .onAppear { store.refreshWheelIfNeeded() }
+        .onReceive(tick) { date in
+            now = date
+            store.refreshWheelIfNeeded(now: date)
+        }
+        .fullScreenCover(item: $action) { chore in
+            ChoreActionView(chore: chore) { done in
+                if done { store.logChore(chore.sentence) }
+                action = nil
+            }
+        }
+    }
+
+    private var background: some View {
+        ZStack(alignment: .top) {
+            WheelColors.sky([(0x4AA8F0, 0), (0x74BFF5, 0.24), (0xA9D9FA, 0.42), (0xD6EFFD, 0.54), (0xFFFFFF, 0.66)])
+            SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                .stroke(.white, style: StrokeStyle(lineWidth: 2.2 * 70 / 24, lineJoin: .round))
+                .frame(width: 70, height: 70)
+                .opacity(0.35)
+                .offset(x: 36, y: 60)
+            ZStack {
+                SVGShape(d: "M-10 70 C 30 140, 70 170, 120 180 M100 168 l22 12 -14 20",
+                         viewBox: CGRect(x: 0, y: 0, width: 390, height: 260))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+                SVGShape(d: "M400 210 C 340 190, 300 120, 330 80 C 350 60, 375 90, 360 140 C 350 180, 330 220, 320 260",
+                         viewBox: CGRect(x: 0, y: 0, width: 390, height: 260))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+            }
+            .frame(height: 260)
+            .opacity(0.3)
+            .padding(.top, 140)
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    private var resultBar: some View {
+        let chore = chores[index]
+        return HStack(spacing: 10) {
+            SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                .stroke(WheelColors.resultIcon, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                .frame(width: 22, height: 22)
+                .frame(width: spinning ? 0 : 22)
+                .opacity(spinning ? 0 : 1)
+            Text(spinning ? "Spinning…" : chore.label)
+                .font(Theme.font(22, .heavy, scales: false))
+                .foregroundStyle(WheelColors.ink)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 54)
+        .background(
+            LinearGradient(stops: [
+                .init(color: WheelColors.resultBand.opacity(0), location: 0),
+                .init(color: WheelColors.resultBand, location: 0.2),
+                .init(color: WheelColors.resultBand, location: 0.8),
+                .init(color: WheelColors.resultBand.opacity(0), location: 1),
+            ], startPoint: .leading, endPoint: .trailing)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spinning ? "Spinning" : "Current chore: \(chore.label)")
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private var spinsLeft: Int { store.wheelSpinsLeft }
+    private var canSpin: Bool { spinsLeft > 0 && !spinning }
+
+    private var spinButton: some View {
+        Button(action: spin) {
+            Text(spinning ? "Good luck!" : (spinsLeft > 0 ? "Let's Spin (\(spinsLeft)/3)" : "No spins left"))
+                .font(Theme.font(21, .black, scales: false))
+                .foregroundStyle(.white)
+                .frame(maxWidth: 342)
+                .frame(height: 60)
+                .background(Capsule().fill(!canSpin && !spinning ? WheelColors.buttonOff : WheelColors.button))
+                .shadow(color: .black.opacity(0.12), radius: 0, x: 0, y: 6)
+        }
+        .buttonStyle(PressScale())
+        .disabled(!canSpin)
+        .padding(.horizontal, 24)
+    }
+
+    private var refreshText: String {
+        guard let at = store.wheelRefreshAt else { return "3 spins ready" }
+        let secs = max(0, Int(at.timeIntervalSince(now).rounded(.up)))
+        return "Chances Refresh in \(secs / 60):" + String(format: "%02d", secs % 60)
+    }
+
+    private func spin() {
+        guard canSpin, store.useWheelSpin() else { return }
+        Haptics.tap()
+        let pick = Int.random(in: 0..<chores.count)
+        let cur = rotation
+        let slice = 360.0 / Double(chores.count)
+        let target = ((-Double(pick) * slice - cur).truncatingRemainder(dividingBy: 360) + 360)
+            .truncatingRemainder(dividingBy: 360)
+        let duration = reduceMotion ? 1.2 : 4.2
+        spinning = true
+        withAnimation(.timingCurve(0.15, 0.85, 0.2, 1, duration: duration)) {
+            rotation = cur + (reduceMotion ? 360 : 1800) + target
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64((duration + 0.1) * 1_000_000_000))
+            index = pick
+            spinning = false
+            Haptics.success()
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            action = chores[pick]
+        }
+    }
+}
+
+/// The badge, rim, spinning slices, pointer and hub, laid out on the design's 380 pt square.
+private struct WheelStack: View {
+    let chores: [Chore]
+    let rotation: Double
+
+    static let outer = "M190 -2L203 -0L216 5L228 12L239 19L250 25L262 28L275 30L289 32L302 36L313 43L322 53L329 65L333 78L337 91L342 102L350 112L358 122L367 132L375 144L379 157L379 170L376 183L371 196L367 209L363 221L362 233L363 246L363 260L361 273L356 286L348 297L337 305L325 311L313 318L303 325L294 334L286 344L278 355L267 364L256 370L243 373L229 372L215 370L202 367L190 366L178 367L165 370L151 372L137 373L124 370L113 364L102 355L94 344L86 334L77 325L67 318L55 311L43 305L32 297L24 286L19 273L17 260L17 246L18 233L17 221L13 209L9 196L4 183L1 170L1 157L5 144L13 132L22 122L30 112L38 102L43 91L47 78L51 65L58 53L67 43L78 36L91 32L105 30L118 28L130 25L141 19L152 12L164 5L177 -0Z"
+    static let inner = "M190 15L202 17L214 21L224 28L235 34L245 39L256 42L268 44L280 46L292 50L302 56L311 65L316 76L321 88L325 99L329 109L336 119L344 128L352 137L359 148L362 160L363 172L360 184L356 196L351 207L349 218L348 229L348 241L348 254L346 266L342 277L334 287L324 295L313 301L303 307L293 313L285 321L278 331L270 340L261 349L250 354L238 357L225 356L213 354L201 352L190 351L179 352L167 354L155 356L142 357L130 354L119 349L110 340L102 331L95 321L87 313L77 307L67 301L56 295L46 287L38 278L34 266L32 254L32 241L32 229L31 218L29 207L24 196L20 184L17 172L18 160L21 148L28 137L36 128L44 119L51 109L55 99L59 88L64 76L69 65L78 56L88 50L100 46L112 44L124 42L135 39L145 34L156 28L166 21L178 17Z"
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ZStack {
+                SVGShape(d: Self.outer, viewBox: CGRect(x: -6, y: -6, width: 392, height: 392)).fill(WheelColors.badgeOuter)
+                SVGShape(d: Self.inner, viewBox: CGRect(x: -6, y: -6, width: 392, height: 392)).fill(WheelColors.badgeInner)
+            }
+            .frame(width: 380, height: 380)
+            .shadow(color: Color(red: 70 / 255, green: 110 / 255, blue: 240 / 255).opacity(0.35), radius: 12, x: 0, y: 10)
+
+            // White rim with a thin grey line inside it.
+            Circle().fill(.white)
+                .overlay(Circle().inset(by: 7.5).stroke(Color(hex: 0xECECEC), lineWidth: 3))
+                .frame(width: 330, height: 330)
+                .offset(x: 25, y: 25)
+
+            WheelSlices(chores: chores)
+                .frame(width: 310, height: 310)
+                .rotationEffect(.degrees(rotation))
+                .offset(x: 35, y: 35)
+
+            SVGShape(d: "M20 4 C 24 12, 34 26, 34 32 L 6 32 C 6 26, 16 12, 20 2 Z",
+                     viewBox: CGRect(x: 0, y: 0, width: 40, height: 40))
+                .fill(WheelColors.pointer)
+                .overlay(
+                    SVGShape(d: "M20 4 C 24 12, 34 26, 34 32 L 6 32 C 6 26, 16 12, 20 2 Z",
+                             viewBox: CGRect(x: 0, y: 0, width: 40, height: 40))
+                        .stroke(.white, style: StrokeStyle(lineWidth: 3 * 28 / 40, lineJoin: .round))
+                )
+                .frame(width: 28, height: 28)
+                .offset(x: 176, y: 132)
+
+            Circle().fill(.white)
+                .frame(width: 88, height: 88)
+                .shadow(color: .black.opacity(0.18), radius: 7, x: 0, y: 4)
+                .offset(x: 146, y: 146)
+        }
+        .frame(width: 380, height: 380, alignment: .topLeading)
+    }
+}
+
+/// Ten pastel slices with their names and icons, drawn in the design's 300-unit viewBox (20…320).
+private struct WheelSlices: View {
+    let chores: [Chore]
+    private static let slice = "M170 170 L123.6 27.3 A150 150 0 0 1 216.4 27.3 Z"
+
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / 300
+            ctx.scaleBy(x: k, y: k)
+            ctx.translateBy(x: -20, y: -20)
+            let step = 360.0 / Double(chores.count)
+            for (i, chore) in chores.enumerated() {
+                var c = ctx
+                c.translateBy(x: 170, y: 170)
+                c.rotate(by: .degrees(Double(i) * step))
+                c.translateBy(x: -170, y: -170)
+
+                let wedge = SVGPath.path(Self.slice)
+                c.fill(wedge, with: .color(chore.fill))
+                c.stroke(wedge, with: .color(.white), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+
+                var t = c
+                t.translateBy(x: 170, y: 47)
+                t.rotate(by: .degrees(-90))
+                t.draw(Text(chore.label)
+                        .font(Theme.font(11.5, .heavy, scales: false))
+                        .foregroundColor(Color(hex: 0x1D1D1F)),
+                       at: .zero, anchor: .trailing)
+
+                var ic = c
+                ic.translateBy(x: 162.6, y: 24.6)
+                ic.scaleBy(x: 0.62, y: 0.62)
+                ic.stroke(SVGPath.path(chore.icon), with: .color(chore.ink),
+                          style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+            }
+        }
+    }
+}
+
+// MARK: - "Time to take action!"
+
+struct ChoreActionView: View {
+    let chore: Chore
+    /// true when marked done.
+    let onClose: (Bool) -> Void
+
+    @State private var checked = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let cardWidth = min(352, geo.size.width - 38)
+            ZStack(alignment: .top) {
+                VStack(spacing: 0) {
+                    HStack {
+                        Button { onClose(false) } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(WheelColors.ink)
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("Close")
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 4)
+
+                    BigTitle(lines: ["Time to take", "action!"])
+                        .shadow(color: Color(hex: 0x2F7FD0).opacity(0.25), radius: 6, x: 0, y: 2)
+                        .padding(.top, 4)
+                        .accessibilityAddTraits(.isHeader)
+
+                    card
+                        .frame(width: cardWidth)
+                        .padding(.top, geo.size.height < 700 ? 32 : 52)
+
+                    VStack(spacing: 16) {
+                        Button(action: markDone) {
+                            Text(checked ? "Nice work!" : "Mark as Done")
+                                .font(Theme.font(20, .heavy, scales: false))
+                                .foregroundStyle(.white)
+                                .frame(width: 276, height: 60)
+                                .background(Capsule().fill(WheelColors.button))
+                                .shadow(color: .black.opacity(0.18), radius: 0, x: 0, y: 5)
+                        }
+                        .buttonStyle(PressScale())
+                        Button { onClose(false) } label: {
+                            Text("Do It Later")
+                                .font(Theme.font(20, .heavy, scales: false))
+                                .foregroundStyle(WheelColors.ink)
+                                .frame(width: 276, height: 60)
+                                .overlay(Capsule().strokeBorder(WheelColors.button, lineWidth: 2))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(PressScale())
+                        .disabled(checked)
+                    }
+                    .padding(.top, geo.size.height < 700 ? 60 : 88)
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .background { background }
+        .overlay(alignment: .bottom) { catPeek }
+    }
+
+    private var background: some View {
+        ZStack(alignment: .top) {
+            WheelColors.sky([(0x4AA8F0, 0), (0x74BFF5, 0.22), (0xA9D9FA, 0.42), (0xD6EFFD, 0.62), (0xFFFFFF, 0.80)])
+            ZStack {
+                SVGShape(d: "M0 80 L150 160 L60 520 L0 520 Z", viewBox: CGRect(x: 0, y: 0, width: 390, height: 520)).fill(.white)
+                SVGShape(d: "M390 0 L390 160 L300 520 L230 520 Z", viewBox: CGRect(x: 0, y: 0, width: 390, height: 520)).fill(.white)
+            }
+            .frame(height: 520)
+            .opacity(0.22)
+            .padding(.top, 140)
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    private var card: some View {
+        HStack(spacing: 14) {
+            SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                .stroke(WheelColors.cardIcon, style: StrokeStyle(lineWidth: 2 * 24 / 32 * 32 / 24, lineCap: .round, lineJoin: .round))
+                .frame(width: 32, height: 32)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(.white))
+            Text(chore.sentence)
+                .font(Theme.font(22, .heavy))
+                .foregroundStyle(WheelColors.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ZStack {
+                if checked {
+                    Circle().fill(WheelColors.button)
+                    SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                        .stroke(.white, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
+                        .frame(width: 18, height: 18)
+                        .transition(.scale.combined(with: .opacity))
+                } else {
+                    Circle().strokeBorder(WheelColors.ink, lineWidth: 2)
+                }
+            }
+            .frame(width: 34, height: 34)
+            .accessibilityHidden(true)
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 20)
+        .padding(.vertical, 22)
+        .background(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(WheelColors.card))
+        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(.white, lineWidth: 7))
+        .shadow(color: .white.opacity(0.9), radius: 20, x: 0, y: 10)
+        .rotationEffect(.degrees(-2))
+        .overlay(alignment: .topLeading) { sparkle(30).offset(x: -6, y: -18) }
+        .overlay(alignment: .bottomTrailing) {
+            ZStack(alignment: .bottomTrailing) {
+                sparkle(22).offset(x: -56, y: 44)
+                sparkle(40).offset(x: -8, y: 40)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(chore.sentence). \(checked ? "Done" : "Not done yet")")
+    }
+
+    private func sparkle(_ size: CGFloat) -> some View {
+        SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+            .fill(.white)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+
+    /// Placeholder until the owner's cat_peek.png arrives: Goj's peek pose, head and paws above the edge.
+    private var catPeek: some View {
+        Image("GojPeek")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 260)
+            .offset(y: 70)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func markDone() {
+        guard !checked else { return }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { checked = true }
+        Haptics.success()
+        Chime.shared.play()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            onClose(true)
+        }
+    }
+}
+
+// MARK: - Tab icon
+
+/// A wheel: circle, 10 slice lines and a small pointer on top. Drawn in a 28 pt box.
+struct WheelGlyph: Shape {
+    var slices = 10
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let s = min(rect.width, rect.height)
+        let c = CGPoint(x: rect.midX, y: rect.midY + s * 0.06)
+        let r = s * 0.40
+        p.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+        for i in 0..<slices {
+            let a = Double(i) / Double(slices) * 2 * .pi
+            p.move(to: CGPoint(x: c.x + 0.18 * r * cos(a), y: c.y + 0.18 * r * sin(a)))
+            p.addLine(to: CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a)))
+        }
+        // Pointer: a small triangle above the rim, tip pointing down into the wheel.
+        let top = c.y - r
+        p.move(to: CGPoint(x: c.x - s * 0.09, y: top - s * 0.13))
+        p.addLine(to: CGPoint(x: c.x + s * 0.09, y: top - s * 0.13))
+        p.addLine(to: CGPoint(x: c.x, y: top + s * 0.04))
+        p.closeSubpath()
+        return p
+    }
+}

@@ -36,6 +36,12 @@ struct FocusLog: Codable {
     var minutes: Int
 }
 
+/// A chore from the Chore Wheel marked as done.
+struct ChoreLog: Codable {
+    var date: Date
+    var chore: String
+}
+
 // MARK: - Mood
 
 enum Mood: String, CaseIterable, Identifiable, Codable {

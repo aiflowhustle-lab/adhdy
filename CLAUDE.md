@@ -17,7 +17,8 @@ Goj lives inside the `adhdy` Xcode project (scheme `adhdy`). Onboarding, the pay
 - `adhdy/Goj/HabitStore.swift`: habits, batches of 3, other days (`habits(on:)`, `isDone(_:on:)`), paws and trips, stars, streak with rest days, focus, parked thoughts, moods, brain-tool lists, quests, events, closet, saving.
 - `adhdy/Goj/GojModels.swift`: `FocusSession`, `FocusLog`, `Mood`, `ListItem`, `Quest`, `SeasonalEvent`, `OutfitID`, `DayStatus`.
 - `adhdy/Goj/GojComponents.swift`: shared pieces (`GojNav`, buttons, chips, progress, headers, `ToolSheet`, `SpeechBubble`, `IconTile`). Not named Components.swift because onboarding already has one.
-- `adhdy/Goj/FocusView.swift` (+ `RainSound.swift`), `ProgressTab.swift` (Me), `Celebration.swift` (`Chime`, `ConfettiBurst`, `PawsBadge`), `ClosetView.swift` (`ClosetView`, `OutfitCard`, `StarsBadge`, `MoodCheckInView`), `BreatheView.swift` (`BreatheView`, `PressScale`).
+- `adhdy/Goj/ChoreWheelView.swift`: Chore Wheel tab (`ChoreWheelView`, `ChoreActionView`, `Chore`, `WheelGlyph` tab icon); `SVGPath.swift` draws the design's SVG paths.
+- `adhdy/Goj/FocusView.swift` (+ `RainSound.swift`, not reachable from the bar since 2026-12-07), `ProgressTab.swift` (Me), `Celebration.swift` (`Chime`, `ConfettiBurst`, `PawsBadge`), `ClosetView.swift` (`ClosetView`, `OutfitCard`, `StarsBadge`, `MoodCheckInView`), `BreatheView.swift` (`BreatheView`, `PressScale`).
 - `adhdy/Theme/Theme.swift`: colours, `Theme.font`, `.card()`, glass pills, `GlossyIcon`, `GojPageBackground`. `Color(hex:)` and `Haptics` are in `adhdy/Theme/OnboardingTheme.swift`.
 - `design/goj/polished/`: the owner's current design pack (`mockups/`, `source/`, `CLAUDE-polished.md` = the pack's own notes, `CLAUDE_CODE_PROMPT.md` = the brief). `design/goj/art/` and `design/goj/source/` hold the source art and drawing scripts.
 
@@ -39,10 +40,10 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - Goj's voice: chill and cool, short. "No rush. One thing. You got this." Never guilt.
 
 ## Tab bar
-- Tabs: **Home, Focus, Me** (Tools and Quests removed by the owner, 2026-12-07). White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
+- Tabs: **Home, Chores, Me** (Tools and Quests removed, Focus replaced by the Chore Wheel; owner, 2026-12-07). White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
 - Icons: `tab-<name>-on` (blue gradient) for the selected tab, `tab-<name>-off` (soft grey) for the rest, 28 pt.
 - Selected tab: pale tile `#E6F4FF` (radius 18) behind icon and label, label `#1F6FB5` bold. Unselected labels `#5A7894` (the pack says `#A3B1C2`; darkened for 4.5:1 contrast).
-- Focus: a white timer symbol (no cat face, owner 2026-12-07) in a raised 62 pt circle (radial gradient `#8FD6FF` → `#3FA9F5`, 4 pt white ring, blue shadow), sticking up above the bar.
+- Chores: a white wheel glyph (`WheelGlyph`: circle, 10 slice lines, pointer) in a raised 62 pt circle (radial gradient `#8FD6FF` → `#3FA9F5`, 4 pt white ring, blue shadow), sticking up above the bar.
 
 ## Home (owner's reference, 2026-12-07; replaces the simple day view mockup)
 Layout from the owner's web reference (a Lovable mockup of Home), kept in Nunito and Goj's art. Top to bottom:
@@ -51,6 +52,12 @@ Layout from the owner's web reference (a Lovable mockup of Home), kept in Nunito
 - **Today board:** white card (radius 36 on all corners, inset 16, ends with space below): day title + glossy-note (tap to go back to today), a "Calendar" chip (month picker; `#FF7A6B` dot until first opened), a milestone row (one "+5" step per tiny thing, then "All done"), and task rows: pale rounded row, round tinted icon, title, grey chip with the length, round check button (grey, blue when done). "N more later" expands the rest.
 - A round blue **+** button (64 pt) floats centred above the raised Focus button and opens Quick add; at the end of the list it sits under the board.
 - **On tick:** `GojHomeCheer` + bounce, confetti, chime, haptic, "+5" flies to the level bar and the number counts up, Goj's line changes.
+
+## Chore Wheel (owner's design, 2026-12-07)
+Ported from `design/chore-wheel/Main.dc.html` and `Action.dc.html` (sent in chat; not in the repo). It keeps its own colours (sky gradient `#4aa8f0` to white, badge `#4377f2`/`#6b93f5`, pink `#f0609f`, black `#1c1c1e` buttons, card `#fbd8f6`): owner's pick, outside the sky-blue family above.
+- 10 chores in `Chore.all`. 3 spins per window; the 30-minute refresh starts at the window's first spin. Spins left, refresh time and done chores (`ChoreLog`) are saved in `HabitStore`.
+- Spin 4.2 s ease-out (1.2 s with Reduce Motion), lands exactly on a random slice; 0.7 s later "Time to take action!" opens. Mark as Done logs the chore and closes after 1 s.
+- The cat on the action screen is `GojPeek` as a placeholder until the owner's `cat_peek.png` arrives.
 
 ## Habits rules
 - 3 habits visible at once; ticked ones stay; next 3 appear when all 3 are done.

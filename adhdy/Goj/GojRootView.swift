@@ -1,13 +1,16 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case home = "Home", focus = "Focus", me = "Me"
+    case home = "Home", wheel = "Chores", me = "Me"
+    /// Focus is no longer in the bar (the Chore Wheel took its place, owner 2026-12-07).
+    /// Its code stays; nothing opens it for now.
+    case focus = "Focus"
     var id: String { rawValue }
 
     var icon: String {
         switch self {
         case .home: return "tab-home"
-        case .focus: return "glossy-timer"
+        case .wheel, .focus: return ""
         case .me: return "tab-me"
         }
     }
@@ -24,11 +27,14 @@ struct GojRootView: View {
     /// Focus hides the tab bar while a session is running.
     private var hideTabBar: Bool { nav.tab == .focus && store.focusSession != nil }
 
+    static let barTabs: [AppTab] = [.home, .wheel, .me]
+
     var body: some View {
         ZStack(alignment: .bottom) {
             Group {
                 switch nav.tab {
                 case .home: HomeView()
+                case .wheel: ChoreWheelView()
                 case .focus: FocusView()
                 case .me: MeView()
                 }
@@ -54,7 +60,7 @@ struct GojRootView: View {
 }
 
 /// White tab bar with a soft top shadow, edge to edge (runs under the home indicator).
-/// Grey icons; the selected tab gets the blue icon on a pale tile. Goj's head is the raised Focus button.
+/// Grey icons; the selected tab gets the blue icon on a pale tile. The raised middle button opens the Chore Wheel.
 struct GojTabBar: View {
     @Binding var selection: AppTab
 
@@ -63,8 +69,8 @@ struct GojTabBar: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 4) {
-            ForEach(AppTab.allCases) { tab in
-                if tab == .focus { focusButton } else { tabButton(tab) }
+            ForEach(GojRootView.barTabs) { tab in
+                if tab == .wheel { wheelButton } else { tabButton(tab) }
             }
         }
         .padding(.horizontal, 10)
@@ -108,16 +114,16 @@ struct GojTabBar: View {
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
-    private var focusButton: some View {
-        let selected = selection == .focus
+    private var wheelButton: some View {
+        let selected = selection == .wheel
         return Button {
             Haptics.tap()
-            selection = .focus
+            selection = .wheel
         } label: {
             VStack(spacing: 2) {
-                Image(systemName: "timer")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.white)
+                WheelGlyph()
+                    .stroke(.white, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                    .frame(width: 30, height: 30)
                     .frame(width: 62, height: 62)
                     .background(
                         Circle().fill(RadialGradient(colors: [Color(hex: 0x8FD6FF), Theme.sky],
@@ -127,7 +133,7 @@ struct GojTabBar: View {
                     .overlay(Circle().stroke(Color.white, lineWidth: 4))
                     .shadow(color: Theme.sky.opacity(0.35), radius: 10, x: 0, y: 6)
                     .scaleEffect(selected ? 1.05 : 1)
-                Text("Focus")
+                Text("Chores")
                     .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
                     .foregroundStyle(selected ? Theme.link : Theme.muted)
             }
@@ -137,7 +143,7 @@ struct GojTabBar: View {
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Focus with Goj")
+        .accessibilityLabel("Chore wheel")
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }

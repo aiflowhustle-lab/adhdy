@@ -69,6 +69,10 @@ final class HabitStore: ObservableObject {
     @Published private(set) var focusSession: FocusSession? = nil
     @Published private(set) var focusLogs: [FocusLog] = []
     @Published private(set) var parkedThoughts: [String] = []
+    /// Chore Wheel: spins left in this window, when they come back, and chores marked done.
+    @Published private(set) var wheelSpinsLeft: Int = HabitStore.wheelSpinsPerWindow
+    @Published private(set) var wheelRefreshAt: Date? = nil
+    @Published private(set) var choreLogs: [ChoreLog] = []
     @Published private(set) var moods: [MoodEntry] = []
     @Published var brainDump: [ListItem] = [] { didSet { save() } }
     @Published var funMenu: [ListItem] = [] { didSet { save() } }
@@ -510,6 +514,35 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    // MARK: Chore Wheel
+
+    static let wheelSpinsPerWindow = 3
+    static let wheelRefreshSeconds: TimeInterval = 30 * 60
+
+    /// Gives the spins back once the refresh time has passed.
+    func refreshWheelIfNeeded(now: Date = Date()) {
+        guard let at = wheelRefreshAt, now >= at else { return }
+        wheelSpinsLeft = Self.wheelSpinsPerWindow
+        wheelRefreshAt = nil
+        save()
+    }
+
+    /// Uses one spin. The refresh countdown starts with the first spin of a window.
+    @discardableResult
+    func useWheelSpin(now: Date = Date()) -> Bool {
+        refreshWheelIfNeeded(now: now)
+        guard wheelSpinsLeft > 0 else { return false }
+        wheelSpinsLeft -= 1
+        if wheelRefreshAt == nil { wheelRefreshAt = now.addingTimeInterval(Self.wheelRefreshSeconds) }
+        save()
+        return true
+    }
+
+    func logChore(_ name: String) {
+        choreLogs.append(ChoreLog(date: Date(), chore: name))
+        save()
+    }
+
     // MARK: Saving
 
     private struct Snapshot: Codable {
@@ -534,6 +567,9 @@ final class HabitStore: ObservableObject {
         var eventsWon: [String]?
         var ownedOutfits: [OutfitID]?
         var wearing: OutfitID?
+        var wheelSpinsLeft: Int?
+        var wheelRefreshAt: Date?
+        var choreLogs: [ChoreLog]?
     }
 
     private func save() {
@@ -543,7 +579,8 @@ final class HabitStore: ObservableObject {
                             focusSession: focusSession, focusLogs: focusLogs, parkedThoughts: parkedThoughts,
                             moods: moods, brainDump: brainDump, funMenu: funMenu, windDown: windDown,
                             questClaims: questClaims, joinedEvents: joinedEvents, eventDays: eventDays,
-                            eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: wearing)
+                            eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: wearing,
+                            wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs)
         if let data = try? JSONEncoder().encode(snap) {
             UserDefaults.standard.set(data, forKey: saveKey)
         }
@@ -573,6 +610,9 @@ final class HabitStore: ObservableObject {
         eventsWon = s.eventsWon ?? []
         ownedOutfits = s.ownedOutfits ?? []
         wearing = s.wearing
+        wheelSpinsLeft = s.wheelSpinsLeft ?? Self.wheelSpinsPerWindow
+        wheelRefreshAt = s.wheelRefreshAt
+        choreLogs = s.choreLogs ?? []
         return true
     }
 
