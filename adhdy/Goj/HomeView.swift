@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var showAdd = false
     @State private var showMore = false
     @State private var shortcut: HomeShortcut?
+    @State private var tabSize: CGSize = CGSize(width: 170, height: 46)
     /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
 
@@ -50,7 +51,7 @@ struct HomeView: View {
             }
             .ignoresSafeArea()
         )
-        .overlay(alignment: .bottomTrailing) { addButton }
+        .overlay(alignment: .bottom) { addButton }
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
@@ -139,10 +140,11 @@ struct HomeView: View {
                 .padding(.trailing, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 6)
-                .background(
-                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
-                        .fill(Color.white)
-                )
+                .background(GeometryReader { g in
+                    Color.clear
+                        .onAppear { tabSize = g.size }
+                        .onChange(of: g.size) { tabSize = $0 }
+                })
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
 
@@ -190,13 +192,12 @@ struct HomeView: View {
                 .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Rewards: Goj's closet")
             }
             .padding(8)
-            .background(
-                UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, topTrailingRadius: 24,
-                                       style: .continuous)
-                    .fill(Color.white)
-            )
         }
-        .shadow(color: Theme.softShadow, radius: 15, x: 0, y: 10)
+        .background(
+            StatusCardShape(tabWidth: tabSize.width, tabHeight: tabSize.height)
+                .fill(Color.white)
+                .shadow(color: Theme.softShadow, radius: 15, x: 0, y: 10)
+        )
     }
 
     private func levelBar(level: Int, value: Int) -> some View {
@@ -399,15 +400,16 @@ struct HomeView: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 22)
-        .padding(.bottom, 110)          // room for the + button
+        .padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: 420, alignment: .top)
         .background(
-            UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous)
+            RoundedRectangle(cornerRadius: 36, style: .continuous)
                 .fill(Color.white)
-                .shadow(color: Theme.softShadow, radius: 15, x: 0, y: -4)
+                .shadow(color: Theme.softShadow, radius: 15, x: 0, y: 4)
         )
         .padding(.horizontal, 16)
+        .padding(.bottom, 116)          // the + button sits under the board at the end
     }
 
     /// One step per tiny thing in today's batch (+5 paws each), then "All done".
@@ -475,8 +477,7 @@ struct HomeView: View {
                 .shadow(color: Self.blue.opacity(0.35), radius: 12, x: 0, y: 8)
         }
         .buttonStyle(PressScale())
-        .padding(.trailing, 28)
-        .padding(.bottom, 20)
+        .padding(.bottom, 34)           // clears the raised Focus button
         .accessibilityLabel("Add a habit")
     }
 
@@ -850,5 +851,37 @@ struct DayPickerSheet: View {
             .padding(.bottom, 30)
         }
         .background(Color.white.ignoresSafeArea())
+    }
+}
+
+
+/// The status card's outline: a tab on the top left that flows into the wider bar below
+/// through a soft concave curve, like one piece of paper.
+struct StatusCardShape: Shape {
+    var tabWidth: CGFloat
+    var tabHeight: CGFloat
+    var radius: CGFloat = 24
+    var fillet: CGFloat = 18
+
+    func path(in rect: CGRect) -> Path {
+        let r = radius
+        let t = max(tabHeight, r + fillet)
+        let tw = min(max(tabWidth, 2 * r), rect.width - 2 * r - fillet)
+        let w = rect.width, h = rect.height
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: r))
+        p.addQuadCurve(to: CGPoint(x: r, y: 0), control: .zero)
+        p.addLine(to: CGPoint(x: tw - r, y: 0))
+        p.addQuadCurve(to: CGPoint(x: tw, y: r), control: CGPoint(x: tw, y: 0))
+        p.addLine(to: CGPoint(x: tw, y: t - fillet))
+        p.addQuadCurve(to: CGPoint(x: tw + fillet, y: t), control: CGPoint(x: tw, y: t))
+        p.addLine(to: CGPoint(x: w - r, y: t))
+        p.addQuadCurve(to: CGPoint(x: w, y: t + r), control: CGPoint(x: w, y: t))
+        p.addLine(to: CGPoint(x: w, y: h - r))
+        p.addQuadCurve(to: CGPoint(x: w - r, y: h), control: CGPoint(x: w, y: h))
+        p.addLine(to: CGPoint(x: r, y: h))
+        p.addQuadCurve(to: CGPoint(x: 0, y: h - r), control: CGPoint(x: 0, y: h))
+        p.closeSubpath()
+        return p
     }
 }
