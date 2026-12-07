@@ -538,6 +538,13 @@ final class HabitStore: ObservableObject {
         return true
     }
 
+    /// Testing helper: all spins back, no countdown.
+    func resetWheel() {
+        wheelSpinsLeft = Self.wheelSpinsPerWindow
+        wheelRefreshAt = nil
+        save()
+    }
+
     func logChore(_ name: String) {
         choreLogs.append(ChoreLog(date: Date(), chore: name))
         save()

@@ -125,6 +125,25 @@ struct ChoreWheelView: View {
             }
         }
         .background(alignment: .top) { background }
+        #if DEBUG
+        // Testing only (debug builds): refill spins without waiting for the countdown.
+        .overlay(alignment: .topTrailing) {
+            Button {
+                Haptics.tap()
+                store.resetWheel()
+            } label: {
+                SVGShape(d: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                    .stroke(WheelColors.ink, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                    .frame(width: 24, height: 24)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressScale())
+            .disabled(spinning)
+            .padding(.trailing, 14)
+            .accessibilityLabel("Reset spins")
+        }
+        #endif
         .onAppear { store.refreshWheelIfNeeded() }
         .onReceive(tick) { date in
             now = date

@@ -58,6 +58,7 @@ Ported from `design/chore-wheel/Main.dc.html` and `Action.dc.html` (HTML sent in
 - 10 chores in `Chore.all`. 3 spins per window; the 30-minute refresh starts at the window's first spin. Spins left, refresh time and done chores (`ChoreLog`) are saved in `HabitStore`.
 - Spin 4.2 s ease-out (1.2 s with Reduce Motion), lands exactly on a random slice; 0.7 s later "Time to take action!" opens. Mark as Done logs the chore and closes after 1 s.
 - Motion: the spin is driven frame by frame (`SpinMotion` in a `TimelineView`), so the result bar shows the slice under the pointer live, with a selection haptic per slice. Sparkles twinkle (`.twinkle`). The action card pops in after the screen slides up. Reduce Motion: no twinkle, card just fades.
+- Debug builds only (`#if DEBUG`): a reset arrow at the top right calls `store.resetWheel()` (3 spins, no countdown) for testing. Not in release builds.
 - The cat on the action screen is the owner's `cat_peek.png` (asset `CatPeek`, copy in `design/chore-wheel/`).
 
 ## Habits rules
