@@ -446,13 +446,13 @@ struct ChoreActionView: View {
             .accessibilityHidden(true)
     }
 
-    /// Placeholder until the owner's cat_peek.png arrives: Goj's peek pose, head and paws above the edge.
+    /// The owner's cat_peek.png, peeking up from the bottom edge (design: 330 pt wide, 30 pt from the left).
     private var catPeek: some View {
-        Image("GojPeek")
+        Image("CatPeek")
             .resizable()
             .scaledToFit()
-            .frame(width: 260)
-            .offset(y: 70)
+            .frame(width: 330)
+            .offset(y: 6)
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

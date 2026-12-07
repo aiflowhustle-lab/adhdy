@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fun Chore Wheel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7a2a6e}a:hover{color:#4d1645}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; background: linear-gradient(180deg, #4aa8f0 0%, #74bff5 24%, #a9d9fa 42%, #d6effd 54%, #ffffff 66%); display: flex; flex-direction: column; align-items: center">
+  <svg aria-hidden="true" width="70" height="70" viewBox="0 0 24 24" style="position: absolute; top: 18px; left: 196px; opacity: 0.35"><path d="M12 2c.8 5 2 7 10 10-8 3-9.2 5-10 10-.8-5-2-7-10-10 8-3 9.2-5 10-10z" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/></svg>
+  <svg aria-hidden="true" width="390" height="260" viewBox="0 0 390 260" style="position: absolute; top: 80px; left: 0; opacity: 0.3"><path d="M-10 70 C 30 140, 70 170, 120 180 M100 168 l22 12 -14 20" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M400 210 C 340 190, 300 120, 330 80 C 350 60, 375 90, 360 140 C 350 180, 330 220, 320 260" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/></svg>
+
+  <div style="width: 100%; box-sizing: border-box; padding: 10px 14px 0; display: flex; justify-content: space-between; align-items: center; position: relative">
+    <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    <div style="display: flex; gap: 6px">
+      <button aria-label="Reset spins" onClick="{{reset}}" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
+      <button aria-label="Edit chores" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M14 4l5 5-8 8H6v-5z"/></svg></button>
+    </div>
+  </div>
+
+  <h1 style="margin: 4px 0 0; font-size: 44px; line-height: 1.02; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: -0.5px; position: relative">Fun Chore<br>Wheel</h1>
+
+  <div style="width: 380px; height: 380px; position: relative; margin-top: 18px; flex-shrink: 0">
+    <svg aria-hidden="true" width="380" height="380" viewBox="-6 -6 392 392" style="position: absolute; inset: 0; filter: drop-shadow(0 10px 24px rgba(70,110,240,0.35))"><path d="M190 -2L203 -0L216 5L228 12L239 19L250 25L262 28L275 30L289 32L302 36L313 43L322 53L329 65L333 78L337 91L342 102L350 112L358 122L367 132L375 144L379 157L379 170L376 183L371 196L367 209L363 221L362 233L363 246L363 260L361 273L356 286L348 297L337 305L325 311L313 318L303 325L294 334L286 344L278 355L267 364L256 370L243 373L229 372L215 370L202 367L190 366L178 367L165 370L151 372L137 373L124 370L113 364L102 355L94 344L86 334L77 325L67 318L55 311L43 305L32 297L24 286L19 273L17 260L17 246L18 233L17 221L13 209L9 196L4 183L1 170L1 157L5 144L13 132L22 122L30 112L38 102L43 91L47 78L51 65L58 53L67 43L78 36L91 32L105 30L118 28L130 25L141 19L152 12L164 5L177 -0Z" fill="#4377f2"/><path d="M190 15L202 17L214 21L224 28L235 34L245 39L256 42L268 44L280 46L292 50L302 56L311 65L316 76L321 88L325 99L329 109L336 119L344 128L352 137L359 148L362 160L363 172L360 184L356 196L351 207L349 218L348 229L348 241L348 254L346 266L342 277L334 287L324 295L313 301L303 307L293 313L285 321L278 331L270 340L261 349L250 354L238 357L225 356L213 354L201 352L190 351L179 352L167 354L155 356L142 357L130 354L119 349L110 340L102 331L95 321L87 313L77 307L67 301L56 295L46 287L38 278L34 266L32 254L32 241L32 229L31 218L29 207L24 196L20 184L17 172L18 160L21 148L28 137L36 128L44 119L51 109L55 99L59 88L64 76L69 65L78 56L88 50L100 46L112 44L124 42L135 39L145 34L156 28L166 21L178 17Z" fill="#6b93f5"/></svg>
+    <div style="position: absolute; left: 25px; top: 25px; width: 330px; height: 330px; border-radius: 50%; background: #ffffff; box-shadow: inset 0 0 0 6px #ffffff, inset 0 0 0 9px #ececec"></div>
+    <div style="position: absolute; left: 35px; top: 35px; width: 310px; height: 310px; transform: rotate({{rot}}deg); transition: {{trans}}">
+      <svg role="img" aria-label="Chore wheel with ten chores" width="310" height="310" viewBox="20 20 300 300">
+        <sc-for list="{{segs}}" as="s" hint-placeholder-count="10">
+          <g transform="{{s.tf}}">
+            <path d="M170 170 L123.6 27.3 A150 150 0 0 1 216.4 27.3 Z" fill="{{s.fill}}" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+            <text transform="translate(170 47) rotate(-90)" text-anchor="end" dominant-baseline="middle" font-family="Nunito, sans-serif" font-size="11.5" font-weight="800" fill="#1d1d1f">{{s.label}}</text>
+            <g transform="translate(162.6 24.6) scale(0.62)" fill="none" stroke="{{s.ink}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{s.icon}}"/></g>
+          </g>
+        </sc-for>
+      </svg>
+    </div>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 40 40" style="position: absolute; left: 176px; top: 132px"><path d="M20 4 C 24 12, 34 26, 34 32 L 6 32 C 6 26, 16 12, 20 2 Z" fill="#f0609f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/></svg>
+    <div style="position: absolute; left: 146px; top: 146px; width: 88px; height: 88px; border-radius: 50%; background: #ffffff; border: 4px solid #ffffff; box-sizing: border-box; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.18)"></div>
+  </div>
+
+  <div aria-live="polite" style="width: 100%; height: 54px; margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(90deg, rgba(246,214,238,0) 0%, #f6d6ee 20%, #f6d6ee 80%, rgba(246,214,238,0) 100%)">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e0679f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{resultIcon}}"/></svg>
+    <span style="font-size: 22px; font-weight: 800; color: #1a1a1a">{{result}}</span>
+  </div>
+
+  <button onClick="{{spin}}" disabled="{{disabled}}" style="margin-top: 22px; width: 342px; height: 60px; border: 0; border-radius: 30px; background: {{btnBg}}; color: #ffffff; font-family: Nunito, sans-serif; font-size: 21px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 0 rgba(0,0,0,0.12)">{{btnLabel}}</button>
+  <p style="margin: 12px 0 0; font-size: 15px; font-weight: 700; color: #6e6e78">Chances Refresh in {{clock}}</p>
+  <sc-if value="{{showAction}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; z-index: 10">
+      <dc-import name="Action" task="{{task}}" icon="{{taskIcon}}" on-done="{{closeAction}}" on-later="{{closeAction}}" hint-size="390px,844px"></dc-import>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const CHORES = [
+  ['Room Sweep', 'Sweep the room', '#eef8df', '#5b8a2a', 'M17 2l-6 10M5 12h10l2 9H3z'],
+  ['Remotes', 'Organize the remotes', '#dcf4fb', '#2a7fa0', 'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 7h.01M10 12h.01M14 12h.01M10 16h.01M14 16h.01'],
+  ['Door Knobs', 'Wipe the door knobs', '#e9ecff', '#4c5bc4', 'M6 21V3h12v18M3 21h18M14 12h.01'],
+  ['Put Away', 'Put items back where they go', '#e3f6ec', '#2f8a5b', 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'],
+  ['Kettle Wipe', 'Wipe down the kettle', '#efe8ff', '#7451c4', 'M5 20h14M6 20l1-10h10l1 10M9 10V8a3 3 0 0 1 6 0v2M17 13l3-2'],
+  ['Bookshelf', 'Arrange the bookshelf', '#fff3c4', '#9a7410', 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0 0 4h12'],
+  ['Caddy Clean', 'Clean the shower caddy', '#dcf3fb', '#2a7fa0', 'M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0'],
+  ['Phone Wipe', 'Wipe your phone', '#fde6d6', '#b0562a', 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'],
+  ['Spice Rack', 'Organize the spice rack', '#fbe4f3', '#b33f86', 'M8 2h8v4H8zM7 6h10v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM10 12h4'],
+  ['Appliances', 'Clean the appliances', '#fff5cf', '#9a7410', 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z']
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { rot: 0, left: 2, idx: 0, spinning: false, secs: 1029, action: false }; }
+  componentDidMount() { this.t = setInterval(() => this.setState(s => ({ secs: s.secs > 0 ? s.secs - 1 : 1800 })), 1000); }
+  componentWillUnmount() { clearInterval(this.t); clearTimeout(this.s); clearTimeout(this.a); }
+  renderVals() {
+    const st = this.state;
+    const segs = CHORES.map((c, i) => ({ label: c[0], fill: c[2], ink: c[3], icon: c[4], tf: 'rotate(' + (i * 36) + ' 170 170)' }));
+    const off = st.left <= 0 || st.spinning;
+    const m = Math.floor(st.secs / 60), sec = st.secs % 60;
+    return {
+      segs, rot: st.rot,
+      trans: st.spinning ? 'transform 4.2s cubic-bezier(0.15, 0.85, 0.2, 1)' : 'none',
+      result: st.spinning ? 'Spinning…' : CHORES[st.idx][0],
+      resultIcon: CHORES[st.idx][4],
+      disabled: off,
+      btnBg: off && !st.spinning ? '#8a8a92' : '#1c1c1e',
+      btnLabel: st.spinning ? 'Good luck!' : (st.left > 0 ? "Let's Spin (" + st.left + '/3)' : 'No spins left'),
+      clock: m + ':' + String(sec).padStart(2, '0'),
+      spin: () => {
+        if (this.state.left <= 0 || this.state.spinning) return;
+        const i = Math.floor(Math.random() * CHORES.length);
+        const cur = this.state.rot;
+        const target = (((-i * 36 - cur) % 360) + 360) % 360;
+        this.setState({ rot: cur + 1800 + target, spinning: true, left: this.state.left - 1 });
+        this.s = setTimeout(() => this.setState({ spinning: false, idx: i }), 4300);
+        this.a = setTimeout(() => this.setState({ action: true }), 5000);
+      },
+      showAction: st.action,
+      task: CHORES[st.idx][1],
+      taskIcon: CHORES[st.idx][4],
+      closeAction: () => this.setState({ action: false }),
+      reset: () => { if (!this.state.spinning) this.setState({ left: 3 }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

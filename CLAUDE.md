@@ -54,10 +54,10 @@ Layout from the owner's web reference (a Lovable mockup of Home), kept in Nunito
 - **On tick:** `GojHomeCheer` + bounce, confetti, chime, haptic, "+5" flies to the level bar and the number counts up, Goj's line changes.
 
 ## Chore Wheel (owner's design, 2026-12-07)
-Ported from `design/chore-wheel/Main.dc.html` and `Action.dc.html` (sent in chat; not in the repo). It keeps its own colours (sky gradient `#4aa8f0` to white, badge `#4377f2`/`#6b93f5`, pink `#f0609f`, black `#1c1c1e` buttons, card `#fbd8f6`): owner's pick, outside the sky-blue family above.
+Ported from `design/chore-wheel/Main.dc.html` and `Action.dc.html` (HTML sent in chat; not in the repo). It keeps its own colours (sky gradient `#4aa8f0` to white, badge `#4377f2`/`#6b93f5`, pink `#f0609f`, black `#1c1c1e` buttons, card `#fbd8f6`): owner's pick, outside the sky-blue family above.
 - 10 chores in `Chore.all`. 3 spins per window; the 30-minute refresh starts at the window's first spin. Spins left, refresh time and done chores (`ChoreLog`) are saved in `HabitStore`.
 - Spin 4.2 s ease-out (1.2 s with Reduce Motion), lands exactly on a random slice; 0.7 s later "Time to take action!" opens. Mark as Done logs the chore and closes after 1 s.
-- The cat on the action screen is `GojPeek` as a placeholder until the owner's `cat_peek.png` arrives.
+- The cat on the action screen is the owner's `cat_peek.png` (asset `CatPeek`, copy in `design/chore-wheel/`).
 
 ## Habits rules
 - 3 habits visible at once; ticked ones stay; next 3 appear when all 3 are done.

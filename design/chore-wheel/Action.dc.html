@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Time to take action</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #1a1a1a; background: linear-gradient(180deg, #4aa8f0 0%, #74bff5 22%, #a9d9fa 42%, #d6effd 62%, #ffffff 80%); display: flex; flex-direction: column; align-items: center">
+  <svg aria-hidden="true" width="390" height="520" viewBox="0 0 390 520" style="position: absolute; top: 80px; left: 0; opacity: 0.22"><path d="M0 80 L150 160 L60 520 L0 520 Z" fill="#ffffff"/><path d="M390 0 L390 160 L300 520 L230 520 Z" fill="#ffffff"/></svg>
+
+  <div style="width: 100%; box-sizing: border-box; padding: 10px 14px 0; display: flex; position: relative">
+    <button aria-label="Close" onClick="{{later}}" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  </div>
+
+  <h1 style="margin: 8px 0 0; font-size: 44px; line-height: 1.02; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: -0.5px; position: relative">Time to take<br>action!</h1>
+
+  <div style="position: relative; width: 352px; margin-top: 52px">
+    <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" style="position: absolute; left: -6px; top: -18px; z-index: 2"><path d="M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z" fill="#ffffff"/></svg>
+    <div style="transform: rotate(-2deg); background: #fbd8f6; border: 7px solid #ffffff; border-radius: 34px; box-shadow: 0 0 0 1px rgba(255,255,255,0.6), 0 10px 40px rgba(255,255,255,0.9); padding: 22px 20px 22px 18px; display: flex; align-items: center; gap: 14px">
+      <div style="width: 60px; height: 60px; border-radius: 50%; background: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#7f4af5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{icon}}"/></svg>
+      </div>
+      <p style="margin: 0; flex: 1; font-size: 22px; line-height: 1.2; font-weight: 800; color: #1a1a1a">{{task}}</p>
+      <sc-if value="{{checked}}" hint-placeholder-val="{{ false }}">
+        <div style="width: 34px; height: 34px; border-radius: 50%; background: #1c1c1e; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      </sc-if>
+      <sc-if value="{{unchecked}}" hint-placeholder-val="{{ true }}">
+        <div style="width: 34px; height: 34px; border-radius: 50%; border: 2px solid #1a1a1a; box-sizing: border-box; flex-shrink: 0"></div>
+      </sc-if>
+    </div>
+    <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" style="position: absolute; right: 8px; bottom: -40px"><path d="M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z" fill="#ffffff"/></svg>
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" style="position: absolute; right: 56px; bottom: -44px"><path d="M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z" fill="#ffffff"/></svg>
+  </div>
+
+  <button onClick="{{done}}" style="margin-top: 88px; width: 276px; height: 60px; border: 0; border-radius: 30px; background: #1c1c1e; color: #ffffff; font-family: Nunito, sans-serif; font-size: 20px; font-weight: 800; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,0.18); position: relative">{{doneLabel}}</button>
+  <button onClick="{{later}}" style="margin-top: 16px; width: 276px; height: 60px; border: 2px solid #1c1c1e; border-radius: 30px; background: transparent; color: #1a1a1a; font-family: Nunito, sans-serif; font-size: 20px; font-weight: 800; cursor: pointer; position: relative">Do It Later</button>
+
+  <img src="/_blob/0277d1bed62b5ef7fdaa039c3bdf0dad" alt="White cat peeking up from the bottom of the screen" style="position: absolute; left: 30px; bottom: -6px; width: 330px; display: block">
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"task":{"editor":"text","default":"Clean the shower caddy"},"icon":{"editor":null},"onDone":{"editor":null},"onLater":{"editor":null},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { checked: false }; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const checked = this.state.checked;
+    return {
+      task: this.props.task ?? 'Clean the shower caddy',
+      icon: this.props.icon ?? 'M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0',
+      checked: checked,
+      unchecked: !checked,
+      doneLabel: checked ? 'Nice work!' : 'Mark as Done',
+      done: () => {
+        if (this.state.checked) return;
+        this.setState({ checked: true });
+        this.t = setTimeout(() => { this.setState({ checked: false }); if (this.props.onDone) this.props.onDone(); }, 900);
+      },
+      later: () => { if (this.props.onLater) this.props.onLater(); }
+    };
+  }
+}
+</script>
+</body>
+</html>
