@@ -1,0 +1,184 @@
+import SwiftUI
+
+/// Goj in Home's sky scene. Eight frames of the same size (design/goj-frames) sit on top of each
+/// other and only their opacity changes, so every frame is loaded up front and a swap never flickers.
+/// Idle: now and then he blinks, looks around, twitches an ear or gets sleepy.
+/// Tap ("Pet Goj"): happy face, a hop and three floating hearts.
+/// `cheering` (a task was just ticked) shows the cheer face and holds the idle actions.
+/// HomeView adds the breathing, the cheer bounce and the shadow around this view.
+struct GojPet: View {
+    var cheering: Bool
+
+    enum Face: String, CaseIterable {
+        case idle = "Idle", blink = "Blink", sleepy = "Sleepy", lookL = "LookL", lookR = "LookR",
+             ear = "Ear", happy = "Happy", cheer = "Cheer"
+        var asset: String { "GojHome" + rawValue }
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var face: Face = .idle
+    @State private var faceTask: Task<Void, Never>?
+    @State private var onScreen = false
+    @State private var petStart: Date?       // drives the hop and the hearts
+
+    private var active: Bool { onScreen && scenePhase == .active }
+    private var shown: Face { cheering ? .cheer : face }
+
+    var body: some View {
+        Button(action: pet) {
+            GeometryReader { g in
+                TimelineView(.animation(paused: petStart == nil || reduceMotion)) { tl in
+                    let t = elapsed(tl.date)
+                    ZStack(alignment: .topLeading) {
+                        frames
+                            .scaleEffect(x: hopScale(t).width, y: hopScale(t).height, anchor: .bottom)
+                            .offset(y: hopLift(t))
+                        hearts(t, in: g.size)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoPressDim())        // .plain fades him while pressed
+        .accessibilityLabel("Pet Goj")
+        .accessibilityValue(cheering ? "Cheering" : "")
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false; faceTask?.cancel(); face = .idle }
+        // The idle loop runs only while Home is on screen and the app is in front.
+        .task(id: active) {
+            guard active else { return }
+            await idleLoop()
+        }
+    }
+
+    // MARK: Faces
+
+    private var frames: some View {
+        ZStack {
+            ForEach(Face.allCases, id: \.self) { f in
+                Image(f.asset)
+                    .resizable()
+                    .scaledToFit()
+                    .opacity(f == shown ? 1 : 0)
+            }
+        }
+    }
+
+    /// Every 2.2–4.4 s, if Goj is idle (not cheering, not being petted), play one action.
+    private func idleLoop() async {
+        while !Task.isCancelled {
+            let wait = Double.random(in: 2.2...4.4)
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard !Task.isCancelled, face == .idle, !cheering else { continue }
+            switch Double.random(in: 0..<1) {
+            case ..<0.55: show([(.blink, 0.14)])
+            case ..<0.68: show([(.blink, 0.12), (.idle, 0.16), (.blink, 0.12)])
+            case ..<0.79: show([(.lookL, 1.4)])
+            case ..<0.90: show([(.lookR, 1.4)])
+            case ..<0.96: show([(.ear, 0.32)])
+            default:      show([(.sleepy, 1.8)])
+            }
+        }
+    }
+
+    /// Plays faces in order, each for its time, then goes back to idle. A new call replaces the old one.
+    private func show(_ steps: [(Face, Double)]) {
+        faceTask?.cancel()
+        faceTask = Task { @MainActor in
+            for (f, seconds) in steps {
+                face = f
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                if Task.isCancelled { return }
+            }
+            face = .idle
+        }
+    }
+
+    // MARK: Petting
+
+    private func pet() {
+        Haptics.tap()
+        show([(.happy, 1.5)])
+        guard !reduceMotion else { return }
+        let start = Date()
+        petStart = start           // restarts the hop and the hearts
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
+            if petStart == start { petStart = nil }
+        }
+    }
+
+    private func elapsed(_ now: Date) -> Double? {
+        guard !reduceMotion else { return nil }
+        return petStart.map { now.timeIntervalSince($0) }
+    }
+
+    // Hop: squash, up about 18 pt, land with a small squash, 0.6 s, from the bottom centre.
+    private static let hopDuration = 0.6
+    private static let hopY: [(Double, Double)] = [(0, 0), (0.25, 0), (0.55, -18), (0.8, 0), (1, 0)]
+    private static let hopX: [(Double, Double)] = [(0, 1), (0.25, 1.06), (0.55, 0.97), (0.8, 1.04), (1, 1)]
+    private static let hopH: [(Double, Double)] = [(0, 1), (0.25, 0.92), (0.55, 1.04), (0.8, 0.96), (1, 1)]
+
+    private func hopScale(_ t: Double?) -> CGSize {
+        guard let t, t < Self.hopDuration else { return CGSize(width: 1, height: 1) }
+        let p = t / Self.hopDuration
+        return CGSize(width: ChainMotion.value(p, Self.hopX), height: ChainMotion.value(p, Self.hopH))
+    }
+
+    private func hopLift(_ t: Double?) -> CGFloat {
+        guard let t, t < Self.hopDuration else { return 0 }
+        return CGFloat(ChainMotion.value(t / Self.hopDuration, Self.hopY))
+    }
+
+    // MARK: Hearts
+
+    // Centre x and top y as fractions of Goj's frame (over his head), size in pt, delay in s.
+    private static let heartSpots: [(CGFloat, CGFloat, CGFloat, Double)] = [
+        (0.34, 0.10, 22, 0), (0.50, 0.02, 28, 0.12), (0.66, 0.10, 20, 0.24),
+    ]
+    private static let floatY: [(Double, Double)] = [(0, 10), (0.2, -10), (1, -90)]
+    private static let floatScale: [(Double, Double)] = [(0, 0.5), (0.2, 1.1), (1, 0.9)]
+    private static let floatOpacity: [(Double, Double)] = [(0, 0), (0.2, 1), (1, 0)]
+
+    @ViewBuilder
+    private func hearts(_ t: Double?, in size: CGSize) -> some View {
+        if let t {
+            ForEach(Self.heartSpots.indices, id: \.self) { i in
+                let spot = Self.heartSpots[i]
+                let p = (t - spot.3) / 1.3
+                if p > 0, p < 1 {
+                    GojHeart()
+                        .frame(width: spot.2, height: spot.2 * 50 / 64)
+                        .scaleEffect(ChainMotion.value(p, Self.floatScale))
+                        .opacity(ChainMotion.value(p, Self.floatOpacity))
+                        .offset(x: size.width * spot.0 - spot.2 / 2,
+                                y: size.height * spot.1 + CGFloat(ChainMotion.value(p, Self.floatY)))
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A button style that leaves the label as it is while pressed (the hop is the feedback).
+private struct NoPressDim: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
+/// The design's pink heart (#ffb3c6 with a #a8546f outline).
+private struct GojHeart: View {
+    private static let d = "M0,14 C-26,-4 -30,-22 -16,-30 C-8,-35 0,-30 0,-22 C0,-30 8,-35 16,-30 C30,-22 26,-4 0,14 Z"
+    private static let box = CGRect(x: -32, y: -32, width: 64, height: 50)
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                SVGShape(d: Self.d, viewBox: Self.box).fill(Color(hex: 0xFFB3C6))
+                SVGShape(d: Self.d, viewBox: Self.box)
+                    .stroke(Color(hex: 0xA8546F), style: StrokeStyle(lineWidth: 4 * g.size.width / 64, lineJoin: .round))
+            }
+        }
+    }
+}
