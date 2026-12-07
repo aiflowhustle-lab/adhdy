@@ -28,6 +28,11 @@ struct HomeView: View {
     @State private var celebrationID = 0
     @State private var showGift = false
 
+    // Swing and jiggle: one start time per card / chain, so a new tap restarts instead of queueing.
+    @State private var cardKicks: [UUID: Kick] = [:]
+    @State private var chainKicks: [UUID: Kick] = [:]     // keyed by the card above the chain
+    @State private var kickCounts: [String: Int] = [:]    // flips the direction on each trigger
+
     static let space = "home"
 
     private var cal: Calendar { Calendar.current }
@@ -279,16 +284,6 @@ struct HomeView: View {
         return store.habits(on: day)
     }
 
-    /// The rows grouped by time of day, in the day's order, empty groups left out.
-    private var sections: [(TimeOfDay, [Habit])] {
-        let list = rows
-        let order: [TimeOfDay] = [.morning, .afternoon, .evening, .anytime]
-        return order.compactMap { t in
-            let items = list.filter { $0.time == t }
-            return items.isEmpty ? nil : (t, items)
-        }
-    }
-
     // MARK: Title
 
     private var header: some View {
@@ -351,17 +346,7 @@ struct HomeView: View {
             if rows.isEmpty {
                 emptyState
             } else {
-                ForEach(sections, id: \.0) { time, items in
-                    sectionTitle(time)
-                    ForEach(items) { habit in
-                        TaskCard(habit: habit,
-                                 done: store.isDone(habit, on: day),
-                                 editable: isToday,
-                                 paws: store.pawsPerHabit) {
-                            if isToday { tick(habit) } else { Haptics.tap() }
-                        }
-                    }
-                }
+                chainList(rows)
             }
 
             if later > 0 {
@@ -394,20 +379,68 @@ struct HomeView: View {
         .animation(.spring(response: 0.45, dampingFraction: 0.85), value: rows.map(\.id))
     }
 
-    private func sectionTitle(_ time: TimeOfDay) -> some View {
-        HStack(spacing: 8) {
-            Image(time.icon)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 20, height: 20)
-                .accessibilityHidden(true)
-            Text(time == .anytime ? "Any time" : time.rawValue)
-                .font(Theme.font(15, .black))
-                .foregroundStyle(.white)
+    /// The tilt pattern from the design: -2°, 1.5°, -1.5°, 2°, then repeat.
+    static let tilts: [Double] = [-2, 1.5, -1.5, 2]
+
+    /// The chore chain: tilted cards hanging from each other by short white chains.
+    private func chainList(_ list: [Habit]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, habit in
+                ChainCard(habit: habit,
+                          done: store.isDone(habit, on: day),
+                          editable: isToday,
+                          tilt: Self.tilts[i % Self.tilts.count],
+                          kick: cardKicks[habit.id]) {
+                    kick(card: habit.id)
+                    if i > 0 { kick(chain: list[i - 1].id) }
+                    if i < list.count - 1 { kick(chain: habit.id) }
+                    if isToday { tick(habit) } else { Haptics.tap() }
+                }
+                .zIndex(2)
+                if i < list.count - 1 {
+                    ChainLinks(kick: chainKicks[habit.id],
+                               label: "Shake the chain under \(habit.title)") {
+                        Haptics.tap()
+                        kick(chain: habit.id)
+                        kick(card: habit.id)
+                        kick(card: list[i + 1].id)
+                    }
+                    .zIndex(1)
+                }
+            }
         }
-        .padding(.leading, 4)
-        .padding(.top, 10)
-        .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 4)
+        .padding(.top, 6)
+        .overlay(alignment: .topLeading) {
+            ChainSparkle(size: 24).offset(x: -8, y: -10)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            ChainSparkle(size: 30).offset(x: 6, y: 22)
+        }
+    }
+
+    private func kick(card id: UUID) {
+        guard !reduceMotion else { return }
+        let k = nextKick("card-\(id)")
+        cardKicks[id] = k
+        DispatchQueue.main.asyncAfter(deadline: .now() + Keyframes.swingDuration + 0.05) {
+            if cardKicks[id] == k { cardKicks[id] = nil }
+        }
+    }
+
+    private func kick(chain id: UUID) {
+        guard !reduceMotion else { return }
+        let k = nextKick("chain-\(id)")
+        chainKicks[id] = k
+        DispatchQueue.main.asyncAfter(deadline: .now() + Keyframes.jiggleDuration + 0.05) {
+            if chainKicks[id] == k { chainKicks[id] = nil }
+        }
+    }
+
+    private func nextKick(_ key: String) -> Kick {
+        let n = (kickCounts[key] ?? 0) + 1
+        kickCounts[key] = n
+        return Kick(start: Date(), sign: n % 2 == 1 ? 1 : -1)
     }
 
     /// The last row of the list: a pressed-in row on the page that opens Quick add.
@@ -581,16 +614,22 @@ enum HomeShortcut: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Task card
+// MARK: - Chore chain pieces
 
-/// One tiny thing: a straight white card. The whole card is the button. Icon on its pastel tile,
-/// the name, "+5 paws" under it, and a chunky pressed-in check that turns green (the tick pops in).
-struct TaskCard: View {
+/// One tiny thing as a card in the chain: pink, thick white border, soft white glow, a slight tilt.
+/// The whole card is the button. Icon in a white circle, the name in heavy rounded text, and a
+/// check circle that fills black (the check pops in). Each tap swings the card from just above it.
+struct ChainCard: View {
     let habit: Habit
     let done: Bool
     let editable: Bool
-    let paws: Int
+    let tilt: Double
+    let kick: Kick?
     let onTap: () -> Void
+
+    static let pink = Color(hex: 0xFBD8F6)
+    static let ink = Color(hex: 0x1A1A1A)
+    static let checkFill = Color(hex: 0x1C1C1E)
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -599,9 +638,10 @@ struct TaskCard: View {
     var body: some View {
         Button(action: onTap) { face }
             .buttonStyle(CardPress(animate: !reduceMotion))
+            .modifier(KickRotation(kick: kick, keys: Keyframes.swing,
+                                   duration: Keyframes.swingDuration, pivotY: -24))
             .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)")
                                          : "\(habit.title), \(done ? "done" : "not done")")
-            .accessibilityValue("\(paws) paws")
             .onChange(of: done) { _, now in
                 guard now, !reduceMotion else { return }
                 let start = Date()
@@ -613,60 +653,51 @@ struct TaskCard: View {
     }
 
     private var face: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
                 Image(habit.icon)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 28, height: 28)
-                    .frame(width: 50, height: 50)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(habit.tile))
-                    .opacity(done ? 0.6 : 1)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Color.white))
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(habit.title)
-                    .font(Theme.font(17, .heavy))
-                    .strikethrough(done, color: Theme.muted)
-                    .foregroundStyle(done ? Theme.muted : Theme.ink)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 4) {
-                    Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(Theme.paw)
-                        .frame(width: 14, height: 14)
-                    Text(habit.duration.isEmpty ? "+\(paws) paws" : "+\(paws) paws · \(habit.duration)")
-                        .font(Theme.font(13, .bold))
-                        .foregroundStyle(Theme.muted)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(habit.title)
+                .font(Theme.font(18, .heavy))
+                .strikethrough(done, color: Self.ink)
+                .foregroundStyle(Self.ink)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             check
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 14)
-        .padding(.vertical, 12)
-        .frame(minHeight: 74)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
+        .padding(.leading, 18)          // 12 pt padding + the 6 pt border, as in the design
+        .padding(.trailing, 22)
+        .padding(.vertical, 18)
+        .frame(minHeight: 44)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Self.pink))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white, lineWidth: 6))
         .shadow(color: Theme.periShadow, radius: 12, x: 0, y: 6)
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .rotationEffect(.degrees(tilt))
+        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private var check: some View {
         TimelineView(.animation(paused: popStart == nil)) { tl in
             ZStack {
                 if done {
-                    Circle().fill(Theme.doneGreen.shadow(.inner(color: .black.opacity(0.2), radius: 2, x: 0, y: -2)))
+                    Circle().fill(Self.checkFill)
                     SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                        .frame(width: 20, height: 20)
-                        .scaleEffect(popScale(at: tl.date))
+                        .stroke(Color.white, style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
+                        .frame(width: 16, height: 16)
                 } else {
-                    Circle().fill(Theme.checkWell.shadow(.inner(color: Color(hex: 0x2F45A8, opacity: 0.35), radius: 3, x: 0, y: 3)))
+                    Circle().strokeBorder(Self.ink, lineWidth: 2)
                 }
             }
-            .frame(width: 42, height: 42)
+            .frame(width: 30, height: 30)
+            .scaleEffect(popScale(at: tl.date))
         }
-        .frame(width: 44, height: 44)
+        .frame(width: 34, height: 34)
         .background(GeometryReader { g in
             Color.clear.preference(key: PawButtonFrames.self,
                                    value: [habit.id: g.frame(in: .named(HomeView.space))])
@@ -680,6 +711,7 @@ struct TaskCard: View {
     }
 }
 
+
 /// The card shrinks to 95% while pressed and springs back on release (no scaling with Reduce Motion).
 private struct CardPress: ButtonStyle {
     var animate: Bool
@@ -692,8 +724,12 @@ private struct CardPress: ButtonStyle {
     }
 }
 
-/// Keyframe helper (the check pop here, Goj's hop and hearts in GojPet).
+/// Keyframes: the cards' swing, the chains' jiggle and the check pop here; Goj's hop and hearts in GojPet.
 enum Keyframes {
+    static let swing: [(Double, Double)] = [(0, 0), (0.2, 4), (0.45, -3), (0.7, 1.5), (1, 0)]
+    static let swingDuration = 0.8
+    static let jiggle: [(Double, Double)] = [(0, 0), (0.15, 10), (0.35, -8), (0.55, 5), (0.75, -2), (1, 0)]
+    static let jiggleDuration = 0.9
     static let pop: [(Double, Double)] = [(0, 0.4), (0.6, 1.25), (1, 1)]
     static let popDuration = 0.35
 
@@ -708,6 +744,116 @@ enum Keyframes {
             return a.1 + (b.1 - a.1) * eased
         }
         return keys[keys.count - 1].1
+    }
+}
+
+/// Two short white chains (one near each side) joining a card to the next, pinned at the top.
+/// The gap between the cards is a button that shakes them. The chain is 50 pt tall and tucked
+/// 13 pt behind each card, so the cards sit 24 pt apart (owner, 2026-12-07: the old 44 pt gap was too big).
+private struct ChainLinks: View {
+    let kick: Kick?
+    let label: String
+    let onTap: () -> Void
+
+    static let height: CGFloat = 50
+    static let tuck: CGFloat = 13
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack {
+                link(sign: 1)
+                Spacer(minLength: 0)
+                link(sign: -1)          // the right chain swings the other way
+            }
+            .padding(.horizontal, 56)
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -Self.tuck)
+        .accessibilityLabel(label)
+    }
+
+    /// Two interlocking oval links with a short stub into each card.
+    private func link(sign: Double) -> some View {
+        ZStack {
+            Path { p in
+                p.addEllipse(in: CGRect(x: 3.5, y: 9, width: 11, height: 17))
+                p.addEllipse(in: CGRect(x: 3.5, y: 24, width: 11, height: 17))
+            }
+            .stroke(Color.white, lineWidth: 3.4)
+            Path { p in
+                p.move(to: CGPoint(x: 9, y: 0)); p.addLine(to: CGPoint(x: 9, y: 10))
+                p.move(to: CGPoint(x: 9, y: 40)); p.addLine(to: CGPoint(x: 9, y: 50))
+            }
+            .stroke(Color.white, style: StrokeStyle(lineWidth: 4.4, lineCap: .round))
+        }
+        .frame(width: 18, height: Self.height)
+        .shadow(color: Theme.periShadow, radius: 1.5, x: 0, y: 1)
+        .modifier(KickRotation(kick: kick.map { Kick(start: $0.start, sign: $0.sign * sign) },
+                               keys: Keyframes.jiggle, duration: Keyframes.jiggleDuration, pivotY: 0))
+    }
+}
+
+/// One swing or jiggle: when it started and which way it goes first.
+
+struct Kick: Equatable {
+    let start: Date
+    let sign: Double
+}
+
+
+/// Rotates a view through a keyframed kick, frame by frame, around (centre x, pivotY).
+private struct KickRotation: ViewModifier {
+    let kick: Kick?
+    let keys: [(Double, Double)]
+    let duration: Double
+    let pivotY: CGFloat
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(paused: kick == nil)) { tl in
+            content.modifier(PivotRotation(degrees: angle(at: tl.date), pivotY: pivotY))
+        }
+    }
+
+    private func angle(at date: Date) -> Double {
+        guard let k = kick else { return 0 }
+        let t = date.timeIntervalSince(k.start) / duration
+        guard t > 0, t < 1 else { return 0 }
+        return Keyframes.value(t, keys) * k.sign
+    }
+}
+
+/// Rotation around a point at the horizontal centre and `pivotY` from the top (negative = above).
+private struct PivotRotation: GeometryEffect {
+    var degrees: Double
+    var pivotY: CGFloat
+
+    var animatableData: Double {
+        get { degrees }
+        set { degrees = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let px = size.width / 2
+        let t = CGAffineTransform(translationX: px, y: pivotY)
+            .rotated(by: CGFloat(degrees * .pi / 180))
+            .translatedBy(x: -px, y: -pivotY)
+        return ProjectionTransform(t)
+    }
+}
+
+/// The design's white four-point sparkle.
+private struct ChainSparkle: View {
+    var size: CGFloat
+    var body: some View {
+        SVGShape(d: "M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z",
+                 viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+            .fill(Color.white.opacity(0.9))
+            .frame(width: size, height: size)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
