@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Home: a calm day view. "◀ Today ▶", Add habit and the calendar, Goj in a sky scene with the paws counter,
-/// his line, and the 3 tiny things. Past days are read-only; future days show what's planned.
+/// Home, laid out like the owner's 2026-12-07 reference: a sky scene with Goj, a status card on top
+/// (streak, today's count, level bar with paws, gifts), shortcut buttons on the right, and a white
+/// "Today" board with milestones and the tiny things. A round + button adds a habit.
 struct HomeView: View {
     @EnvironmentObject private var store: HabitStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -10,7 +11,7 @@ struct HomeView: View {
     @State private var showAdd = false
     @State private var showMore = false
     @State private var shortcut: HomeShortcut?
-    /// The red dot on the calendar button shows until it's opened once.
+    /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
 
     // Goj and the celebration
@@ -27,7 +28,8 @@ struct HomeView: View {
     @State private var showGift = false
 
     static let space = "home"
-    private static let divider = Color(hex: 0xEEF2F6)
+    static let blue = Theme.accentBottom                 // the reference's solid blue
+    static let chipGrey = Color(hex: 0xE6ECF3)           // track, meta chips, empty check
 
     private var cal: Calendar { Calendar.current }
     private var isToday: Bool { cal.isDateInToday(day) }
@@ -37,18 +39,33 @@ struct HomeView: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
                 topSection
-                tasksCard
-                    .padding(.horizontal, 20)
-                    .padding(.top, 22)
+                board
             }
-            .padding(.bottom, 24)
         }
         .coordinateSpace(name: Self.space)
-        .background(GojPageBackground())
+        .background(
+            VStack(spacing: 0) {
+                GojPageBackground().frame(height: 520)
+                Theme.pageBottom
+            }
+            .ignoresSafeArea()
+        )
+        .overlay(alignment: .bottomTrailing) { addButton }
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
         .sheet(isPresented: $showAdd) { AddHabitView().environmentObject(store) }
+        .sheet(item: $shortcut) { item in
+            switch item {
+            case .calendar:
+                DayPickerSheet(day: $day)
+                    .presentationDetents([.large])
+                    .presentationCornerRadius(34)
+            case .closet: ClosetView().environmentObject(store)
+            case .mood: MoodCheckInView().environmentObject(store)
+            case .breathe: BreatheView()
+            }
+        }
         .alert("Goj brought you a gift!", isPresented: $showGift) {
             Button("Open") { store.openGifts() }
         } message: {
@@ -64,24 +81,20 @@ struct HomeView: View {
         .onChange(of: store.currentBatch.map(\.id)) { _ in showMore = false }
     }
 
-    // MARK: Top: day switcher, actions, scene, Goj's line
+    // MARK: Top: brand pill, status card, scene
 
     private var topSection: some View {
         VStack(spacing: 0) {
-            dayHeader
-                .padding(.leading, 20)
-                .padding(.trailing, 84)
-                .padding(.top, 6)
-                .zIndex(1)
-            actionsRow
+            brandPill
+            statusCard
                 .padding(.horizontal, 20)
-                .padding(.top, 12)
+                .padding(.top, 8)
                 .zIndex(1)
             scene
-                .frame(height: 278)
+                .frame(height: 214)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             Text(cheer ?? line)
-                .font(Theme.font(15, .bold))
+                .font(Theme.font(15, .heavy))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -89,103 +102,212 @@ struct HomeView: View {
                 .id(cheer ?? line)
                 .transition(.opacity)
                 .accessibilityLabel("Goj says: \(cheer ?? line)")
+                .padding(.bottom, 14)
         }
         .background(alignment: .top) { SkyBackdrop() }
         .overlay {
             ConfettiBurst(trigger: confetti)
                 .allowsHitTesting(false)
         }
-        .overlay(alignment: .topTrailing) {
-            shortcutColumn
-                .padding(.trailing, 12)
-                .padding(.top, 2)
-        }
     }
 
-    private var dayTitle: String {
-        if cal.isDateInToday(day) { return "Today" }
-        if cal.isDateInYesterday(day) { return "Yesterday" }
-        if cal.isDateInTomorrow(day) { return "Tomorrow" }
-        let f = DateFormatter()
-        f.setLocalizedDateFormatFromTemplate("EEEdMMM")
-        return f.string(from: day)
-    }
-
-    private var dayHeader: some View {
-        HStack(spacing: 14) {
-            DayArrow(left: true, color: Theme.ink) { move(-1) }
-                .accessibilityLabel("Previous day")
-            Text(dayTitle)
-                .font(Theme.font(44, .heavy))
-                .tracking(-1)
+    private var brandPill: some View {
+        HStack(spacing: 6) {
+            GlossyIcon(name: "glossy-spark", size: 18)
+            Text("Goj")
+                .font(Theme.font(18, .black, scales: false))
                 .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityAddTraits(.isHeader)
-            DayArrow(left: false, color: isPast ? Theme.ink : Color(hex: 0x9FB3C8)) { move(1) }
-                .accessibilityLabel("Next day")
-            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 12)
+        .frame(height: 28)
+        .background(Capsule().fill(Color.white.opacity(0.9)).shadow(color: Theme.softShadow, radius: 4, x: 0, y: 2))
+        .accessibilityHidden(true)
     }
 
-    private func move(_ by: Int) {
-        Haptics.tap()
-        guard let next = cal.date(byAdding: .day, value: by, to: day) else { return }
-        withAnimation(.easeInOut(duration: 0.25)) {
-            day = next
-            showMore = false
-            cheer = nil
-        }
-    }
-
-    private var actionsRow: some View {
-        HStack(spacing: 10) {
-            Button {
-                Haptics.tap()
-                showAdd = true
-            } label: {
+    /// The tabbed status card: Goj + streak on the left tab, today's count on the right,
+    /// then the level bar (paws toward the next trip) and the gift button.
+    private var statusCard: some View {
+        let batch = store.currentBatch
+        let done = batch.filter(\.isDoneToday).count
+        let level = store.tripIndex + 1
+        let value = shownPaws ?? store.paws
+        return VStack(spacing: 0) {
+            HStack(alignment: .bottom) {
                 HStack(spacing: 8) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .black))
-                        .foregroundStyle(.white)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(Theme.accent))
-                        .accessibilityHidden(true)
-                    Text("Add habit")
-                        .font(Theme.font(15, .bold))
+                    Image("GojHead")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 26)
+                        .offset(y: 4)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Theme.tabTile))
+                        .clipShape(Circle())
+                    Text("GOJ")
+                        .font(Theme.font(16, .black))
                         .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
+                    Text(store.streak == 1 ? "1 day" : "\(store.streak) days")
+                        .font(Theme.font(15, .bold))
+                        .foregroundStyle(Theme.muted)
                 }
-                .padding(.leading, 12)
+                .padding(.leading, 14)
                 .padding(.trailing, 16)
-                .frame(minHeight: 44)
-                .glassPill()
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+                .background(
+                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
+                        .fill(Color.white)
+                )
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 6) {
+                    Image("glossy-bell").renderingMode(.template).resizable().scaledToFit()
+                        .frame(width: 18, height: 18)
+                    Text("\(done) / \(batch.count)")
+                        .font(Theme.font(16, .black))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 38)
+                .background(Capsule().fill(Self.blue))
+                .padding(.bottom, 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(done) of \(batch.count) tiny things done today")
             }
-            .buttonStyle(PressScale())
-            Spacer(minLength: 84)
-        }
-    }
 
-    // MARK: Shortcuts (top right)
-
-    /// Round glass buttons with small labels down the top-right corner: the extras that aren't tabs.
-    private var shortcutColumn: some View {
-        VStack(spacing: 2) {
-            ForEach(HomeShortcut.allCases) { item in
+            HStack(spacing: 8) {
+                levelBar(level: level, value: value)
                 Button {
                     Haptics.tap()
-                    if item == .calendar { calendarSeen = true }
+                    if store.giftsReady > 0 { showGift = true } else { shortcut = .closet }
+                } label: {
+                    Image("icon-gift")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 24, height: 24)
+                        .frame(width: 44, height: 44)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.tabTile))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(Self.blue, lineWidth: 2)
+                        )
+                        .overlay(alignment: .topTrailing) {
+                            if store.giftsReady > 0 {
+                                Circle().fill(Theme.badge).frame(width: 10, height: 10).offset(x: 3, y: -3)
+                            }
+                        }
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Rewards: Goj's closet")
+            }
+            .padding(8)
+            .background(
+                UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, topTrailingRadius: 24,
+                                       style: .continuous)
+                    .fill(Color.white)
+            )
+        }
+        .shadow(color: Theme.softShadow, radius: 15, x: 0, y: 10)
+    }
+
+    private func levelBar(level: Int, value: Int) -> some View {
+        let fraction = CGFloat(value) / CGFloat(store.pawsPerTrip)
+        return GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Self.blue.opacity(0.7))
+                Capsule().fill(Self.blue)
+                    .frame(width: max(44, g.size.width * fraction))
+                    .opacity(fraction > 0 ? 1 : 0)
+                HStack {
+                    Text("Lv.\(level)")
+                    Spacer(minLength: 6)
+                    HStack(spacing: 4) {
+                        Text("\(value) / \(store.pawsPerTrip)")
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: Double(value)))
+                        Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
+                            .frame(width: 18, height: 18)
+                            .background(GeometryReader { p in
+                                Color.clear.preference(key: CounterFrame.self, value: p.frame(in: .named(Self.space)))
+                            })
+                    }
+                }
+                .font(Theme.font(16, .black, scales: false))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+            }
+        }
+        .frame(height: 44)
+        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
+    }
+
+    // MARK: Scene
+
+    private var scene: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let sx = w / 390
+            ZStack(alignment: .topLeading) {
+                EllipticalGradient(colors: [Color.white.opacity(0.85), Color.white.opacity(0)],
+                                   center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+                    .frame(width: w * 1.4, height: 280)
+                    .position(x: w / 2, y: 120)
+
+                SkyDrift(width: w, scaleX: sx, animate: !reduceMotion)
+
+                EllipticalGradient(stops: [
+                    .init(color: .white, location: 0),
+                    .init(color: Color(hex: 0xF1F9FF), location: 0.55),
+                    .init(color: Color(hex: 0xF1F9FF).opacity(0), location: 0.72),
+                ], center: .init(x: 0.5, y: 0.4))
+                    .frame(width: w - 60, height: 64)
+                    .position(x: w / 2, y: 192)
+
+                Image("HomePlant")
+                    .resizable()
+                    .frame(width: 70, height: 96)
+                    .position(x: 30 * sx + 35, y: 138)
+                    .accessibilityHidden(true)
+
+                gojImage
+                    .frame(width: 175, height: 185)
+                    .position(x: w / 2, y: 8 + 92)
+
+                shortcutColumn
+                    .position(x: w - 44, y: 104)
+            }
+        }
+    }
+
+    private var gojImage: some View {
+        Image(cheering ? "GojHomeCheer" : "GojHomeIdle")
+            .resizable()
+            .scaledToFit()
+            .shadow(color: Theme.accentBottom.opacity(0.18), radius: 10, x: 0, y: 8)
+            .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
+            .offset(y: bounce ? -18 : 0)
+            .accessibilityLabel(cheering ? "Goj cheering" : "Goj, chilling in the clouds")
+    }
+
+    // MARK: Shortcuts (right side of the scene)
+
+    private var shortcutColumn: some View {
+        VStack(spacing: 2) {
+            ForEach([HomeShortcut.closet, .mood, .breathe]) { item in
+                Button {
+                    Haptics.tap()
                     shortcut = item
                 } label: {
                     VStack(spacing: 2) {
                         icon(for: item)
                             .frame(width: 46, height: 46)
-                            .glass(Circle())
-                            .overlay(alignment: .topTrailing) {
-                                if item == .calendar && !calendarSeen {
-                                    Circle().fill(Theme.badge).frame(width: 9, height: 9).offset(x: -4, y: 4)
-                                }
-                            }
+                            .background(Circle().fill(Color.white.opacity(0.92))
+                                .shadow(color: Theme.softShadow, radius: 6, x: 0, y: 4))
                         Text(item.title)
                             .font(Theme.font(11, .heavy, scales: false))
                             .foregroundStyle(Theme.ink)
@@ -199,17 +321,6 @@ struct HomeView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(item.accessibilityLabel)
                 .accessibilityAddTraits(.isButton)
-            }
-        }
-        .sheet(item: $shortcut) { item in
-            switch item {
-            case .calendar:
-                DayPickerSheet(day: $day)
-                    .presentationDetents([.large])
-                    .presentationCornerRadius(34)
-            case .closet: ClosetView().environmentObject(store)
-            case .mood: MoodCheckInView().environmentObject(store)
-            case .breathe: BreatheView()
             }
         }
     }
@@ -230,79 +341,6 @@ struct HomeView: View {
         }
     }
 
-    // MARK: Scene
-
-    private var scene: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let sx = w / 390
-            ZStack(alignment: .topLeading) {
-                // soft glow where Goj stands
-                EllipticalGradient(colors: [Color.white.opacity(0.85), Color.white.opacity(0)],
-                                   center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-                    .frame(width: w * 1.4, height: 300)
-                    .position(x: w / 2, y: 123)
-
-                SkyDrift(width: w, scaleX: sx, animate: !reduceMotion)
-
-                // the glowing cloud floor
-                EllipticalGradient(stops: [
-                    .init(color: .white, location: 0),
-                    .init(color: Color(hex: 0xF1F9FF), location: 0.55),
-                    .init(color: Color(hex: 0xF1F9FF).opacity(0), location: 0.72),
-                ], center: .init(x: 0.5, y: 0.4))
-                    .frame(width: w - 60, height: 70)
-                    .position(x: w / 2, y: 204 + 35)
-
-                Image("HomePlant")
-                    .resizable()
-                    .frame(width: 70, height: 96)
-                    .position(x: 36 * sx + 35, y: 138 + 48)
-                    .accessibilityHidden(true)
-
-                gojImage
-                    .frame(width: 150, height: 159)
-                    .position(x: w / 2, y: 76 + 79.5)
-
-                pawsCounter
-                    .position(x: w - 22 * sx - 50, y: 182 + 25)
-            }
-        }
-    }
-
-    private var gojImage: some View {
-        Image(cheering ? "GojHomeCheer" : "GojHomeIdle")
-            .resizable()
-            .scaledToFit()
-            .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
-            .offset(y: bounce ? -18 : 0)
-            .accessibilityLabel(cheering ? "Goj cheering" : "Goj, chilling in the clouds")
-    }
-
-    private var pawsCounter: some View {
-        let value = shownPaws ?? store.paws
-        return HStack(spacing: 4) {
-            GlossyIcon(name: "glossy-paw", size: 28)
-                .frame(width: 50, height: 50)
-                .background(
-                    Circle().fill(Color.white.opacity(0.8))
-                        .shadow(color: Theme.accentBottom.opacity(0.15), radius: 7, x: 0, y: 6)
-                )
-                .background(GeometryReader { g in
-                    Color.clear.preference(key: CounterFrame.self, value: g.frame(in: .named(Self.space)))
-                })
-            Text("\(value)")
-                .font(Theme.font(28, .heavy, scales: false))
-                .foregroundStyle(Theme.ink)
-                .monospacedDigit()
-                .contentTransition(.numericText(value: Double(value)))
-        }
-        .fixedSize()
-        .frame(width: 100, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(store.paws) paws")
-    }
-
     // MARK: Goj's line
 
     private var line: String {
@@ -316,76 +354,157 @@ struct HomeView: View {
         return list.isEmpty ? "Nothing planned. Nice and open." : "Here's what's planned. No rush."
     }
 
-    // MARK: Tasks card
+    // MARK: The Today board
+
+    private var dayTitle: String {
+        if cal.isDateInToday(day) { return "Today" }
+        if cal.isDateInYesterday(day) { return "Yesterday" }
+        if cal.isDateInTomorrow(day) { return "Tomorrow" }
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("EEEdMMM")
+        return f.string(from: day)
+    }
 
     private var rows: [Habit] {
         if isToday { return store.currentBatch + (showMore ? store.waitingForLater : []) }
         return store.habits(on: day)
     }
 
-    private var tasksCard: some View {
+    private var board: some View {
         let list = rows
-        let shown = isToday ? store.currentBatch : list
-        let done = shown.filter { store.isDone($0, on: day) }.count
-        let nextID = isToday ? store.currentBatch.first(where: { !$0.isDoneToday })?.id : nil
         let later = isToday ? store.waitingForLater.count : 0
 
-        return VStack(spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                GlossyIcon(name: "glossy-paw", size: 22)
-                Text(cardTitle(count: shown.count))
-                    .font(Theme.font(16, .bold))
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                if !shown.isEmpty {
-                    Text("\(done) of \(shown.count)")
-                        .font(Theme.font(13, .bold))
-                        .foregroundStyle(Theme.muted)
-                }
-            }
-            .padding(.bottom, 4)
-
-            if list.isEmpty {
-                emptyState
-            } else {
-                ForEach(Array(list.enumerated()), id: \.element.id) { i, habit in
-                    if i > 0 { Self.divider.frame(height: 1) }
-                    HomeHabitRow(habit: habit,
-                                 done: store.isDone(habit, on: day),
-                                 isNext: habit.id == nextID,
-                                 editable: isToday) { tick(habit) }
-                }
-                if later > 0 {
-                    Self.divider.frame(height: 1)
-                    Button {
-                        Haptics.tap()
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showMore.toggle() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(showMore ? "Show less" : "\(later) more later")
-                                .font(Theme.font(13, .bold))
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 11, weight: .heavy))
-                                .rotationEffect(.degrees(showMore ? 180 : 0))
-                                .accessibilityHidden(true)
-                        }
-                        .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
+                Button {
+                    guard !isToday else { return }
+                    Haptics.tap()
+                    withAnimation(.easeInOut(duration: 0.25)) { day = cal.startOfDay(for: Date()) }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(dayTitle)
+                            .font(Theme.font(26, .black))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        GlossyIcon(name: "glossy-note", size: 24)
                     }
-                    .buttonStyle(.plain)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isToday ? "Today" : "\(dayTitle). Back to today")
+                .accessibilityAddTraits(.isHeader)
+
+                Spacer(minLength: 8)
+
+                Button {
+                    Haptics.tap()
+                    calendarSeen = true
+                    shortcut = .calendar
+                } label: {
+                    HStack(spacing: 6) {
+                        CalendarGlyph()
+                            .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                            .frame(width: 17, height: 17)
+                        Text("Calendar")
+                            .font(Theme.font(14, .bold))
+                            .foregroundStyle(Theme.ink)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(Theme.rowFill))
+                    .overlay(alignment: .topTrailing) {
+                        if !calendarSeen {
+                            Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: -2, y: 1)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel("Calendar. Pick a day")
+            }
+
+            if isToday && !store.currentBatch.isEmpty {
+                milestones.padding(.top, 12)
+            }
+
+            VStack(spacing: 12) {
+                if list.isEmpty {
+                    emptyState
+                } else {
+                    ForEach(list) { habit in
+                        HomeHabitRow(habit: habit,
+                                     done: store.isDone(habit, on: day),
+                                     editable: isToday) { tick(habit) }
+                    }
+                    if later > 0 {
+                        Button {
+                            Haptics.tap()
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showMore.toggle() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(showMore ? "Show less" : "\(later) more later")
+                                    .font(Theme.font(13, .bold))
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 11, weight: .heavy))
+                                    .rotationEffect(.degrees(showMore ? 180 : 0))
+                                    .accessibilityHidden(true)
+                            }
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
+            .padding(.top, 14)
+            .animation(.spring(response: 0.45, dampingFraction: 0.85), value: list.map(\.id))
         }
-        .padding(EdgeInsets(top: 16, leading: 16, bottom: 8, trailing: 16))
-        .card()
-        .animation(.spring(response: 0.45, dampingFraction: 0.85), value: list.map(\.id))
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .padding(.bottom, 110)          // room for the + button
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: 420, alignment: .top)
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous)
+                .fill(Color.white)
+                .shadow(color: Theme.softShadow, radius: 15, x: 0, y: -4)
+        )
+        .padding(.horizontal, 16)
     }
 
-    private func cardTitle(count: Int) -> String {
-        if count == 0 { return isPast ? "Nothing that day" : "Tiny things" }
-        return "\(count) tiny \(count == 1 ? "thing" : "things")"
+    /// One step per tiny thing in today's batch (+5 paws each), then "All done".
+    private var milestones: some View {
+        let batch = store.currentBatch
+        let done = batch.filter(\.isDoneToday).count
+        return HStack(spacing: 6) {
+            ForEach(Array(batch.enumerated()), id: \.element.id) { i, _ in
+                milestone(label: "+\(store.pawsPerHabit)", reached: i < done) {
+                    GlossyIcon(name: "glossy-paw", size: 18)
+                }
+            }
+            milestone(label: "All done", reached: done == batch.count) {
+                GlossyIcon(name: "glossy-star", size: 18)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(done) of \(batch.count) steps reached today")
+    }
+
+    private func milestone<I: View>(label: String, reached: Bool, @ViewBuilder icon: () -> I) -> some View {
+        VStack(spacing: 4) {
+            icon()
+                .opacity(reached ? 1 : 0.55)
+                .frame(maxWidth: .infinity, minHeight: 32)
+                .background(Capsule().fill(reached ? Theme.tileButter : Theme.rowFill))
+                .overlay(Capsule().strokeBorder(reached ? Color(hex: 0xF2C14E) : Self.chipGrey, lineWidth: 2))
+            Text(label)
+                .font(Theme.font(11, .bold, scales: false))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: reached)
     }
 
     @ViewBuilder
@@ -405,6 +524,24 @@ struct HomeView: View {
             }
             .padding(.vertical, 12)
         }
+    }
+
+    private var addButton: some View {
+        Button {
+            Haptics.tap()
+            showAdd = true
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 64)
+                .background(Circle().fill(Self.blue))
+                .shadow(color: Self.blue.opacity(0.35), radius: 12, x: 0, y: 8)
+        }
+        .buttonStyle(PressScale())
+        .padding(.trailing, 28)
+        .padding(.bottom, 20)
+        .accessibilityLabel("Add a habit")
     }
 
     // MARK: Ticking + celebration
@@ -441,7 +578,7 @@ struct HomeView: View {
             }
         }
 
-        // "+5" floats from the paw button up to the counter, then the number counts up.
+        // "+5" floats from the check button up to the level bar, then the number counts up.
         let flight = reduceMotion ? 0.0 : 0.8
         shownPaws = pawsBefore
         if let from = buttonFrames[id], counterFrame != .zero {
@@ -526,81 +663,68 @@ enum HomeShortcut: String, CaseIterable, Identifiable {
 
 // MARK: - Habit row
 
-/// One row of the tiny-things card: pastel icon tile, title and caption, and the round paw button.
+/// A task row like the reference: pale rounded row, round tinted icon, title, a small grey
+/// chip with the length, and a round check button.
 struct HomeHabitRow: View {
     let habit: Habit
     let done: Bool
-    let isNext: Bool
     let editable: Bool
     let onTick: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var caption: String {
+    private var meta: String {
         if done { return "Done" }
-        let length = habit.duration.isEmpty ? habit.time.rawValue : habit.duration
-        return isNext ? (habit.duration.isEmpty ? "Up next" : "Up next · \(habit.duration)") : length
+        return habit.duration.isEmpty ? habit.time.rawValue : habit.duration
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             if !typeSize.isAccessibilitySize {
                 Image(habit.icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 32, height: 32)
-                    .frame(width: 48, height: 48)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(habit.tile))
+                    .frame(width: 30, height: 30)
+                    .frame(width: 50, height: 50)
+                    .background(Circle().fill(habit.tile))
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(habit.title)
                     .strikethrough(done, color: Theme.doneText)
-                    .font(Theme.font(16, .bold))
+                    .font(Theme.font(16, .black))
                     .foregroundStyle(done ? Theme.doneText : Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(caption)
-                    .font(Theme.font(13, .bold))
-                    .foregroundStyle(isNext ? Theme.link : Theme.muted)
+                Text(meta)
+                    .font(Theme.font(12, .bold))
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, minHeight: 22)
+                    .background(Capsule().fill(HomeView.chipGrey))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            pawButton
+            checkButton
         }
-        .padding(.vertical, 10)
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.rowFill))
         .accessibilityElement(children: .contain)
     }
 
-    private var pawButton: some View {
+    private var checkButton: some View {
         Button {
             onTick()
         } label: {
-            ZStack {
-                if done || isNext {
-                    Circle().fill(Theme.accent)
-                        .shadow(color: Theme.accentBottom.opacity(0.28), radius: 8, x: 0, y: 5)
-                } else {
-                    Circle().fill(Color(hex: 0xF1F5F9))
-                }
-                if done {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 18, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .transition(.scale.combined(with: .opacity))
-                } else if isNext {
-                    Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                } else {
-                    GlossyIcon(name: "glossy-paw", size: 22).saturation(0).opacity(0.4)
-                }
-            }
-            .frame(width: 44, height: 44)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: done)
-            .background(GeometryReader { g in
-                Color.clear.preference(key: PawButtonFrames.self,
-                                       value: [habit.id: g.frame(in: .named(HomeView.space))])
-            })
+            Image(systemName: "checkmark")
+                .font(.system(size: 20, weight: .heavy))
+                .foregroundStyle(done ? Color.white : Theme.muted)
+                .frame(width: 50, height: 50)
+                .background(Circle().fill(done ? HomeView.blue : HomeView.chipGrey))
+                .shadow(color: done ? HomeView.blue.opacity(0.3) : .clear, radius: 8, x: 0, y: 5)
+                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: done)
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: PawButtonFrames.self,
+                                           value: [habit.id: g.frame(in: .named(HomeView.space))])
+                })
         }
         .buttonStyle(PressScale())
         .disabled(!editable)
@@ -703,44 +827,6 @@ struct Sparkle: Shape {
         path.addCurve(to: p(12, 24), control1: p(16, 13), control2: p(13, 16))
         path.addCurve(to: p(0, 12), control1: p(11, 16), control2: p(8, 13))
         path.addCurve(to: p(12, 0), control1: p(8, 11), control2: p(11, 8))
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// Filled rounded triangle for the day switcher, with a 44 pt touch area around the 22 x 26 arrow.
-private struct DayArrow: View {
-    var left: Bool
-    var color: Color
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ArrowShape(left: left)
-                .fill(color)
-                .frame(width: 22, height: 26)
-                .padding(11)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-        .padding(-11)
-    }
-}
-
-private struct ArrowShape: Shape {
-    var left: Bool
-    func path(in r: CGRect) -> Path {
-        let sx = r.width / 22, sy = r.height / 26
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: r.minX + (left ? x : 22 - x) * sx, y: r.minY + y * sy)
-        }
-        var path = Path()
-        path.move(to: p(18, 3))
-        path.addLine(to: p(4, 13))
-        path.addLine(to: p(18, 23))
-        path.addQuadCurve(to: p(20, 21), control: p(20, 24))
-        path.addLine(to: p(20, 5))
-        path.addQuadCurve(to: p(18, 3), control: p(20, 2))
         path.closeSubpath()
         return path
     }
