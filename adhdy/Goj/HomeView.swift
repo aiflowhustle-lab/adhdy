@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Home, laid out like the owner's 2026-12-07 reference: a sky scene with Goj, a status card on top
-/// (streak, today's count, level bar with paws, gifts), shortcut buttons on the right, and a white
+/// (streak, today's count, level bar with paws, gifts) and a white
 /// "Today" board with milestones and the tiny things. A round + button adds a habit.
 struct HomeView: View {
     @EnvironmentObject private var store: HabitStore
@@ -81,11 +81,10 @@ struct HomeView: View {
         .onChange(of: store.currentBatch.map(\.id)) { _ in showMore = false }
     }
 
-    // MARK: Top: brand pill, status card, scene
+    // MARK: Top: status card, scene
 
     private var topSection: some View {
         VStack(spacing: 0) {
-            brandPill
             statusCard
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -109,19 +108,6 @@ struct HomeView: View {
             ConfettiBurst(trigger: confetti)
                 .allowsHitTesting(false)
         }
-    }
-
-    private var brandPill: some View {
-        HStack(spacing: 6) {
-            GlossyIcon(name: "glossy-spark", size: 18)
-            Text("Goj")
-                .font(Theme.font(18, .black, scales: false))
-                .foregroundStyle(Theme.ink)
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 28)
-        .background(Capsule().fill(Color.white.opacity(0.9)).shadow(color: Theme.softShadow, radius: 4, x: 0, y: 2))
-        .accessibilityHidden(true)
     }
 
     /// The tabbed status card: Goj + streak on the left tab, today's count on the right,
@@ -277,9 +263,6 @@ struct HomeView: View {
                 gojImage
                     .frame(width: 175, height: 185)
                     .position(x: w / 2, y: 8 + 92)
-
-                shortcutColumn
-                    .position(x: w - 44, y: 104)
             }
         }
     }
@@ -292,53 +275,6 @@ struct HomeView: View {
             .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
             .offset(y: bounce ? -18 : 0)
             .accessibilityLabel(cheering ? "Goj cheering" : "Goj, chilling in the clouds")
-    }
-
-    // MARK: Shortcuts (right side of the scene)
-
-    private var shortcutColumn: some View {
-        VStack(spacing: 2) {
-            ForEach([HomeShortcut.closet, .mood, .breathe]) { item in
-                Button {
-                    Haptics.tap()
-                    shortcut = item
-                } label: {
-                    VStack(spacing: 2) {
-                        icon(for: item)
-                            .frame(width: 46, height: 46)
-                            .background(Circle().fill(Color.white.opacity(0.92))
-                                .shadow(color: Theme.softShadow, radius: 6, x: 0, y: 4))
-                        Text(item.title)
-                            .font(Theme.font(11, .heavy, scales: false))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .frame(width: 64)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressScale())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(item.accessibilityLabel)
-                .accessibilityAddTraits(.isButton)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func icon(for item: HomeShortcut) -> some View {
-        switch item {
-        case .calendar:
-            CalendarGlyph()
-                .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                .frame(width: 22, height: 22)
-        case .closet:
-            Image("icon-scarf").resizable().scaledToFit().frame(width: 28, height: 28)
-        case .mood:
-            GlossyIcon(name: "glossy-heart", size: 26)
-        case .breathe:
-            GlossyIcon(name: "glossy-wind", size: 26)
-        }
     }
 
     // MARK: Goj's line

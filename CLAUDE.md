@@ -46,9 +46,8 @@ The UI must feel premium and calm, never generic. The rules that create that:
 
 ## Home (owner's reference, 2026-12-07; replaces the simple day view mockup)
 Layout from the owner's web reference (a Lovable mockup of Home), kept in Nunito and Goj's art. Top to bottom:
-- Small "Goj" brand pill (glossy-spark) centred under the status bar.
 - **Status card:** a white tab on the left (GojHead avatar, "GOJ", streak "N days") with a solid blue pill on the right (bell + "done / 3"); under it a white bar with the **level bar** (solid blue `#2F8FE0` fill on 70% blue track, "Lv.N" = trip + 1, "paws / 25" + paw) and a gift button (opens the gift when one is ready, otherwise the closet).
-- **Scene:** sky, clouds, sparkles, plant on the left, Goj (`GojHomeIdle` / `GojHomeCheer`, 175 pt) in the middle, and a column of round shortcut buttons on the right (Closet, Mood, Breathe). Goj's line under it.
+- **Scene:** sky, clouds, sparkles, plant on the left, Goj (`GojHomeIdle` / `GojHomeCheer`, 175 pt) in the middle. No brand pill and no shortcut buttons (owner removed them, 2026-12-07). Goj's line under it.
 - **Today board:** white sheet (top radius 36, inset 16): day title + glossy-note (tap to go back to today), a "Calendar" chip (month picker; `#FF7A6B` dot until first opened), a milestone row (one "+5" step per tiny thing, then "All done"), and task rows: pale rounded row, round tinted icon, title, grey chip with the length, round check button (grey, blue when done). "N more later" expands the rest.
 - A round blue **+** button (64 pt) floats bottom right above the tab bar and opens Quick add.
 - **On tick:** `GojHomeCheer` + bounce, confetti, chime, haptic, "+5" flies to the level bar and the number counts up, Goj's line changes.
