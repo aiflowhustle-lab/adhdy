@@ -43,46 +43,24 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let catWidth = min(240, geo.size.width * 0.6)
-            ZStack(alignment: .bottomLeading) {
+            ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    ScrollView(showsIndicators: false) {
-                        VStack(spacing: 0) {
-                            topSection
-                                .zIndex(1)          // its sky fades out over the top of the chain's sky
-                            VStack(spacing: 0) {
-                                header
-                                chain(width: min(340, geo.size.width - 50))
-                            }
-                            .padding(.bottom, 44)   // room for the sparkles under the last card
-                            .background(alignment: .top) {
-                                ChainSky()
-                                    .frame(height: max(900, geo.size.height))
-                                    .offset(y: -90)
-                            }
-                        }
-                    }
-                    // The list ends above the cat and fades out there, so cards never sit behind it.
-                    .mask(VStack(spacing: 0) {
-                        Color.black.padding(.top, -300)     // the top scrolls up under the status bar
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 28)
-                    })
-                    Color.clear.frame(height: catWidth * Self.catAspect - Self.catTuck)
+                    topSection
+                    header
+                    chain(width: min(340, geo.size.width - 50))
                 }
-                catPeek(width: catWidth)
-                    .padding(.leading, 14)          // left of centre: the raised Chores button stays off his face
+                .padding(.bottom, 126)      // the + button sits under the chain at the end
             }
         }
         .coordinateSpace(name: Self.space)
         .background(
             VStack(spacing: 0) {
                 GojPageBackground().frame(height: 520)
-                LinearGradient(colors: [Theme.pageBottom, .white], startPoint: .top, endPoint: .bottom)
+                Theme.pageBottom
             }
             .ignoresSafeArea()
         )
-        .overlay(alignment: .bottomTrailing) { addButton }
+        .overlay(alignment: .bottom) { addButton }
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
@@ -312,24 +290,6 @@ struct HomeView: View {
             .accessibilityLabel(cheering ? "Goj cheering" : "Goj, chilling in the clouds")
     }
 
-    // MARK: The cat
-
-    /// cat_peek.png is 700 x 407.
-    static let catAspect: CGFloat = 407.0 / 700.0
-    /// How far the cat's cut-off bottom edge tucks behind the tab bar (8 pt gap + 14 pt hidden).
-    static let catTuck: CGFloat = 22
-
-    private func catPeek(width: CGFloat) -> some View {
-        Image("CatPeek")
-            .resizable()
-            .scaledToFit()
-            .frame(width: width)
-            .scaleEffect(x: 1, y: breathing && !cheering ? 1.015 : 1, anchor: .bottom)
-            .offset(y: Self.catTuck + (bounce ? -16 : 0))
-            .allowsHitTesting(false)
-            .accessibilityLabel(cheering ? "Goj cheering" : "Goj peeking up")
-    }
-
     // MARK: Goj's line
 
     private var line: String {
@@ -371,10 +331,9 @@ struct HomeView: View {
                 } label: {
                     Text(dayTitle)
                         .font(Theme.font(40, .black))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                        .shadow(color: Self.blue.opacity(0.3), radius: 8, x: 0, y: 3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isToday ? "Today" : "\(dayTitle). Back to today")
@@ -397,7 +356,7 @@ struct HomeView: View {
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 36)
-                    .background(Capsule().fill(Color.white.opacity(0.9)))
+                    .background(Capsule().fill(Color.white).shadow(color: Theme.softShadow, radius: 8, x: 0, y: 4))
                     .overlay(alignment: .topTrailing) {
                         if !calendarSeen {
                             Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: -2, y: 1)
@@ -482,7 +441,7 @@ struct HomeView: View {
                     .foregroundStyle(ChainCard.ink)
                     .padding(.horizontal, 18)
                     .frame(minHeight: 40)
-                    .background(Capsule().fill(Color.white))
+                    .background(Capsule().fill(Color.white).shadow(color: Theme.softShadow, radius: 8, x: 0, y: 4))
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
@@ -542,6 +501,7 @@ struct HomeView: View {
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(ChainCard.pink))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white, lineWidth: 6))
         .shadow(color: Color.white.opacity(0.85), radius: 14, x: 0, y: 8)
+        .shadow(color: Theme.accentBottom.opacity(0.14), radius: 14, x: 0, y: 8)
     }
 
     private var addButton: some View {
@@ -557,8 +517,7 @@ struct HomeView: View {
                 .shadow(color: Self.blue.opacity(0.35), radius: 12, x: 0, y: 8)
         }
         .buttonStyle(PressScale())
-        .padding(.trailing, 20)
-        .padding(.bottom, 14)           // bottom right, clear of the cat and the raised Chores button
+        .padding(.bottom, 44)           // clears the raised Chores button
         .accessibilityLabel("Add a habit")
     }
 
@@ -743,6 +702,7 @@ struct ChainCard: View {
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Self.pink))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white, lineWidth: 6))
         .shadow(color: Color.white.opacity(0.85), radius: 14, x: 0, y: 8)
+        .shadow(color: Theme.accentBottom.opacity(0.14), radius: 14, x: 0, y: 8)
         .rotationEffect(.degrees(tilt))
         .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
@@ -827,6 +787,7 @@ private struct ChainLinks: View {
             .stroke(Color.white, style: StrokeStyle(lineWidth: 4.4, lineCap: .round))
         }
         .frame(width: 18, height: 64)
+        .shadow(color: Theme.accentBottom.opacity(0.35), radius: 1.5, x: 0, y: 1)
         .modifier(KickRotation(kick: kick.map { Kick(start: $0.start, sign: $0.sign * sign) },
                                keys: ChainMotion.jiggle, duration: ChainMotion.jiggleDuration, pivotY: 0))
     }
@@ -907,41 +868,10 @@ private struct ChainSparkle: View {
     var body: some View {
         SVGShape(d: "M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z",
                  viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-            .fill(Color.white)
+            .fill(Color(hex: 0x9FD2FF))
             .frame(width: size, height: size)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-    }
-}
-
-/// The chore chain's sky: #4aa8f0 → #74bff5 → #a9d9fa → #d6effd → white, with two faint white
-/// light beams in the top half.
-private struct ChainSky: View {
-    var body: some View {
-        GeometryReader { g in
-            let sx = g.size.width / 390
-            ZStack(alignment: .topLeading) {
-                LinearGradient(stops: [
-                    .init(color: Color(hex: 0x4AA8F0), location: 0),
-                    .init(color: Color(hex: 0x74BFF5), location: 0.22),
-                    .init(color: Color(hex: 0xA9D9FA), location: 0.42),
-                    .init(color: Color(hex: 0xD6EFFD), location: 0.62),
-                    .init(color: .white, location: 0.80),
-                ], startPoint: .top, endPoint: .bottom)
-                Path { p in
-                    // Beams from the design (390 x 520 box, 80 pt from the top), stretched to the width.
-                    p.addLines([CGPoint(x: 0, y: 80), CGPoint(x: 150 * sx, y: 160),
-                                CGPoint(x: 60 * sx, y: 520), CGPoint(x: 0, y: 520)])
-                    p.closeSubpath()
-                    p.addLines([CGPoint(x: 390 * sx, y: 0), CGPoint(x: 390 * sx, y: 160),
-                                CGPoint(x: 300 * sx, y: 520), CGPoint(x: 230 * sx, y: 520)])
-                    p.closeSubpath()
-                }
-                .offsetBy(dx: 0, dy: 80)
-                .fill(Color.white.opacity(0.22))
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -966,7 +896,7 @@ private struct SkyBackdrop: View {
         }
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88),
                                      .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-        .frame(height: 200 + 400)
+        .frame(height: 200 + 450)
         .offset(y: -200)
         .accessibilityHidden(true)
     }
