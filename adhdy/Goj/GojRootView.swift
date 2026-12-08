@@ -121,17 +121,14 @@ struct GojTabBar: View {
             selection = .wheel
         } label: {
             VStack(spacing: 2) {
-                WheelGlyph()
-                    .stroke(.white, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
-                    .frame(width: 30, height: 30)
+                Image("tab-chores")             // the owner's wheel icon (design/icons)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 44, height: 44)
                     .frame(width: 62, height: 62)
-                    .background(
-                        Circle().fill(RadialGradient(colors: [Color(hex: 0x9DB4FF), Theme.action],
-                                                     center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 44))
-                    )
-                    .clipShape(Circle())
+                    .background(Circle().fill(selected ? Theme.periWash : Color.white))
                     .overlay(Circle().stroke(Color.white, lineWidth: 4))
-                    .shadow(color: Theme.action.opacity(0.35), radius: 10, x: 0, y: 6)
+                    .shadow(color: Theme.action.opacity(0.3), radius: 10, x: 0, y: 6)
                     .scaleEffect(selected ? 1.05 : 1)
                 Text("Chores")
                     .font(Theme.font(13, selected ? .heavy : .bold, scales: false))

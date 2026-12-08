@@ -627,9 +627,6 @@ struct ChainCard: View {
     let kick: Kick?
     let onTap: () -> Void
 
-    static let pink = Color(hex: 0xFBD8F6)
-    static let ink = Color(hex: 0x1A1A1A)
-    static let checkFill = Color(hex: 0x1C1C1E)
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -660,23 +657,23 @@ struct ChainCard: View {
                     .scaledToFit()
                     .frame(width: 28, height: 28)
                     .frame(width: 48, height: 48)
-                    .background(Circle().fill(Color.white))
+                    .background(Circle().fill(habit.tile))
+                    .opacity(done ? 0.6 : 1)
             }
             Text(habit.title)
                 .font(Theme.font(18, .heavy))
-                .strikethrough(done, color: Self.ink)
-                .foregroundStyle(Self.ink)
+                .strikethrough(done, color: Theme.muted)
+                .foregroundStyle(done ? Theme.muted : Theme.ink)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             check
         }
-        .padding(.leading, 18)          // 12 pt padding + the 6 pt border, as in the design
-        .padding(.trailing, 22)
-        .padding(.vertical, 18)
+        .padding(.leading, 16)
+        .padding(.trailing, 16)
+        .padding(.vertical, 16)
         .frame(minHeight: 44)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Self.pink))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white, lineWidth: 6))
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.white))
         .shadow(color: Theme.periShadow, radius: 12, x: 0, y: 6)
         .rotationEffect(.degrees(tilt))
         .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -686,18 +683,18 @@ struct ChainCard: View {
         TimelineView(.animation(paused: popStart == nil)) { tl in
             ZStack {
                 if done {
-                    Circle().fill(Self.checkFill)
+                    Circle().fill(Theme.doneGreen.shadow(.inner(color: .black.opacity(0.2), radius: 2, x: 0, y: -2)))
                     SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round))
-                        .frame(width: 16, height: 16)
+                        .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                        .frame(width: 20, height: 20)
                 } else {
-                    Circle().strokeBorder(Self.ink, lineWidth: 2)
+                    Circle().fill(Theme.checkWell.shadow(.inner(color: Color(hex: 0x2F45A8, opacity: 0.35), radius: 3, x: 0, y: 3)))
                 }
             }
-            .frame(width: 30, height: 30)
+            .frame(width: 40, height: 40)
             .scaleEffect(popScale(at: tl.date))
         }
-        .frame(width: 34, height: 34)
+        .frame(width: 44, height: 44)
         .background(GeometryReader { g in
             Color.clear.preference(key: PawButtonFrames.self,
                                    value: [habit.id: g.frame(in: .named(HomeView.space))])
