@@ -37,7 +37,25 @@ def land():
             out[s0 + i] += v * env
     return out
 
+def scratch():
+    """Lucky Paw card: a soft, short "shh" while the finger scratches. Low-passed noise only,
+    so it stays dull and quiet, with a slow fade in and out (no click, no hiss)."""
+    import random
+    rnd = random.Random(7)
+    n = int(RATE * 0.09)
+    out = []; a = b = hp = 0.0
+    for i in range(n):
+        t = i / RATE
+        x = rnd.uniform(-1, 1)
+        a += 0.16 * (x - a)            # two gentle low-passes (about 1.3 kHz)
+        b += 0.16 * (a - b)
+        hp += 0.02 * (b - hp)          # take out the rumble
+        env = min(1.0, t / 0.012) * math.exp(-t * 38)
+        out.append((b - hp) * env)
+    return out
+
 if __name__ == "__main__":
     d = sys.argv[1] if len(sys.argv) > 1 else "."
     write(f"{d}/wheel_tick.wav", tick(), 0.6)
     write(f"{d}/wheel_land.wav", land(), 0.6)
+    write(f"{d}/scratch_soft.wav", scratch(), 0.5)

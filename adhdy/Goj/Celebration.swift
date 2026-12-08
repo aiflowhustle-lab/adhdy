@@ -57,6 +57,8 @@ final class WheelSounds {
     private var ticks: [AVAudioPlayer] = []      // only touched on GojAudio.queue
     private var next = 0
     private var land: AVAudioPlayer?
+    private var scratches: [AVAudioPlayer] = []  // Lucky Paw card
+    private var nextScratch = 0
 
     private init() {
         GojAudio.queue.async { [self] in
@@ -65,6 +67,14 @@ final class WheelSounds {
                 ticks = (0..<4).compactMap { _ in
                     let p = try? AVAudioPlayer(contentsOf: url)
                     p?.volume = 0.15
+                    p?.prepareToPlay()
+                    return p
+                }
+            }
+            if let url = Bundle.main.url(forResource: "scratch_soft", withExtension: "wav") {
+                scratches = (0..<4).compactMap { _ in
+                    let p = try? AVAudioPlayer(contentsOf: url)
+                    p?.volume = 0.2
                     p?.prepareToPlay()
                     return p
                 }
@@ -85,6 +95,17 @@ final class WheelSounds {
             guard !ticks.isEmpty else { return }
             let p = ticks[next % ticks.count]
             next += 1
+            p.currentTime = 0
+            p.play()
+        }
+    }
+
+    /// The soft "shh" of the Lucky Paw card being scratched.
+    func scratch() {
+        GojAudio.queue.async { [self] in
+            guard !scratches.isEmpty else { return }
+            let p = scratches[nextScratch % scratches.count]
+            nextScratch += 1
             p.currentTime = 0
             p.play()
         }

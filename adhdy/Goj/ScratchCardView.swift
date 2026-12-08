@@ -10,6 +10,8 @@ struct ScratchCardView: View {
     @EnvironmentObject private var store: HabitStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var feelPoint = CGPoint.zero      // where the last scratch sound played
+    @State private var feelTime = Date.distantPast
     @State private var strokes: [[CGPoint]] = []      // the finger's paths, in the silver's own points
     @State private var progress = ScratchProgress()
     @State private var cleared = 0.0                  // 0...1 of the silver rubbed away
@@ -238,6 +240,20 @@ struct ScratchCardView: View {
 
     private func scratch(at point: CGPoint) {
         guard !revealed else { return }
+        // A soft "shh" and a light bump as the finger moves: one per 14 pt, at most every 70 ms.
+        let nowT = Date()
+        if !scratching {
+            Haptics.prepareSlice()
+            feelPoint = point
+            feelTime = .distantPast
+        }
+        if hypot(point.x - feelPoint.x, point.y - feelPoint.y) >= 14 || !scratching,
+           nowT.timeIntervalSince(feelTime) >= 0.07 {
+            feelPoint = point
+            feelTime = nowT
+            WheelSounds.shared.scratch()
+            Haptics.slice()
+        }
         if !scratching {
             scratching = true
             liftedEarly = false

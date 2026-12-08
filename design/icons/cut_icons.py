@@ -78,4 +78,8 @@ wheel = cut("design/icons/wheel-original.png")
 home.save("design/icons/home-cut.png"); wheel.save("design/icons/wheel-cut.png")
 save(home, "tab-home-on", 96)
 save(off(home), "tab-home-off", 96)
-save(wheel, "tab-chores", 132)          # 44 pt in the raised Chores button
+# Chores tab: the owner's sparkle (2026-12-08; the tab now holds the wheel and the Lucky Paw card).
+# It came on plain white, which the same cut removes. The wheel icon is kept in wheel-cut.png.
+sparkle = cut("design/icons/sparkle-original.png")
+sparkle.save("design/icons/sparkle-cut.png")
+save(sparkle, "tab-chores", 132)
