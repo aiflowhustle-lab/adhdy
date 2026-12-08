@@ -129,9 +129,10 @@ struct ChoreWheelView: View {
             }
         }
         .background(alignment: .top) { background }
-        #if DEBUG
-        // Testing only (debug builds): refill spins without waiting for the countdown.
+        // Testing only: refill spins without waiting for the countdown. Shown in debug builds
+        // (Run from Xcode) and TestFlight builds, never in the App Store build.
         .overlay(alignment: .topTrailing) {
+            if BuildInfo.isTesting {
             Button {
                 Haptics.tap()
                 store.resetWheel()
@@ -146,8 +147,8 @@ struct ChoreWheelView: View {
             .disabled(spinning)
             .padding(.trailing, 14)
             .accessibilityLabel("Reset spins")
+            }
         }
-        #endif
         .onAppear { store.refreshWheelIfNeeded(); WheelSounds.shared.warmUp() }
         .onReceive(tick) { date in
             now = date
@@ -297,6 +298,7 @@ private struct WheelStack: View {
             }
             .frame(width: 380, height: 380)
             .shadow(color: Color(red: 70 / 255, green: 110 / 255, blue: 240 / 255).opacity(0.35), radius: 12, x: 0, y: 10)
+            .drawingGroup()
 
             // White rim with a thin grey line inside it.
             Circle().fill(.white)
@@ -305,7 +307,9 @@ private struct WheelStack: View {
                 .offset(x: 25, y: 25)
 
             WheelSlices(chores: chores)
+                .equatable()
                 .frame(width: 310, height: 310)
+                .drawingGroup()                     // one cached bitmap; only the rotation animates
                 .rotationEffect(.degrees(rotation))
                 .offset(x: 35, y: 35)
 
@@ -330,8 +334,11 @@ private struct WheelStack: View {
 }
 
 /// Ten pastel slices with their names and icons, drawn in the design's 300-unit viewBox (20…320).
-private struct WheelSlices: View {
+/// Equatable so SwiftUI keeps the drawn slices while the wheel turns: during a spin only the
+/// rotation changes, so the Canvas (text, icons) is drawn once instead of 60 times a second.
+private struct WheelSlices: View, Equatable {
     let chores: [Chore]
+    static func == (a: Self, b: Self) -> Bool { a.chores.map(\.id) == b.chores.map(\.id) }
     private static let slice = "M170 170 L123.6 27.3 A150 150 0 0 1 216.4 27.3 Z"
 
     var body: some View {
@@ -620,4 +627,15 @@ struct WheelGlyph: Shape {
         p.closeSubpath()
         return p
     }
+}
+
+/// Debug builds and TestFlight builds (sandbox receipt) count as testing; the App Store build does not.
+enum BuildInfo {
+    static let isTesting: Bool = {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }()
 }
