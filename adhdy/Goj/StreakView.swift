@@ -367,7 +367,8 @@ private struct MonthCalendar: View {
     }
 }
 
-private struct WeekRow: View {
+/// One Monday-first week of the calendar. Also used by the streak card on Me.
+struct WeekRow: View {
     @EnvironmentObject private var store: HabitStore
     let days: [Date?]
     private let rowHeight: CGFloat = 50

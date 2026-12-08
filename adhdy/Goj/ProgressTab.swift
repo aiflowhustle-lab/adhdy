@@ -333,6 +333,9 @@ extension View {
 
 // MARK: - Streak
 
+/// This week's streak on Me, in the streak screen's own look (owner, 2026-12-08): the paw badge
+/// beside the number, and the same week row as its calendar (kept days joined into a blue pill,
+/// a moon on the rest day, today as a paw).
 struct StreakCard: View {
     @EnvironmentObject private var store: HabitStore
 
@@ -341,34 +344,45 @@ struct StreakCard: View {
     var body: some View {
         let days = store.thisWeek
         let restDay = store.restDay(inWeekOf: Date())
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 6) {
-                    CardLabel(icon: "icon-star", title: "Streak")
-                    Text(store.streak > 0 ? "\(store.streak) \(store.streak == 1 ? "day" : "days")" : "Start one")
-                        .font(Theme.font(30, .heavy))
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                StreakBadge(size: 60)
+                    .padding(.trailing, 4)
+                VStack(alignment: .leading, spacing: -4) {
+                    Text(store.streak > 0 ? "\(store.streak)" : "0")
+                        .font(Theme.font(38, .black))
                         .foregroundStyle(Theme.ink)
+                        .contentTransition(.numericText())
+                    Text(store.streak > 0 ? "day streak!" : "Start one today")
+                        .font(Theme.font(16, .heavy))
+                        .foregroundStyle(Theme.action)
                 }
                 Spacer(minLength: 6)
                 Text(store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "Rest day used")
-                    .font(Theme.font(14, .bold))
-                    .foregroundStyle(Theme.muted)
+                    .font(Theme.font(13, .heavy))
+                    .foregroundStyle(Theme.action)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 26)
+                    .background(Capsule().fill(Theme.periWash))
                 MeChevron()
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel((store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+                                + (store.restDaysLeftThisWeek == 1 ? ". 1 rest day left" : ". Rest day used"))
 
-            HStack(spacing: 0) {
-                ForEach(Array(days.enumerated()), id: \.offset) { i, day in
-                    let isToday = Calendar.current.isDateInToday(day)
-                    VStack(spacing: 8) {
+            VStack(spacing: 10) {
+                HStack(spacing: 0) {
+                    ForEach(0..<7, id: \.self) { i in
                         Text(letters[i])
-                            .font(Theme.font(14, .heavy))
-                            .foregroundStyle(isToday ? Theme.action : Theme.muted)
-                        DayDot(status: store.status(of: day))
+                            .font(Theme.font(13, .heavy))
+                            .foregroundStyle(i < days.count && Calendar.current.isDateInToday(days[i]) ? Theme.action : Theme.muted)
+                            .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(label(for: day, status: store.status(of: day)))
                 }
+                .accessibilityHidden(true)
+                WeekRow(days: (0..<7).map { $0 < days.count ? days[$0] : nil })
             }
 
             Text(restDay.map { "Missed \($0.formatted(.dateTime.weekday(.wide)))? Goj made it a rest day. Streak's safe." }
@@ -378,50 +392,9 @@ struct StreakCard: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(22)
+        .padding(20)
         .meCard()
         .contentShape(Rectangle())
-    }
-
-    private func label(for day: Date, status: DayStatus) -> String {
-        let name = day.formatted(.dateTime.weekday(.wide))
-        switch status {
-        case .done: return "\(name), done"
-        case .rest: return "\(name), rest day"
-        case .missed: return "\(name), missed"
-        case .today(let n): return "Today, \(n) \(n == 1 ? "win" : "wins")"
-        case .future: return "\(name), coming up"
-        }
-    }
-}
-
-struct DayDot: View {
-    var status: DayStatus
-
-    var body: some View {
-        ZStack {
-            switch status {
-            case .done:
-                Circle().fill(Theme.action)
-                Image("icon-paw")
-                    .renderingMode(.template)
-                    .resizable()
-                    .frame(width: 20, height: 20)
-                    .foregroundStyle(.white)
-            case .rest:
-                Circle().strokeBorder(Theme.peri.opacity(0.55), style: StrokeStyle(lineWidth: 2.5, dash: [5, 4]))
-                Image("icon-moon").resizable().frame(width: 22, height: 22)
-            case .today(let n):
-                Circle().fill(Theme.periWash)
-                Circle().strokeBorder(Theme.action, lineWidth: 3)
-                Text("\(n)")
-                    .font(Theme.font(16, .heavy))
-                    .foregroundStyle(Theme.action)
-            case .missed, .future:
-                Circle().fill(Theme.periWash)
-            }
-        }
-        .frame(width: 40, height: 40)
     }
 }
 
