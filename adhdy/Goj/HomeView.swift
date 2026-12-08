@@ -132,14 +132,14 @@ struct HomeView: View {
                         .frame(width: 18)
                         .offset(y: 3)
                         .frame(width: 20, height: 20)
-                        .background(Circle().fill(Theme.periWash))
+                        .background(Circle().fill(Color.white.opacity(0.9)))
                         .clipShape(Circle())
                     Text("GOJ")
                         .font(Theme.font(12, .black, scales: false))
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(.white)
                     Text(store.streak == 1 ? "1 day" : "\(store.streak) days")
                         .font(Theme.font(11, .bold, scales: false))
-                        .foregroundStyle(Theme.muted)
+                        .foregroundStyle(.white.opacity(0.85))
                 }
                 .padding(.leading, 9)
                 .padding(.trailing, 11)
@@ -167,7 +167,7 @@ struct HomeView: View {
                         .scaledToFit()
                         .frame(width: 13, height: 13)
                         .frame(width: 26, height: 18)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.periWash))
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.9)))
                         .overlay(alignment: .topTrailing) {
                             if store.giftsReady > 0 {
                                 Circle().fill(Theme.badge).frame(width: 7, height: 7).offset(x: 2, y: -2)
@@ -183,9 +183,13 @@ struct HomeView: View {
             .padding(5)
         }
         .background(
-            StatusCardShape(tabWidth: tabSize.width, tabHeight: tabSize.height, radius: 13, fillet: 10)
-                .fill(Color.white)
-                .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 5)
+            // Frosted like the week strip: white 18% with a 1 pt white 28% edge.
+            ZStack {
+                StatusCardShape(tabWidth: tabSize.width, tabHeight: tabSize.height, radius: 13, fillet: 10)
+                    .fill(Color.white.opacity(0.18))
+                StatusCardShape(tabWidth: tabSize.width, tabHeight: tabSize.height, radius: 13, fillet: 10)
+                    .stroke(Color.white.opacity(0.28), lineWidth: 1)
+            }
         )
     }
 
@@ -193,7 +197,7 @@ struct HomeView: View {
         let fraction = store.pawsPerTrip > 0 ? min(1, CGFloat(value) / CGFloat(store.pawsPerTrip)) : 0
         return GeometryReader { g in
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.action.opacity(0.7))
+                Capsule().fill(Color.white.opacity(0.25))
                 Capsule().fill(Theme.action)
                     .frame(width: max(18, g.size.width * fraction))
                     .opacity(fraction > 0 ? 1 : 0)
