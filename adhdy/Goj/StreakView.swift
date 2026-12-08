@@ -183,22 +183,53 @@ struct StreakBadge: View {
 
     var body: some View {
         ZStack {
-            Scallop(bumps: 12, depth: 0.07)
+            PawShape(grow: 0.075)
                 .fill(.white)
                 .shadow(color: Theme.periShadow, radius: 10, y: 6)
-            Circle()
-                .fill(LinearGradient(colors: [Color(hex: 0x6F8BF0), Theme.action], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .padding(size * 0.15)
+            PawShape()
+                .fill(LinearGradient(colors: [Color(hex: 0x6F8BF0), Theme.action], startPoint: .top, endPoint: .bottom))
             TickShape()
-                .stroke(.white, style: StrokeStyle(lineWidth: size * 0.075, lineCap: .round, lineJoin: .round))
-                .frame(width: size * 0.32, height: size * 0.24)
-                .offset(y: size * 0.01)
+                .stroke(.white, style: StrokeStyle(lineWidth: size * 0.07, lineCap: .round, lineJoin: .round))
+                .frame(width: size * 0.24, height: size * 0.17)
+                .offset(y: size * 0.17)
             Sparkle().fill(.white)
-                .frame(width: size * 0.16, height: size * 0.16)
-                .offset(x: size * 0.5, y: -size * 0.42)
+                .frame(width: size * 0.15, height: size * 0.15)
+                .offset(x: size * 0.52, y: -size * 0.44)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+/// A cat paw: one big pad and four toe beans. `grow` widens every pad by that fraction of the size,
+/// so a grown white paw behind a plain one makes the white edge.
+struct PawShape: Shape {
+    var grow: CGFloat = 0
+
+    /// Centre x, centre y, width, height, tilt in degrees, all in a unit square.
+    static let pads: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (0.50, 0.68, 0.52, 0.42, 0),      // main pad
+        (0.16, 0.40, 0.19, 0.24, -24),
+        (0.36, 0.20, 0.20, 0.25, -8),
+        (0.64, 0.20, 0.20, 0.25, 8),
+        (0.84, 0.40, 0.19, 0.24, 24),
+    ]
+
+    func path(in rect: CGRect) -> Path {
+        let side = min(rect.width, rect.height)
+        let ox = rect.midX - side / 2, oy = rect.midY - side / 2
+        var p = Path()
+        for (i, pad) in Self.pads.enumerated() {
+            let w = (pad.2 + grow * 2) * side, h = (pad.3 + grow * 2) * side
+            let r = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
+            let shape: Path = i == 0
+                ? Path(roundedRect: r, cornerRadius: min(w, h) * 0.46, style: .continuous)
+                : Path(ellipseIn: r)
+            let t = CGAffineTransform(translationX: ox + pad.0 * side, y: oy + pad.1 * side)
+                .rotated(by: pad.4 * .pi / 180)
+            p.addPath(shape, transform: t)
+        }
+        return p
     }
 }
 
@@ -392,16 +423,17 @@ private struct WeekRow: View {
             let status = store.status(of: day)
             ZStack {
                 if case .today = status {
-                    Scallop(bumps: 10, depth: 0.09)
+                    PawShape(grow: 0.07)
                         .fill(.white)
-                        .frame(width: 52, height: 52)
+                        .frame(width: 60, height: 60)
                         .shadow(color: Theme.periShadow, radius: 5, y: 3)
-                    Circle()
+                    PawShape()
                         .fill(kept(day) ? Theme.action : Theme.periWash)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 60, height: 60)
                 }
                 Text("\(n)")
-                    .font(Theme.font(18, .heavy, scales: false))
+                    .font(Theme.font(status.isToday ? 15 : 18, .heavy, scales: false))
+                    .offset(y: status.isToday ? 10 : 0)
                     .foregroundStyle(color(for: status, kept: kept(day)))
                 if status == .rest {
                     Image(systemName: "moon.fill")
@@ -436,4 +468,8 @@ private struct WeekRow: View {
         case .future: return date
         }
     }
+}
+
+private extension DayStatus {
+    var isToday: Bool { if case .today = self { return true } else { return false } }
 }
