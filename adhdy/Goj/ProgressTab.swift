@@ -356,16 +356,10 @@ struct StreakCard: View {
                     Text(store.streak > 0 ? "day streak!" : "Start one today")
                         .font(Theme.font(16, .heavy))
                         .foregroundStyle(Theme.action)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 Spacer(minLength: 6)
-                Text(store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "Rest day used")
-                    .font(Theme.font(13, .heavy))
-                    .foregroundStyle(Theme.action)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 26)
-                    .background(Capsule().fill(Theme.periWash))
                 MeChevron()
             }
             .accessibilityElement(children: .ignore)
@@ -384,6 +378,14 @@ struct StreakCard: View {
                 .accessibilityHidden(true)
                 WeekRow(days: (0..<7).map { $0 < days.count ? days[$0] : nil })
             }
+
+            Text(store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "Rest day used")
+                .font(Theme.font(13, .heavy))
+                .foregroundStyle(Theme.action)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 26)
+                .background(Capsule().fill(Theme.periWash))
+                .accessibilityHidden(true)
 
             Text(restDay.map { "Missed \($0.formatted(.dateTime.weekday(.wide)))? Goj made it a rest day. Streak's safe." }
                  ?? "Miss a day? Goj turns one a week into a rest day. No stress.")
