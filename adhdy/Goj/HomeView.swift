@@ -220,16 +220,16 @@ struct HomeView: View {
 
     // MARK: Scene
 
-    /// Goj on Home: 60% smaller than the first 175 x 185 (owner, 2026-12-08).
-    static let gojSize = CGSize(width: 70, height: 74)
-    static let sceneHeight: CGFloat = 130
+    /// Goj on Home: 20% smaller than the first 175 x 185 (owner, 2026-12-08).
+    static let gojSize = CGSize(width: 140, height: 148)
+    static let sceneHeight: CGFloat = 172
 
     private var scene: some View {
         GeometryReader { geo in
             let w = geo.size.width
             let sx = w / 390
             let sy = Self.sceneHeight / 214                // the scene was laid out 214 pt tall
-            let floorY = 186 * sy - 10                   // feet clear the level bar tucked under the scene
+            let floorY = 186 * sy - 4                    // feet clear the level bar tucked under the scene
             ZStack(alignment: .topLeading) {
                 // A soft light behind Goj and a pale floor under his feet.
                 EllipticalGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0)],
@@ -246,8 +246,8 @@ struct HomeView: View {
 
                 Image("HomePlant")
                     .resizable()
-                    .frame(width: 70 * 0.6, height: 96 * 0.6)   // scaled with Goj so he stays the star
-                    .position(x: 30 * sx + 21, y: floorY - 96 * 0.3)
+                    .frame(width: 70, height: 96)
+                    .position(x: 30 * sx + 35, y: floorY - 48)
                     .accessibilityHidden(true)
 
                 GojPet(cheering: cheering)
