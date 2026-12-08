@@ -24,12 +24,12 @@ art = logo.resize((w, w), Image.LANCZOS)
 bg.paste(art, ((size - w) // 2, (size - w) // 2 + 6), art)
 bg.save(f"{ASSETS}/AppIcon.appiconset/AppIcon-1024.png")
 
-# Launch logo: 160 pt, shown in the centre of the launch screen and of the opening animation.
-d = f"{ASSETS}/LaunchLogo.imageset"
+# Launch logo: 80 pt (owner: the first 160 was too big), shown in the centre of the launch screen and of the opening animation.
+d = f"{ASSETS}/LaunchMark.imageset"
 os.makedirs(d, exist_ok=True)
 for scale in (2, 3):
-    logo.resize((160 * scale, 160 * scale), Image.LANCZOS).save(f"{d}/LaunchLogo@{scale}x.png")
-json.dump({"images": [{"idiom": "universal", "filename": f"LaunchLogo@{s}x.png", "scale": f"{s}x"} for s in (2, 3)],
+    logo.resize((80 * scale, 80 * scale), Image.LANCZOS).save(f"{d}/LaunchMark@{scale}x.png")
+json.dump({"images": [{"idiom": "universal", "filename": f"LaunchMark@{s}x.png", "scale": f"{s}x"} for s in (2, 3)],
            "info": {"author": "xcode", "version": 1}}, open(f"{d}/Contents.json", "w"), indent=2)
 
 # Launch background: Theme.peri, flat, so the launch screen and the opening animation match.
