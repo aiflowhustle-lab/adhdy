@@ -111,7 +111,7 @@ struct HomeView: View {
             .padding(.top, 6)
             .zIndex(1)
             scene
-                .frame(height: 214)
+                .frame(height: Self.sceneHeight)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             levelBar
                 .padding(.top, -16)              // tucked right under Goj's feet
@@ -220,36 +220,42 @@ struct HomeView: View {
 
     // MARK: Scene
 
+    /// Goj on Home: 60% smaller than the first 175 x 185 (owner, 2026-12-08).
+    static let gojSize = CGSize(width: 70, height: 74)
+    static let sceneHeight: CGFloat = 130
+
     private var scene: some View {
         GeometryReader { geo in
             let w = geo.size.width
             let sx = w / 390
+            let sy = Self.sceneHeight / 214                // the scene was laid out 214 pt tall
+            let floorY = 186 * sy - 10                   // feet clear the level bar tucked under the scene
             ZStack(alignment: .topLeading) {
                 // A soft light behind Goj and a pale floor under his feet.
                 EllipticalGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0)],
                                    center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-                    .frame(width: max(0, w * 1.2), height: 260)
-                    .position(x: w / 2, y: 110)
+                    .frame(width: max(0, w * 1.2), height: 260 * sy)
+                    .position(x: w / 2, y: 110 * sy)
 
-                SkyDrift(width: w, scaleX: sx, animate: !reduceMotion)
+                SkyDrift(width: w, scaleX: sx, scaleY: sy, animate: !reduceMotion)
 
                 Ellipse()
                     .fill(Color.white.opacity(0.18))
-                    .frame(width: 150, height: 22)
-                    .position(x: w / 2, y: 186)
+                    .frame(width: Self.gojSize.width * 0.86, height: 12)
+                    .position(x: w / 2, y: floorY)
 
                 Image("HomePlant")
                     .resizable()
-                    .frame(width: 70, height: 96)
-                    .position(x: 30 * sx + 35, y: 138)
+                    .frame(width: 70 * 0.6, height: 96 * 0.6)   // scaled with Goj so he stays the star
+                    .position(x: 30 * sx + 21, y: floorY - 96 * 0.3)
                     .accessibilityHidden(true)
 
                 GojPet(cheering: cheering)
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                     .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
                     .offset(y: bounce ? -18 : 0)
-                    .frame(width: 175, height: 185)
-                    .position(x: w / 2, y: 8 + 92)
+                    .frame(width: Self.gojSize.width, height: Self.gojSize.height)
+                    .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
             }
         }
     }
@@ -889,6 +895,7 @@ private struct StatusBarCover: View {
 private struct SkyDrift: View {
     var width: CGFloat
     var scaleX: CGFloat
+    var scaleY: CGFloat = 1
     var animate: Bool
 
     // x, y (scene points, mockup layout), width, opacity
@@ -913,9 +920,9 @@ private struct SkyDrift: View {
                     let c = clouds[i]
                     Capsule()
                         .fill(Color.white.opacity(0.32 * c.3))
-                        .frame(width: c.2 * scaleX, height: 30)
+                        .frame(width: c.2 * scaleX, height: 30 * max(scaleY, 0.7))
                         .blur(radius: 1.5)
-                        .position(x: (c.0 + c.2 / 2) * scaleX + CGFloat(sin(t / 7 + Double(i))) * 6, y: c.1 + 15)
+                        .position(x: (c.0 + c.2 / 2) * scaleX + CGFloat(sin(t / 7 + Double(i))) * 6, y: (c.1 + 15) * scaleY)
                 }
                 ForEach(sparkles.indices, id: \.self) { i in
                     let s = sparkles[i]
@@ -924,14 +931,14 @@ private struct SkyDrift: View {
                         .frame(width: s.2, height: s.2)
                         .opacity(s.3 * (0.75 + 0.25 * sin(t * 1.3 + Double(i) * 2)))
                         .position(x: (s.0 + s.2 / 2) * scaleX,
-                                  y: s.1 + s.2 / 2 + CGFloat(sin(t / 1.8 + Double(i) * 1.7)) * 4)
+                                  y: (s.1 + s.2 / 2) * scaleY + CGFloat(sin(t / 1.8 + Double(i) * 1.7)) * 4)
                 }
                 ForEach(dots.indices, id: \.self) { i in
                     let d = dots[i]
                     Circle()
                         .fill(Color.white.opacity(0.6 * d.3))
                         .frame(width: d.2 * 2, height: d.2 * 2)
-                        .position(x: (d.0 + d.2) * scaleX, y: d.1 + d.2 + CGFloat(sin(t / 2.3 + Double(i) * 1.1)) * 3)
+                        .position(x: (d.0 + d.2) * scaleX, y: (d.1 + d.2) * scaleY + CGFloat(sin(t / 2.3 + Double(i) * 1.1)) * 3)
                 }
             }
             .frame(width: width, alignment: .topLeading)
