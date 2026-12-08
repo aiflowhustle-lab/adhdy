@@ -39,7 +39,7 @@ struct ChorePage: Equatable {
 /// The Quests tab (called Chores in code): the Chore Wheel and the Lucky Paw scratch card as two
 /// pages (owner, 2026-12-08). A sideways swipe, or a tap on the dots, changes the game: the frame
 /// stays still and only the stage swaps, with a soft slide, scale and fade. The tab bar is hidden
-/// here; the arrow at the top left goes back to Home. The last game is remembered.
+/// here; the X at the top left goes back to Home. The last game is remembered.
 struct ChoresView: View {
     enum Mode: String, CaseIterable {
         case wheel, scratch
@@ -122,9 +122,9 @@ struct ChoresView: View {
                     Haptics.tap()
                     nav.go(.home)
                 } label: {
-                    SVGShape(d: "M15 5l-7 7 7 7", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                    SVGShape(d: "M6 6l12 12M18 6L6 18", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                         .stroke(.white, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
-                        .frame(width: 20, height: 20)
+                        .frame(width: 18, height: 18)
                         .frame(width: 36, height: 36)
                         .background(
                             Circle().fill(.white.opacity(0.18))
@@ -134,7 +134,7 @@ struct ChoresView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Back to Home")
+                .accessibilityLabel("Close, back to Home")
                 Spacer()
             }
             .padding(.horizontal, 10)
