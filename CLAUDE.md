@@ -43,10 +43,10 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - Goj's voice: chill and cool, short. "No rush. One thing. You got this." Never guilt.
 
 ## Tab bar
-- Tabs: **Home, Chores, Me** (Tools and Quests removed, Focus replaced by the Chore Wheel; owner, 2026-12-07). White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
+- Tabs: **Home, Quests, Me** (Tools and the old Quests removed, Focus replaced by the Chore Wheel; owner, 2026-12-07). The middle tab's label is "Quests" (owner, 2026-12-08, renamed from "Chores" because that sounded like work); in code it is still `AppTab.wheel` and `ChoresView`. White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
 - Icons: `tab-<name>-on` for the selected tab, `tab-<name>-off` (desaturated) for the rest, 28 pt. Home uses the owner's house icon (2026-12-07; `design/icons/home-original.png`, cut out of its baked-in checkerboard by `design/icons/cut_icons.py`, art unchanged).
 - Selected tab: pale tile `#E8EDFE` (radius 18) behind icon and label, label `#3D5AD6` bold. Unselected labels `#5A7894` (the pack says `#A3B1C2`; darkened for 4.5:1 contrast).
-- Chores: the owner's sparkle icon (2026-12-08, `design/icons/sparkle-original.png`, cut from its white background by the same script; it replaced the wheel icon, kept as `design/icons/wheel-cut.png`, because the tab now holds the wheel and the Lucky Paw card). Asset `tab-chores` at 28 pt in line with Home and Me, same tile and label. One picture, greyed (saturation 0.15) when not selected.
+- Quests: the owner's sparkle icon (2026-12-08, `design/icons/sparkle-original.png`, cut from its white background by the same script; it replaced the wheel icon, kept as `design/icons/wheel-cut.png`, because the tab now holds the wheel and the Lucky Paw card). Asset `tab-chores` at 28 pt in line with Home and Me, same tile and label. One picture, greyed (saturation 0.15) when not selected.
 
 ## Home (periwinkle polish, owner approved 2026-12-07)
 Replaced the chore chain after the owner compared Home with Finch and found it "off and cheap". Same data and saving (`currentBatch` / `habits(on:)`, `store.toggle`). The whole page scrolls; a `StatusBarCover` keeps content from scrolling under the clock. Top to bottom:

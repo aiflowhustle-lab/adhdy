@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case home = "Home", wheel = "Chores", me = "Me"
+    case home = "Home", wheel = "Quests", me = "Me"
     /// Focus is no longer in the bar (the Chore Wheel took its place, owner 2026-12-07).
     /// Its code stays; nothing opens it for now.
     case focus = "Focus"
@@ -90,7 +90,7 @@ struct GojTabBar: View {
             selection = tab
         } label: {
             VStack(spacing: 3) {
-                // Chores has one picture (the owner's wheel), greyed when it isn't selected.
+                // Quests has one picture (the owner's sparkle), greyed when it isn't selected.
                 Image(tab == .wheel ? "tab-chores" : tab.icon(selected: selected))
                     .resizable()
                     .scaledToFit()
