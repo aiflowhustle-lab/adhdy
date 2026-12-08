@@ -48,6 +48,9 @@ enum Theme {
     static let periWash   = Color(hex: 0xE8EDFE)    // pale tiles on white (avatar, gift, tab)
     static let periShadow = Color(hex: 0x2F45A8, opacity: 0.22)  // card shadow on periwinkle
     static let periInset  = Color(hex: 0x3F5BD0, opacity: 0.42)  // pressed-in rows on periwinkle
+    /// Filled pieces on Me (tabs, notebook footers, the clip): a lighter, brighter periwinkle than
+    /// `action`, which read as heavy there. White text on it must be 14 pt bold or bigger (3.3:1 at the top).
+    static let periSoft = LinearGradient(colors: [Color(hex: 0x6B86F6), Color(hex: 0x5B74F0)], startPoint: .top, endPoint: .bottom)
     static let action     = Color(hex: 0x3D5AD6)    // buttons, progress, selected (white text 5.7:1)
     static let paw        = Color(hex: 0xFFB43C)    // paws only
     static let doneGreen  = Color(hex: 0x2FBF71)    // ticked check

@@ -106,9 +106,9 @@ struct GojIDCard: View {
     /// The clip a card hangs from.
     private var clip: some View {
         RoundedRectangle(cornerRadius: 11, style: .continuous)
-            .fill(LinearGradient(colors: [Color(hex: 0x5873E3), Theme.action], startPoint: .top, endPoint: .bottom))
+            .fill(Theme.periSoft)
             .frame(width: 62, height: 28)
-            .overlay(Capsule().fill(Color(hex: 0x2A3F9E)).frame(width: 28, height: 8))
+            .overlay(Capsule().fill(Color(hex: 0x4660D8)).frame(width: 28, height: 8))
             .overlay(alignment: .top) {
                 Capsule().fill(.white.opacity(0.35)).frame(width: 40, height: 3).padding(.top, 4)
             }
@@ -201,13 +201,13 @@ struct GojIDCard: View {
                     withAnimation(.easeOut(duration: 0.18)) { storedTab = t.rawValue }
                 } label: {
                     Text(t.rawValue.uppercased())
-                        .font(Theme.font(13, .black))
-                        .tracking(1)
+                        .font(Theme.font(14, .black))
+                        .tracking(0.8)
                         .foregroundStyle(t == tab ? Color.white : Theme.action)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(t == tab ? Theme.action : Color.clear))
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(t == tab ? AnyShapeStyle(Theme.periSoft) : AnyShapeStyle(Color.clear)))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -251,7 +251,8 @@ struct GojIDCard: View {
 // MARK: - Trip card
 
 /// Goj's current trip as a little scene: a dotted path of five steps (one per habit), Goj on the
-/// step he has reached, the gift at the end and the paw count in the corner.
+/// step he has reached, the gift at the end and the paw count in the corner. A pale sky, so the
+/// page has no heavy dark block (owner, 2026-12-08).
 struct TripCard: View {
     @EnvironmentObject private var store: HabitStore
 
@@ -267,22 +268,22 @@ struct TripCard: View {
             }
             ZStack(alignment: .topLeading) {
                 // Clouds
-                Capsule().fill(.white.opacity(0.14)).frame(width: 96, height: 30).offset(x: w - 150, y: 18)
-                Capsule().fill(.white.opacity(0.14)).frame(width: 60, height: 24).offset(x: w - 96, y: 34)
-                Capsule().fill(.white.opacity(0.1)).frame(width: 120, height: 34).offset(x: -30, y: 118)
+                Capsule().fill(.white.opacity(0.9)).frame(width: 96, height: 30).offset(x: w - 150, y: 18)
+                Capsule().fill(.white.opacity(0.9)).frame(width: 60, height: 24).offset(x: w - 96, y: 34)
+                Capsule().fill(.white.opacity(0.8)).frame(width: 120, height: 34).offset(x: -30, y: 118)
 
                 Path { p in
                     p.move(to: point(0))
                     for i in 1...40 { p.addLine(to: point(CGFloat(i) / 40)) }
                 }
-                .stroke(.white.opacity(0.6), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [1, 9]))
+                .stroke(Theme.peri.opacity(0.55), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [1, 9]))
 
                 ForEach(0..<steps, id: \.self) { i in
                     let pt = point(CGFloat(i) / CGFloat(steps))
                     Circle()
-                        .fill(i <= reached ? Color.white : Color.white.opacity(0.35))
+                        .fill(i <= reached ? Theme.peri : Color(hex: 0xBFCBF8))
                         .frame(width: i == reached ? 16 : 11, height: i == reached ? 16 : 11)
-                        .overlay(Circle().fill(Theme.paw).frame(width: 7, height: 7).opacity(i == reached ? 1 : 0))
+                        .overlay(Circle().fill(.white).frame(width: 7, height: 7).opacity(i == reached ? 1 : 0))
                         .position(pt)
                 }
 
@@ -290,7 +291,7 @@ struct TripCard: View {
                     .resizable().scaledToFit()
                     .frame(width: 26, height: 26)
                     .frame(width: 42, height: 42)
-                    .background(Circle().fill(.white).shadow(color: Color(hex: 0x1F2F86, opacity: 0.3), radius: 6, y: 3))
+                    .background(Circle().fill(.white).shadow(color: Theme.periShadow.opacity(0.6), radius: 6, y: 3))
                     .position(point(1))
 
                 let here = point(CGFloat(reached) / CGFloat(steps))
@@ -308,24 +309,24 @@ struct TripCard: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 30)
-                .background(Capsule().fill(.white))
+                .background(Capsule().fill(.white).shadow(color: Theme.periShadow.opacity(0.35), radius: 5, y: 2))
                 .padding(14)
             }
         }
         .frame(height: height)
-        .background(LinearGradient(colors: [Color(hex: 0x5F7BEA), Theme.action], startPoint: .top, endPoint: .bottom))
+        .background(LinearGradient(colors: [Color(hex: 0xD9E2FF), Color(hex: 0xF1F4FF)], startPoint: .top, endPoint: .bottom))
         .overlay(alignment: .bottomTrailing) {
             HStack(spacing: 5) {
                 Text("\(store.paws)/\(store.pawsPerTrip)")
                     .font(Theme.font(15, .black))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(.white)
                     .monospacedDigit()
-                PawShape().fill(Theme.paw).frame(width: 16, height: 16)
+                PawShape().fill(.white).frame(width: 16, height: 16)
             }
             .padding(.leading, 16)
             .padding(.trailing, 18)
             .frame(height: 38)
-            .background(UnevenRoundedRectangle(topLeadingRadius: 22, style: .continuous).fill(.white))
+            .background(UnevenRoundedRectangle(topLeadingRadius: 22, style: .continuous).fill(Theme.periSoft))
         }
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white, lineWidth: 4))
@@ -386,7 +387,7 @@ struct NotebookCard<Slots: View, Badge: View>: View {
                 .background(
                     UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 24,
                                            bottomTrailingRadius: 24, topTrailingRadius: 16, style: .continuous)
-                        .fill(Theme.action)
+                        .fill(Theme.periSoft)
                 )
                 .padding(6)
             }
