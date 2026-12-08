@@ -323,6 +323,26 @@ final class HabitStore: ObservableObject {
         return count
     }
 
+    /// The longest run of days ever, counted the same way as `streak` (rest days keep a run going).
+    var longestStreak: Int {
+        let cal = Calendar.current
+        var day = cal.startOfDay(for: startDate)
+        let todayStart = cal.startOfDay(for: Date())
+        var run = 0, best = 0
+        while day <= todayStart {
+            switch status(of: day) {
+            case .done: run += 1
+            case .today(let n): if n > 0 { run += 1 }
+            case .missed: run = 0
+            case .rest, .future: break
+            }
+            best = max(best, run)
+            guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return max(best, streak)
+    }
+
     // MARK: Focus
 
     func startFocus(task: String, habitID: UUID?, minutes: Int) {

@@ -9,6 +9,7 @@ struct HomeView: View {
 
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var showAdd = false
+    @State private var showStreak = false
     @State private var showMore = false
     @State private var shortcut: HomeShortcut?
     /// The red dot on the Calendar chip shows until it's opened once.
@@ -59,6 +60,7 @@ struct HomeView: View {
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
         .sheet(isPresented: $showAdd) { AddHabitView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .sheet(item: $shortcut) { item in
             switch item {
             case .calendar:
@@ -89,12 +91,23 @@ struct HomeView: View {
 
     private var topSection: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                streakLabel
-                    .padding(.leading, 22)
-                WeekStrip()
-                    .padding(.horizontal, 14)
+            Button {
+                Haptics.tap()
+                showStreak = true
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    streakLabel
+                        .padding(.leading, 22)
+                    WeekStrip()
+                        .padding(.horizontal, 14)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(CardPress(animate: !reduceMotion))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+            .accessibilityHint("Opens your streak calendar")
+            .accessibilityAddTraits(.isButton)
             .padding(.top, 6)
             .zIndex(1)
             scene
@@ -127,6 +140,9 @@ struct HomeView: View {
             Text(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
                 .font(Theme.font(14, .heavy, scales: false))
                 .foregroundStyle(.white)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .heavy))
+                .foregroundStyle(.white.opacity(0.8))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
