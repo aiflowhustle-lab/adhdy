@@ -80,6 +80,9 @@ struct ChoreWheelView: View {
     @State private var index = 0
     @State private var action: Chore? = nil
     @State private var now = Date()
+    @State private var wheelImage: UIImage? = nil    // the slices, drawn once
+    @State private var tickGate = TickGate()
+    @Environment(\.displayScale) private var displayScale
 
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let chores = Chore.all
@@ -94,28 +97,30 @@ struct ChoreWheelView: View {
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
 
-                    // Frame by frame while spinning, so the result bar can follow the pointer.
-                    TimelineView(.animation(paused: spin == nil)) { context in
-                        let angle = spin?.angle(at: context.date) ?? rotation
-                        let live = sliceUnderPointer(angle)
-                        VStack(spacing: 0) {
-                            WheelStack(chores: chores, rotation: angle)
-                                .frame(width: 380, height: 380)
-                                .scaleEffect(wheel / 380)
-                                .frame(width: wheel, height: wheel)
-                                .padding(.top, 14)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("Chore wheel with ten chores")
+                    // The wheel turns as a Core Animation layer (see SpinningWheel), so nothing here is
+                    // redrawn while it spins and a busy main thread can't make it stutter.
+                    WheelStack(chores: chores, image: wheelImage, rotation: rotation, spin: spin)
+                        .frame(width: 380, height: 380)
+                        .scaleEffect(wheel / 380)
+                        .frame(width: wheel, height: wheel)
+                        .padding(.top, 14)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Chore wheel with ten chores")
 
-                            resultBar(spinning ? live : index).padding(.top, 10)
-                        }
-                        .onChange(of: live) {
-                            if spinning {
-                                Haptics.slice()                 // soft bump per slice
-                                WheelSounds.shared.tick()      // one tick per slice, slowing with the wheel
+                    // Only the result bar follows the spin, 30 times a second.
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: spin == nil)) { context in
+                        let live = sliceUnderPointer(spin?.angle(at: context.date) ?? rotation)
+                        resultBar(spinning ? live : index)
+                            .onChange(of: live) {
+                                // One soft tick and bump per slice, but never more than about 16 a second:
+                                // at full speed several slices pass per frame.
+                                if spinning, tickGate.pass() {
+                                    Haptics.slice()
+                                    WheelSounds.shared.tick()
+                                }
                             }
-                        }
                     }
+                    .padding(.top, 10)
                     spinButton.padding(.top, 20)
                     Text(refreshText)
                         .font(Theme.font(15, .bold))
@@ -149,7 +154,16 @@ struct ChoreWheelView: View {
             .accessibilityLabel("Reset spins")
             }
         }
-        .onAppear { store.refreshWheelIfNeeded(); WheelSounds.shared.warmUp() }
+        .onAppear {
+            store.refreshWheelIfNeeded()
+            WheelSounds.shared.warmUp()
+            Haptics.prepareSlice()
+            if wheelImage == nil {
+                let renderer = ImageRenderer(content: WheelSlices(chores: chores).frame(width: 310, height: 310))
+                renderer.scale = displayScale
+                wheelImage = renderer.uiImage
+            }
+        }
         .onReceive(tick) { date in
             now = date
             store.refreshWheelIfNeeded(now: date)
@@ -259,6 +273,8 @@ struct ChoreWheelView: View {
     private func startSpin() {
         guard canSpin, store.useWheelSpin() else { return }
         Haptics.tap()
+        Haptics.prepareSlice()
+        tickGate = TickGate()
         let pick = Int.random(in: 0..<chores.count)
         let cur = rotation
         let slice = 360.0 / Double(chores.count)
@@ -285,7 +301,9 @@ struct ChoreWheelView: View {
 /// The badge, rim, spinning slices, pointer and hub, laid out on the design's 380 pt square.
 private struct WheelStack: View {
     let chores: [Chore]
-    let rotation: Double
+    let image: UIImage?
+    let rotation: Double        // resting angle
+    let spin: SpinMotion?       // the spin in progress
 
     static let outer = "M190 -2L203 -0L216 5L228 12L239 19L250 25L262 28L275 30L289 32L302 36L313 43L322 53L329 65L333 78L337 91L342 102L350 112L358 122L367 132L375 144L379 157L379 170L376 183L371 196L367 209L363 221L362 233L363 246L363 260L361 273L356 286L348 297L337 305L325 311L313 318L303 325L294 334L286 344L278 355L267 364L256 370L243 373L229 372L215 370L202 367L190 366L178 367L165 370L151 372L137 373L124 370L113 364L102 355L94 344L86 334L77 325L67 318L55 311L43 305L32 297L24 286L19 273L17 260L17 246L18 233L17 221L13 209L9 196L4 183L1 170L1 157L5 144L13 132L22 122L30 112L38 102L43 91L47 78L51 65L58 53L67 43L78 36L91 32L105 30L118 28L130 25L141 19L152 12L164 5L177 -0Z"
     static let inner = "M190 15L202 17L214 21L224 28L235 34L245 39L256 42L268 44L280 46L292 50L302 56L311 65L316 76L321 88L325 99L329 109L336 119L344 128L352 137L359 148L362 160L363 172L360 184L356 196L351 207L349 218L348 229L348 241L348 254L346 266L342 277L334 287L324 295L313 301L303 307L293 313L285 321L278 331L270 340L261 349L250 354L238 357L225 356L213 354L201 352L190 351L179 352L167 354L155 356L142 357L130 354L119 349L110 340L102 331L95 321L87 313L77 307L67 301L56 295L46 287L38 278L34 266L32 254L32 241L32 229L31 218L29 207L24 196L20 184L17 172L18 160L21 148L28 137L36 128L44 119L51 109L55 99L59 88L64 76L69 65L78 56L88 50L100 46L112 44L124 42L135 39L145 34L156 28L166 21L178 17Z"
@@ -306,12 +324,19 @@ private struct WheelStack: View {
                 .frame(width: 330, height: 330)
                 .offset(x: 25, y: 25)
 
-            WheelSlices(chores: chores)
-                .equatable()
-                .frame(width: 310, height: 310)
-                .drawingGroup()                     // one cached bitmap; only the rotation animates
-                .rotationEffect(.degrees(rotation))
-                .offset(x: 35, y: 35)
+            Group {
+                if let image {
+                    SpinningWheel(image: image, rotation: rotation, spin: spin)
+                } else {
+                    // The picture couldn't be made: show the slices at rest.
+                    WheelSlices(chores: chores)
+                        .equatable()
+                        .drawingGroup()
+                        .rotationEffect(.degrees(rotation))
+                }
+            }
+            .frame(width: 310, height: 310)
+            .offset(x: 35, y: 35)
 
             SVGShape(d: "M20 4 C 24 12, 34 26, 34 32 L 6 32 C 6 26, 16 12, 20 2 Z",
                      viewBox: CGRect(x: 0, y: 0, width: 40, height: 40))
@@ -554,6 +579,7 @@ struct ChoreActionView: View {
 
 /// One spin: eases out like the design (cubic-bezier 0.15, 0.85, 0.2, 1) from one angle to another.
 struct SpinMotion {
+    var id = UUID()
     let from: Double
     let to: Double
     let start: Date
@@ -577,6 +603,80 @@ struct SpinMotion {
             if bez(mid, x1, x2) < x { lo = mid } else { hi = mid }
         }
         return bez((lo + hi) / 2, y1, y2)
+    }
+}
+
+/// Lets a tick through only if the last one was at least 60 ms ago. A class so that noting the
+/// time doesn't redraw the screen.
+final class TickGate {
+    private var last = Date.distantPast
+    func pass() -> Bool {
+        let now = Date()
+        guard now.timeIntervalSince(last) >= 0.06 else { return false }
+        last = now
+        return true
+    }
+}
+
+/// The slices as one picture in a layer that Core Animation rotates. The spin runs in the system's
+/// render server, not in the app, so it stays smooth while the app plays ticks and haptics.
+private struct SpinningWheel: UIViewRepresentable {
+    let image: UIImage
+    let rotation: Double
+    let spin: SpinMotion?
+
+    final class Host: UIView {
+        let wheel = UIImageView()
+        var running: UUID?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            wheel.contentMode = .scaleAspectFit
+            addSubview(wheel)
+        }
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            wheel.bounds = CGRect(origin: .zero, size: bounds.size)   // bounds and centre, never frame:
+            wheel.center = CGPoint(x: bounds.midX, y: bounds.midY)    // the wheel is rotated
+        }
+
+        func rest(at degrees: Double) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            wheel.layer.setValue(degrees.truncatingRemainder(dividingBy: 360) * .pi / 180, forKeyPath: "transform.rotation.z")
+            CATransaction.commit()
+        }
+    }
+
+    func makeUIView(context: Context) -> Host {
+        let host = Host()
+        host.wheel.image = image
+        host.rest(at: rotation)
+        return host
+    }
+
+    func updateUIView(_ host: Host, context: Context) {
+        if host.wheel.image !== image { host.wheel.image = image }
+        guard let spin else {
+            if host.running != nil {
+                host.running = nil
+                host.wheel.layer.removeAnimation(forKey: "spin")
+            }
+            host.rest(at: rotation)
+            return
+        }
+        guard host.running != spin.id else { return }
+        host.running = spin.id
+        let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+        turn.fromValue = spin.from * .pi / 180
+        turn.toValue = spin.to * .pi / 180
+        turn.duration = spin.duration
+        turn.timingFunction = CAMediaTimingFunction(controlPoints: 0.15, 0.85, 0.2, 1)   // same curve as SpinMotion
+        host.rest(at: spin.to)                      // where it stays when the animation ends
+        host.wheel.layer.add(turn, forKey: "spin")
     }
 }
 
