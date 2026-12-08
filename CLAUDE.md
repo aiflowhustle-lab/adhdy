@@ -42,6 +42,9 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - No outlines on UI elements (the drawn art has its own outlines — that's fine). No emoji. No fake status bar.
 - Goj's voice: chill and cool, short. "No rush. One thing. You got this." Never guilt.
 
+## App icon and opening screen (owner, 2026-12-08)
+The owner's logo (`design/icons/logo-original.png`, a white cat face on a transparent background) is the app icon and the opening screen. `design/icons/make_app_icon.py` only scales it: `AppIcon-1024.png` (logo at 84% on the periwinkle gradient; the old icon is `design/icons/appicon-old.png`), `LaunchLogo` (160 pt) and the `LaunchBackground` colour (`Theme.peri`) in `adhdy/Assets.xcassets`. The system launch screen comes from `adhdy-Info.plist` at the repo root (`UILaunchScreen`: colour + centred image; `INFOPLIST_FILE` in the project, merged with the generated plist). `SplashView` (in `App/AdhdyApp.swift`, an overlay on `RootView`) shows the same logo in the same place, gives one soft pop and fades into the app after about 1.2 s; Reduce Motion: fade only.
+
 ## Tab bar
 - Tabs: **Home, Quests, Me** (Tools and the old Quests removed, Focus replaced by the Chore Wheel; owner, 2026-12-07). The middle tab's label is "Quests" (owner, 2026-12-08, renamed from "Chores" because that sounded like work); in code it is still `AppTab.wheel` and `ChoresView`. White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
 - Icons: `tab-<name>-on` for the selected tab, `tab-<name>-off` (desaturated) for the rest, 28 pt. Home uses the owner's house icon (2026-12-07; `design/icons/home-original.png`, cut out of its baked-in checkerboard by `design/icons/cut_icons.py`, art unchanged).
