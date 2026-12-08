@@ -82,6 +82,8 @@ struct ChoreWheelView: View {
     @State private var now = Date()
     @State private var wheelImage: UIImage? = nil    // the slices, drawn once
     @State private var tickGate = TickGate()
+    @State private var catPose: WheelCatPose = .idle  // the cat beside the wheel
+    @State private var zoomed = false                 // wheel zoomed in, cat off to the left
     @Environment(\.displayScale) private var displayScale
 
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -89,7 +91,8 @@ struct ChoreWheelView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let wheel = max(0, min(380, geo.size.width - 10, max(240, geo.size.height - 340)))
+            // The cat + wheel stage is laid out on 390 x 310 pt and scaled to the screen.
+            let stage = max(0.5, min(geo.size.width / 390, 1.25, max(0.72, (geo.size.height - 330) / 310)))
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     BigTitle(lines: ["Fun Chore", "Wheel"])
@@ -99,13 +102,10 @@ struct ChoreWheelView: View {
 
                     // The wheel turns as a Core Animation layer (see SpinningWheel), so nothing here is
                     // redrawn while it spins and a busy main thread can't make it stutter.
-                    WheelStack(chores: chores, image: wheelImage, rotation: rotation, spin: spin)
-                        .frame(width: 380, height: 380)
-                        .scaleEffect(wheel / 380)
-                        .frame(width: wheel, height: wheel)
+                    wheelStage
+                        .scaleEffect(stage)
+                        .frame(width: 390 * stage, height: 310 * stage)
                         .padding(.top, 14)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Chore wheel with ten chores")
 
                     // Only the result bar follows the spin, 30 times a second.
                     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: spin == nil)) { context in
@@ -149,7 +149,7 @@ struct ChoreWheelView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressScale())
-            .disabled(spinning)
+            .disabled(busy)
             .padding(.trailing, 14)
             .accessibilityLabel("Reset spins")
             }
@@ -174,6 +174,28 @@ struct ChoreWheelView: View {
                 action = nil
             }
         }
+    }
+
+    /// The cat on the left with its paw on the rim, the wheel on the right, centred as a pair
+    /// (design/chore-wheel/Spin.dc.html: wheel at 66% with its centre at 259, 165). While the wheel
+    /// spins the stage zooms to 1.2x with the wheel in the middle; it stays inside its 310 pt, so
+    /// it never covers the result bar.
+    private var wheelStage: some View {
+        let zoom = zoomed && !reduceMotion
+        return ZStack(alignment: .topLeading) {
+            WheelStack(chores: chores, image: wheelImage, rotation: rotation, spin: spin)
+                .frame(width: 380, height: 380)
+                .scaleEffect(0.66, anchor: .topLeading)
+                .frame(width: 380 * 0.66, height: 380 * 0.66, alignment: .topLeading)
+                .offset(x: 134, y: 40)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Chore wheel with ten chores")
+            WheelCat(pose: catPose, away: zoomed, paused: action != nil)
+        }
+        .frame(width: 390, height: 310, alignment: .topLeading)
+        .scaleEffect(zoom ? 1.2 : 1, anchor: UnitPoint(x: 259.0 / 390, y: 165.0 / 310))
+        .offset(x: zoom ? -64 : 0, y: zoom ? -10 : 0)
+        .animation(.timingCurve(0.3, 0.7, 0.2, 1, duration: 0.9), value: zoomed)
     }
 
     /// Small sparkles around the title (offsets from the top centre).
@@ -247,16 +269,18 @@ struct ChoreWheelView: View {
     }
 
     private var spinsLeft: Int { store.wheelSpinsLeft }
-    private var canSpin: Bool { spinsLeft > 0 && !spinning }
+    /// Spinning, or the cat is still winding up or cheering.
+    private var busy: Bool { spinning || catPose != .idle || zoomed }
+    private var canSpin: Bool { spinsLeft > 0 && !busy }
 
     private var spinButton: some View {
         Button(action: startSpin) {
-            Text(spinning ? "Good luck!" : (spinsLeft > 0 ? "Let's Spin (\(spinsLeft)/3)" : "No spins left"))
+            Text(busy ? "Good luck!" : (spinsLeft > 0 ? "Let's Spin (\(spinsLeft)/3)" : "No spins left"))
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(.white)
                 .frame(maxWidth: 342)
                 .frame(height: 60)
-                .background(Capsule().fill(!canSpin && !spinning ? WheelColors.buttonOff : WheelColors.button))
+                .background(Capsule().fill(!canSpin && !busy ? WheelColors.buttonOff : WheelColors.button))
                 .shadow(color: .black.opacity(0.12), radius: 0, x: 0, y: 6)
         }
         .buttonStyle(PressScale())
@@ -282,9 +306,20 @@ struct ChoreWheelView: View {
             .truncatingRemainder(dividingBy: 360)
         let duration = reduceMotion ? 1.2 : 4.2
         let end = cur + (reduceMotion ? 360 : 1800) + target
-        spinning = true
-        spin = SpinMotion(from: cur, to: end, start: Date(), duration: duration)
+        catPose = .reach                                  // the cat winds up ("Wheee!")
         Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            // The push: the spin itself starts here, exactly as before.
+            catPose = .push
+            spinning = true
+            spin = SpinMotion(from: cur, to: end, start: Date(), duration: duration)
+            // 0.3 s in, the wheel zooms and the cat slides away; once it's gone it stands again.
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 320_000_000)
+                zoomed = true
+                try? await Task.sleep(nanoseconds: 280_000_000)
+                if spinning, !reduceMotion { catPose = .idle }   // with Reduce Motion it stays, mid-push
+            }
             try? await Task.sleep(nanoseconds: UInt64((duration + 0.1) * 1_000_000_000))
             rotation = end
             spin = nil
@@ -292,7 +327,12 @@ struct ChoreWheelView: View {
             spinning = false
             Haptics.success()
             WheelSounds.shared.landed()
-            try? await Task.sleep(nanoseconds: 700_000_000)
+            // The cat comes back cheering ("Yay!"), then the action screen opens.
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            catPose = .cheer
+            zoomed = false
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            catPose = .idle
             action = chores[pick]
         }
     }
@@ -552,15 +592,12 @@ struct ChoreActionView: View {
     }
 
     /// The owner's cat_peek.png, peeking up from the bottom edge (design: 330 pt wide, 30 pt from the left).
+    /// PeekCat adds the blink and the tap blush on top of the same picture.
     private var catPeek: some View {
-        Image("CatPeek")
-            .resizable()
-            .scaledToFit()
+        PeekCat()
             .frame(width: 330)
             .offset(y: 6)
             .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 
     private func markDone() {

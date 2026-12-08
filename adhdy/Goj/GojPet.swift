@@ -163,12 +163,12 @@ struct GojPet: View {
 }
 
 /// A button style that leaves the label as it is while pressed (the hop is the feedback).
-private struct NoPressDim: ButtonStyle {
+struct NoPressDim: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 /// The design's pink heart (#ffb3c6 with a #a8546f outline).
-private struct GojHeart: View {
+struct GojHeart: View {
     private static let d = "M0,14 C-26,-4 -30,-22 -16,-30 C-8,-35 0,-30 0,-22 C0,-30 8,-35 16,-30 C30,-22 26,-4 0,14 Z"
     private static let box = CGRect(x: -32, y: -32, width: 64, height: 50)
 

@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0}
+.cw-cat{position:absolute;left:30px;bottom:-22px;width:330px;height:192px;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #1a1a1a; background: linear-gradient(180deg, #4aa8f0 0%, #74bff5 22%, #a9d9fa 42%, #d6effd 62%, #ffffff 80%); display: flex; flex-direction: column; align-items: center">
@@ -43,16 +44,39 @@ body{margin:0}
   <button onClick="{{done}}" style="margin-top: 88px; width: 276px; height: 60px; border: 0; border-radius: 30px; background: #1c1c1e; color: #ffffff; font-family: Nunito, sans-serif; font-size: 20px; font-weight: 800; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,0.18); position: relative">{{doneLabel}}</button>
   <button onClick="{{later}}" style="margin-top: 16px; width: 276px; height: 60px; border: 2px solid #1c1c1e; border-radius: 30px; background: transparent; color: #1a1a1a; font-family: Nunito, sans-serif; font-size: 20px; font-weight: 800; cursor: pointer; position: relative">Do It Later</button>
 
-  <img src="/_blob/0277d1bed62b5ef7fdaa039c3bdf0dad" alt="White cat peeking up from the bottom of the screen" style="position: absolute; left: 30px; bottom: -6px; width: 330px; display: block">
+  <button class="cw-cat" aria-label="Pet the cat" onClick="{{petCat}}">
+    <sc-for list="{{catFrames}}" as="f" hint-placeholder-count="4">
+      <img src="{{f.src}}" alt="" style="position: absolute; left: 0; top: 0; width: 330px; display: block; opacity: {{f.op}}">
+    </sc-for>
+  </button>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"task":{"editor":"text","default":"Clean the shower caddy"},"icon":{"editor":null},"onDone":{"editor":null},"onLater":{"editor":null},"$preview":{"width":390,"height":844}}'>
+const CAT = {
+  idle: '/_blob/0277d1bed62b5ef7fdaa039c3bdf0dad',
+  blink: '/_blob/caf518b325db53d20e67b8f61b5ad9ee',
+  blush: '/_blob/07786828a8e6393444f1c3f031fc2393',
+  blushblink: '/_blob/84077d4543edf9eb54a08c05afdce5a4'
+};
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { checked: false }; }
-  componentWillUnmount() { clearTimeout(this.t); }
+  constructor(p) { super(p); this.state = { checked: false, blink: false, blush: false }; }
+  componentDidMount() { this.loop(); }
+  componentWillUnmount() { clearTimeout(this.t); clearTimeout(this.lt); clearTimeout(this.bt); clearTimeout(this.bt2); clearTimeout(this.rt); }
+  blinkOnce(then) { this.setState({ blink: true }); this.bt = setTimeout(() => { this.setState({ blink: false }); if (then) then(); }, 140); }
+  loop() {
+    this.lt = setTimeout(() => {
+      if (Math.random() < 0.15) this.blinkOnce(() => { this.bt2 = setTimeout(() => this.blinkOnce(), 160); });
+      else this.blinkOnce();
+      this.loop();
+    }, 2200 + Math.random() * 2200);
+  }
   renderVals() {
     const checked = this.state.checked;
+    const st = this.state;
+    const face = st.blush ? (st.blink ? 'blushblink' : 'blush') : (st.blink ? 'blink' : 'idle');
     return {
+      catFrames: Object.keys(CAT).map(k => ({ src: CAT[k], op: k === face ? 1 : 0 })),
+      petCat: () => { clearTimeout(this.rt); this.setState({ blush: true }); this.rt = setTimeout(() => this.setState({ blush: false }), 2000); },
       task: this.props.task ?? 'Clean the shower caddy',
       icon: this.props.icon ?? 'M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0',
       checked: checked,

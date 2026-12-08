@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chore Wheel with cat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7a2a6e}a:hover{color:#4d1645}
+@keyframes wigA{0%{transform:rotate(0) scale(1,1)}20%{transform:rotate(-5deg) scale(1.05,0.94)}45%{transform:rotate(4deg) scale(0.98,1.03)}70%{transform:rotate(-2deg) scale(1.02,0.98)}100%{transform:rotate(0) scale(1,1)}}
+@keyframes wigB{0%{transform:rotate(0) scale(1,1)}20%{transform:rotate(5deg) scale(1.05,0.94)}45%{transform:rotate(-4deg) scale(0.98,1.03)}70%{transform:rotate(2deg) scale(1.02,0.98)}100%{transform:rotate(0) scale(1,1)}}
+@keyframes floatA{0%{opacity:0;transform:translateY(10px) scale(0.5)}20%{opacity:1;transform:translateY(-8px) scale(1.1)}100%{opacity:0;transform:translateY(-80px) scale(0.9)}}
+@keyframes floatB{0%{opacity:0;transform:translateY(10px) scale(0.5)}20%{opacity:1;transform:translateY(-8px) scale(1.1)}100%{opacity:0;transform:translateY(-80px) scale(0.9)}}
+.cw-cat{position:absolute;left:4px;top:138px;width:160px;height:159px;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@keyframes idle{0%,100%{transform:scale(1,1) rotate(0)}50%{transform:scale(1.015,1.03) rotate(-1deg)}}
+@keyframes hopA{0%{transform:translateY(0) scale(1,1)}25%{transform:translateY(0) scale(1.06,0.92)}55%{transform:translateY(-26px) scale(0.97,1.04)}80%{transform:translateY(0) scale(1.04,0.96)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes hopB{0%{transform:translateY(0) scale(1,1)}25%{transform:translateY(0) scale(1.06,0.92)}55%{transform:translateY(-26px) scale(0.97,1.04)}80%{transform:translateY(0) scale(1.04,0.96)}100%{transform:translateY(0) scale(1,1)}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; background: linear-gradient(180deg, #4aa8f0 0%, #74bff5 24%, #a9d9fa 42%, #d6effd 54%, #ffffff 66%); display: flex; flex-direction: column; align-items: center">
+  <svg aria-hidden="true" width="70" height="70" viewBox="0 0 24 24" style="position: absolute; top: 18px; left: 196px; opacity: 0.35"><path d="M12 2c.8 5 2 7 10 10-8 3-9.2 5-10 10-.8-5-2-7-10-10 8-3 9.2-5 10-10z" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"></path></svg>
+  <svg aria-hidden="true" width="390" height="260" viewBox="0 0 390 260" style="position: absolute; top: 80px; left: 0; opacity: 0.3"><path d="M-10 70 C 30 140, 70 170, 120 180 M100 168 l22 12 -14 20" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"></path><path d="M400 210 C 340 190, 300 120, 330 80 C 350 60, 375 90, 360 140 C 350 180, 330 220, 320 260" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"></path></svg>
+
+  <div style="width: 100%; box-sizing: border-box; padding: 10px 14px 0; display: flex; justify-content: space-between; align-items: center; position: relative">
+    <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"></path></svg></button>
+    <div style="display: flex; gap: 6px">
+      <button aria-label="Reset spins" onClick="{{reset}}" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"></path></svg></button>
+      <button aria-label="Edit chores" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M14 4l5 5-8 8H6v-5z"></path></svg></button>
+    </div>
+  </div>
+
+  <h1 style="margin: 0; font-size: 40px; line-height: 1.02; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: -0.5px; position: relative">Fun Chore<br>Wheel</h1>
+
+    <div style="position: relative; width: 390px; height: 310px; margin-top: 16px; flex-shrink: 0">
+    <div style="position: absolute; left: 0; top: 0; width: 390px; height: 310px; transform-origin: 259px 165px; transform: {{cam}}; transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1)">
+      <div style="position: absolute; left: 134px; top: 40px; width: 380px; height: 380px; transform: scale(0.66); transform-origin: 0 0">
+    <svg aria-hidden="true" width="380" height="380" viewBox="-6 -6 392 392" style="position: absolute; inset: 0; filter: drop-shadow(0 10px 24px rgba(70,110,240,0.35))"><path d="M190 -2L203 -0L216 5L228 12L239 19L250 25L262 28L275 30L289 32L302 36L313 43L322 53L329 65L333 78L337 91L342 102L350 112L358 122L367 132L375 144L379 157L379 170L376 183L371 196L367 209L363 221L362 233L363 246L363 260L361 273L356 286L348 297L337 305L325 311L313 318L303 325L294 334L286 344L278 355L267 364L256 370L243 373L229 372L215 370L202 367L190 366L178 367L165 370L151 372L137 373L124 370L113 364L102 355L94 344L86 334L77 325L67 318L55 311L43 305L32 297L24 286L19 273L17 260L17 246L18 233L17 221L13 209L9 196L4 183L1 170L1 157L5 144L13 132L22 122L30 112L38 102L43 91L47 78L51 65L58 53L67 43L78 36L91 32L105 30L118 28L130 25L141 19L152 12L164 5L177 -0Z" fill="#4377f2"></path><path d="M190 15L202 17L214 21L224 28L235 34L245 39L256 42L268 44L280 46L292 50L302 56L311 65L316 76L321 88L325 99L329 109L336 119L344 128L352 137L359 148L362 160L363 172L360 184L356 196L351 207L349 218L348 229L348 241L348 254L346 266L342 277L334 287L324 295L313 301L303 307L293 313L285 321L278 331L270 340L261 349L250 354L238 357L225 356L213 354L201 352L190 351L179 352L167 354L155 356L142 357L130 354L119 349L110 340L102 331L95 321L87 313L77 307L67 301L56 295L46 287L38 278L34 266L32 254L32 241L32 229L31 218L29 207L24 196L20 184L17 172L18 160L21 148L28 137L36 128L44 119L51 109L55 99L59 88L64 76L69 65L78 56L88 50L100 46L112 44L124 42L135 39L145 34L156 28L166 21L178 17Z" fill="#6b93f5"></path></svg>
+    <div style="position: absolute; left: 25px; top: 25px; width: 330px; height: 330px; border-radius: 50%; background: #ffffff; box-shadow: inset 0 0 0 6px #ffffff, inset 0 0 0 9px #ececec"></div>
+    <div style="position: absolute; left: 35px; top: 35px; width: 310px; height: 310px; transform: rotate({{rot}}deg); transition: {{trans}}">
+      <svg role="img" aria-label="Chore wheel with ten chores" width="310" height="310" viewBox="20 20 300 300">
+        <sc-for list="{{segs}}" as="s" hint-placeholder-count="10">
+          <g transform="{{s.tf}}">
+            <path d="M170 170 L123.6 27.3 A150 150 0 0 1 216.4 27.3 Z" fill="{{s.fill}}" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"></path>
+            <text transform="translate(170 47) rotate(-90)" text-anchor="end" dominant-baseline="middle" font-family="Nunito, sans-serif" font-size="11.5" font-weight="800" fill="#1d1d1f">{{s.label}}</text>
+            <g transform="translate(162.6 24.6) scale(0.62)" fill="none" stroke="{{s.ink}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{s.icon}}"></path></g>
+          </g>
+        </sc-for>
+      </svg>
+    </div>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 40 40" style="position: absolute; left: 176px; top: 132px"><path d="M20 4 C 24 12, 34 26, 34 32 L 6 32 C 6 26, 16 12, 20 2 Z" fill="#f0609f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"></path></svg>
+    <div style="position: absolute; left: 146px; top: 146px; width: 88px; height: 88px; border-radius: 50%; background: #ffffff; border: 4px solid #ffffff; box-sizing: border-box; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.18)"></div>
+  </div>
+      <button class="cw-cat" aria-label="Pet the cat" onClick="{{petCat}}" style="transform: {{catOut}}; opacity: {{catOp}}; transition: transform 0.7s cubic-bezier(0.5, 0, 0.3, 1), opacity 0.45s ease">
+        <div style="position: absolute; left: 0; top: 0; width: 160px; height: 159px; transform-origin: 50% 100%; animation: {{catAnim}}">
+          <sc-for list="{{catFrames}}" as="f" hint-placeholder-count="4">
+            <img src="{{f.src}}" alt="" style="position: absolute; left: 0; top: 0; width: 160px; display: block; opacity: {{f.op}}">
+          </sc-for>
+        </div>
+        <sc-for list="{{hearts}}" as="h" hint-placeholder-count="3">
+          <svg aria-hidden="true" width="{{h.size}}" height="{{h.size}}" viewBox="-32 -32 64 50" style="position: absolute; left: {{h.x}}px; top: 4px; opacity: 0; animation: {{h.anim}}"><path d="M0,14 C-26,-4 -30,-22 -16,-30 C-8,-35 0,-30 0,-22 C0,-30 8,-35 16,-30 C30,-22 26,-4 0,14 Z" fill="#ffb3c6" stroke="#a8546f" stroke-width="4" stroke-linejoin="round"></path></svg>
+        </sc-for>
+      </button>
+      <div aria-live="polite" style="position: absolute; left: 22px; top: 82px; opacity: {{bubbleOp}}; transform: scale({{bubbleScale}}); transform-origin: 30% 100%; transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1)">
+        <div style="background: #ffffff; border-radius: 18px; padding: 8px 14px; font-size: 17px; font-weight: 900; color: #1c1c1e; white-space: nowrap; box-shadow: 0 4px 12px rgba(20,60,120,0.18)">{{bubble}}</div>
+        <svg aria-hidden="true" width="18" height="12" viewBox="0 0 18 12" style="position: absolute; left: 34px; bottom: -10px; display: block"><path d="M0 0 H18 L4 12 Z" fill="#ffffff"></path></svg>
+      </div>
+    </div>
+  </div>
+  <div aria-live="polite" style="position: relative; z-index: 3; width: 100%; height: 54px; margin-top: 0; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(90deg, rgba(246,214,238,0) 0%, #f6d6ee 20%, #f6d6ee 80%, rgba(246,214,238,0) 100%)">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e0679f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{resultIcon}}"></path></svg>
+    <span style="font-size: 22px; font-weight: 800; color: #1a1a1a">{{result}}</span>
+  </div>
+
+  
+  <button onClick="{{spin}}" disabled="{{disabled}}" style="margin-top: 22px; width: 342px; height: 60px; border: 0; border-radius: 30px; background: {{btnBg}}; color: #ffffff; font-family: Nunito, sans-serif; font-size: 21px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 0 rgba(0,0,0,0.12)">{{btnLabel}}</button><p style="margin: 12px 0 0; font-size: 15px; font-weight: 700; color: #6e6e78">Chances Refresh in {{clock}}</p>
+  <sc-if value="{{showAction}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; z-index: 10">
+      <dc-import name="Action" task="{{task}}" icon="{{taskIcon}}" on-done="{{closeAction}}" on-later="{{closeAction}}" hint-size="390px,844px"></dc-import>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const CHORES = [
+  ['Room Sweep', 'Sweep the room', '#eef8df', '#5b8a2a', 'M17 2l-6 10M5 12h10l2 9H3z'],
+  ['Remotes', 'Organize the remotes', '#dcf4fb', '#2a7fa0', 'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 7h.01M10 12h.01M14 12h.01M10 16h.01M14 16h.01'],
+  ['Door Knobs', 'Wipe the door knobs', '#e9ecff', '#4c5bc4', 'M6 21V3h12v18M3 21h18M14 12h.01'],
+  ['Put Away', 'Put items back where they go', '#e3f6ec', '#2f8a5b', 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'],
+  ['Kettle Wipe', 'Wipe down the kettle', '#efe8ff', '#7451c4', 'M5 20h14M6 20l1-10h10l1 10M9 10V8a3 3 0 0 1 6 0v2M17 13l3-2'],
+  ['Bookshelf', 'Arrange the bookshelf', '#fff3c4', '#9a7410', 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0 0 4h12'],
+  ['Caddy Clean', 'Clean the shower caddy', '#dcf3fb', '#2a7fa0', 'M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0'],
+  ['Phone Wipe', 'Wipe your phone', '#fde6d6', '#b0562a', 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'],
+  ['Spice Rack', 'Organize the spice rack', '#fbe4f3', '#b33f86', 'M8 2h8v4H8zM7 6h10v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM10 12h4'],
+  ['Appliances', 'Clean the appliances', '#fff5cf', '#9a7410', 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z']
+];
+const CAT = {"stand": "/_blob/d37a851f1adca45eb123d7300d486a62", "reach": "/_blob/b0b2ccc5212ec3fad2a79c923042703f", "push": "/_blob/afc53de925115a890e58faec997117f2", "cheer": "/_blob/e4e25a702570530c099c9869da60c34c",
+  "blink": "/_blob/c89da6a4367c539a1f49439038b70c79", "lookW": "/_blob/27e17b31dc6e0a035f7e1f403e15abbc", "lookU": "/_blob/17fbcdb3e629f5a9351ed3264974fd2d", "ear": "/_blob/abe3e4eece3438ec17c0e06bbda93a72",
+  "shy": "/_blob/90f40e9d3343f5310bf87082015fad4d", "shy2": "/_blob/82e90a68243a86faa09bcf99e49fc6b5"};
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { rot: 0, left: 3, idx: 0, spinning: false, secs: 1029, action: false, pose: 'stand', zoom: false, cheer: 0, face: 'stand', pets: 0 }; this.t = []; }
+  idleLoop() {
+    this.il = setTimeout(() => {
+      const st = this.state;
+      if (st.pose === 'stand' && st.face === 'stand' && !st.zoom && !st.spinning) {
+        const r = Math.random();
+        if (r < 0.5) this.face('blink', 140);
+        else if (r < 0.62) this.face('blink', 120, () => this.later(160, () => this.face('blink', 120)));
+        else if (r < 0.78) this.face('lookW', 1300);
+        else if (r < 0.9) this.face('lookU', 1100);
+        else this.face('ear', 320);
+      }
+      this.idleLoop();
+    }, 2000 + Math.random() * 2200);
+  }
+  face(f, ms, then) { clearTimeout(this.ft); this.setState({ face: f }); this.ft = setTimeout(() => { this.setState({ face: 'stand' }); if (then) then(); }, ms); }
+  componentDidMount() { this.idleLoop(); this.clock = setInterval(() => this.setState(s => ({ secs: s.secs > 0 ? s.secs - 1 : 1800 })), 1000); }
+  componentWillUnmount() { clearTimeout(this.il); clearTimeout(this.ft); clearInterval(this.clock); this.t.forEach(clearTimeout); }
+  later(ms, fn) { this.t.push(setTimeout(fn, ms)); }
+  renderVals() {
+    const st = this.state;
+    const busy = st.spinning || st.pose !== 'stand' || st.zoom;
+    const off = st.left <= 0 || busy;
+    const m = Math.floor(st.secs / 60), sec = st.secs % 60;
+    return {
+      segs: CHORES.map((c, i) => ({ label: c[0], fill: c[2], ink: c[3], icon: c[4], tf: 'rotate(' + (i * 36) + ' 170 170)' })),
+      rot: st.rot,
+      trans: st.spinning ? 'transform 4.2s cubic-bezier(0.15, 0.85, 0.2, 1)' : 'none',
+      cam: st.zoom ? 'translate(-64px, -10px) scale(1.2)' : 'translate(0, 0) scale(1)',
+      catOut: st.zoom ? 'translateX(-240px)' : 'translateX(0)',
+      catOp: st.zoom ? 0 : 1,
+      bubble: st.pose === 'cheer' ? 'Yay!' : (st.pose === 'stand' && (st.face === 'shy' || st.face === 'shy2')) ? 'Hehe~ stop it!' : (st.pose === 'stand' && !st.spinning ? "Let's spin!" : 'Wheee!'),
+      bubbleOp: st.zoom ? 0 : 1,
+      bubbleScale: st.zoom ? 0.6 : 1,
+      catFrames: Object.keys(CAT).map(k => ({ src: CAT[k], op: k === (st.pose === 'stand' ? st.face : st.pose) ? 1 : 0 })),
+      hearts: [[28, 22, 0], [68, 30, 0.12], [112, 20, 0.24]].map(h => ({ x: h[0], size: h[1], anim: st.pets ? ((st.pets % 2 ? 'floatA' : 'floatB') + ' 1.3s ease-out ' + h[2] + 's forwards') : 'none' })),
+      petCat: () => {
+        const s2 = this.state;
+        if (s2.pose !== 'stand' || s2.zoom || s2.spinning) return;
+        this.setState({ pets: s2.pets + 1 });
+        this.face('shy', 900, () => this.face('shy2', 900));
+      },
+      catAnim: (st.pose === 'stand' && (st.face === 'shy' || st.face === 'shy2')) ? ((st.pets % 2 ? 'wigA' : 'wigB') + ' 0.7s ease-out') : st.pose === 'cheer' ? ((st.cheer % 2 ? 'hopA' : 'hopB') + ' 0.6s ease-out') : (st.pose === 'stand' ? 'idle 2.8s ease-in-out infinite' : 'none'),
+      result: st.spinning ? 'Spinning…' : CHORES[st.idx][0],
+      resultIcon: CHORES[st.idx][4],
+      disabled: off,
+      btnBg: st.left <= 0 && !busy ? '#8a8a92' : '#1c1c1e',
+      btnLabel: busy ? 'Good luck!' : (st.left > 0 ? "Let's Spin (" + st.left + '/3)' : 'No spins left'),
+      clock: m + ':' + String(sec).padStart(2, '0'),
+      spin: () => {
+        if (this.state.left <= 0 || this.state.spinning || this.state.pose !== 'stand') return;
+        const i = Math.floor(Math.random() * CHORES.length);
+        const cur = this.state.rot;
+        const target = (((-i * 36 - cur) % 360) + 360) % 360;
+        this.setState({ pose: 'reach', left: this.state.left - 1 });
+        this.later(380, () => this.setState({ pose: 'push', rot: cur + 1800 + target, spinning: true }));
+        this.later(700, () => this.setState({ zoom: true }));
+        this.later(980, () => this.setState({ pose: 'stand' }));
+        this.later(4700, () => this.setState({ spinning: false, idx: i }));
+        this.later(5300, () => this.setState({ zoom: false, pose: 'cheer', cheer: this.state.cheer + 1 }));
+        this.later(6400, () => this.setState({ pose: 'stand', action: true }));
+      },
+      showAction: st.action,
+      task: CHORES[st.idx][1],
+      taskIcon: CHORES[st.idx][4],
+      closeAction: () => this.setState({ action: false }),
+      reset: () => { if (!busy) this.setState({ left: 3 }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
