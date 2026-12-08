@@ -11,7 +11,8 @@ struct ProgressTab: View {
     @State private var showStreak = false
     @State private var showCloset = false
     @State private var showOnboarding = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var scrolled = false
+    @EnvironmentObject private var nav: GojNav
     @AppStorage("goj.profileName") private var name = ""
 
     var body: some View {
@@ -23,12 +24,18 @@ struct ProgressTab: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, 22)
                     .padding(.top, 14)
+                    .background(
+                        GeometryReader { geo in
+                            Color.clear.preference(key: MeScrollKey.self, value: geo.frame(in: .named("me")).maxY)
+                        }
+                    )
 
-                profileCard
-                    .padding(.horizontal, 20)
-                    .padding(.top, typeSize.isAccessibilitySize ? 12 : 34)
-
-                heading("Your week")
+                GojIDCard(name: name) {
+                    Haptics.tap()
+                    showName = true
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 26)
 
                 Button {
                     Haptics.tap()
@@ -39,20 +46,26 @@ struct ProgressTab: View {
                 .buttonStyle(PressScale())
                 .accessibilityHint("Opens your streak")
                 .padding(.horizontal, 20)
+                .padding(.top, 16)
 
-                Group {
-                    if typeSize.isAccessibilitySize {
-                        VStack(spacing: 14) { tiles }
-                    } else {
-                        HStack(alignment: .top, spacing: 14) { tiles }
-                    }
+                TripCard()
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+
+                heading("Collections")
+
+                ClosetNotebook {
+                    Haptics.tap()
+                    showCloset = true
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 14)
 
-                heading("Goj")
-                closetRow
-                    .padding(.horizontal, 20)
+                QuestNotebook {
+                    Haptics.tap()
+                    nav.go(.wheel)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 26)
 
                 heading("Mood")
 
@@ -88,8 +101,13 @@ struct ProgressTab: View {
             }
             .padding(.bottom, 28)
         }
+        .coordinateSpace(name: "me")
+        .onPreferenceChange(MeScrollKey.self) { y in
+            let now = y < 8
+            if now != scrolled { withAnimation(.easeOut(duration: 0.18)) { scrolled = now } }
+        }
         .background(MePageBackground())
-        .overlay(alignment: .top) { MeStatusBarCover() }
+        .overlay(alignment: .top) { MeStickyHeader(shown: scrolled) }
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
         .sheet(isPresented: $showCloset) { ClosetView().environmentObject(store) }
@@ -115,175 +133,6 @@ struct ProgressTab: View {
             .padding(.top, 28)
             .padding(.bottom, 12)
     }
-
-    // MARK: Profile
-
-    private var level: Int { store.tripIndex + 1 }
-    private var levelName: String {
-        let names = ["New kitten", "Curious cat", "Cool cat", "Smooth cat", "Star cat", "Legend cat"]
-        return names[min(level - 1, names.count - 1)]
-    }
-    private var totalPaws: Int { store.tripIndex * store.pawsPerTrip + store.paws }
-
-    private var profileCard: some View {
-        VStack(spacing: 18) {
-            Button {
-                Haptics.tap()
-                showName = true
-            } label: {
-                HStack(spacing: 14) {
-                    Image("GojHead")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 58)
-                        .offset(y: 8)
-                        .frame(width: 64, height: 64)
-                        .background(Circle().fill(LinearGradient(colors: [Theme.periLight, Theme.peri],
-                                                                 startPoint: .top, endPoint: .bottom)))
-                        .clipShape(Circle())
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(name.isEmpty ? "Add your name" : name)
-                            .font(Theme.font(name.isEmpty ? 22 : 28, .heavy))
-                            .foregroundStyle(name.isEmpty ? Theme.muted : Theme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text("Level \(level) · \(levelName)")
-                            .font(Theme.font(14, .heavy))
-                            .foregroundStyle(Theme.action)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
-                            .frame(minHeight: 24)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.periWash))
-                    }
-                    Spacer(minLength: 0)
-                    MeChevron()
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(name.isEmpty ? "No name yet" : name). Level \(level), \(levelName)")
-            .accessibilityHint("Change your name")
-            .accessibilityAddTraits(.isButton)
-
-            let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-            layout {
-                statChip(icon: "glossy-star", value: store.streak, label: "streak")
-                statChip(icon: "glossy-paw", value: totalPaws, label: "paws")
-                statChip(icon: "glossy-heart", value: store.ownedOutfits.count, label: store.ownedOutfits.count == 1 ? "outfit" : "outfits")
-            }
-        }
-        .padding(18)
-        .meCard()
-        .background(alignment: .topTrailing) {
-            if !typeSize.isAccessibilitySize {
-                Image("GojPeek")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 118)
-                    .offset(x: -22, y: -98)
-                    .accessibilityHidden(true)
-            }
-        }
-    }
-
-    private func statChip(icon: String, value: Int, label: String) -> some View {
-        HStack(spacing: 8) {
-            GlossyIcon(name: icon, size: 24)
-            VStack(alignment: .leading, spacing: -2) {
-                Text("\(value)")
-                    .font(Theme.font(20, .heavy))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .contentTransition(.numericText())
-                Text(label)
-                    .font(Theme.font(13, .heavy))
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: 58)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.periWash.opacity(0.6)))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(value) \(label)")
-    }
-
-    // MARK: Goj's closet
-
-    private var closetRow: some View {
-        Button {
-            Haptics.tap()
-            showCloset = true
-        } label: {
-            HStack(spacing: 14) {
-                Image("icon-gift")
-                    .resizable().scaledToFit()
-                    .frame(width: 30, height: 30)
-                    .frame(width: 52, height: 52)
-                    .background(Circle().fill(Theme.periWash))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Goj's closet")
-                        .font(Theme.font(18, .heavy))
-                        .foregroundStyle(Theme.ink)
-                    Text(store.stars == 1 ? "1 star to spend" : "\(store.stars) stars to spend")
-                        .font(Theme.font(14, .bold))
-                        .foregroundStyle(Theme.muted)
-                }
-                Spacer(minLength: 0)
-                MeChevron()
-            }
-            .padding(16)
-            .meCard()
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Goj's closet. \(store.stars) stars to spend")
-        .accessibilityAddTraits(.isButton)
-    }
-
-    // MARK: This week's two numbers
-
-    @ViewBuilder
-    private var tiles: some View {
-        StatTile(icon: bestTime?.icon ?? "icon-cloudsun",
-                 tile: Theme.tileButter,
-                 label: "Best time",
-                 value: bestTime.map { $0 == .anytime ? "Anytime" : "\($0.rawValue)s" } ?? "Not sure yet",
-                 note: bestTime == nil ? "Tick a few things and Goj will spot it" : "When you tick the most")
-        StatTile(icon: "icon-trophy",
-                 tile: Theme.tileCoral,
-                 label: "Quests",
-                 value: "\(questsThisWeek) done",
-                 note: questsThisWeek == 0 ? "Spin the wheel or scratch a card" : "Chores from the wheel and cards this week")
-    }
-
-    /// Chores marked done from the wheel or a Lucky Paw card since Monday.
-    private var questsThisWeek: Int {
-        guard let monday = store.thisWeek.first else { return 0 }
-        let start = Calendar.current.startOfDay(for: monday)
-        return store.choreLogs.filter { $0.date >= start }.count
-    }
-
-    /// The part of the day with the most ticks in the last 30 days.
-    private var bestTime: TimeOfDay? {
-        let cal = Calendar.current
-        let since = cal.date(byAdding: .day, value: -30, to: Date()) ?? Date()
-        var counts: [TimeOfDay: Int] = [:]
-        for c in store.completions where c.date >= since {
-            let hour = cal.component(.hour, from: c.date)
-            let slot: TimeOfDay = hour < 12 ? .morning : (hour < 17 ? .afternoon : .evening)
-            counts[slot, default: 0] += 1
-        }
-        return counts.max { $0.value < $1.value }?.key
-    }
 }
 
 // MARK: - Page pieces
@@ -296,15 +145,38 @@ private struct MePageBackground: View {
     }
 }
 
-/// Keeps the scrolling page from showing under the clock.
-private struct MeStatusBarCover: View {
+/// The bottom of the big "Me" title in the scroll view, so the header knows when it has gone.
+private struct MeScrollKey: PreferenceKey {
+    static var defaultValue: CGFloat = .infinity
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = min(value, nextValue()) }
+}
+
+/// Keeps the page from showing under the clock; once the big title has scrolled away it becomes
+/// a frosted bar with "Me" in it.
+private struct MeStickyHeader: View {
+    var shown: Bool
     var body: some View {
-        VStack(spacing: 0) {
-            Color.clear
-                .frame(height: 0)
-                .background(Theme.periLight.ignoresSafeArea(edges: .top))
-            LinearGradient(colors: [Theme.periLight, Theme.periLight.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 14)
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(Theme.periLight.ignoresSafeArea(edges: .top))
+                LinearGradient(colors: [Theme.periLight, Theme.periLight.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 14)
+            }
+            .opacity(shown ? 0 : 1)
+            Text("Me")
+                .font(Theme.font(18, .black, scales: false))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 44)
+                .background(
+                    Rectangle().fill(.ultraThinMaterial)
+                        .overlay(Theme.peri.opacity(0.62))
+                        .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.22)).frame(height: 1) }
+                        .ignoresSafeArea(edges: .top)
+                )
+                .opacity(shown ? 1 : 0)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -343,28 +215,29 @@ struct StreakCard: View {
 
     var body: some View {
         let days = store.thisWeek
-        let restDay = store.restDay(inWeekOf: Date())
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                StreakBadge(size: 60)
-                    .padding(.trailing, 4)
-                VStack(alignment: .leading, spacing: -4) {
-                    Text(store.streak > 0 ? "\(store.streak)" : "0")
-                        .font(Theme.font(38, .black))
+        let rest = store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "Rest day used"
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                StreakBadge(size: 46)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(store.streak > 0 ? (store.streak == 1 ? "1 day streak" : "\(store.streak) day streak") : "Start a streak today")
+                        .font(Theme.font(21, .black))
                         .foregroundStyle(Theme.ink)
-                        .contentTransition(.numericText())
-                    Text(store.streak > 0 ? "day streak!" : "Start one today")
-                        .font(Theme.font(16, .heavy))
-                        .foregroundStyle(Theme.action)
                         .lineLimit(1)
-                        .fixedSize()
+                        .minimumScaleFactor(0.7)
+                        .contentTransition(.numericText())
+                    Text("Longest \(store.longestStreak) · \(rest)")
+                        .font(Theme.font(13, .bold))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 6)
-                MeChevron()
+                RoundChevron()
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel((store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
-                                + (store.restDaysLeftThisWeek == 1 ? ". 1 rest day left" : ". Rest day used"))
+                                + ". Longest \(store.longestStreak) days. \(rest)")
 
             VStack(spacing: 10) {
                 HStack(spacing: 0) {
@@ -378,23 +251,8 @@ struct StreakCard: View {
                 .accessibilityHidden(true)
                 WeekRow(days: (0..<7).map { $0 < days.count ? days[$0] : nil }, inLine: true)
             }
-
-            Text(store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "Rest day used")
-                .font(Theme.font(13, .heavy))
-                .foregroundStyle(Theme.action)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 26)
-                .background(Capsule().fill(Theme.periWash))
-                .accessibilityHidden(true)
-
-            Text(restDay.map { "Missed \($0.formatted(.dateTime.weekday(.wide)))? Goj made it a rest day. Streak's safe." }
-                 ?? "Miss a day? Goj turns one a week into a rest day. No stress.")
-                .font(Theme.font(14, .bold))
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(20)
+        .padding(18)
         .meCard()
         .contentShape(Rectangle())
     }
@@ -476,36 +334,6 @@ struct MoodMonthCard: View {
         }
         .padding(22)
         .meCard()
-    }
-}
-
-// MARK: - Stat tile
-
-struct StatTile: View {
-    var icon: String
-    var tile: Color
-    var label: String
-    var value: String
-    var note: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CardLabel(icon: icon, title: label)
-            Text(value)
-                .font(Theme.font(26, .heavy))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(note)
-                .font(Theme.font(13, .bold))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
-        .padding(20)
-        .meCard()
-        .accessibilityElement(children: .combine)
     }
 }
 
