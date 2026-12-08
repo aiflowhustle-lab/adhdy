@@ -10,7 +10,8 @@ TOP, BOTTOM = (0x86, 0xA2, 0xF8), (0x6C, 0x8C, 0xF5)   # Theme.periLight -> Them
 
 logo = Image.open(SRC).convert("RGBA")
 
-# App icon: 1024, no transparency, the logo at 84% on the periwinkle gradient.
+# App icon: 1024, no transparency. The cat's face fills the whole width (owner, 2026-12-08:
+# "should fit 100 percent"); the soft glow around it runs off the edges.
 size = 1024
 bg = Image.new("RGB", (size, size))
 px = bg.load()
@@ -19,18 +20,18 @@ for y in range(size):
     c = tuple(round(TOP[i] + (BOTTOM[i] - TOP[i]) * t) for i in range(3))
     for x in range(size):
         px[x, y] = c
-w = round(size * 0.84)
-art = logo.resize((w, w), Image.LANCZOS)
-bg.paste(art, ((size - w) // 2, (size - w) // 2 + 6), art)
+box = logo.split()[3].point(lambda a: 255 if a > 200 else 0).getbbox()   # the face without its glow
+k = size / (box[2] - box[0])
+art = logo.resize((round(logo.width * k), round(logo.height * k)), Image.LANCZOS)
+cx, cy = (box[0] + box[2]) / 2 * k, (box[1] + box[3]) / 2 * k
+bg.paste(art, (round(size / 2 - cx), round(size / 2 - cy)), art)
 bg.save(f"{ASSETS}/AppIcon.appiconset/AppIcon-1024.png")
 
-# Launch logo: 80 pt (owner: the first 160 was too big), shown in the centre of the launch screen and of the opening animation.
-d = f"{ASSETS}/LaunchMark.imageset"
-os.makedirs(d, exist_ok=True)
+# Launch logo: 80 pt (owner: the first 160 was too big), as loose files in the app, not in the
+# asset catalogue: the launch storyboard (adhdy/App/LaunchScreen.storyboard) did not show a
+# catalogue image. The opening animation uses the same files.
 for scale in (2, 3):
-    logo.resize((80 * scale, 80 * scale), Image.LANCZOS).save(f"{d}/LaunchMark@{scale}x.png")
-json.dump({"images": [{"idiom": "universal", "filename": f"LaunchMark@{s}x.png", "scale": f"{s}x"} for s in (2, 3)],
-           "info": {"author": "xcode", "version": 1}}, open(f"{d}/Contents.json", "w"), indent=2)
+    logo.resize((80 * scale, 80 * scale), Image.LANCZOS).save(f"adhdy/App/LaunchCat@{scale}x.png")
 
 # Launch background: Theme.peri, flat, so the launch screen and the opening animation match.
 d = f"{ASSETS}/LaunchBackground.colorset"
