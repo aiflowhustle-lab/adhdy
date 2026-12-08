@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// Progress: this week's wins, the streak with rest days, mood this month, and two stats.
+/// Me: who you are with Goj (name, level, streak, paws, outfits), this week, Goj's closet and the
+/// mood month. In the app's periwinkle look, like Home and Quests (owner, 2026-12-08). Everything
+/// on it works: the "coming soon" items (Goj Plus, widgets, the settings list) and the Focus
+/// stat were removed the same day.
 struct ProgressTab: View {
     @EnvironmentObject private var store: HabitStore
     @State private var showMood = false
     @State private var showName = false
+    @State private var showStreak = false
+    @State private var showCloset = false
     @State private var showOnboarding = false
-    @State private var comingSoon: ComingSoon? = nil
-    /// Kept for older call sites; the settings list now lives on this screen.
-    var onSettings: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("goj.profileName") private var name = ""
 
@@ -16,59 +18,82 @@ struct ProgressTab: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Me")
-                    .font(Theme.font(40, .heavy))
-                    .foregroundStyle(Theme.ink)
+                    .font(Theme.font(38, .black))
+                    .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, 22)
                     .padding(.top, 14)
 
                 profileCard
                     .padding(.horizontal, 20)
-                    .padding(.top, typeSize.isAccessibilitySize ? 12 : 30)
+                    .padding(.top, typeSize.isAccessibilitySize ? 12 : 34)
 
-                plusBanner
-                    .padding(.horizontal, 20)
-                    .padding(.top, 16)
+                heading("Your week")
 
-                widgetRow
-                    .padding(.horizontal, 20)
-                    .padding(.top, 14)
-
-                GroupHeading(title: "Settings")
-                settingsList
-
-                SectionHeading(title: "Your week")
-
-                StreakCard()
-                    .padding(.horizontal, 16)
+                Button {
+                    Haptics.tap()
+                    showStreak = true
+                } label: {
+                    StreakCard()
+                }
+                .buttonStyle(PressScale())
+                .accessibilityHint("Opens your streak")
+                .padding(.horizontal, 20)
 
                 Group {
                     if typeSize.isAccessibilitySize {
-                        VStack(spacing: 16) { tiles }
+                        VStack(spacing: 14) { tiles }
                     } else {
-                        HStack(alignment: .top, spacing: 16) { tiles }
+                        HStack(alignment: .top, spacing: 14) { tiles }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
 
-                SectionHeading(title: "Mood")
+                heading("Goj")
+                closetRow
+                    .padding(.horizontal, 20)
+
+                heading("Mood")
 
                 MoodMonthCard { showMood = true }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
+
+                // Testing builds only (debug and TestFlight): replay the welcome flow.
+                if BuildInfo.isTesting {
+                    Button {
+                        Haptics.tap()
+                        showOnboarding = true
+                    } label: {
+                        Text("Preview onboarding")
+                            .font(Theme.font(14, .heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 44)
+                            .background(
+                                Capsule().fill(.white.opacity(0.18))
+                                    .overlay(Capsule().stroke(.white.opacity(0.28), lineWidth: 1))
+                            )
+                    }
+                    .buttonStyle(PressScale())
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 26)
+                }
 
                 Text(Self.version)
                     .font(Theme.font(13, .bold))
-                    .foregroundStyle(Theme.tabOff)
+                    .foregroundStyle(.white.opacity(0.9))
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 28)
+                    .padding(.top, 18)
             }
-            .padding(.bottom, 130)
+            .padding(.bottom, 28)
         }
-        .background(GojPageBackground())
+        .background(MePageBackground())
+        .overlay(alignment: .top) { MeStatusBarCover() }
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
-        .sheet(item: $comingSoon) { ComingSoonSheet(item: $0) }
+        .sheet(isPresented: $showCloset) { ClosetView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingFlowView { showOnboarding = false }
         }
@@ -80,11 +105,22 @@ struct ProgressTab: View {
         return "Goj v\(v) (\(b))"
     }
 
+    /// A section title on the periwinkle page.
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(Theme.font(24, .black))
+            .foregroundStyle(.white)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .padding(.bottom, 12)
+    }
+
     // MARK: Profile
 
     private var level: Int { store.tripIndex + 1 }
     private var levelName: String {
-        let names = ["Cloud newbie", "Cloud walker", "Cloud explorer", "Sky roamer", "Star chaser", "Moon friend"]
+        let names = ["New kitten", "Curious cat", "Cool cat", "Smooth cat", "Star cat", "Legend cat"]
         return names[min(level - 1, names.count - 1)]
     }
     private var totalPaws: Int { store.tripIndex * store.pawsPerTrip + store.paws }
@@ -102,8 +138,8 @@ struct ProgressTab: View {
                         .frame(width: 58)
                         .offset(y: 8)
                         .frame(width: 64, height: 64)
-                        .background(Circle().fill(RadialGradient(colors: [Color(hex: 0x8FD6FF), Theme.accentTop],
-                                                                 center: .topLeading, startRadius: 4, endRadius: 70)))
+                        .background(Circle().fill(LinearGradient(colors: [Theme.periLight, Theme.peri],
+                                                                 startPoint: .top, endPoint: .bottom)))
                         .clipShape(Circle())
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {
@@ -114,17 +150,15 @@ struct ProgressTab: View {
                             .minimumScaleFactor(0.7)
                         Text("Level \(level) · \(levelName)")
                             .font(Theme.font(14, .heavy))
-                            .foregroundStyle(Theme.link)
+                            .foregroundStyle(Theme.action)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 3)
                             .frame(minHeight: 24)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.tabTile))
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.periWash))
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 15, weight: .heavy))
-                        .foregroundStyle(Theme.tabOff)
+                    MeChevron()
                 }
                 .contentShape(Rectangle())
             }
@@ -142,7 +176,7 @@ struct ProgressTab: View {
             }
         }
         .padding(18)
-        .card(radius: 30)
+        .meCard()
         .background(alignment: .topTrailing) {
             if !typeSize.isAccessibilitySize {
                 Image("GojPeek")
@@ -175,139 +209,47 @@ struct ProgressTab: View {
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 58)
-        .rowFill(radius: 20)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.periWash.opacity(0.6)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(value) \(label)")
     }
 
-    // MARK: Goj Plus
+    // MARK: Goj's closet
 
-    private var plusBanner: some View {
+    private var closetRow: some View {
         Button {
             Haptics.tap()
-            comingSoon = .plus
+            showCloset = true
         } label: {
-            HStack(spacing: 10) {
-                Color.clear.frame(width: typeSize.isAccessibilitySize ? 0 : 112)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Goj Plus")
-                        .font(Theme.font(26, .heavy))
-                        .foregroundStyle(.white)
-                    Text("Every room, every outfit, cozy sounds")
-                        .font(Theme.font(15, .heavy))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 16, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Color.white.opacity(0.22)))
-            }
-            .padding(.leading, 6)
-            .padding(.trailing, 16)
-            .padding(.vertical, 18)
-            .frame(maxWidth: .infinity, minHeight: 116)
-            .background(alignment: .bottomLeading) {
-                ZStack(alignment: .topLeading) {
-                    LinearGradient(colors: [Theme.accentBottom, Theme.accentTop, Color(hex: 0x8FD6FF)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                    if !typeSize.isAccessibilitySize {
-                        Image("GojPlus")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 118)
-                            .offset(x: 4, y: 10)
-                    }
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-            .shadow(color: Theme.accentBottom.opacity(0.25), radius: 14, x: 0, y: 8)
-        }
-        .buttonStyle(PressScale())
-        .accessibilityLabel("Goj Plus. Every room, every outfit, cozy sounds. Coming soon")
-    }
-
-    // MARK: Widgets
-
-    private var widgetRow: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
-            widgetTile(.homeWidget) { Image("GojHead").resizable().scaledToFit().frame(width: 30) }
-            widgetTile(.lockWidget) {
-                Text("9:41").font(Theme.font(13, .heavy)).foregroundStyle(.white)
-            }
-            widgetTile(.liveActivity) {
-                Image(systemName: "timer").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
-            }
-        }
-    }
-
-    private func widgetTile<Inner: View>(_ item: ComingSoon, @ViewBuilder inner: () -> Inner) -> some View {
-        Button {
-            Haptics.tap()
-            comingSoon = item
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top) {
-                    Text("SOON")
-                        .font(Theme.font(10, .heavy, scales: false))
-                        .fixedSize()
-                        .tracking(0.8)
-                        .foregroundStyle(Theme.link)
-                        .padding(.horizontal, 7)
-                        .frame(height: 18)
-                        .background(Capsule().fill(Color.white.opacity(0.8)))
-                    Spacer(minLength: 0)
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Theme.accent)
-                        .frame(width: 38, height: 54)
-                        .overlay(inner())
-                        .rotationEffect(.degrees(6))
-                        .shadow(color: Theme.accentBottom.opacity(0.25), radius: 6, x: 0, y: 4)
+            HStack(spacing: 14) {
+                Image("icon-gift")
+                    .resizable().scaledToFit()
+                    .frame(width: 30, height: 30)
+                    .frame(width: 52, height: 52)
+                    .background(Circle().fill(Theme.periWash))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Goj's closet")
+                        .font(Theme.font(18, .heavy))
+                        .foregroundStyle(Theme.ink)
+                    Text(store.stars == 1 ? "1 star to spend" : "\(store.stars) stars to spend")
+                        .font(Theme.font(14, .bold))
+                        .foregroundStyle(Theme.muted)
                 }
                 Spacer(minLength: 0)
-                Text(item.title)
-                    .font(Theme.font(14, .heavy))
-                    .foregroundStyle(Theme.link)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                MeChevron()
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(LinearGradient(colors: [Color.white.opacity(0.75), Theme.tabTile], startPoint: .top, endPoint: .bottom))
-            )
+            .padding(16)
+            .meCard()
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
-        .accessibilityLabel("\(item.title). Coming soon")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Goj's closet. \(store.stars) stars to spend")
+        .accessibilityAddTraits(.isButton)
     }
 
-    // MARK: Settings
-
-    private var settingsList: some View {
-        GroupedCard {
-            GroupedRow(icon: "glossy-bell", title: "Notifications") { open(.notifications) }
-            Rectangle().fill(Theme.secondaryFill).frame(height: 1.5).padding(.leading, 68)
-            GroupedRow(icon: "glossy-clock", title: "Reminder times") { open(.reminders) }
-            Rectangle().fill(Theme.secondaryFill).frame(height: 1.5).padding(.leading, 68)
-            GroupedRow(icon: "glossy-sound", title: "Sounds and haptics") { open(.sounds) }
-            Rectangle().fill(Theme.secondaryFill).frame(height: 1.5).padding(.leading, 68)
-            GroupedRow(icon: "glossy-globe", title: "Language", value: "English") { open(.language) }
-            Rectangle().fill(Theme.secondaryFill).frame(height: 1.5).padding(.leading, 68)
-            GroupedRow(icon: "glossy-help", title: "Preview onboarding") {
-                Haptics.tap()
-                showOnboarding = true
-            }
-        }
-    }
-
-    private func open(_ item: ComingSoon) {
-        Haptics.tap()
-        comingSoon = item
-    }
+    // MARK: This week's two numbers
 
     @ViewBuilder
     private var tiles: some View {
@@ -316,11 +258,18 @@ struct ProgressTab: View {
                  label: "Best time",
                  value: bestTime.map { $0 == .anytime ? "Anytime" : "\($0.rawValue)s" } ?? "Not sure yet",
                  note: bestTime == nil ? "Tick a few things and Goj will spot it" : "When you tick the most")
-        StatTile(icon: "icon-clock",
+        StatTile(icon: "icon-trophy",
                  tile: Theme.tileCoral,
-                 label: "Focus",
-                 value: Self.minutesText(store.focusMinutesThisWeek),
-                 note: store.focusMinutesThisWeek == 0 ? "Try 2 minutes with Goj" : "Time with Goj")
+                 label: "Quests",
+                 value: "\(questsThisWeek) done",
+                 note: questsThisWeek == 0 ? "Spin the wheel or scratch a card" : "Chores from the wheel and cards this week")
+    }
+
+    /// Chores marked done from the wheel or a Lucky Paw card since Monday.
+    private var questsThisWeek: Int {
+        guard let monday = store.thisWeek.first else { return 0 }
+        let start = Calendar.current.startOfDay(for: monday)
+        return store.choreLogs.filter { $0.date >= start }.count
     }
 
     /// The part of the day with the most ticks in the last 30 days.
@@ -335,9 +284,50 @@ struct ProgressTab: View {
         }
         return counts.max { $0.value < $1.value }?.key
     }
+}
 
-    static func minutesText(_ m: Int) -> String {
-        m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m) min"
+// MARK: - Page pieces
+
+/// Home's periwinkle, top to bottom.
+private struct MePageBackground: View {
+    var body: some View {
+        LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35))
+            .ignoresSafeArea()
+    }
+}
+
+/// Keeps the scrolling page from showing under the clock.
+private struct MeStatusBarCover: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: 0)
+                .background(Theme.periLight.ignoresSafeArea(edges: .top))
+            LinearGradient(colors: [Theme.periLight, Theme.periLight.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 14)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct MeChevron: View {
+    var body: some View {
+        SVGShape(d: "M9 5l7 7-7 7", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+            .stroke(Theme.muted, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+            .frame(width: 18, height: 18)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// A white card on the periwinkle page: radius 30, soft periwinkle shadow.
+    func meCard(radius: CGFloat = 30) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(.white)
+                .shadow(color: Theme.periShadow, radius: 15, x: 0, y: 10)
+        )
     }
 }
 
@@ -363,6 +353,7 @@ struct StreakCard: View {
                 Text(store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "Rest day used")
                     .font(Theme.font(14, .bold))
                     .foregroundStyle(Theme.muted)
+                MeChevron()
             }
 
             HStack(spacing: 0) {
@@ -371,7 +362,7 @@ struct StreakCard: View {
                     VStack(spacing: 8) {
                         Text(letters[i])
                             .font(Theme.font(14, .heavy))
-                            .foregroundStyle(isToday ? Theme.link : Theme.muted)
+                            .foregroundStyle(isToday ? Theme.action : Theme.muted)
                         DayDot(status: store.status(of: day))
                     }
                     .frame(maxWidth: .infinity)
@@ -384,10 +375,12 @@ struct StreakCard: View {
                  ?? "Miss a day? Goj turns one a week into a rest day. No stress.")
                 .font(Theme.font(14, .bold))
                 .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(22)
-        .card(radius: 30)
+        .meCard()
+        .contentShape(Rectangle())
     }
 
     private func label(for day: Date, status: DayStatus) -> String {
@@ -409,23 +402,23 @@ struct DayDot: View {
         ZStack {
             switch status {
             case .done:
-                Circle().fill(Theme.sky)
+                Circle().fill(Theme.action)
                 Image("icon-paw")
                     .renderingMode(.template)
                     .resizable()
                     .frame(width: 20, height: 20)
                     .foregroundStyle(.white)
             case .rest:
-                Circle().strokeBorder(Theme.skySoft, style: StrokeStyle(lineWidth: 2.5, dash: [5, 4]))
+                Circle().strokeBorder(Theme.peri.opacity(0.55), style: StrokeStyle(lineWidth: 2.5, dash: [5, 4]))
                 Image("icon-moon").resizable().frame(width: 22, height: 22)
             case .today(let n):
-                Circle().fill(Theme.skyWash)
-                Circle().strokeBorder(Theme.sky, lineWidth: 3)
+                Circle().fill(Theme.periWash)
+                Circle().strokeBorder(Theme.action, lineWidth: 3)
                 Text("\(n)")
                     .font(Theme.font(16, .heavy))
-                    .foregroundStyle(Theme.link)
+                    .foregroundStyle(Theme.action)
             case .missed, .future:
-                Circle().fill(Color(hex: 0xEEF4F8))
+                Circle().fill(Theme.periWash)
             }
         }
         .frame(width: 40, height: 40)
@@ -453,10 +446,19 @@ struct MoodMonthCard: View {
                 CardLabel(icon: "icon-heart", title: Date().formatted(.dateTime.month(.wide)))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                MiniPlusButton(label: store.moodToday == nil ? "Check in with your mood" : "Change today's mood") {
+                Button {
                     Haptics.tap()
                     onCheckIn()
+                } label: {
+                    SVGShape(d: "M12 5v14M5 12h14", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                        .stroke(Theme.action, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                        .frame(width: 18, height: 18)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Theme.periWash))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel(store.moodToday == nil ? "Check in with your mood" : "Change today's mood")
             }
 
@@ -467,11 +469,11 @@ struct MoodMonthCard: View {
                         let mood = store.mood(on: day)
                         let isToday = Calendar.current.isDateInToday(day)
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(mood?.color ?? Color(hex: 0xEEF4F8))
+                            .fill(mood?.color ?? Theme.periWash)
                             .aspectRatio(1, contentMode: .fit)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(isToday && mood == nil ? Theme.skySoft : .clear,
+                                    .strokeBorder(isToday && mood == nil ? Theme.action.opacity(0.6) : .clear,
                                                   style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
                             )
                             .accessibilityLabel("\(day.formatted(.dateTime.month(.wide).day())): \(mood?.rawValue ?? "no check-in")")
@@ -494,11 +496,11 @@ struct MoodMonthCard: View {
 
             if store.moodToday == nil {
                 Button("Check in for today", action: onCheckIn)
-                    .buttonStyle(OutlinePill())
+                    .buttonStyle(MePill())
             }
         }
         .padding(22)
-        .card(radius: 30)
+        .meCard()
     }
 }
 
@@ -521,86 +523,31 @@ struct StatTile: View {
                 .minimumScaleFactor(0.6)
             Text(note)
                 .font(Theme.font(13, .bold))
-                .foregroundStyle(Theme.doneText)
+                .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
         .padding(20)
-        .card(radius: 30)
+        .meCard()
         .accessibilityElement(children: .combine)
     }
 }
 
-// MARK: - Coming soon
+// MARK: - Name
 
-enum ComingSoon: String, Identifiable {
-    case plus, homeWidget, lockWidget, liveActivity, notifications, reminders, sounds, language
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .plus: return "Goj Plus"
-        case .homeWidget: return "Home Screen widget"
-        case .lockWidget: return "Lock Screen widget"
-        case .liveActivity: return "Focus Live Activity"
-        case .notifications: return "Notifications"
-        case .reminders: return "Reminder times"
-        case .sounds: return "Sounds and haptics"
-        case .language: return "Language"
-        }
-    }
-
-    var line: String {
-        switch self {
-        case .plus: return "Every room, every outfit, cozy sounds. Coming soon. No rush."
-        case .homeWidget: return "Goj and your next tiny thing, right on your Home Screen. Coming soon."
-        case .lockWidget: return "Your streak and paws on the Lock Screen. Coming soon."
-        case .liveActivity: return "Your focus timer on the Lock Screen and Dynamic Island. Coming soon."
-        case .notifications: return "Gentle nudges, never pushy. Coming soon."
-        case .reminders: return "Pick when Goj checks in. Coming soon."
-        case .sounds: return "Turn the chime and haptics on or off. Coming soon."
-        case .language: return "More languages are on the way."
-        }
-    }
-
-    var pose: String { self == .plus ? "GojPlus" : "GojPoint" }
-}
-
-struct ComingSoonSheet: View {
-    var item: ComingSoon
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Image(item.pose)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 130, height: 140)
-                .padding(.top, 28)
-                .layoutPriority(1)
-                .accessibilityHidden(true)
-            Text(item.title)
-                .font(Theme.font(26, .heavy))
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text(item.line)
-                .font(Theme.font(16, .bold))
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 28)
-            Spacer(minLength: 16)
-            Button("Cool") { dismiss() }
-                .buttonStyle(PrimaryPill())
-                .padding(.horizontal, 24)
-                .padding(.bottom, 12)
-        }
-        .frame(maxWidth: .infinity)
-        .background(Color.white.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+/// The app's main button on white: action blue capsule, white bold text.
+struct MePill: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.font(18, .heavy))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .padding(.horizontal, 12)
+            .background(Capsule().fill(Theme.action))
+            .shadow(color: Theme.action.opacity(0.28), radius: 10, x: 0, y: 6)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 
@@ -621,12 +568,12 @@ struct NameSheet: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 54)
-                .rowFill(radius: 18)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.periWash.opacity(0.6)))
                 .focused($focused)
                 .submitLabel(.done)
                 .onSubmit(save)
             Button("Save", action: save)
-                .buttonStyle(PrimaryPill())
+                .buttonStyle(MePill())
         }
         .padding(24)
         .frame(maxHeight: .infinity, alignment: .top)

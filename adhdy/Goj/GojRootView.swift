@@ -119,14 +119,9 @@ struct GojTabBar: View {
     }
 }
 
-/// Me: your progress (wins, streak, mood) plus settings.
+/// Me: your profile, this week, Goj's closet and mood.
 struct MeView: View {
-    @State private var showSettings = false
-
-    var body: some View {
-        ProgressTab(onSettings: { showSettings = true })
-            .sheet(isPresented: $showSettings) { SettingsView() }
-    }
+    var body: some View { ProgressTab() }
 }
 
 #Preview {

@@ -91,6 +91,16 @@ Additive, beside the Chore Wheel; reference `design/chore-wheel/Scratch.dc.html`
 - **Saved in `HabitStore`:** `scratchCardsLeft`, `scratchRefreshAt`, `scratchCard` (chore, bonus 5/10/10/15/20, revealed). 3 cards per 30 minutes, own counter, the countdown starts at the window's first card (the first card on screen counts as one). A new card never repeats the last chore. Testing builds: hold the countdown text (`store.resetScratch`).
 - Reduce Motion: scratching and faces stay; no sway, hop, hearts or sparkle burst.
 
+## Me (periwinkle, owner 2026-12-08)
+`ProgressTab.swift` (shown by `MeView`). Rebranded from the old sky-blue look to Home's periwinkle, and everything that only said "coming soon" was removed: the Goj Plus banner, the three widget tiles, the settings list (Notifications, Reminder times, Sounds and haptics, Language), the Focus stat and the `ComingSoon` sheet. Don't add rows that do nothing. Top to bottom:
+- Page `periLight` to `peri`, white "Me" 38 pt black, a status bar cover like Home's. White cards via `.meCard()` (radius 30, `Theme.periShadow`), accents `Theme.action`, pale fills `Theme.periWash`, white 24 pt section titles on the page.
+- **Profile card:** `GojPeek` behind its top edge, `GojHead` on a periwinkle circle, name (tap to change, `NameSheet`), "Level N · name" chip (New kitten, Curious cat, Cool cat, Smooth cat, Star cat, Legend cat), three chips: streak, paws, outfits.
+- **Your week:** `StreakCard` (the whole card opens `StreakView`), then two `StatTile`s: Best time, and Quests (chores done from the wheel or cards since Monday, `store.choreLogs`).
+- **Goj:** a row to `ClosetView` with the stars to spend.
+- **Mood:** `MoodMonthCard`, with an action-blue "Check in for today" (`MePill`).
+- Testing builds only: a frosted "Preview onboarding" pill, then the version.
+- `Views/SettingsView.swift` (older app) is no longer opened from anywhere.
+
 ## Habits rules
 - 3 habits visible at once; ticked ones stay; next 3 appear when all 3 are done.
 - Ticking: Goj cheers (swap to `GojHomeCheer` + bounce), confetti, soft chime, success haptic, "+5 paws" flies to the level bar, Goj's line changes.
