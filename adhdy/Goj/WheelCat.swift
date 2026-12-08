@@ -20,6 +20,18 @@ struct WheelCat: View {
     var away: Bool
     /// Stops the idle timers while something covers the wheel (the action screen).
     var paused: Bool
+    // Used by the Lucky Paw card; the wheel leaves these alone.
+    /// What the bubble says while idle (nil: "Let's spin!").
+    var line: String? = nil
+    /// Looking at the card: shows the glance frame while idle.
+    var watching = false
+    var catWidth: CGFloat = 160
+    var catOrigin = CGPoint(x: 4, y: 138)
+    var bubbleOrigin = CGPoint(x: 22, y: 82)
+    var bubbleSize: CGFloat = 17
+    var stageHeight: CGFloat = 310
+
+    private var catHeight: CGFloat { catWidth * 159 / 160 }
 
     enum Face: String, CaseIterable {
         case stand = "Stand", blink = "Blink", lookW = "LookW", lookU = "LookU", ear = "Ear",
@@ -43,7 +55,7 @@ struct WheelCat: View {
 
     private var shown: Face {
         switch pose {
-        case .idle: return face
+        case .idle: return watching && !isShy ? .lookW : face
         case .reach: return .reach
         case .push: return .push
         case .cheer: return .cheer
@@ -53,7 +65,7 @@ struct WheelCat: View {
     private var bubble: String {
         switch pose {
         case .cheer: return "Yay!"
-        case .idle: return isShy ? "Hehe~ stop it!" : "Let's spin!"
+        case .idle: return isShy ? "Hehe~ stop it!" : (line ?? "Let's spin!")
         case .reach, .push: return "Wheee!"
         }
     }
@@ -72,7 +84,7 @@ struct WheelCat: View {
                         hearts(at: tl.date)
                     }
                 }
-                .frame(width: 160, height: 159)
+                .frame(width: catWidth, height: catHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(NoPressDim())
@@ -81,12 +93,12 @@ struct WheelCat: View {
             .animation(.easeInOut(duration: 0.45), value: away)
             .offset(x: away && !reduceMotion ? -240 : 0)
             .animation(.timingCurve(0.5, 0, 0.3, 1, duration: 0.7), value: away)
-            .offset(x: 4, y: 138)
+            .offset(x: catOrigin.x, y: catOrigin.y)
 
             speechBubble
-                .offset(x: 22, y: 82)
+                .offset(x: bubbleOrigin.x, y: bubbleOrigin.y)
         }
-        .frame(width: 390, height: 310, alignment: .topLeading)
+        .frame(width: 390, height: stageHeight, alignment: .topLeading)
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false; faceTask?.cancel(); face = .stand }
         .onChange(of: pose) { _, new in
@@ -111,7 +123,7 @@ struct WheelCat: View {
                     .opacity(f == shown ? 1 : 0)
             }
         }
-        .frame(width: 160, height: 159)
+        .frame(width: catWidth, height: catHeight)
     }
 
     /// Every 2–4.2 s, if the cat is just standing there, play one small action.
@@ -214,7 +226,7 @@ struct WheelCat: View {
                         .frame(width: spot.1, height: spot.1 * 50 / 64)
                         .scaleEffect(Keyframes.value(p, Self.floatScale))
                         .opacity(Keyframes.value(p, Self.floatOpacity))
-                        .offset(x: spot.0, y: 4 + CGFloat(Keyframes.value(p, Self.floatY)))
+                        .offset(x: spot.0 * catWidth / 160, y: 4 + CGFloat(Keyframes.value(p, Self.floatY)))
                 }
             }
             .allowsHitTesting(false)
@@ -226,7 +238,7 @@ struct WheelCat: View {
 
     private var speechBubble: some View {
         Text(bubble)
-            .font(Theme.font(17, .black, scales: false))
+            .font(Theme.font(bubbleSize, .black, scales: false))
             .foregroundStyle(Color(hex: 0x1C1C1E))
             .lineLimit(1)
             .fixedSize()

@@ -74,6 +74,10 @@ final class HabitStore: ObservableObject {
     @Published private(set) var wheelSpinsLeft: Int = HabitStore.wheelSpinsPerWindow
     @Published private(set) var wheelRefreshAt: Date? = nil
     @Published private(set) var choreLogs: [ChoreLog] = []
+    /// Lucky Paw cards: cards left in this window (its own counter), when they come back, and the card on the table.
+    @Published private(set) var scratchCardsLeft: Int = HabitStore.scratchCardsPerWindow
+    @Published private(set) var scratchRefreshAt: Date? = nil
+    @Published private(set) var scratchCard: ScratchCard? = nil
     @Published private(set) var moods: [MoodEntry] = []
     @Published var brainDump: [ListItem] = [] { didSet { save() } }
     @Published var funMenu: [ListItem] = [] { didSet { save() } }
@@ -571,6 +575,58 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    // MARK: Lucky Paw cards
+
+    static let scratchCardsPerWindow = 3
+    static let scratchRefreshSeconds: TimeInterval = 30 * 60
+    static let scratchBonuses = [5, 10, 10, 15, 20]
+
+    /// Gives the cards back once the refresh time has passed.
+    func refreshScratchIfNeeded(now: Date = Date()) {
+        guard let at = scratchRefreshAt, now >= at else { return }
+        scratchCardsLeft = Self.scratchCardsPerWindow
+        scratchRefreshAt = nil
+        save()
+    }
+
+    /// Deals a new card with a different chore than the last one. Uses one card; the refresh
+    /// countdown starts with the first card of a window. `choreCount` is how many chores there are.
+    @discardableResult
+    func dealScratchCard(choreCount: Int, now: Date = Date()) -> Bool {
+        refreshScratchIfNeeded(now: now)
+        guard scratchCardsLeft > 0, choreCount > 0 else { return false }
+        var pick = Int.random(in: 0..<choreCount)
+        if choreCount > 1, let last = scratchCard?.chore {
+            while pick == last { pick = Int.random(in: 0..<choreCount) }
+        }
+        scratchCard = ScratchCard(chore: pick, bonus: Self.scratchBonuses.randomElement() ?? 10)
+        scratchCardsLeft -= 1
+        if scratchRefreshAt == nil { scratchRefreshAt = now.addingTimeInterval(Self.scratchRefreshSeconds) }
+        save()
+        return true
+    }
+
+    func revealScratchCard() {
+        guard scratchCard != nil, scratchCard?.revealed == false else { return }
+        scratchCard?.revealed = true
+        save()
+    }
+
+    /// A Lucky Paw chore was marked done: log it like the wheel does and add the card's bonus paws.
+    func finishScratchChore(_ name: String, bonus: Int) {
+        choreLogs.append(ChoreLog(date: Date(), chore: name))
+        addPaws(bonus)
+        save()
+    }
+
+    /// Testing helper: all cards back, no countdown, and a fresh card.
+    func resetScratch(choreCount: Int) {
+        scratchCardsLeft = Self.scratchCardsPerWindow
+        scratchRefreshAt = nil
+        save()
+        dealScratchCard(choreCount: choreCount)
+    }
+
     // MARK: Saving
 
     private struct Snapshot: Codable {
@@ -598,6 +654,9 @@ final class HabitStore: ObservableObject {
         var wheelSpinsLeft: Int?
         var wheelRefreshAt: Date?
         var choreLogs: [ChoreLog]?
+        var scratchCardsLeft: Int?
+        var scratchRefreshAt: Date?
+        var scratchCard: ScratchCard?
     }
 
     private func save() {
@@ -608,7 +667,8 @@ final class HabitStore: ObservableObject {
                             moods: moods, brainDump: brainDump, funMenu: funMenu, windDown: windDown,
                             questClaims: questClaims, joinedEvents: joinedEvents, eventDays: eventDays,
                             eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: wearing,
-                            wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs)
+                            wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
+                            scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard)
         if let data = try? JSONEncoder().encode(snap) {
             UserDefaults.standard.set(data, forKey: saveKey)
         }
@@ -641,6 +701,9 @@ final class HabitStore: ObservableObject {
         wheelSpinsLeft = s.wheelSpinsLeft ?? Self.wheelSpinsPerWindow
         wheelRefreshAt = s.wheelRefreshAt
         choreLogs = s.choreLogs ?? []
+        scratchCardsLeft = s.scratchCardsLeft ?? Self.scratchCardsPerWindow
+        scratchRefreshAt = s.scratchRefreshAt
+        scratchCard = s.scratchCard
         return true
     }
 

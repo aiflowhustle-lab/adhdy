@@ -34,7 +34,7 @@ struct GojRootView: View {
             Group {
                 switch nav.tab {
                 case .home: HomeView()
-                case .wheel: ChoreWheelView()
+                case .wheel: ChoresView()
                 case .focus: FocusView()
                 case .me: MeView()
                 }

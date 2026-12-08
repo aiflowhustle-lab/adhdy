@@ -42,6 +42,14 @@ struct ChoreLog: Codable {
     var chore: String
 }
 
+/// The Lucky Paw card on the table: which chore is under the silver, its bonus paws, and
+/// whether it has been revealed.
+struct ScratchCard: Codable, Equatable {
+    var chore: Int          // index into Chore.all
+    var bonus: Int          // 5, 10, 15 or 20
+    var revealed = false
+}
+
 // MARK: - Mood
 
 enum Mood: String, CaseIterable, Identifiable, Codable {

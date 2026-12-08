@@ -52,10 +52,10 @@ enum WheelColors {
 }
 
 /// The white 4-point sparkle used across both screens.
-private let sparklePath = "M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z"
+let sparklePath = "M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z"
 
 /// White 44 pt Nunito Black title, lines set tight like the design (line-height 1.02).
-private struct BigTitle: View {
+struct BigTitle: View {
     let lines: [String]
     var body: some View {
         VStack(spacing: -8) {
@@ -65,6 +65,79 @@ private struct BigTitle: View {
         .foregroundStyle(.white)
         .multilineTextAlignment(.center)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The Chores page background: periwinkle fading to white, with twinkling sparkles and two soft
+/// white strokes. Shared by the wheel and the Lucky Paw card.
+struct ChoreBackground: View {
+    /// Small sparkles around the title (offsets from the top centre).
+    private static let bgSparkles: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [
+        (-150, 90, 16), (150, 150, 20), (-120, 230, 12), (160, 60, 12),
+    ]
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            WheelColors.sky([(0x86A2F8, 0), (0x6C8CF5, 0.24), (0x93ABF9, 0.42), (0xD3DDFD, 0.56), (0xFFFFFF, 0.68)])
+            SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                .stroke(.white, style: StrokeStyle(lineWidth: 2.2 * 70 / 24, lineJoin: .round))
+                .frame(width: 70, height: 70)
+                .twinkle(delay: 0)
+                .opacity(0.35)
+                .offset(x: 36, y: 60)
+            ForEach(Array(Self.bgSparkles.enumerated()), id: \.offset) { i, sp in
+                SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                    .fill(.white)
+                    .frame(width: sp.size, height: sp.size)
+                    .twinkle(delay: 0.4 + Double(i) * 0.55)
+                    .opacity(0.7)
+                    .offset(x: sp.x, y: sp.y)
+            }
+            ZStack {
+                SVGShape(d: "M-10 70 C 30 140, 70 170, 120 180 M100 168 l22 12 -14 20",
+                         viewBox: CGRect(x: 0, y: 0, width: 390, height: 260))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+                SVGShape(d: "M400 210 C 340 190, 300 120, 330 80 C 350 60, 375 90, 360 140 C 350 180, 330 220, 320 260",
+                         viewBox: CGRect(x: 0, y: 0, width: 390, height: 260))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+            }
+            .frame(height: 260)
+            .opacity(0.3)
+            .padding(.top, 140)
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+/// The pale band under the wheel or the card: a line icon and a name.
+struct ChoreResultBar: View {
+    let icon: String        // SVG path, 24x24
+    let text: String
+    let label: String       // what VoiceOver reads
+
+    var body: some View {
+        HStack(spacing: 10) {
+            SVGShape(d: icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                .stroke(WheelColors.resultIcon, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                .frame(width: 22, height: 22)
+            Text(text)
+                .font(Theme.font(22, .heavy, scales: false))
+                .foregroundStyle(WheelColors.ink)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 54)
+        .background(
+            LinearGradient(stops: [
+                .init(color: WheelColors.resultBand.opacity(0), location: 0),
+                .init(color: WheelColors.resultBand, location: 0.2),
+                .init(color: WheelColors.resultBand, location: 0.8),
+                .init(color: WheelColors.resultBand.opacity(0), location: 1),
+            ], startPoint: .leading, endPoint: .trailing)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.updatesFrequently)
     }
 }
 
@@ -198,43 +271,7 @@ struct ChoreWheelView: View {
         .animation(.timingCurve(0.3, 0.7, 0.2, 1, duration: 0.9), value: zoomed)
     }
 
-    /// Small sparkles around the title (offsets from the top centre).
-    private static let bgSparkles: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [
-        (-150, 90, 16), (150, 150, 20), (-120, 230, 12), (160, 60, 12),
-    ]
-
-    private var background: some View {
-        ZStack(alignment: .top) {
-            WheelColors.sky([(0x86A2F8, 0), (0x6C8CF5, 0.24), (0x93ABF9, 0.42), (0xD3DDFD, 0.56), (0xFFFFFF, 0.68)])
-            SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                .stroke(.white, style: StrokeStyle(lineWidth: 2.2 * 70 / 24, lineJoin: .round))
-                .frame(width: 70, height: 70)
-                .twinkle(delay: 0)
-                .opacity(0.35)
-                .offset(x: 36, y: 60)
-            ForEach(Array(Self.bgSparkles.enumerated()), id: \.offset) { i, sp in
-                SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                    .fill(.white)
-                    .frame(width: sp.size, height: sp.size)
-                    .twinkle(delay: 0.4 + Double(i) * 0.55)
-                    .opacity(0.7)
-                    .offset(x: sp.x, y: sp.y)
-            }
-            ZStack {
-                SVGShape(d: "M-10 70 C 30 140, 70 170, 120 180 M100 168 l22 12 -14 20",
-                         viewBox: CGRect(x: 0, y: 0, width: 390, height: 260))
-                    .stroke(.white, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
-                SVGShape(d: "M400 210 C 340 190, 300 120, 330 80 C 350 60, 375 90, 360 140 C 350 180, 330 220, 320 260",
-                         viewBox: CGRect(x: 0, y: 0, width: 390, height: 260))
-                    .stroke(.white, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-            }
-            .frame(height: 260)
-            .opacity(0.3)
-            .padding(.top, 140)
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
+    private var background: some View { ChoreBackground() }
 
     /// The slice under the pointer for a wheel angle.
     private func sliceUnderPointer(_ angle: Double) -> Int {
@@ -245,27 +282,8 @@ struct ChoreWheelView: View {
 
     private func resultBar(_ shown: Int) -> some View {
         let chore = chores[shown]
-        return HStack(spacing: 10) {
-            SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                .stroke(WheelColors.resultIcon, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                .frame(width: 22, height: 22)
-            Text(chore.label)
-                .font(Theme.font(22, .heavy, scales: false))
-                .foregroundStyle(WheelColors.ink)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 54)
-        .background(
-            LinearGradient(stops: [
-                .init(color: WheelColors.resultBand.opacity(0), location: 0),
-                .init(color: WheelColors.resultBand, location: 0.2),
-                .init(color: WheelColors.resultBand, location: 0.8),
-                .init(color: WheelColors.resultBand.opacity(0), location: 1),
-            ], startPoint: .leading, endPoint: .trailing)
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spinning ? "Spinning" : "Current chore: \(chore.label)")
-        .accessibilityAddTraits(.updatesFrequently)
+        return ChoreResultBar(icon: chore.icon, text: chore.label,
+                              label: spinning ? "Spinning" : "Current chore: \(chore.label)")
     }
 
     private var spinsLeft: Int { store.wheelSpinsLeft }
@@ -736,7 +754,7 @@ private struct Twinkle: ViewModifier {
 }
 
 extension View {
-    fileprivate func twinkle(delay: Double) -> some View { modifier(Twinkle(delay: delay)) }
+    func twinkle(delay: Double) -> some View { modifier(Twinkle(delay: delay)) }
 }
 
 // MARK: - Tab icon

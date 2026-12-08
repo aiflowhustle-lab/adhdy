@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lucky Paw scratch card</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7a2a6e}a:hover{color:#4d1645}
+@keyframes idle{0%,100%{transform:scale(1,1) rotate(0)}50%{transform:scale(1.015,1.03) rotate(-1deg)}}
+@keyframes hopA{0%{transform:translateY(0) scale(1,1)}25%{transform:translateY(0) scale(1.06,0.92)}55%{transform:translateY(-26px) scale(0.97,1.04)}80%{transform:translateY(0) scale(1.04,0.96)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes hopB{0%{transform:translateY(0) scale(1,1)}25%{transform:translateY(0) scale(1.06,0.92)}55%{transform:translateY(-26px) scale(0.97,1.04)}80%{transform:translateY(0) scale(1.04,0.96)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes wigA{0%{transform:rotate(0) scale(1,1)}20%{transform:rotate(-5deg) scale(1.05,0.94)}45%{transform:rotate(4deg) scale(0.98,1.03)}70%{transform:rotate(-2deg) scale(1.02,0.98)}100%{transform:rotate(0) scale(1,1)}}
+@keyframes wigB{0%{transform:rotate(0) scale(1,1)}20%{transform:rotate(5deg) scale(1.05,0.94)}45%{transform:rotate(-4deg) scale(0.98,1.03)}70%{transform:rotate(2deg) scale(1.02,0.98)}100%{transform:rotate(0) scale(1,1)}}
+@keyframes floatA{0%{opacity:0;transform:translateY(10px) scale(0.5)}20%{opacity:1;transform:translateY(-8px) scale(1.1)}100%{opacity:0;transform:translateY(-80px) scale(0.9)}}
+@keyframes floatB{0%{opacity:0;transform:translateY(10px) scale(0.5)}20%{opacity:1;transform:translateY(-8px) scale(1.1)}100%{opacity:0;transform:translateY(-80px) scale(0.9)}}
+@keyframes burstA{0%{opacity:0;transform:scale(0.2) rotate(0)}30%{opacity:1;transform:scale(1.2) rotate(20deg)}100%{opacity:0;transform:scale(0.8) rotate(45deg)}}
+@keyframes burstB{0%{opacity:0;transform:scale(0.2) rotate(0)}30%{opacity:1;transform:scale(1.2) rotate(20deg)}100%{opacity:0;transform:scale(0.8) rotate(45deg)}}
+.cw-cat{position:absolute;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cw-pill{height:44px;border-radius:22px;font-family:Nunito,sans-serif;font-size:17px;font-weight:800;cursor:pointer;padding:0 18px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: Nunito, system-ui, sans-serif; background: linear-gradient(180deg, #4aa8f0 0%, #74bff5 24%, #a9d9fa 42%, #d6effd 54%, #ffffff 66%); display: flex; flex-direction: column; align-items: center">
+  <svg aria-hidden="true" width="70" height="70" viewBox="0 0 24 24" style="position: absolute; top: 18px; left: 196px; opacity: 0.35"><path d="M12 2c.8 5 2 7 10 10-8 3-9.2 5-10 10-.8-5-2-7-10-10 8-3 9.2-5 10-10z" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/></svg>
+  <svg aria-hidden="true" width="390" height="260" viewBox="0 0 390 260" style="position: absolute; top: 80px; left: 0; opacity: 0.3"><path d="M-10 70 C 30 140, 70 170, 120 180 M100 168 l22 12 -14 20" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M400 210 C 340 190, 300 120, 330 80 C 350 60, 375 90, 360 140 C 350 180, 330 220, 320 260" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/></svg>
+
+  <div style="width: 100%; box-sizing: border-box; padding: 10px 14px 0; display: flex; justify-content: space-between; align-items: center; position: relative">
+    <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    <div style="display: flex; gap: 6px">
+      <button aria-label="Reset spins" onClick="{{reset}}" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
+      <button aria-label="Edit chores" style="width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M14 4l5 5-8 8H6v-5z"/></svg></button>
+    </div>
+  </div>
+
+  <h1 style="margin: 4px 0 0; font-size: 44px; line-height: 1.02; font-weight: 900; color: #ffffff; text-align: center; letter-spacing: -0.5px; position: relative">Lucky Paw<br>Card</h1>
+  <div style="position: relative; width: 390px; height: 330px; margin-top: 14px; flex-shrink: 0">
+    <div style="position: absolute; left: 148px; top: 6px; width: 226px; height: 300px; box-sizing: border-box; transform: rotate(2deg); background: #fbd8f6; border: 7px solid #ffffff; border-radius: 12px; box-shadow: 0 10px 34px rgba(255,255,255,0.9), 0 6px 18px rgba(40,90,160,0.18)">
+      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; text-align: center">
+        <span style="font-size: 14px; font-weight: 800; color: #a8546f">You got</span>
+        <div style="width: 72px; height: 72px; border-radius: 50%; background: #ffffff; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="{{ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{icon}}"></path></svg>
+        </div>
+        <span style="font-size: 21px; line-height: 1.15; font-weight: 900; color: #1a1a1a">{{task}}</span>
+        <span style="background: #fff3c4; color: #6b4f00; font-size: 14px; font-weight: 900; padding: 5px 12px; border-radius: 14px">+{{bonus}} paws</span>
+      </div>
+      <div aria-label="Scratch card. Rub it to reveal your chore" onPointerDown="{{down}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerLeave="{{up}}" style="position: absolute; inset: 0; border-radius: 5px; overflow: hidden; touch-action: none; cursor: grab; display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); grid-template-rows: repeat(21, minmax(0, 1fr)); pointer-events: {{coverEvents}}">
+        <sc-for list="{{cells}}" as="c" hint-placeholder-count="336">
+          <div style="background-image: linear-gradient(135deg, #e6e8ee 0%, #b9bdc9 30%, #f1f2f6 48%, #aeb3bf 68%, #d9dce3 100%); background-size: 212px 286px; background-position: {{c.pos}}; transform: scale(1.1); opacity: {{c.op}}; transition: opacity 0.25s ease"></div>
+        </sc-for>
+      </div>
+      <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; opacity: {{hintOp}}; transition: opacity 0.3s ease">
+        <svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#ffffff" opacity="0.55"></circle><g fill="#8e93a1"><ellipse cx="32" cy="38" rx="11" ry="9"></ellipse><ellipse cx="19" cy="26" rx="5" ry="6.5"></ellipse><ellipse cx="27" cy="19" rx="5" ry="6.5"></ellipse><ellipse cx="37" cy="19" rx="5" ry="6.5"></ellipse><ellipse cx="45" cy="26" rx="5" ry="6.5"></ellipse></g></svg>
+        <span style="font-size: 22px; font-weight: 900; color: #6e7280; letter-spacing: 1px">SCRATCH ME!</span>
+        <span style="font-size: 14px; font-weight: 800; color: #6e7280">Lucky Paw card</span>
+      </div>
+      <sc-for list="{{sparks}}" as="k" hint-placeholder-count="5">
+        <svg aria-hidden="true" width="{{k.s}}" height="{{k.s}}" viewBox="0 0 24 24" style="position: absolute; left: {{k.x}}px; top: {{k.y}}px; opacity: 0; animation: {{k.anim}}"><path d="M12 1c.7 6 2 8.6 11 11-9 2.4-10.3 5-11 11-.7-6-2-8.6-11-11 9-2.4 10.3-5 11-11z" fill="#ffffff"></path></svg>
+      </sc-for>
+    </div>
+    <button class="cw-cat" aria-label="Pet the cat" onClick="{{petCat}}" style="left: 4px; top: 166px; width: 150px; height: 149px; z-index: 3">
+      <div style="position: absolute; left: 0; top: 0; width: 150px; height: 149px; transform-origin: 50% 100%; animation: {{catAnim}}">
+        <sc-for list="{{catFrames}}" as="f" hint-placeholder-count="10">
+          <img src="{{f.src}}" alt="" style="position: absolute; left: 0; top: 0; width: 150px; display: block; opacity: {{f.op}}">
+        </sc-for>
+      </div>
+      <sc-for list="{{hearts}}" as="h" hint-placeholder-count="3">
+        <svg aria-hidden="true" width="{{h.size}}" height="{{h.size}}" viewBox="-32 -32 64 50" style="position: absolute; left: {{h.x}}px; top: 4px; opacity: 0; animation: {{h.anim}}"><path d="M0,14 C-26,-4 -30,-22 -16,-30 C-8,-35 0,-30 0,-22 C0,-30 8,-35 16,-30 C30,-22 26,-4 0,14 Z" fill="#ffb3c6" stroke="#a8546f" stroke-width="4" stroke-linejoin="round"></path></svg>
+      </sc-for>
+    </button>
+    <div aria-live="polite" style="position: absolute; left: 10px; top: 112px; z-index: 4; transform-origin: 30% 100%">
+      <div style="background: #ffffff; border-radius: 18px; padding: 8px 14px; font-size: 16px; font-weight: 900; color: #1c1c1e; white-space: nowrap; box-shadow: 0 4px 12px rgba(20,60,120,0.18)">{{bubble}}</div>
+      <svg aria-hidden="true" width="18" height="12" viewBox="0 0 18 12" style="position: absolute; left: 30px; bottom: -10px; display: block"><path d="M0 0 H18 L4 12 Z" fill="#ffffff"></path></svg>
+    </div>
+  </div>
+  <div aria-live="polite" style="position: relative; z-index: 3; width: 100%; height: 54px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(90deg, rgba(246,214,238,0) 0%, #f6d6ee 20%, #f6d6ee 80%, rgba(246,214,238,0) 100%)">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e0679f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{barIcon}}"></path></svg>
+    <span style="font-size: 22px; font-weight: 800; color: #1a1a1a">{{barText}}</span>
+  </div>
+  <button onClick="{{mainAction}}" style="margin-top: 22px; width: 342px; height: 60px; border: 0; border-radius: 30px; background: {{btnBg}}; color: #ffffff; font-family: Nunito, sans-serif; font-size: 21px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 0 rgba(0,0,0,0.12)">{{btnLabel}}</button>
+  <p style="margin: 12px 0 0; font-size: 15px; font-weight: 700; color: #6e6e78">{{footnote}}</p>
+  <sc-if value="{{showAction}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; z-index: 10">
+      <dc-import name="Action" task="{{task}}" icon="{{icon}}" on-done="{{closeAction}}" on-later="{{closeAction}}" hint-size="390px,844px"></dc-import>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const CHORES = [
+  ['Room Sweep', 'Sweep the room', '#eef8df', '#5b8a2a', 'M17 2l-6 10M5 12h10l2 9H3z'],
+  ['Remotes', 'Organize the remotes', '#dcf4fb', '#2a7fa0', 'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 7h.01M10 12h.01M14 12h.01M10 16h.01M14 16h.01'],
+  ['Door Knobs', 'Wipe the door knobs', '#e9ecff', '#4c5bc4', 'M6 21V3h12v18M3 21h18M14 12h.01'],
+  ['Put Away', 'Put items back where they go', '#e3f6ec', '#2f8a5b', 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'],
+  ['Kettle Wipe', 'Wipe down the kettle', '#efe8ff', '#7451c4', 'M5 20h14M6 20l1-10h10l1 10M9 10V8a3 3 0 0 1 6 0v2M17 13l3-2'],
+  ['Bookshelf', 'Arrange the bookshelf', '#fff3c4', '#9a7410', 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0 0 4h12'],
+  ['Caddy Clean', 'Clean the shower caddy', '#dcf3fb', '#2a7fa0', 'M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0'],
+  ['Phone Wipe', 'Wipe your phone', '#fde6d6', '#b0562a', 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'],
+  ['Spice Rack', 'Organize the spice rack', '#fbe4f3', '#b33f86', 'M8 2h8v4H8zM7 6h10v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM10 12h4'],
+  ['Appliances', 'Clean the appliances', '#fff5cf', '#9a7410', 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z']
+];
+const CAT = {"stand": "/_blob/d37a851f1adca45eb123d7300d486a62", "reach": "/_blob/b0b2ccc5212ec3fad2a79c923042703f", "push": "/_blob/afc53de925115a890e58faec997117f2", "cheer": "/_blob/e4e25a702570530c099c9869da60c34c",
+  "blink": "/_blob/c89da6a4367c539a1f49439038b70c79", "lookW": "/_blob/27e17b31dc6e0a035f7e1f403e15abbc", "lookU": "/_blob/17fbcdb3e629f5a9351ed3264974fd2d", "ear": "/_blob/abe3e4eece3438ec17c0e06bbda93a72",
+  "shy": "/_blob/90f40e9d3343f5310bf87082015fad4d", "shy2": "/_blob/82e90a68243a86faa09bcf99e49fc6b5"};
+const COLS = 16, ROWS = 21, CW = 212 / 16, CH = 286 / 21;
+const SPARKS = [[-14, -16, 30], [196, -12, 24], [206, 250, 34], [-18, 240, 22], [90, -22, 18]];
+function pick(not) { let i; do { i = Math.floor(Math.random() * CHORES.length); } while (i === not); return i; }
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { idx: pick(-1), bonus: 10, cells: new Array(COLS * ROWS).fill(false), revealed: false, scratching: false, left: 2, action: false, done: false,
+      pose: 'stand', face: 'stand', say: 'Scratch it!', pets: 0, hops: 0, burst: 0, secs: 1029 };
+    this.tq = []; this.last = null;
+  }
+  componentDidMount() { this.idleLoop(); this.clock = setInterval(() => this.setState(s => ({ secs: s.secs > 0 ? s.secs - 1 : 1800 })), 1000); }
+  componentWillUnmount() { clearTimeout(this.il); clearTimeout(this.ft); clearInterval(this.clock); this.tq.forEach(clearTimeout); }
+  face(f, ms, then) { clearTimeout(this.ft); this.setState({ face: f }); this.ft = setTimeout(() => { this.setState({ face: 'stand' }); if (then) then(); }, ms); }
+  later(ms, fn) { this.tq.push(setTimeout(fn, ms)); }
+  idleLoop() {
+    this.il = setTimeout(() => {
+      if (this.state.face === 'stand' && this.state.pose === 'stand') {
+        const r = Math.random();
+        if (r < 0.5) this.face('blink', 140);
+        else if (r < 0.62) this.face('blink', 120, () => this.later(160, () => this.face('blink', 120)));
+        else if (r < 0.78) this.face('lookW', 1300);
+        else if (r < 0.9) this.face('lookU', 1100);
+        else this.face('ear', 320);
+      }
+      this.idleLoop();
+    }, 2000 + Math.random() * 2200);
+  }
+  catVals(st) {
+    const shy = st.pose === 'stand' && (st.face === 'shy' || st.face === 'shy2');
+    const shown = st.pose === 'stand' ? st.face : st.pose;
+    return {
+      catFrames: Object.keys(CAT).map(k => ({ src: CAT[k], op: k === shown ? 1 : 0 })),
+      catAnim: shy ? ((st.pets % 2 ? 'wigA' : 'wigB') + ' 0.7s ease-out') : st.pose === 'cheer' ? ((st.hops % 2 ? 'hopA' : 'hopB') + ' 0.6s ease-out') : (st.pose === 'stand' ? 'idle 2.8s ease-in-out infinite' : 'none'),
+      hearts: [[26, 22, 0], [64, 30, 0.12], [104, 20, 0.24]].map(h => ({ x: h[0], size: h[1], anim: st.pets ? ((st.pets % 2 ? 'floatA' : 'floatB') + ' 1.3s ease-out ' + h[2] + 's forwards') : 'none' })),
+      bubble: shy ? 'Hehe~ stop it!' : st.say,
+      petCat: () => { if (this.state.pose !== 'stand') return; this.setState({ pets: this.state.pets + 1 }); this.face('shy', 900, () => this.face('shy2', 900)); },
+      cheer: () => { this.setState({ pose: 'cheer', hops: this.state.hops + 1 }); this.later(1100, () => this.setState({ pose: 'stand' })); }
+    };
+  }
+  scratchAt(fx, fy) {
+    const cells = this.state.cells.slice(); let changed = false;
+    const pts = [];
+    if (this.last) { const dx = fx - this.last[0], dy = fy - this.last[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8)); for (let k = 1; k <= n; k++) pts.push([this.last[0] + dx * k / n, this.last[1] + dy * k / n]); }
+    else pts.push([fx, fy]);
+    this.last = [fx, fy];
+    pts.forEach(([x, y]) => {
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const i = r * COLS + c; if (cells[i]) continue;
+        const ddx = (c + 0.5) * CW - x, ddy = (r + 0.5) * CH - y;
+        if (ddx * ddx + ddy * ddy < 22 * 22) { cells[i] = true; changed = true; }
+      }
+    });
+    if (!changed) return;
+    const pct = cells.filter(Boolean).length / cells.length;
+    this.setState({ cells });
+    if (pct >= 0.55) this.reveal();
+  }
+  reveal() {
+    if (this.state.revealed) return;
+    this.setState({ revealed: true, scratching: false, cells: new Array(COLS * ROWS).fill(true), say: 'Yay!', burst: this.state.burst + 1, face: 'stand', pose: 'cheer', hops: this.state.hops + 1 });
+    this.later(1100, () => this.setState({ pose: 'stand' }));
+    this.later(1700, () => this.setState({ action: true }));
+  }
+  point(e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * 212, (e.clientY - r.top) / r.height * 286];
+  }
+  renderVals() {
+    const st = this.state, c = CHORES[st.idx];
+    const pct = st.cells.filter(Boolean).length / st.cells.length;
+    const m = Math.floor(st.secs / 60), sec = st.secs % 60;
+    const canNew = st.revealed && !st.action && st.left > 0;
+    return Object.assign(this.catVals(st), {
+      task: c[1], icon: c[4], ink: c[3], bonus: st.bonus,
+      cells: st.cells.map((on, i) => ({ op: on ? 0 : 1, pos: '-' + ((i % COLS) * CW).toFixed(1) + 'px -' + (Math.floor(i / COLS) * CH).toFixed(1) + 'px' })),
+      coverEvents: st.revealed ? 'none' : 'auto',
+      hintOp: pct > 0.06 ? 0 : 1,
+      sparks: SPARKS.map((s, i) => ({ x: s[0], y: s[1], s: s[2], anim: st.burst ? ((st.burst % 2 ? 'burstA' : 'burstB') + ' 0.9s ease-out ' + (i * 0.06).toFixed(2) + 's forwards') : 'none' })),
+      down: (e) => { if (st.revealed) return; this.last = null; if (e.currentTarget.setPointerCapture) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} } this.setState({ scratching: true, say: 'Ooh, what is it?', face: 'lookW' }); clearTimeout(this.ft); const p = this.point(e); this.scratchAt(p[0], p[1]); },
+      move: (e) => { if (!this.state.scratching || this.state.revealed) return; const p = this.point(e); this.scratchAt(p[0], p[1]); },
+      up: () => { if (!this.state.scratching) return; this.last = null; this.setState({ scratching: false, face: 'stand', say: this.state.revealed ? this.state.say : 'Keep going!' }); },
+      barIcon: st.revealed ? c[4] : 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.6V14M12 17.5v.01',
+      barText: st.revealed ? c[0] : 'What will it be?',
+      btnBg: (!st.revealed || canNew) ? '#1c1c1e' : '#8a8a92',
+      btnLabel: !st.revealed ? 'Reveal it for me' : (st.left > 0 ? 'New card (' + st.left + '/3)' : 'No cards left'),
+      footnote: 'New cards in ' + m + ':' + String(sec).padStart(2, '0'),
+      mainAction: () => {
+        const s2 = this.state;
+        if (!s2.revealed) { this.reveal(); return; }
+        if (s2.action || s2.left <= 0) return;
+        this.setState({ idx: pick(s2.idx), bonus: [5, 10, 10, 15, 20][Math.floor(Math.random() * 5)], cells: new Array(COLS * ROWS).fill(false), revealed: false, left: s2.left - 1, say: 'Scratch it!', burst: 0 });
+      },
+      showAction: st.action,
+      closeAction: () => this.setState({ action: false, say: 'Another one?' }),
+      reset: () => this.setState({ left: 3 })
+    });
+  }
+}
+</script>
+</body>
+</html>
