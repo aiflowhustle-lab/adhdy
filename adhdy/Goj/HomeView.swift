@@ -11,7 +11,6 @@ struct HomeView: View {
     @State private var showAdd = false
     @State private var showMore = false
     @State private var shortcut: HomeShortcut?
-    @State private var tabSize: CGSize = CGSize(width: 170, height: 46)
     /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
 
@@ -90,10 +89,14 @@ struct HomeView: View {
 
     private var topSection: some View {
         VStack(spacing: 0) {
-            statusCard
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .zIndex(1)
+            VStack(spacing: 12) {
+                levelRow
+                    .padding(.horizontal, 20)
+                WeekStrip()
+                    .padding(.horizontal, 14)
+            }
+            .padding(.top, 8)
+            .zIndex(1)
             scene
                 .frame(height: 214)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -114,109 +117,83 @@ struct HomeView: View {
         }
     }
 
-    /// The tabbed status card: Goj + streak on the left tab, then the level bar (paws toward the
-    /// next trip) and the gift button.
-    private var statusCard: some View {
+    /// The compact level pill (Goj, level badge, thin paws bar) and the gift button, in one row.
+    private var levelRow: some View {
         let level = store.tripIndex + 1
         let value = shownPaws ?? store.paws
-        return VStack(spacing: 0) {
-            HStack(alignment: .bottom) {
-                HStack(spacing: 8) {
-                    Image("GojHead")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 26)
-                        .offset(y: 4)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(Theme.periWash))
-                        .clipShape(Circle())
-                    Text("GOJ")
-                        .font(Theme.font(16, .black))
-                        .foregroundStyle(Theme.ink)
-                    Text(store.streak == 1 ? "1 day" : "\(store.streak) days")
-                        .font(Theme.font(15, .bold))
-                        .foregroundStyle(Theme.muted)
-                }
-                .padding(.leading, 14)
-                .padding(.trailing, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
-                .background(GeometryReader { g in
-                    Color.clear
-                        .onAppear { tabSize = g.size }
-                        .onChange(of: g.size) { _, s in tabSize = s }
-                })
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
-
-                Spacer(minLength: 8)
-            }
-
+        let fraction = store.pawsPerTrip > 0 ? min(1, CGFloat(value) / CGFloat(store.pawsPerTrip)) : 0
+        return HStack(spacing: 10) {
             HStack(spacing: 8) {
-                levelBar(level: level, value: value)
-                Button {
-                    Haptics.tap()
-                    if store.giftsReady > 0 { showGift = true } else { shortcut = .closet }
-                } label: {
-                    Image("icon-gift")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 20, height: 20)
-                        .frame(width: 38, height: 31)
-                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.periWash))
-                        .overlay(alignment: .topTrailing) {
-                            if store.giftsReady > 0 {
-                                Circle().fill(Theme.badge).frame(width: 10, height: 10).offset(x: 3, y: -3)
-                            }
-                        }
-                        .padding(7)                 // 44 pt touch target around the 31 pt tile
-                        .contentShape(Rectangle())
-                        .padding(-7)
-                }
-                .buttonStyle(PressScale())
-                .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Rewards: Goj's closet")
-            }
-            .padding(8)
-        }
-        .background(
-            StatusCardShape(tabWidth: tabSize.width, tabHeight: tabSize.height)
-                .fill(Color.white)
-                .shadow(color: Theme.periShadow, radius: 14, x: 0, y: 8)
-        )
-    }
-
-    private func levelBar(level: Int, value: Int) -> some View {
-        let fraction = store.pawsPerTrip > 0 ? CGFloat(value) / CGFloat(store.pawsPerTrip) : 0
-        return GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.action.opacity(0.7))
-                Capsule().fill(Theme.action)
-                    .frame(width: max(31, g.size.width * min(1, fraction)))
-                    .opacity(fraction > 0 ? 1 : 0)
-                HStack {
-                    Text("Lv.\(level)")
-                    Spacer(minLength: 6)
-                    HStack(spacing: 4) {
-                        Text("\(value) / \(store.pawsPerTrip)")
-                            .monospacedDigit()
-                            .contentTransition(.numericText(value: Double(value)))
-                        Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
-                            .foregroundStyle(Theme.paw)
-                            .frame(width: 18, height: 18)
-                            .background(GeometryReader { p in
-                                Color.clear.preference(key: CounterFrame.self, value: p.frame(in: .named(Self.space)))
-                            })
+                Image("GojHead")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 30)
+                    .offset(y: 5)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Theme.periWash))
+                    .clipShape(Circle())
+                Text("GOJ")
+                    .font(Theme.font(13.5, .heavy, scales: false))
+                    .foregroundStyle(Theme.ink)
+                Text("Lv.\(level)")
+                    .font(Theme.font(11.5, .heavy, scales: false))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .frame(height: 22)
+                    .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0x5C74F2), Color(hex: 0x3E55DC)],
+                                                              startPoint: .top, endPoint: .bottom)))
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color(hex: 0xE2E7FB))
+                        Capsule()
+                            .fill(LinearGradient(colors: [Color(hex: 0x8EA7F8), Color(hex: 0x4A60E6)],
+                                                 startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(8, g.size.width * fraction))
+                            .opacity(fraction > 0 ? 1 : 0)
                     }
                 }
-                .font(Theme.font(14, .black, scales: false))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
+                .frame(height: 8)
+                HStack(spacing: 3) {
+                    Text("\(value)/\(store.pawsPerTrip)")
+                        .font(Theme.font(12, .heavy, scales: false))
+                        .foregroundStyle(Color(hex: 0x5A6BA8))
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(value)))
+                    Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
+                        .foregroundStyle(Theme.paw)
+                        .frame(width: 15, height: 15)
+                        .background(GeometryReader { p in
+                            Color.clear.preference(key: CounterFrame.self, value: p.frame(in: .named(Self.space)))
+                        })
+                }
             }
+            .padding(.leading, 5)
+            .padding(.trailing, 14)
+            .frame(height: 44)
+            .background(Capsule().fill(Color.white.opacity(0.92)).shadow(color: Theme.periShadow, radius: 10, x: 0, y: 5))
+            .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
+
+            Button {
+                Haptics.tap()
+                if store.giftsReady > 0 { showGift = true } else { shortcut = .closet }
+            } label: {
+                Image("icon-gift")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.white.opacity(0.92)).shadow(color: Theme.periShadow, radius: 10, x: 0, y: 5))
+                    .overlay(alignment: .topTrailing) {
+                        if store.giftsReady > 0 {
+                            Circle().fill(Theme.badge).frame(width: 10, height: 10).offset(x: -2, y: 2)
+                        }
+                    }
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Rewards: Goj's closet")
         }
-        .frame(height: 31)
-        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
     }
 
     // MARK: Scene
