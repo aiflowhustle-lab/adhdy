@@ -5,7 +5,7 @@ import SwiftUI
 /// Layout and behaviour from design/chore-wheel/Scratch.dc.html, in the Chores page's own
 /// periwinkle look (same background, title, result bar and buttons as the wheel).
 /// The cat stands on the left, the tilted card on the right. Rubbing the silver erases it along
-/// the finger's path; at 55% the rest fades and the chore under it opens the wheel's action screen.
+/// the finger's path; once the whole card is rubbed the chore under it opens the wheel's action screen.
 struct ScratchCardView: View {
     @EnvironmentObject private var store: HabitStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,58 +34,58 @@ struct ScratchCardView: View {
     static let cardSize = CGSize(width: 226, height: 300)
     static let silverSize = CGSize(width: 212, height: 286)   // inside the 7 pt white border
     static let brushRadius: CGFloat = 22
+    /// How much of the silver must be rubbed away before the card opens: the whole card, less the
+    /// last slivers nobody can find (owner, 2026-12-08: no auto-complete at 55%).
+    static let revealAt = 0.9
+
+    /// Where this game sits in the Quests pager (ChoresView). Alone it is simply in place.
+    var page = ChorePage()
 
     var body: some View {
         GeometryReader { geo in
-            // The cat + card stage is laid out on 390 x 330 pt and scaled to the screen.
-            let stage = max(0.5, min(geo.size.width / 390, 1.25, max(0.7, (geo.size.height - 330) / 330)))
+            // The cat + card stage is laid out on 390 x 330 pt and fitted into the same box as the
+            // wheel's stage (390 x 310 at the wheel's scale), so the title, result bar, button and
+            // countdown sit exactly where the wheel's do and only the stage changes on a swipe.
+            let box = ChorePage.stageScale(in: geo.size)
+            let stage = box * 310 / 330
             VStack(spacing: 0) {
                 BigTitle(lines: ["Lucky Paw", "Card"])
                     .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                     .padding(.top, 12)
                     .accessibilityAddTraits(.isHeader)
+                    .opacity(page.chrome)
 
                 cardStage
                     .scaleEffect(stage)
-                    .frame(width: 390 * stage, height: 330 * stage)
+                    .frame(width: 390 * box, height: 310 * box)
+                    .modifier(page.stage)
                     .padding(.top, 14)
 
                 ChoreResultBar(icon: revealed ? chore.icon : Self.questionIcon,
                                text: revealed ? chore.label : "What will it be?",
                                label: revealed ? "Your chore: \(chore.label)" : "What will it be?")
-                    .padding(.top, 8)
+                    .padding(.top, 10)
+                    .opacity(page.chrome)
 
-                mainButton.padding(.top, 20)
+                mainButton.padding(.top, 20).opacity(page.chrome)
                 Text(refreshText)
                     .font(Theme.font(15, .bold))
                     .foregroundStyle(WheelColors.caption)
                     .monospacedDigit()
                     .padding(.top, 12)
+                    .opacity(page.chrome)
+                    // Testing builds only, like the wheel's: hold the countdown for all cards back.
+                    .onLongPressGesture(minimumDuration: 0.8) {
+                        guard BuildInfo.isTesting, !revealing else { return }
+                        Haptics.success()
+                        store.resetScratch(choreCount: chores.count)
+                        freshCard()
+                    }
                 Spacer(minLength: 0)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
-        .background(alignment: .top) { ChoreBackground() }
-        // Testing only, like the wheel's: all cards back and a fresh one.
-        .overlay(alignment: .topTrailing) {
-            if BuildInfo.isTesting {
-                Button {
-                    Haptics.tap()
-                    store.resetScratch(choreCount: chores.count)
-                    freshCard()
-                } label: {
-                    SVGShape(d: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                        .stroke(WheelColors.ink, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                        .frame(width: 24, height: 24)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressScale())
-                .disabled(revealing)
-                .padding(.trailing, 14)
-                .accessibilityLabel("Reset cards")
-            }
-        }
+        .background(alignment: .top) { if page.ownBackground { ChoreBackground() } }
         .onAppear {
             store.refreshScratchIfNeeded()
             if store.scratchCard == nil { store.dealScratchCard(choreCount: chores.count) }
@@ -117,6 +117,7 @@ struct ScratchCardView: View {
     private var cardStage: some View {
         ZStack(alignment: .topLeading) {
             luckyCard
+                .compositingGroup()            // fades as one picture, so the prize never shows through the silver
                 .rotationEffect(.degrees(2))
                 .offset(x: 148, y: 6)
             WheelCat(pose: catPose, away: false, paused: action != nil,
@@ -264,7 +265,7 @@ struct ScratchCardView: View {
             progress.move(to: point)
         }
         cleared = progress.fraction
-        if cleared >= 0.55 { reveal() }
+        if cleared >= Self.revealAt { reveal() }
     }
 
     private func lift() {

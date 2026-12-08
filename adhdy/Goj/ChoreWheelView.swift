@@ -162,22 +162,27 @@ struct ChoreWheelView: View {
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let chores = Chore.all
 
+    /// Where this game sits in the Quests pager (ChoresView). Alone it is simply in place.
+    var page = ChorePage()
+
     var body: some View {
         GeometryReader { geo in
             // The cat + wheel stage is laid out on 390 x 310 pt and scaled to the screen.
-            let stage = max(0.5, min(geo.size.width / 390, 1.25, max(0.72, (geo.size.height - 330) / 310)))
+            let stage = ChorePage.stageScale(in: geo.size)
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     BigTitle(lines: ["Fun Chore", "Wheel"])
                         .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
+                        .opacity(page.chrome)
 
                     // The wheel turns as a Core Animation layer (see SpinningWheel), so nothing here is
                     // redrawn while it spins and a busy main thread can't make it stutter.
                     wheelStage
                         .scaleEffect(stage)
                         .frame(width: 390 * stage, height: 310 * stage)
+                        .modifier(page.stage)
                         .padding(.top, 14)
 
                     // Only the result bar follows the spin, 30 times a second.
@@ -194,39 +199,28 @@ struct ChoreWheelView: View {
                             }
                     }
                     .padding(.top, 10)
-                    spinButton.padding(.top, 20)
+                    .opacity(page.chrome)
+                    spinButton.padding(.top, 20).opacity(page.chrome)
                     Text(refreshText)
                         .font(Theme.font(15, .bold))
                         .foregroundStyle(WheelColors.caption)
                         .monospacedDigit()
                         .padding(.top, 12)
                         .padding(.bottom, 20)
+                        .opacity(page.chrome)
+                        // Testing builds only (debug and TestFlight): hold the countdown to refill the
+                        // spins. The reset arrow that floated at the top right is gone (owner, 2026-12-08).
+                        .onLongPressGesture(minimumDuration: 0.8) {
+                            guard BuildInfo.isTesting, !busy else { return }
+                            Haptics.success()
+                            store.resetWheel()
+                        }
                 }
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: geo.size.height, alignment: .top)
             }
         }
-        .background(alignment: .top) { background }
-        // Testing only: refill spins without waiting for the countdown. Shown in debug builds
-        // (Run from Xcode) and TestFlight builds, never in the App Store build.
-        .overlay(alignment: .topTrailing) {
-            if BuildInfo.isTesting {
-            Button {
-                Haptics.tap()
-                store.resetWheel()
-            } label: {
-                SVGShape(d: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                    .stroke(WheelColors.ink, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                    .frame(width: 24, height: 24)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressScale())
-            .disabled(busy)
-            .padding(.trailing, 14)
-            .accessibilityLabel("Reset spins")
-            }
-        }
+        .background(alignment: .top) { if page.ownBackground { background } }
         .onAppear {
             store.refreshWheelIfNeeded()
             WheelSounds.shared.warmUp()

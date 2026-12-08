@@ -24,8 +24,9 @@ struct GojRootView: View {
     @EnvironmentObject private var store: HabitStore
     @StateObject private var nav = GojNav()
 
-    /// Focus hides the tab bar while a session is running.
-    private var hideTabBar: Bool { nav.tab == .focus && store.focusSession != nil }
+    /// Focus hides the tab bar while a session is running. Quests hides it the whole time
+    /// (owner, 2026-12-08); its back arrow at the top left returns to Home.
+    private var hideTabBar: Bool { (nav.tab == .focus && store.focusSession != nil) || nav.tab == .wheel }
 
     static let barTabs: [AppTab] = [.home, .wheel, .me]
 
