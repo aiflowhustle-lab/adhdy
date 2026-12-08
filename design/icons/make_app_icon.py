@@ -33,6 +33,14 @@ bg.save(f"{ASSETS}/AppIcon.appiconset/AppIcon-1024.png")
 for scale in (2, 3):
     logo.resize((80 * scale, 80 * scale), Image.LANCZOS).save(f"adhdy/App/LaunchCat@{scale}x.png")
 
+# The same logo for the opening animation, in the asset catalogue (SwiftUI did not draw the loose file).
+d = f"{ASSETS}/SplashCat.imageset"
+os.makedirs(d, exist_ok=True)
+for scale in (2, 3):
+    logo.resize((80 * scale, 80 * scale), Image.LANCZOS).save(f"{d}/SplashCat@{scale}x.png")
+json.dump({"images": [{"idiom": "universal", "filename": f"SplashCat@{s}x.png", "scale": f"{s}x"} for s in (2, 3)],
+           "info": {"author": "xcode", "version": 1}}, open(f"{d}/Contents.json", "w"), indent=2)
+
 # Launch background: Theme.peri, flat, so the launch screen and the opening animation match.
 d = f"{ASSETS}/LaunchBackground.colorset"
 os.makedirs(d, exist_ok=True)
