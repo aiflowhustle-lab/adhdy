@@ -163,14 +163,14 @@ struct StreakView: View {
         ZStack(alignment: .bottom) {
             Image("GojPeek")
                 .resizable().scaledToFit()
-                .frame(width: 60)                  // owner, 2026-12-08: 60% smaller than the first 150
-                .offset(x: 7, y: -13)              // his lower half hides behind the hill
+                .frame(width: 150)
+                .offset(x: 18, y: 26)              // his lower half hides behind the hill
                 .accessibilityHidden(true)
             HillShape()
                 .fill(Color.white)
                 .frame(height: 54)
         }
-        .frame(height: 100, alignment: .bottom)
+        .frame(height: 150, alignment: .bottom)
         .clipped()
     }
 }
