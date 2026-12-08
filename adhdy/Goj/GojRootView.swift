@@ -70,7 +70,7 @@ struct GojTabBar: View {
     var body: some View {
         HStack(alignment: .center, spacing: 4) {
             ForEach(GojRootView.barTabs) { tab in
-                if tab == .wheel { wheelButton } else { tabButton(tab) }
+                tabButton(tab)
             }
         }
         .padding(.horizontal, 10)
@@ -90,10 +90,13 @@ struct GojTabBar: View {
             selection = tab
         } label: {
             VStack(spacing: 3) {
-                Image(tab.icon(selected: selected))
+                // Chores has one picture (the owner's wheel), greyed when it isn't selected.
+                Image(tab == .wheel ? "tab-chores" : tab.icon(selected: selected))
                     .resizable()
                     .scaledToFit()
                     .frame(width: 28, height: 28)
+                    .saturation(tab == .wheel && !selected ? 0.15 : 1)
+                    .opacity(tab == .wheel && !selected ? 0.8 : 1)
                 Text(tab.rawValue)
                     .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
                     .foregroundStyle(selected ? Theme.action : Theme.muted)
@@ -110,37 +113,7 @@ struct GojTabBar: View {
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(tab.rawValue)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
-    }
-
-    private var wheelButton: some View {
-        let selected = selection == .wheel
-        return Button {
-            Haptics.tap()
-            selection = .wheel
-        } label: {
-            VStack(spacing: 2) {
-                Image("tab-chores")             // the owner's wheel icon (design/icons)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 44, height: 44)
-                    .frame(width: 62, height: 62)
-                    .background(Circle().fill(selected ? Theme.periWash : Color.white))
-                    .overlay(Circle().stroke(Color.white, lineWidth: 4))
-                    .shadow(color: Theme.action.opacity(0.3), radius: 10, x: 0, y: 6)
-                    .scaleEffect(selected ? 1.05 : 1)
-                Text("Chores")
-                    .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
-                    .foregroundStyle(selected ? Theme.action : Theme.muted)
-            }
-            .offset(y: -16)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Chore wheel")
+        .accessibilityLabel(tab == .wheel ? "Chore wheel" : tab.rawValue)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }

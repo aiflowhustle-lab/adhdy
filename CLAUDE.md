@@ -45,7 +45,7 @@ The UI must feel premium and calm, never generic. The rules that create that:
 - Tabs: **Home, Chores, Me** (Tools and Quests removed, Focus replaced by the Chore Wheel; owner, 2026-12-07). White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
 - Icons: `tab-<name>-on` for the selected tab, `tab-<name>-off` (desaturated) for the rest, 28 pt. Home uses the owner's house icon (2026-12-07; `design/icons/home-original.png`, cut out of its baked-in checkerboard by `design/icons/cut_icons.py`, art unchanged).
 - Selected tab: pale tile `#E8EDFE` (radius 18) behind icon and label, label `#3D5AD6` bold. Unselected labels `#5A7894` (the pack says `#A3B1C2`; darkened for 4.5:1 contrast).
-- Chores: the owner's wheel icon (`tab-chores`, 44 pt, from `design/icons/wheel-original.png` via the same script) in a raised 62 pt white circle (`#E8EDFE` when selected), 4 pt white ring, blue shadow, sticking up above the bar.
+- Chores: the owner's wheel icon (`tab-chores`, from `design/icons/wheel-original.png` via the same script) at 28 pt in line with Home and Me, same tile and label (owner, 2026-12-08; the raised circle is gone). One picture, greyed (saturation 0.15) when not selected.
 
 ## Home (periwinkle polish, owner approved 2026-12-07)
 Replaced the chore chain after the owner compared Home with Finch and found it "off and cheap". Same data and saving (`currentBatch` / `habits(on:)`, `store.toggle`). The whole page scrolls; a `StatusBarCover` keeps content from scrolling under the clock. Top to bottom:

@@ -50,7 +50,7 @@ struct HomeView: View {
                 }
                 .frame(maxWidth: 560)                    // big phones and iPad keep a calm column
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, 44)                    // clears the raised Chores button
+                .padding(.bottom, 24)
             }
         }
         .coordinateSpace(name: Self.space)
