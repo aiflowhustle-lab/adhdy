@@ -371,6 +371,9 @@ private struct MonthCalendar: View {
 struct WeekRow: View {
     @EnvironmentObject private var store: HabitStore
     let days: [Date?]
+    /// The Me card's version: today's paw is smaller and sits around the date, so every date
+    /// stays on one line (owner, 2026-12-08). The calendar keeps the big paw with the date on its pad.
+    var inLine = false
     private let rowHeight: CGFloat = 50
 
     private func kept(_ day: Date?) -> Bool {
@@ -424,17 +427,21 @@ struct WeekRow: View {
             let status = store.status(of: day)
             ZStack {
                 if case .today = status {
-                    PawShape(grow: 0.07)
-                        .fill(.white)
-                        .frame(width: 60, height: 60)
-                        .shadow(color: Theme.periShadow, radius: 5, y: 3)
-                    PawShape()
-                        .fill(kept(day) ? Theme.action : Theme.periWash)
-                        .frame(width: 60, height: 60)
+                    // In line: the big pad (centred 18% below the paw's middle) sits on the date.
+                    let paw: CGFloat = inLine ? 44 : 60
+                    Group {
+                        PawShape(grow: 0.07)
+                            .fill(.white)
+                            .shadow(color: Theme.periShadow, radius: inLine ? 3 : 5, y: inLine ? 2 : 3)
+                        PawShape()
+                            .fill(kept(day) ? Theme.action : Theme.periWash)
+                    }
+                    .frame(width: paw, height: paw)
+                    .offset(y: inLine ? -paw * 0.18 : 0)
                 }
                 Text("\(n)")
-                    .font(Theme.font(status.isToday ? 15 : 18, .heavy, scales: false))
-                    .offset(y: status.isToday ? 10 : 0)
+                    .font(Theme.font(status.isToday ? (inLine ? 14 : 15) : 18, .heavy, scales: false))
+                    .offset(y: status.isToday && !inLine ? 10 : 0)
                     .foregroundStyle(color(for: status, kept: kept(day)))
                 if status == .rest {
                     Image(systemName: "moon.fill")

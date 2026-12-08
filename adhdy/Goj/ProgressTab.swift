@@ -376,7 +376,7 @@ struct StreakCard: View {
                     }
                 }
                 .accessibilityHidden(true)
-                WeekRow(days: (0..<7).map { $0 < days.count ? days[$0] : nil })
+                WeekRow(days: (0..<7).map { $0 < days.count ? days[$0] : nil }, inLine: true)
             }
 
             Text(store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "Rest day used")
