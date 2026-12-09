@@ -72,40 +72,30 @@ struct ChunkyCard: View {
     }
 }
 
-/// The question, as what Goj says: a white bubble with a soft edge and a tail pointing up at him.
+/// The question, as what Goj says: a pale periwinkle bubble with no edge, only as wide as its
+/// words, with a tail pointing up at him. Filled and narrower so it never reads as one more answer.
 private struct QuizTitle: View {
     var text: String
+    private static let fill = Color(hex: 0xE4E9FF)
     var body: some View {
         Text(text)
-            .font(Theme.font(21, .heavy, scales: false))
+            .font(Theme.font(20, .heavy, scales: false))
             .foregroundStyle(GojoColor.ink)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(.white)
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(GojoColor.line, lineWidth: 2))
-            )
-            .overlay(alignment: .top) { BubbleTail().offset(y: -11) }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Self.fill))
+            .overlay(alignment: .top) {
+                SVGShape(d: "M0 12 L10 2 Q12 0 14 2 L24 12 Z", viewBox: CGRect(x: 0, y: 0, width: 24, height: 12))
+                    .fill(Self.fill)
+                    .frame(width: 24, height: 12)
+                    .offset(y: -11)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 14)
             .padding(.top, 10)
             .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// The bubble's tail: a small rounded point with the same edge, open at the bottom so it joins the bubble.
-private struct BubbleTail: View {
-    private static let path = "M2 14 L11 3.5 Q13 1.5 15 3.5 L24 14"
-    var body: some View {
-        ZStack {
-            SVGShape(d: Self.path + " Z", viewBox: CGRect(x: 0, y: 0, width: 26, height: 14)).fill(.white)
-            SVGShape(d: Self.path, viewBox: CGRect(x: 0, y: 0, width: 26, height: 14))
-                .stroke(GojoColor.line, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-        }
-        .frame(width: 26, height: 14)
-        .accessibilityHidden(true)
     }
 }
 
