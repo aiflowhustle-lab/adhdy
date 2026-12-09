@@ -16,13 +16,14 @@ struct ProgressTab: View {
     @AppStorage("goj.profileName") private var name = ""
 
     var body: some View {
+        let facts = MeFacts(store: store)
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Me")
-                    .font(Theme.font(38, .black))
-                    .foregroundStyle(.white)
+                    .font(Theme.font(40, .black))
+                    .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 26)
                     .padding(.top, 14)
                     .background(
                         GeometryReader { geo in
@@ -30,52 +31,69 @@ struct ProgressTab: View {
                         }
                     )
 
-                GojIDCard(name: name) {
+                MeProfileCard(name: name) {
                     Haptics.tap()
                     showName = true
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 26)
+                .padding(.horizontal, 18)
+                .padding(.top, 22)
 
                 Button {
                     Haptics.tap()
                     showStreak = true
                 } label: {
-                    StreakCard()
+                    MeStreakBanner()
                 }
                 .buttonStyle(PressScale())
                 .accessibilityHint("Opens your streak")
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
 
-                TripCard()
-                    .padding(.horizontal, 20)
-                    .padding(.top, 16)
-
-                heading("Collections")
-
-                ClosetNotebook {
+                Button {
                     Haptics.tap()
                     showCloset = true
+                } label: {
+                    MeClosetCard()
                 }
-                .padding(.horizontal, 20)
+                .buttonStyle(PressScale())
+                .accessibilityHint("Opens Goj's closet")
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
 
-                QuestNotebook {
-                    Haptics.tap()
-                    nav.go(.wheel)
+                HStack(spacing: 10) {
+                    Button {
+                        Haptics.tap()
+                        nav.go(.wheel)
+                    } label: {
+                        MeTile(icon: "glossy-spark", title: "Quests", value: "\(facts.questsFound) of \(Chore.all.count)")
+                    }
+                    Button {
+                        Haptics.tap()
+                        nav.go(.home)
+                    } label: {
+                        MeTile(icon: "glossy-paw", title: "Trip \(facts.level)", value: "\(store.paws)/\(store.pawsPerTrip)")
+                    }
+                    Button {
+                        Haptics.tap()
+                        showMood = true
+                    } label: {
+                        MeTile(icon: "glossy-heart", title: "Mood",
+                               value: store.moodToday?.rawValue ?? "Check in", dot: store.moodToday == nil)
+                    }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 26)
+                .buttonStyle(PressScale())
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
 
-                heading("Mood")
+                MeSectionTitle(text: "Your numbers")
+                MeNumbersCard()
+                    .padding(.horizontal, 18)
 
+                MeSectionTitle(text: "Mood")
                 MoodMonthCard { showMood = true }
-                    .padding(.horizontal, 20)
-
-                heading("Settings")
+                    .padding(.horizontal, 18)
 
                 MeSettingsCard()
-                    .padding(.horizontal, 20)
 
                 // Debug builds only: replay the welcome flow.
                 if BuildInfo.isTesting {
@@ -85,24 +103,21 @@ struct ProgressTab: View {
                     } label: {
                         Text("Preview onboarding")
                             .font(Theme.font(14, .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(MeLook.section)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 44)
-                            .background(
-                                Capsule().fill(.white.opacity(0.18))
-                                    .overlay(Capsule().stroke(.white.opacity(0.28), lineWidth: 1))
-                            )
+                            .background(Capsule().fill(.white))
                     }
                     .buttonStyle(PressScale())
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 26)
+                    .padding(.top, 24)
                 }
 
                 Text(Self.version)
-                    .font(Theme.font(13, .bold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .font(Theme.font(14, .bold))
+                    .foregroundStyle(MeLook.section)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 18)
+                    .padding(.top, 20)
             }
             .padding(.bottom, 28)
         }
@@ -111,7 +126,7 @@ struct ProgressTab: View {
             let now = y < 8
             if now != scrolled { withAnimation(.easeOut(duration: 0.18)) { scrolled = now } }
         }
-        .background(MePageBackground())
+        .background(MeSky())
         .overlay(alignment: .top) { MeStickyHeader(shown: scrolled) }
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
@@ -127,28 +142,9 @@ struct ProgressTab: View {
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "Goj v\(v) (\(b))"
     }
-
-    /// A section title on the periwinkle page.
-    private func heading(_ title: String) -> some View {
-        Text(title)
-            .font(Theme.font(24, .black))
-            .foregroundStyle(.white)
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, 24)
-            .padding(.top, 28)
-            .padding(.bottom, 12)
-    }
 }
 
 // MARK: - Page pieces
-
-/// Home's periwinkle, top to bottom.
-private struct MePageBackground: View {
-    var body: some View {
-        LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35))
-            .ignoresSafeArea()
-    }
-}
 
 /// The bottom of the big "Me" title in the scroll view, so the header knows when it has gone.
 private struct MeScrollKey: PreferenceKey {
@@ -165,35 +161,26 @@ private struct MeStickyHeader: View {
             VStack(spacing: 0) {
                 Color.clear
                     .frame(height: 0)
-                    .background(Theme.periLight.ignoresSafeArea(edges: .top))
-                LinearGradient(colors: [Theme.periLight, Theme.periLight.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .background(MeLook.pageTop.ignoresSafeArea(edges: .top))
+                LinearGradient(colors: [MeLook.pageTop, MeLook.pageTop.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 14)
             }
             .opacity(shown ? 0 : 1)
             Text("Me")
                 .font(Theme.font(18, .black, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
                 .background(
                     Rectangle().fill(.ultraThinMaterial)
-                        .overlay(Theme.peri.opacity(0.62))
-                        .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.22)).frame(height: 1) }
+                        .overlay(MeLook.pageTop.opacity(0.55))
+                        .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.5)).frame(height: 1) }
                         .ignoresSafeArea(edges: .top)
                 )
                 .opacity(shown ? 1 : 0)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-private struct MeChevron: View {
-    var body: some View {
-        SVGShape(d: "M9 5l7 7-7 7", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-            .stroke(Theme.muted, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
-            .frame(width: 18, height: 18)
-            .accessibilityHidden(true)
     }
 }
 
@@ -338,7 +325,7 @@ struct MoodMonthCard: View {
             }
         }
         .padding(22)
-        .meCard()
+        .meSoftCard(radius: 36)
     }
 }
 

@@ -63,7 +63,8 @@ enum DailyReminder {
 
 // MARK: - Settings card
 
-/// Me's settings: every row does something. Reminder, sounds, haptics, and starting over.
+/// Me's settings as two grouped lists ("Settings" and "Other") with their grey titles; every row
+/// does something. Reminder, sounds, haptics, the data note, and starting over.
 struct MeSettingsCard: View {
     @EnvironmentObject private var store: HabitStore
     @AppStorage(GojPrefs.soundsKey) private var sounds = true
@@ -88,100 +89,82 @@ struct MeSettingsCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            row(icon: "glossy-bell", title: "Daily reminder", note: "One gentle nudge. Never guilt.") {
-                Toggle("Daily reminder", isOn: Binding(get: { reminderOn }, set: setReminder))
-                    .labelsHidden()
-                    .tint(Theme.action)
-            }
-            if reminderOn {
-                HStack {
-                    Text("Remind me at")
-                        .font(Theme.font(15, .bold))
-                        .foregroundStyle(Theme.muted)
-                    Spacer(minLength: 8)
-                    DatePicker("Reminder time", selection: reminderTime, displayedComponents: .hourAndMinute)
+        VStack(alignment: .leading, spacing: 0) {
+            MeSectionTitle(text: "Settings")
+            VStack(spacing: 0) {
+                MeRow(icon: "glossy-bell", title: "Daily reminder", note: "One gentle nudge. Never guilt.") {
+                    Toggle("Daily reminder", isOn: Binding(get: { reminderOn }, set: setReminder))
                         .labelsHidden()
                         .tint(Theme.action)
                 }
-                .padding(.leading, 42)
-                .padding(.bottom, 12)
-                .transition(.opacity)
-            }
-            if blocked {
-                Button {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                } label: {
-                    Text("Notifications are off for Goj. Open Settings")
-                        .font(Theme.font(14, .heavy))
-                        .foregroundStyle(Theme.action)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                if reminderOn {
+                    HStack {
+                        Text("Remind me at")
+                            .font(Theme.font(16, .bold))
+                            .foregroundStyle(Theme.muted)
+                        Spacer(minLength: 8)
+                        DatePicker("Reminder time", selection: reminderTime, displayedComponents: .hourAndMinute)
+                            .labelsHidden()
+                            .tint(Theme.action)
+                    }
+                    .padding(.leading, 46)
+                    .padding(.bottom, 8)
+                    .transition(.opacity)
                 }
-                .padding(.leading, 42)
+                if blocked {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        Text("Notifications are off for Goj. Open Settings")
+                            .font(Theme.font(14, .heavy))
+                            .foregroundStyle(Theme.action)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .padding(.leading, 46)
+                }
+                MeRow(icon: "glossy-sound", title: "Sounds") {
+                    Toggle("Sounds", isOn: $sounds).labelsHidden().tint(Theme.action)
+                }
+                .accessibilityElement(children: .combine)
+                MeRow(icon: "glossy-spark", title: "Haptics") {
+                    Toggle("Haptics", isOn: $haptics).labelsHidden().tint(Theme.action)
+                }
+                .accessibilityElement(children: .combine)
             }
-            line
-            row(icon: "glossy-sound", title: "Sounds", note: nil) {
-                Toggle("Sounds", isOn: $sounds).labelsHidden().tint(Theme.action)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 10)
+            .meSoftCard(radius: 36)
+            .padding(.horizontal, 18)
+
+            MeSectionTitle(text: "Other")
+            VStack(spacing: 0) {
+                MeRow(icon: "glossy-shield", title: "Your data stays here",
+                      note: "Goj keeps everything on this phone. No account, nothing sent anywhere.") { EmptyView() }
+                    .accessibilityElement(children: .combine)
+                Button {
+                    Haptics.tap()
+                    confirmErase = true
+                } label: {
+                    MeRow(icon: "glossy-wind", title: "Start over") { MeArrow() }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Erases your habits, paws and streak")
+                .confirmationDialog("Start over?", isPresented: $confirmErase, titleVisibility: .visible) {
+                    Button("Erase everything", role: .destructive) { startOver() }
+                    Button("Keep my progress", role: .cancel) {}
+                } message: {
+                    Text("This erases your habits, paws, streak, outfits and moods from this phone. It can't be undone.")
+                }
             }
-            line
-            row(icon: "glossy-spark", title: "Haptics", note: nil) {
-                Toggle("Haptics", isOn: $haptics).labelsHidden().tint(Theme.action)
-            }
-            line
-            row(icon: "glossy-shield", title: "Your data stays here", note: "Goj keeps everything on this phone. No account, nothing sent anywhere.") {
-                EmptyView()
-            }
-            line
-            Button {
-                Haptics.tap()
-                confirmErase = true
-            } label: {
-                Text("Start over")
-                    .font(Theme.font(15, .heavy))
-                    .foregroundStyle(Color(hex: 0xC2362B))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .buttonStyle(PressScale())
-            .accessibilityHint("Erases your habits, paws and streak")
-            .confirmationDialog("Start over?", isPresented: $confirmErase, titleVisibility: .visible) {
-                Button("Erase everything", role: .destructive) { startOver() }
-                Button("Keep my progress", role: .cancel) {}
-            } message: {
-                Text("This erases your habits, paws, streak, outfits and moods from this phone. It can't be undone.")
-            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 10)
+            .meSoftCard(radius: 36)
+            .padding(.horizontal, 18)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
-        .meCard()
         .animation(.easeInOut(duration: 0.2), value: reminderOn)
         .animation(.easeInOut(duration: 0.2), value: blocked)
-    }
-
-    private var line: some View {
-        Rectangle().fill(Theme.periWash).frame(height: 1).padding(.leading, 42)
-    }
-
-    private func row<Trailing: View>(icon: String, title: String, note: String?,
-                                     @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(spacing: 12) {
-            GlossyIcon(name: icon, size: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(Theme.font(16, .heavy))
-                    .foregroundStyle(Theme.ink)
-                if let note {
-                    Text(note)
-                        .font(Theme.font(13, .bold))
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 8)
-            trailing()
-        }
-        .frame(minHeight: 56)
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 
     private func setReminder(_ on: Bool) {

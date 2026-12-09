@@ -1,0 +1,372 @@
+import SwiftUI
+
+// Me's calm look (owner, 2026-12-09, after comparing Me with a settings screen they liked): a pale
+// periwinkle sky fading to near white, navy type, one Goj peeking over the profile card, one
+// coloured banner, soft tiles, and plain grouped lists. Every value is real saved state.
+
+/// What Me shows about the person, worked out from the store in one place.
+struct MeFacts {
+    let store: HabitStore
+
+    var level: Int { store.tripIndex + 1 }
+    var levelName: String {
+        let names = ["New kitten", "Curious cat", "Cool cat", "Smooth cat", "Star cat", "Legend cat"]
+        return names[min(level - 1, names.count - 1)]
+    }
+    var daysWithGoj: Int {
+        let cal = Calendar.current
+        let d = cal.dateComponents([.day], from: cal.startOfDay(for: store.startDate), to: cal.startOfDay(for: Date())).day ?? 0
+        return max(1, d + 1)
+    }
+    var pawsEarned: Int { store.tripIndex * store.pawsPerTrip + store.paws }
+    var bestTime: String? {
+        let cal = Calendar.current
+        let since = cal.date(byAdding: .day, value: -30, to: Date()) ?? Date()
+        var counts: [String: Int] = [:]
+        for c in store.completions where c.date >= since {
+            let hour = cal.component(.hour, from: c.date)
+            counts[hour < 12 ? "Mornings" : (hour < 17 ? "Afternoons" : "Evenings"), default: 0] += 1
+        }
+        return counts.max { $0.value < $1.value }?.key
+    }
+    var tickedThisWeek: Int {
+        guard let monday = store.thisWeek.first else { return 0 }
+        let start = Calendar.current.startOfDay(for: monday)
+        return store.completions.filter { $0.date >= start }.count
+    }
+    var questsFound: Int {
+        Chore.all.filter { chore in store.choreLogs.contains { $0.chore == chore.sentence } }.count
+    }
+}
+
+enum MeLook {
+    static let pageTop = Color(hex: 0xC3CFFF)
+    static let pageMid = Color(hex: 0xDDE3FC)
+    static let pageBottom = Color(hex: 0xEEF0F8)
+    static let section = Color(hex: 0x6B7594)        // grey section titles on the pale page (4.6:1)
+    static let tileTop = Color(hex: 0xD6DEFF)
+    static let tileBottom = Color(hex: 0xE9EDFF)
+    static let titleBlue = Color(hex: 0x3F4FC4)      // big type on the pale cards
+}
+
+/// The pale sky behind Me.
+struct MeSky: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: MeLook.pageTop, location: 0),
+                               .init(color: MeLook.pageMid, location: 0.22),
+                               .init(color: MeLook.pageBottom, location: 0.5)],
+                       startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+    }
+}
+
+/// A plain white card with no shadow, for the pale page.
+extension View {
+    func meSoftCard(radius: CGFloat = 32) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(.white))
+    }
+}
+
+/// A grey section title, like "Settings".
+struct MeSectionTitle: View {
+    var text: String
+    var body: some View {
+        Text(text)
+            .font(Theme.font(20, .heavy))
+            .foregroundStyle(MeLook.section)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 38)
+            .padding(.top, 30)
+            .padding(.bottom, 12)
+    }
+}
+
+// MARK: - Profile
+
+/// The profile card, with Goj peeking over its top edge.
+struct MeProfileCard: View {
+    @EnvironmentObject private var store: HabitStore
+    var name: String
+    var action: () -> Void
+
+    var body: some View {
+        let facts = MeFacts(store: store)
+        Button(action: action) {
+            HStack(spacing: 16) {
+                Image("GojHead")
+                    .resizable().scaledToFit()
+                    .frame(width: 62)
+                    .offset(y: 9)
+                    .frame(width: 76, height: 76)
+                    .background(Circle().fill(LinearGradient(colors: [MeLook.tileTop, Color(hex: 0xB9C6FF)], startPoint: .top, endPoint: .bottom)))
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(Color(hex: 0xEEF0F8), lineWidth: 4))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(name.isEmpty ? "Friend" : name)
+                        .font(Theme.font(28, .black))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    HStack(spacing: 6) {
+                        Text("Lv.\(facts.level)")
+                            .font(Theme.font(13, .black))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .frame(height: 24)
+                            .background(Capsule().fill(Theme.periSoft))
+                        Text(facts.levelName)
+                            .font(Theme.font(14, .heavy))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+                MeArrow()
+            }
+            .padding(.horizontal, 22)
+            .frame(minHeight: 124)
+            .meSoftCard(radius: 44)
+        }
+        .buttonStyle(PressScale())
+        .background(alignment: .topTrailing) {
+            // Drawn behind the card, so the card's top edge covers him from the chest down.
+            Image("GojPeek")
+                .resizable().scaledToFit()
+                .frame(width: 104)
+                .offset(x: -30, y: -62)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name.isEmpty ? "Friend" : name), level \(facts.level), \(facts.levelName)")
+        .accessibilityHint("Changes your name")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// The small grey chevron at the end of a row.
+struct MeArrow: View {
+    var colour: Color = Color(hex: 0xA3A9BF)
+    var body: some View {
+        SVGShape(d: "M9 5l7 7-7 7", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+            .stroke(colour, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
+            .frame(width: 18, height: 18)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Streak banner
+
+/// The one coloured block on Me: the streak, with Goj waving from its corner.
+struct MeStreakBanner: View {
+    @EnvironmentObject private var store: HabitStore
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: 126)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(store.streak) day streak")
+                    .font(Theme.font(26, .black))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text("Longest \(store.longestStreak) · \(store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "rest day used")")
+                    .font(Theme.font(15, .bold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 6)
+            MeArrow(colour: .white)
+                .padding(.trailing, 22)
+        }
+        .frame(maxWidth: .infinity, minHeight: 116)
+        .background(alignment: .bottomLeading) {
+            Image("PoseWave")
+                .resizable().scaledToFit()
+                .frame(width: 104)
+                .offset(x: 6, y: 34)
+                .accessibilityHidden(true)
+        }
+        .background(
+            LinearGradient(colors: [Color(hex: 0x7C8FF8), Color(hex: 0x6F7EF2), Color(hex: 0x9A8CF5)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(store.streak) day streak, longest \(store.longestStreak)")
+    }
+}
+
+// MARK: - Closet card
+
+/// Goj's closet as a row of round outfit badges; the ones not owned yet are grey and faint.
+struct MeClosetCard: View {
+    @EnvironmentObject private var store: HabitStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Goj's closet")
+                .font(Theme.font(26, .black))
+                .foregroundStyle(MeLook.titleBlue)
+            HStack(spacing: 0) {
+                HStack(spacing: -10) {
+                    ForEach(OutfitID.allCases) { outfit in
+                        let owned = store.ownedOutfits.contains(outfit)
+                        ZStack {
+                            Circle().fill(owned ? Color.white : Color(hex: 0xEEF1FF))
+                            // Not owned yet: the same icon, greyed and faint.
+                            Image(outfit.icon).resizable().scaledToFit().frame(width: 32, height: 32)
+                                .saturation(owned ? 1 : 0)
+                                .opacity(owned ? 1 : 0.38)
+                        }
+                        .frame(width: 52, height: 52)
+                        .overlay(Circle().strokeBorder(Color(hex: 0xE6EAFF), lineWidth: 3))
+                    }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(store.ownedOutfits.count) of \(OutfitID.allCases.count)")
+                        .font(Theme.font(16, .black))
+                        .foregroundStyle(Theme.ink)
+                    Text("\(store.stars) \(store.stars == 1 ? "star" : "stars")")
+                        .font(Theme.font(13, .heavy))
+                        .foregroundStyle(Theme.muted)
+                }
+                .padding(.leading, 12)
+                Spacer(minLength: 6)
+                SVGShape(d: "M5 12h14M13 6l6 6-6 6", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                    .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                    .frame(width: 20, height: 20)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(.white))
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(colors: [Color(hex: 0xCFE0FF), Color(hex: 0xD9D6FF), Color(hex: 0xF0D9F5)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Goj's closet, \(store.ownedOutfits.count) of \(OutfitID.allCases.count) outfits, \(store.stars) stars")
+    }
+}
+
+// MARK: - Tiles
+
+/// One of the three small tiles: a glossy icon, a label and a real value. `dot` marks something to do.
+struct MeTile: View {
+    var icon: String
+    var title: String
+    var value: String
+    var dot = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Spacer(minLength: 0)
+                GlossyIcon(name: icon, size: 38)
+            }
+            Spacer(minLength: 4)
+            Text(title)
+                .font(Theme.font(15, .heavy))
+                .foregroundStyle(MeLook.titleBlue)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            HStack(spacing: 3) {
+                Text(value)
+                    .font(Theme.font(15, .heavy))
+                    .foregroundStyle(MeLook.titleBlue)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                SVGShape(d: "M9 5l7 7-7 7", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                    .stroke(MeLook.titleBlue, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
+                    .frame(width: 11, height: 11)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(LinearGradient(colors: [MeLook.tileTop, MeLook.tileBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+        )
+        .overlay(alignment: .topLeading) {
+            if dot {
+                Circle().fill(Theme.badge)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 2.5))
+                    .offset(x: 10, y: 10)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(value)")
+    }
+}
+
+// MARK: - Grouped rows
+
+/// A row in a grouped list: glossy icon, bold label, and a value, a control or a chevron at the end.
+struct MeRow<Trailing: View>: View {
+    var icon: String
+    var title: String
+    var note: String? = nil
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 16) {
+            GlossyIcon(name: icon, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(Theme.font(18, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let note {
+                    Text(note)
+                        .font(Theme.font(13, .bold))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .frame(minHeight: 62)
+    }
+}
+
+/// The value at the end of a row, in regular weight like a setting's current choice.
+struct MeValue: View {
+    var text: String
+    var body: some View {
+        Text(text)
+            .font(Theme.font(17, .semibold))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+    }
+}
+
+/// The person's real numbers as a grouped list.
+struct MeNumbersCard: View {
+    @EnvironmentObject private var store: HabitStore
+
+    var body: some View {
+        let facts = MeFacts(store: store)
+        VStack(spacing: 0) {
+            MeRow(icon: "glossy-paw", title: "Paws earned") { MeValue(text: "\(facts.pawsEarned)") }
+            MeRow(icon: "glossy-star", title: "Stars to spend") { MeValue(text: "\(store.stars)") }
+            MeRow(icon: "glossy-timer", title: "Ticked this week") { MeValue(text: "\(facts.tickedThisWeek)") }
+            MeRow(icon: "glossy-clock", title: "Best time") { MeValue(text: facts.bestTime ?? "Not yet") }
+            MeRow(icon: "glossy-heart", title: "Days with Goj") { MeValue(text: "\(facts.daysWithGoj)") }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
+        .meSoftCard(radius: 36)
+    }
+}
