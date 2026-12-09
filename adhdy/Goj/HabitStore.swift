@@ -219,6 +219,15 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    /// Saves changes to a habit's name, icon, time and steps. Whether it is ticked stays as it is.
+    func update(_ habit: Habit) {
+        guard let i = habits.firstIndex(where: { $0.id == habit.id }) else { return }
+        var changed = habit
+        changed.doneOn = habits[i].doneOn
+        habits[i] = changed
+        save()
+    }
+
     func delete(_ habit: Habit) {
         habits.removeAll { $0.id == habit.id }
         save()

@@ -13,9 +13,26 @@ struct AddHabitView: View {
     @State private var duration = ""
     @FocusState private var titleFocused: Bool
 
+    /// The habit being changed; nil when adding a new one.
+    private let editing: Habit?
+    @State private var confirmDelete = false
+
     /// Brain tools' "Task feels huge" opens this with Split it up already on.
     init(startSplit: Bool = false) {
+        editing = nil
         _split = State(initialValue: startSplit)
+    }
+
+    /// Opens the same form filled in with a habit, to change or delete it.
+    init(editing habit: Habit) {
+        editing = habit
+        _title = State(initialValue: habit.title)
+        _icon = State(initialValue: habit.icon)
+        _time = State(initialValue: habit.time)
+        _repeatRule = State(initialValue: habit.repeatRule)
+        _duration = State(initialValue: habit.duration)
+        _split = State(initialValue: !habit.steps.isEmpty)
+        _steps = State(initialValue: habit.steps.count >= 2 ? habit.steps : habit.steps + Array(repeating: "", count: 2 - habit.steps.count))
     }
 
     private struct IconChoice: Identifiable {
@@ -117,6 +134,31 @@ struct AddHabitView: View {
 
                 splitBox.padding(.bottom, 20)
 
+                if editing != nil {
+                    Button {
+                        Haptics.tap()
+                        confirmDelete = true
+                    } label: {
+                        Text("Delete this habit")
+                            .font(Theme.font(15, .heavy))
+                            .foregroundStyle(Color(hex: 0xC2362B))
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(Capsule(style: .continuous).fill(Color(hex: 0xFDECEA)))
+                    }
+                    .buttonStyle(PressScale())
+                    .padding(.bottom, 110)
+                    .confirmationDialog("Delete this habit?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) {
+                            if let editing { store.delete(editing) }
+                            dismiss()
+                        }
+                        Button("Keep it", role: .cancel) {}
+                    } message: {
+                        Text("Your paws and streak stay.")
+                    }
+                }
+
+                if editing == nil {
                 label("Ideas from Goj", icon: "glossy-spark")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -150,6 +192,7 @@ struct AddHabitView: View {
                 }
                 .scrollClipDisabled()
                 .padding(.bottom, 110)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 24)
@@ -172,7 +215,7 @@ struct AddHabitView: View {
                 .clipShape(Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("New habit")
+                Text(editing == nil ? "New habit" : "Edit habit")
                     .font(Theme.font(26, .heavy))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -216,7 +259,7 @@ struct AddHabitView: View {
     private var addButton: some View {
         Button(action: save) {
             HStack(spacing: 8) {
-                Text("Add habit")
+                Text(editing == nil ? "Add habit" : "Save changes")
                 Image("glossy-paw").renderingMode(.template).resizable().frame(width: 20, height: 20)
             }
         }
@@ -292,6 +335,18 @@ struct AddHabitView: View {
 
     private func save() {
         guard !trimmed.isEmpty else { return }
+        if var changed = editing {
+            changed.title = trimmed
+            changed.duration = duration
+            if changed.icon != icon { changed.icon = icon; changed.tileHex = tileFor }
+            changed.time = time
+            changed.repeatRule = repeatRule
+            changed.steps = split ? steps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } : []
+            store.update(changed)
+            Haptics.success()
+            dismiss()
+            return
+        }
         var habit = Habit(title: trimmed, duration: duration, icon: icon, tileHex: tileFor, time: time, repeatRule: repeatRule)
         if let idea = ideas.first(where: { $0.title == trimmed }) {
             habit.tileHex = idea.tile

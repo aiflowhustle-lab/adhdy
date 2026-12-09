@@ -9,6 +9,7 @@ struct HomeView: View {
 
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var showAdd = false
+    @State private var editingHabit: Habit?
     @State private var showStreak = false
     @State private var showMore = false
     @State private var shortcut: HomeShortcut?
@@ -60,6 +61,7 @@ struct HomeView: View {
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
         .sheet(isPresented: $showAdd) { AddHabitView().environmentObject(store) }
+        .sheet(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .sheet(item: $shortcut) { item in
             switch item {
@@ -401,6 +403,14 @@ struct HomeView: View {
                     if i < list.count - 1 { kick(chain: habit.id) }
                     if isToday { tick(habit) } else { Haptics.tap() }
                 }
+                // Hold a card to change or delete it.
+                .contextMenu {
+                    Button { editingHabit = habit } label: { Label("Edit", systemImage: "pencil") }
+                    Button(role: .destructive) {
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.delete(habit) }
+                    } label: { Label("Delete", systemImage: "trash") }
+                }
+                .accessibilityAction(named: "Edit") { editingHabit = habit }
                 .zIndex(2)
                 if i < list.count - 1 {
                     ChainLinks(kick: chainKicks[habit.id],
