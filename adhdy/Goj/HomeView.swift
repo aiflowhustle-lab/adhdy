@@ -493,8 +493,8 @@ struct HomeView: View {
             .accessibilityLabel("Calendar. Pick a day")
         }
         .padding(.horizontal, 24)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -509,6 +509,10 @@ struct HomeView: View {
                 chainList(rows)
             }
 
+            if !isPast && !rows.isEmpty { addGoalRow.padding(.top, 6) }
+
+            // Under everything (owner, 2026-12-09), so the three habits get the room: a quiet
+            // frosted pill, not a white one between the cards and "Add a goal".
             if later > 0 {
                 Button {
                     Haptics.tap()
@@ -522,19 +526,18 @@ struct HomeView: View {
                             .rotationEffect(.degrees(showMore ? 180 : 0))
                             .accessibilityHidden(true)
                     }
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 18)
-                    .frame(minHeight: 40)
-                    .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(Color.white.opacity(0.18)))
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
                 .frame(maxWidth: .infinity)
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
 
-            if !isPast && !rows.isEmpty { addGoalRow.padding(.top, 6) }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.85), value: rows.map(\.id))
     }
@@ -629,8 +632,9 @@ struct HomeView: View {
                     .foregroundStyle(.white)
                 Spacer(minLength: 0)
             }
-            .padding(12)
-            .frame(minHeight: 68)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .frame(minHeight: 58)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.periInset))
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
@@ -858,8 +862,8 @@ struct ChainCard: View {
                 Image(habit.icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 28, height: 28)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 25, height: 25)
+                    .frame(width: 42, height: 42)
                     .background(Circle().fill(habit.tile))
                     .opacity(done ? 0.6 : 1)
             }
@@ -868,6 +872,7 @@ struct ChainCard: View {
                 .strikethrough(done, color: Theme.muted)
                 .foregroundStyle(done ? Theme.muted : Theme.ink)
                 .multilineTextAlignment(.leading)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.82)   // one line beside the "+5" when it nearly fits
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !done, editable, !typeSize.isAccessibilitySize {
@@ -884,14 +889,14 @@ struct ChainCard: View {
             }
             check
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 16)
-        .padding(.vertical, 16)
+        .padding(.leading, 14)
+        .padding(.trailing, 14)
+        .padding(.vertical, 10)          // about 20% lower than the first 80 pt cards (owner, 2026-12-09)
         .frame(minHeight: 44)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.white))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
         .shadow(color: Theme.periShadow, radius: 12, x: 0, y: 6)
         .rotationEffect(.degrees(tilt))
-        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private var check: some View {
