@@ -1,12 +1,17 @@
+import Combine
 import SwiftUI
 
-/// A big moment gets its own screen (owner's nine scene pictures, 2026-12-09, design/goj-scenes):
-/// the first habit ever, a finished trip with its gift and the new level, streak day 7 and 30,
-/// a gift opened from the level bar, and coming back after a week. Shown by HomeView as a cover.
+/// A big moment gets its own screen (owner's scene pictures, 2026-12-09, design/goj-scenes): the
+/// first habit ever, a finished trip, a streak day, and coming back after a week. Shown by HomeView
+/// as a cover.
+///
+/// Rebuilt 2026-12-09 after the owner found the trip "too many steps" and the still pictures cheap:
+/// every moment is ONE screen that moves by itself (turning rays, twinkles, the picture hopping in
+/// and breathing, numbers counting up). The trip was six pages; now the postcard flies in, Goj hops
+/// in with the gift, one tap opens it and the rewards pop out.
 enum GojMoment: Identifiable, Equatable {
     case firstHabit
     case trip(level: Int, stars: Int, levelName: String, souvenir: Souvenir? = nil)   // the level that starts now
-    case gift(stars: Int)
     case streak(Int)
     case hug
 
@@ -17,38 +22,24 @@ enum GojMoment: Identifiable, Equatable {
         switch self {
         case .firstHabit: return "first"
         case .trip(let level, _, _, _): return "trip\(level)"
-        case .gift: return "gift"
         case .streak(let n): return "streak\(n)"
         case .hug: return "hug"
         }
     }
 
-    struct Page {
+    /// The one-picture moments (everything but the trip).
+    struct Card {
         var image: String
+        var count: Int? = nil      // a number that counts up in front of the title
         var title: String
         var line: String
         var button: String
-        var opensGift = false      // leaving this page opens the gift in the store
-        var keepsake: String? = nil   // a small picture under the line (the trip's souvenir)
-        var postcard: Souvenir? = nil // the page shows this trip's postcard in place of a scene
     }
 
-    var pages: [Page] {
+    var card: Card? {
         switch self {
         case .firstHabit:
-            return [Page(image: "SceneHighFive", title: "High five", line: "Your first one. That's how it starts.", button: "Nice")]
-        case .trip(let level, let stars, let name, let souvenir):
-            return [
-                Page(image: "SceneTripPack", title: "Trip \(level - 1) done", line: "25 paws. Goj is off exploring.", button: "Next"),
-            ] + (souvenir.map { [Page(image: $0.postcard, title: "A postcard", line: "Goj says hi from \($0.place).", button: "Next", postcard: $0)] } ?? []) + [
-                Page(image: "SceneTripBack", title: "He's back",
-                     line: souvenir.map { "With a souvenir from \($0.place)." } ?? "And he brought you something.",
-                     button: "Next", keepsake: souvenir?.asset),
-            ] + Self.giftPages(stars: stars, last: "Next") + [
-                Page(image: "SceneLevelUp", title: "Level \(level)", line: "\(name). A new trip starts.", button: "Let's go"),
-            ]
-        case .gift(let stars):
-            return Self.giftPages(stars: stars, last: "Nice")
+            return Card(image: "SceneHighFive", title: "High five", line: "Your first one. That's how it starts.", button: "Nice")
         case .streak(let n):
             let line: String
             switch n {
@@ -59,20 +50,15 @@ enum GojMoment: Identifiable, Equatable {
             case ..<100: line = "Fifty days. Quietly legendary."
             default: line = "A hundred days. Goj is speechless."
             }
-            return [Page(image: n >= 30 ? "SceneStreak30" : "SceneStreak7", title: "\(n) day streak", line: line, button: "Nice")]
+            return Card(image: n >= 30 ? "SceneStreak30" : "SceneStreak7", count: n, title: "day streak", line: line, button: "Nice")
         case .hug:
-            return [Page(image: "SceneHug", title: "You're back", line: "No catching up. Just one thing.", button: "Okay")]
+            return Card(image: "SceneHug", title: "You're back", line: "No catching up. Just one thing.", button: "Okay")
+        case .trip:
+            return nil
         }
     }
 
-    private static func giftPages(stars: Int, last: String) -> [Page] {
-        [
-            Page(image: "SceneGiftHold", title: "A gift for you", line: "Goj wrapped it himself.", button: "Open", opensGift: true),
-            Page(image: "SceneGiftOpen", title: "\(stars) stars", line: "Spend them in Goj's closet.", button: last),
-        ]
-    }
-
-    /// Confetti on the happy ones; the comeback stays quiet.
+    /// Confetti and rays on the happy ones; the comeback stays quiet.
     var celebrates: Bool { self != .hug }
 }
 
@@ -81,116 +67,463 @@ struct GojMomentView: View {
     var openGift: () -> Void
     var done: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var index = 0
-    @State private var popped = false
-    @State private var confetti = 0
+    var body: some View {
+        Group {
+            if case .trip(let level, let stars, let name, let souvenir) = moment {
+                TripRevealView(level: level, stars: stars, levelName: name, souvenir: souvenir, openGift: openGift, done: done)
+            } else if let card = moment.card {
+                CardMomentView(card: card, celebrates: moment.celebrates, done: done)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+}
 
-    private var page: GojMoment.Page { moment.pages[min(index, moment.pages.count - 1)] }
+// MARK: - Shared moving pieces
+
+private func after(_ seconds: Double, _ work: @escaping () -> Void) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+}
+
+/// Soft white rays that turn slowly behind the picture.
+private struct MomentRays: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var turning = false
+
+    private struct Rays: Shape {
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            let c = CGPoint(x: r.midX, y: r.midY), radius = min(r.width, r.height) / 2
+            for i in 0..<12 {
+                let a = Double(i) * .pi / 6
+                p.move(to: c)
+                p.addArc(center: c, radius: radius, startAngle: .radians(a - 0.11), endAngle: .radians(a + 0.11), clockwise: false)
+                p.closeSubpath()
+            }
+            return p
+        }
+    }
+
+    var body: some View {
+        Rays()
+            .fill(RadialGradient(colors: [.white.opacity(0.2), .white.opacity(0.07), .white.opacity(0)],
+                                 center: .center, startRadius: 30, endRadius: 270))
+            .frame(width: 540, height: 540)
+            .rotationEffect(.degrees(turning ? 360 : 0))
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.linear(duration: 40).repeatForever(autoreverses: false)) { turning = true }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A few twinkling sparkles around the picture.
+private struct MomentSparkles: View {
+    private let spots: [(x: CGFloat, y: CGFloat, size: CGFloat, delay: Double)] = [
+        (-150, -120, 16, 0), (148, -96, 20, 0.5), (-128, 70, 12, 0.9), (156, 60, 14, 0.3), (-40, -168, 10, 1.2), (92, -176, 12, 0.7),
+    ]
+    var body: some View {
+        ZStack {
+            ForEach(spots.indices, id: \.self) { i in
+                Sparkle()
+                    .fill(.white.opacity(0.9))
+                    .frame(width: spots[i].size, height: spots[i].size)
+                    .twinkle(delay: spots[i].delay)
+                    .offset(x: spots[i].x, y: spots[i].y)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A white ring that bursts outward once.
+private struct BurstRing: View {
+    var fired: Bool
+    var body: some View {
+        Circle()
+            .strokeBorder(.white.opacity(0.8), lineWidth: 9)
+            .frame(width: 150, height: 150)
+            .scaleEffect(fired ? 2.8 : 0.2)
+            .opacity(fired ? 0 : 0.9)
+            .animation(.easeOut(duration: 0.7), value: fired)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Breathing: the picture grows a touch from its feet, forever.
+private struct Breathe: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var on = false
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(x: on ? 0.985 : 1, y: on ? 1.03 : 1, anchor: .bottom)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) { on = true }
+            }
+    }
+}
+
+private struct MomentButton: View {
+    var title: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.font(19, .heavy))
+                .foregroundStyle(Theme.action)
+                .frame(maxWidth: .infinity)
+                .frame(height: 58)
+                .background(Capsule().fill(.white))
+        }
+        .buttonStyle(PressScale())
+        .padding(.horizontal, 28)
+        .padding(.bottom, 24)
+    }
+}
+
+private var momentBackground: some View {
+    LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+}
+
+// MARK: - One-picture moments
+
+private struct CardMomentView: View {
+    let card: GojMoment.Card
+    var celebrates: Bool
+    var done: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pictureIn = false
+    @State private var textIn = false
+    @State private var buttonIn = false
+    @State private var shown = 0
+    @State private var confetti = 0
+    @State private var burst = false
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            momentBackground
             VStack(spacing: 0) {
                 Spacer(minLength: 20)
+                Image(card.image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 280, maxHeight: 300)
+                    .modifier(Breathe())
+                    .scaleEffect(pictureIn ? 1 : 0.5, anchor: .bottom)
+                    .offset(y: pictureIn ? 0 : 120)
+                    .opacity(pictureIn ? 1 : 0)
+                    .background { if celebrates { ZStack { MomentRays(); BurstRing(fired: burst) }.opacity(pictureIn ? 1 : 0) } }
+                    .overlay { if celebrates { MomentSparkles().opacity(pictureIn ? 1 : 0) } }
+                    .accessibilityHidden(true)
                 Group {
-                    if let card = page.postcard {
-                        PostcardCard(souvenir: card)
-                            .frame(maxWidth: 310)
-                            .shadow(color: Color(hex: 0x1E2F7A).opacity(0.2), radius: 18, x: 0, y: 10)
-                            .rotationEffect(.degrees(reduceMotion ? 0 : -3))
-                            .padding(.vertical, 20)
+                    if let count = card.count {
+                        Text("\(shown) \(card.title)")
+                            .contentTransition(.numericText())
+                            .accessibilityLabel("\(count) \(card.title)")
                     } else {
-                        Image(page.image)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: 280, maxHeight: 300)
-                            .accessibilityHidden(true)
+                        Text(card.title)
                     }
                 }
-                .scaleEffect(popped || reduceMotion ? 1 : 0.7)
-                .id(page.image)
-                .transition(.opacity)
-                Text(page.title)
-                    .font(Theme.font(36, .black))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 22)
-                    .accessibilityAddTraits(.isHeader)
-                Text(page.line)
+                .font(Theme.font(36, .black))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .padding(.top, 22)
+                .opacity(textIn ? 1 : 0)
+                .offset(y: textIn ? 0 : 14)
+                .accessibilityAddTraits(.isHeader)
+                Text(card.line)
                     .font(Theme.font(18, .bold))
                     .foregroundStyle(.white.opacity(0.92))
                     .multilineTextAlignment(.center)
                     .padding(.top, 8)
                     .padding(.horizontal, 32)
-                if let keepsake = page.keepsake {
-                    Image(keepsake)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 58, height: 58)
-                        .frame(width: 84, height: 84)
-                        .background(Circle().fill(.white.opacity(0.2)))     // frosted, so a white souvenir still shows
-                        .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1))
-                        .padding(.top, 16)
-                        .scaleEffect(popped || reduceMotion ? 1 : 0.5)
-                        .accessibilityHidden(true)
-                }
+                    .opacity(textIn ? 1 : 0)
+                    .offset(y: textIn ? 0 : 14)
                 Spacer(minLength: 20)
-                if moment.pages.count > 1 {
-                    HStack(spacing: 7) {
-                        ForEach(moment.pages.indices, id: \.self) { i in
-                            Capsule()
-                                .fill(.white.opacity(i == index ? 1 : 0.4))
-                                .frame(width: i == index ? 20 : 8, height: 8)
-                        }
-                    }
-                    .padding(.bottom, 18)
-                    .accessibilityHidden(true)
+                MomentButton(title: card.button) {
+                    Haptics.tap()
+                    done()
                 }
-                Button(action: next) {
-                    Text(page.button)
-                        .font(Theme.font(19, .heavy))
-                        .foregroundStyle(Theme.action)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 58)
-                        .background(Capsule().fill(.white))
-                }
-                .buttonStyle(PressScale())
-                .padding(.horizontal, 28)
-                .padding(.bottom, 24)
+                .opacity(buttonIn ? 1 : 0)
             }
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            if moment.celebrates { ConfettiBurst(trigger: confetti) }
+            if celebrates { ConfettiBurst(trigger: confetti) }
         }
-        .onAppear {
-            pop()
-            if moment.celebrates {
+        .onAppear(perform: play)
+    }
+
+    private func play() {
+        let count = card.count ?? 0
+        guard !reduceMotion else {
+            pictureIn = true; textIn = true; buttonIn = true; shown = count
+            if celebrates { Haptics.success(); confetti += 1; GojSounds.shared.play(.moment) }
+            return
+        }
+        after(0.15) {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { pictureIn = true }
+            if celebrates {
+                burst = true
                 Haptics.success()
                 confetti += 1
                 GojSounds.shared.play(.moment)
             }
         }
-    }
-
-    private func next() {
-        Haptics.tap()
-        if page.opensGift {
-            openGift()
-            Haptics.success()
-            confetti += 1
-            GojSounds.shared.play(.giftOpen)
+        after(0.55) {
+            withAnimation(.easeOut(duration: 0.35)) { textIn = true }
+            // The number runs up to the streak.
+            let steps = min(count, 12)
+            for step in stride(from: 1, through: max(steps, 1), by: 1) where count > 0 {
+                after(Double(step) * 0.05) {
+                    withAnimation(.easeOut(duration: 0.12)) { shown = count * step / steps }
+                }
+            }
         }
-        guard index < moment.pages.count - 1 else { done(); return }
-        popped = false
-        withAnimation(.easeInOut(duration: 0.2)) { index += 1 }
-        pop()
+        after(1.2) { withAnimation(.easeOut(duration: 0.3)) { buttonIn = true } }
+    }
+}
+
+// MARK: - The trip: one screen, one tap
+
+/// Goj comes back from a trip. Plays by itself: the postcard flies in, Goj hops in holding the gift
+/// and wiggles it now and then. One tap (on him or the button) opens it: the stars count up and the
+/// souvenir and the new level pop out as three chips. Then "Let's go".
+private struct TripRevealView: View {
+    let level: Int
+    let stars: Int
+    let levelName: String
+    let souvenir: Souvenir?
+    var openGift: () -> Void
+    var done: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var cardIn = false
+    @State private var gojIn = false
+    @State private var textIn = false
+    @State private var buttonIn = false
+    @State private var opened = false
+    @State private var chips = 0             // how many reward chips are out
+    @State private var shownStars = 0
+    @State private var sway = false
+    @State private var wiggle = 0
+    @State private var pop = 0
+    @State private var burst = false
+    @State private var confetti = 0
+
+    private let wiggleClock = Timer.publish(every: 2.6, on: .main, in: .common).autoconnect()
+    private var chipCount: Int { souvenir == nil ? 2 : 3 }
+
+    var body: some View {
+        GeometryReader { geo in
+            // Everything is sized for a 740 pt tall page and shrinks together on a smaller phone.
+            let k = min(1, max(0.7, geo.size.height / 740))
+            ZStack {
+                momentBackground
+                VStack(spacing: 0) {
+                    Spacer(minLength: 4)
+                    if let souvenir {
+                        PostcardCard(souvenir: souvenir)
+                            .frame(width: 208 * k)
+                            .shadow(color: Color(hex: 0x1E2F7A).opacity(0.22), radius: 16, x: 0, y: 9)
+                            .rotationEffect(.degrees(cardIn ? (sway ? -2.5 : -5.5) : 16))
+                            .offset(x: cardIn ? -34 * k : 260, y: cardIn ? 0 : -260)
+                            .opacity(cardIn ? 1 : 0)
+                            .zIndex(1)
+                    }
+                    goj(k)
+                        .padding(.top, souvenir == nil ? 0 : -10 * k)
+                    texts
+                    chipRow
+                        .padding(.top, 16)
+                        .padding(.horizontal, 22)
+                    Spacer(minLength: 10)
+                    MomentButton(title: opened ? "Let's go" : "Open") {
+                        if opened { Haptics.tap(); done() } else { open() }
+                    }
+                    .opacity(buttonIn ? 1 : 0)
+                    .allowsHitTesting(buttonIn)
+                }
+                ConfettiBurst(trigger: confetti)
+            }
+        }
+        .onAppear(perform: arrive)
+        .onReceive(wiggleClock) { _ in
+            if gojIn, !opened, !reduceMotion { wiggle += 1 }
+        }
     }
 
-    private func pop() {
-        guard !reduceMotion else { return }
-        DispatchQueue.main.async {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { popped = true }
+    // MARK: Goj
+
+    private func goj(_ k: CGFloat) -> some View {
+        Button(action: open) {
+            Image(opened ? "SceneGiftOpen" : "SceneGiftHold")
+                .resizable()
+                .scaledToFit()
+                .frame(height: (souvenir == nil ? 290 : 232) * k)
+                .modifier(Breathe())
+                // The gift shakes now and then, asking to be opened.
+                .keyframeAnimator(initialValue: 0.0, trigger: wiggle) { view, angle in
+                    view.rotationEffect(.degrees(angle), anchor: .bottom)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        CubicKeyframe(5, duration: 0.09)
+                        CubicKeyframe(-5, duration: 0.12)
+                        CubicKeyframe(3.5, duration: 0.12)
+                        CubicKeyframe(-2, duration: 0.1)
+                        CubicKeyframe(0, duration: 0.1)
+                    }
+                }
+                // Opening: a squash, a big pop, and back.
+                .keyframeAnimator(initialValue: 1.0, trigger: pop) { view, scale in
+                    view.scaleEffect(scale, anchor: .bottom)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        CubicKeyframe(0.86, duration: 0.08)
+                        SpringKeyframe(1.16, duration: 0.22, spring: .bouncy)
+                        SpringKeyframe(1.0, duration: 0.3, spring: .smooth)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(!opened)          // not .disabled: that would grey him out
+        .offset(x: souvenir == nil ? 0 : 22 * k, y: gojIn ? 0 : 420)
+        .opacity(gojIn ? 1 : 0)
+        .background { ZStack { MomentRays(); BurstRing(fired: burst) }.opacity(gojIn ? 1 : 0) }
+        .overlay { MomentSparkles().opacity(opened ? 1 : 0) }
+        .accessibilityLabel(opened ? "Goj with the open gift" : "Open the gift")
+    }
+
+    // MARK: Words
+
+    private var texts: some View {
+        VStack(spacing: 6) {
+            Text(opened ? "Level \(level)" : "Goj's back")
+                .font(Theme.font(34, .black))
+                .foregroundStyle(.white)
+                .id(opened)
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .accessibilityAddTraits(.isHeader)
+            Text(opened ? "\(levelName). A new trip starts."
+                 : souvenir.map { "From \($0.place), with a gift for you." } ?? "Trip \(level - 1) done. He brought a gift.")
+                .font(Theme.font(17, .bold))
+                .foregroundStyle(.white.opacity(0.92))
+                .multilineTextAlignment(.center)
+                .id(opened ? "after" : "before")
+                .transition(.opacity)
+        }
+        .padding(.top, 14)
+        .padding(.horizontal, 28)
+        .opacity(textIn ? 1 : 0)
+        .offset(y: textIn ? 0 : 14)
+    }
+
+    // MARK: Rewards
+
+    private var chipRow: some View {
+        HStack(spacing: 10) {
+            chip(0, value: "+\(shownStars)", caption: stars == 1 ? "star" : "stars", numeric: true) {
+                GlossyIcon(name: "glossy-star", size: 40)
+            }
+            if let souvenir {
+                chip(1, value: souvenir.place, caption: "souvenir") {
+                    Image(souvenir.asset).resizable().scaledToFit().frame(width: 46, height: 46)
+                }
+            }
+            chip(chipCount - 1, value: "Level \(level)", caption: levelName) {
+                Text("\(level)")
+                    .font(Theme.font(20, .black, scales: false))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(LinearGradient(colors: [Color(hex: 0xFFC95C), Theme.paw], startPoint: .top, endPoint: .bottom)))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(opened ? "\(stars) stars\(souvenir.map { ", a souvenir from \($0.place)" } ?? ""), level \(level), \(levelName)" : "")
+        .accessibilityHidden(!opened)
+    }
+
+    private func chip<Icon: View>(_ index: Int, value: String, caption: String, numeric: Bool = false,
+                                  @ViewBuilder icon: () -> Icon) -> some View {
+        let out = chips > index
+        return VStack(spacing: 3) {
+            icon().frame(height: 46)
+            Text(value)
+                .font(Theme.font(16, .heavy, scales: false))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .contentTransition(numeric ? .numericText() : .identity)
+            Text(caption)
+                .font(Theme.font(12, .bold, scales: false))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
+        .scaleEffect(out ? 1 : 0.3)
+        .offset(y: out ? 0 : -70)          // they come out of the gift above
+        .opacity(out ? 1 : 0)
+    }
+
+    // MARK: The show
+
+    private func arrive() {
+        GojSounds.shared.play(.moment)
+        guard !reduceMotion else {
+            cardIn = true; gojIn = true; textIn = true; buttonIn = true
+            return
+        }
+        after(0.15) {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) { cardIn = true }
+        }
+        after(0.55) {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) { gojIn = true }
+            Haptics.tap()
+        }
+        after(0.9) {
+            withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) { sway = true }
+            withAnimation(.easeOut(duration: 0.35)) { textIn = true }
+        }
+        after(1.25) {
+            withAnimation(.easeOut(duration: 0.3)) { buttonIn = true }
+            wiggle += 1
+        }
+    }
+
+    private func open() {
+        guard !opened else { return }
+        openGift()
+        Haptics.success()
+        GojSounds.shared.play(.giftOpen)
+        confetti += 1
+        burst = true
+        pop += 1
+        withAnimation(.easeOut(duration: 0.2)) { buttonIn = false }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { opened = true }
+
+        let gap = reduceMotion ? 0.12 : 0.3
+        for i in 0..<chipCount {
+            after(0.4 + gap * Double(i)) {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.62)) { chips = i + 1 }
+                Haptics.slice()
+                WheelSounds.shared.tick()
+            }
+        }
+        // The stars run up as their chip lands.
+        for step in 1...10 {
+            after(0.45 + Double(step) * 0.05) {
+                withAnimation(.easeOut(duration: 0.1)) { shownStars = stars * step / 10 }
+            }
+        }
+        after(0.4 + gap * Double(chipCount) + 0.3) {
+            withAnimation(.easeOut(duration: 0.3)) { buttonIn = true }
         }
     }
 }

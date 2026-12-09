@@ -97,7 +97,7 @@ struct HomeView: View {
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
             case "first": moment = .firstHabit
             case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat", souvenir: Souvenir.all[0])
-            case "gift": moment = .gift(stars: 20)
+            case "gift": moment = .trip(level: 12, stars: 20, levelName: "Legend", souvenir: nil)
             case "streak7": moment = .streak(7)
             case "streak30": moment = .streak(30)
             case "hug": moment = .hug
@@ -227,7 +227,7 @@ struct HomeView: View {
             Button {
                 Haptics.tap()
                 if store.giftsReady > 0 {
-                    moment = .gift(stars: store.giftsReady * store.starsPerTrip)
+                    moment = tripMoment()
                 } else {
                     shortcut = .closet
                 }
@@ -334,6 +334,13 @@ struct HomeView: View {
 
     /// Once a day, a moment after Home shows: a yawn and stretch in the morning, a wave later,
     /// open arms after two or more days away. At night he is asleep instead. Never guilt.
+    /// Goj coming back from the trip that just finished (or whose gift is still waiting).
+    private func tripMoment() -> GojMoment {
+        .trip(level: store.tripIndex + 1, stars: store.giftsReady * store.starsPerTrip,
+              levelName: MeFacts(store: store).levelName,
+              souvenir: (1...Souvenir.all.count).contains(store.tripIndex) ? Souvenir.all[store.tripIndex - 1] : nil)
+    }
+
     /// The week's recap, once, a moment after Home shows and only if nothing else is up.
     private func offerRecap() {
         guard store.recapDue != nil else { return }
@@ -669,9 +676,7 @@ struct HomeView: View {
         // streak milestone, then the very first habit.
         var big: GojMoment?
         if finishedTrip {
-            big = .trip(level: store.tripIndex + 1, stars: store.giftsReady * store.starsPerTrip,
-                        levelName: MeFacts(store: store).levelName,
-                        souvenir: store.tripIndex <= Souvenir.all.count ? Souvenir.all[store.tripIndex - 1] : nil)
+            big = tripMoment()
         } else if store.streak > streakBefore, GojMoment.streakDays.contains(store.streak) {
             big = .streak(store.streak)
         } else if !sawFirstHabit, store.tripIndex == 0, store.completions.count == 1 {
