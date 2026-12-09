@@ -101,8 +101,9 @@ struct SmallStepsChartScreen: View {
                         .trim(from: 0, to: drawn)
                         .stroke(GojoColor.mint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
 
-                        Text("🐟")
-                            .font(.system(size: 26))
+                        Image("glossy-paw")          // the app's reward is paws
+                            .resizable()
+                            .frame(width: 26, height: 26)
                             .position(x: w - 6, y: h * 0.08 - 18)
                             .opacity(drawn > 0.95 ? 1 : 0)
                     }
@@ -428,9 +429,11 @@ struct MomentumScreen: View {
 /// Full-screen dreamy purple background used on the momentum and starter-task screens.
 struct PurpleBackdrop: View {
     var body: some View {
-        Image("journey_purple_cliffs")
-            .resizable()
-            .scaledToFill()
+        // A colour that fills the whole screen, with the picture laid over it: an image alone
+        // stopped at the safe area and left a white strip at the bottom.
+        Color(hex: 0x5B3FD0)
+            .overlay(Image("journey_purple_cliffs").resizable().scaledToFill())
+            .clipped()
             .ignoresSafeArea()
             .accessibilityHidden(true)
     }

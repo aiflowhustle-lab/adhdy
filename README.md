@@ -1,32 +1,34 @@
-# adhdy
+# Goj
 
-An ADHD self-care pet app for iPhone. You care for yourself in tiny steps, and your cool cat in round sunglasses cheers you on.
+An ADHD-friendly habit app for iPhone. You tick off tiny habits, Goj (a white cat in round sunglasses) cheers, and you earn paws for his trips and outfits.
 
-Built with SwiftUI, SwiftData and StoreKit 2. iOS 17+. All data stays on the phone.
+Built with SwiftUI only, no third-party packages. iOS 17+, iPhone, portrait, light mode. Everything is saved on the phone; there is no account and no network use. Version 1.0 is free, with no purchases.
 
 ## Run it
 
-1. Open `adhdy.xcodeproj` in Xcode 16 or newer.
-2. Pick an iPhone simulator and press Run (⌘R).
-3. To run on your own iPhone, select the `adhdy` target → Signing & Capabilities → pick your Team.
+1. Open `adhdy.xcodeproj` in Xcode 16 or newer (the project and scheme are still named `adhdy`).
+2. Pick an iPhone simulator and press Run.
+3. To run on your own iPhone, select the `adhdy` target, then Signing & Capabilities, and pick your Team.
 
-## Test the paywall in the simulator
+From the command line:
 
-1. Product → Scheme → Edit Scheme… → Run → Options.
-2. Set **StoreKit Configuration** to `adhdy.storekit`.
-3. Run. The paywall shows Cat Club Yearly ($39.99 with a 1-week free trial) and Monthly ($6.99).
+```bash
+xcodebuild -project adhdy.xcodeproj -scheme adhdy -destination 'platform=iOS Simulator,name=iPhone 17' build
+```
 
-Before release, create the same product IDs (`com.adhdy.premium.yearly`, `com.adhdy.premium.monthly`) in App Store Connect, and replace the placeholder privacy URL in `PaywallView.swift`.
+## What is in the app
 
-To see onboarding again: Home → gear icon (top right) → **Preview onboarding**.
+- **Welcome:** a short quiz, a promise, and a pick of first tiny tasks, which become the first habits on Home.
+- **Home:** today's habits three at a time, the week strip and streak, Goj, paws toward the next trip. Hold a habit to edit or delete it.
+- **Quests:** the Chore Wheel and the Lucky Paw scratch card.
+- **Me:** Goj club card, streak, trip, closet, quest collection, mood month, and settings (daily reminder, sounds, haptics, start over).
 
-## Build plan
+Debug builds add a "Preview onboarding" button at the bottom of Me, and holding the countdown on Quests refills spins and cards.
 
-- [x] 1. Xcode project, tab bar, theme, color-changing cat
-- [x] 2. Onboarding: the welcome journey (quiz with Jo, promise, paywall, first tiny tasks)
-- [ ] 2b. Home check-in
-- [ ] 3. Tiny steps, Fish Treats and cat mood
-- [ ] 4. Focus timer and reminders
-- [ ] 5. Shop and dress-up
-- [ ] 6. Paywall (StoreKit 2)
-- [ ] 7. Polish, app icon, privacy text, TestFlight
+## Where things are
+
+`CLAUDE.md` holds the design rules and the file map. Design sources are in `design/`.
+
+## Before the App Store
+
+The checklist is in the Claude Doc "Goj: App Store readiness audit". Still needed from the owner: privacy policy and support URLs, the App Store Connect record, screenshots, and a TestFlight run on a real iPhone.

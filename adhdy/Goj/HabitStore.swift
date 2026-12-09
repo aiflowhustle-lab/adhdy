@@ -775,7 +775,7 @@ final class HabitStore: ObservableObject {
         ]
         funMenu = Self.starterFunMenu
         windDown = Self.starterWindDown
-        paws = 10
+        paws = 0
         loading = false
         save()
     }

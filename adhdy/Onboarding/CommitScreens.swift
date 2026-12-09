@@ -56,7 +56,7 @@ struct ContractScreen: View {
         ZStack {
             RoundedRectangle(cornerRadius: 22, style: .continuous).fill(GojoColor.option)
             if strokes.isEmpty && current.isEmpty {
-                Text("👆").font(.system(size: 34)).opacity(0.5)
+                Image(systemName: "hand.draw.fill").font(.system(size: 30)).foregroundStyle(GojoColor.inkSoft).opacity(0.5)
             }
             Canvas { context, _ in
                 for stroke in strokes + [current] where stroke.count > 1 {
@@ -149,7 +149,7 @@ struct PlanReadyScreen: View {
         VStack(spacing: 18) {
             Spacer()
             JoClipboard(writeTrigger: 1, width: 200)
-            Text("Your plan is ready! 🎉")
+            Text("Your plan is ready!")
                 .font(GojoFont.display(30))
                 .foregroundStyle(GojoColor.ink)
             Text("Goj put your first tiny steps on Home. Let's do the first one together.")

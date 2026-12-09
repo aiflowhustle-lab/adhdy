@@ -3,7 +3,7 @@
 Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj reacts, and they earn **paws**. Built for people with ADHD: little on screen at once, no shame, quick wins. Game features: paws and trips, Goj's closet (outfits bought with stars). The Tools and Quests tabs were removed by the owner on 2026-12-07.
 
 ## Tech
-- SwiftUI, iOS 16+ code in an iOS 17 project, Xcode 16+. No third-party packages.
+- SwiftUI, iOS 16+ code in an iOS 17 project, Xcode 16+. No third-party packages, no SwiftData (the old `Cat` model was deleted 2026-12-08), no StoreKit.
 - State: one `ObservableObject` (`HabitStore`) injected with `.environmentObject`. Saved as JSON in `UserDefaults` (key `goj.habits.v1`); every field added after v1 is optional so old saves load.
 - Images are in `adhdy/Goj/Goj.xcassets` (@3x PNGs). The chime is `adhdy/Goj/Sounds/chime.wav`; the Chore Wheel's tick and landing sounds are next to it.
 - Font: **Nunito** (owner's pick, 2026-12-06), bundled in `adhdy/Theme/Fonts/` (Regular to Black, OFL licence) and registered at launch by `Theme.registerFonts()`. Always go through `Theme.font(size, weight)`; it falls back to the rounded system font.
@@ -21,6 +21,7 @@ Goj lives inside the `adhdy` Xcode project (scheme `adhdy`). Onboarding comes fr
 - `adhdy/Goj/GojPet.swift`: Goj in Home's scene (`GojPet`): face frames, idle blinks and looks, petting.
 - `adhdy/Goj/ChoreWheelView.swift`: Chore Wheel tab (`ChoreWheelView`, `ChoreActionView`, `Chore`, `WheelGlyph` tab icon); `WheelCat.swift` holds the cat beside the wheel (`WheelCat`) and the action screen's blinking cat (`PeekCat`); `SVGPath.swift` draws the design's SVG paths.
 - `adhdy/Goj/ChoresView.swift`: the Chores tab (`ChoresView`): `ChoreWheelView` and `ScratchCardView` as two pages to swipe between. `adhdy/Goj/ScratchCardView.swift`: the Lucky Paw scratch card (`ScratchCardView`, `ScratchProgress`).
+- `adhdy/Goj/MeSettings.swift`: Me's settings card, `GojPrefs`, `DailyReminder`.
 - `adhdy/Goj/FocusView.swift` (+ `RainSound.swift`, not reachable from the bar since 2026-12-07), `ProgressTab.swift` (Me), `Celebration.swift` (`Chime`, `ConfettiBurst`, `PawsBadge`), `ClosetView.swift` (`ClosetView`, `OutfitCard`, `StarsBadge`, `MoodCheckInView`), `BreatheView.swift` (`BreatheView`, `PressScale`).
 - `adhdy/Theme/Theme.swift`: colours, `Theme.font`, `.card()`, glass pills, `GlossyIcon`, `GojPageBackground`. `Color(hex:)` and `Haptics` are in `adhdy/Theme/OnboardingTheme.swift`.
 - `design/goj/polished/`: the owner's current design pack (`mockups/`, `source/`, `CLAUDE-polished.md` = the pack's own notes, `CLAUDE_CODE_PROMPT.md` = the brief). `design/goj/art/` and `design/goj/source/` hold the source art and drawing scripts.
@@ -116,11 +117,13 @@ Additive, beside the Chore Wheel; reference `design/chore-wheel/Scratch.dc.html`
 - **No heavy dark blue on Me** (owner, 2026-12-08: the `#3D5AD6` blocks felt off next to top apps): filled pieces (selected tab, notebook footers, the clip, the trip's corner tab) use `Theme.periSoft` (`#6B86F6` to `#5B74F0`) with white text at 14 pt bold or bigger; the trip scene is a pale sky (`#D9E2FF` to `#F1F4FF`) with periwinkle dots. `Theme.action` stays for small text and icons on white.
 - **Sticky header** (`MeStickyHeader`): once the big "Me" has scrolled away, a frosted periwinkle bar with "Me" 18 pt; before that just the status bar cover.
 - **Mood:** `MoodMonthCard`, with an action-blue "Check in for today" (`MePill`).
+- **Settings** (`MeSettings.swift`, owner agreed to the audit's list 2026-12-08): one white card where every row works. Daily reminder (off by default; asks for notification permission only when turned on; one repeating local notification at the chosen time, `DailyReminder`), Sounds and Haptics switches (`GojPrefs`, read by `Haptics`, `Chime` and `WheelSounds` each time), "Your data stays here", and Start over (confirmation, then `HabitStore.eraseEverything()`, preferences cleared, back to the welcome).
 - Testing builds only: a frosted "Preview onboarding" pill, then the version.
 - `Views/SettingsView.swift` (older app) is no longer opened from anywhere.
 
 ## Habits rules
 - 3 habits visible at once; ticked ones stay; next 3 appear when all 3 are done.
+- Hold a habit card on Home for Edit and Delete (owner agreed to the audit's list 2026-12-08). Edit opens `AddHabitView(editing:)`; `HabitStore.update` keeps whether it is ticked. A new person starts with 0 paws.
 - Ticking: Goj cheers (swap to `GojHomeCheer` + bounce), confetti, soft chime, success haptic, "+5 paws" flies to the level bar, Goj's line changes.
 - +5 paws per habit, 25 paws finish a trip; one missed day a week is a rest day and keeps the streak.
 

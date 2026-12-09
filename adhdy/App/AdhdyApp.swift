@@ -1,5 +1,4 @@
 import SwiftUI
-import SwiftData
 
 @main
 struct AdhdyApp: App {
@@ -15,7 +14,6 @@ struct AdhdyApp: App {
                 .environmentObject(habits)
                 .preferredColorScheme(.light)     // the colours are fixed; Dark Mode is not designed yet
         }
-        .modelContainer(for: [Cat.self])
     }
 }
 
