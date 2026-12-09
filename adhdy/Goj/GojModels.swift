@@ -192,6 +192,10 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
     case scarf, beanie, bowTie, rug
     // Pack 2 (owner's 8 layers, 2026-12-09).
     case cap, partyHat, flowerCrown, crown, headphones, bandana, bell, star
+    // Pack 10 (owner's 24 layers, 2026-12-09): the closet times three.
+    case bucketHat, beret, topHat, strawHat, chefHat, wizardHat, pirateHat, halo, hairBow, sleepCap
+    case necktie, pearls, lei, medal, ruff, heartLocket, sailorCollar, winterScarf
+    case cloudCushion, grassPatch, starRug, picnicBlanket, puddle, lilyPad
     var id: String { rawValue }
 
     enum Slot: String, CaseIterable {
@@ -211,6 +215,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .beanie, .cap, .partyHat, .flowerCrown, .crown, .headphones: return .head
         case .scarf, .bowTie, .bandana, .bell, .star: return .neck
         case .rug: return .floor
+        case .bucketHat, .beret, .topHat, .strawHat, .chefHat, .wizardHat, .pirateHat, .halo, .hairBow, .sleepCap: return .head
+        case .necktie, .pearls, .lei, .medal, .ruff, .heartLocket, .sailorCollar, .winterScarf: return .neck
+        case .cloudCushion, .grassPatch, .starRug, .picnicBlanket, .puddle, .lilyPad: return .floor
         }
     }
 
@@ -228,6 +235,30 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .bandana: return "Bandana"
         case .bell: return "Bell collar"
         case .star: return "Star chain"
+        case .bucketHat: return "Bucket hat"
+        case .beret: return "Beret"
+        case .topHat: return "Top hat"
+        case .strawHat: return "Straw hat"
+        case .chefHat: return "Chef hat"
+        case .wizardHat: return "Wizard hat"
+        case .pirateHat: return "Pirate hat"
+        case .halo: return "Halo"
+        case .hairBow: return "Hair bow"
+        case .sleepCap: return "Sleep cap"
+        case .necktie: return "Necktie"
+        case .pearls: return "Pearls"
+        case .lei: return "Flower lei"
+        case .medal: return "Medal"
+        case .ruff: return "Ruff"
+        case .heartLocket: return "Heart locket"
+        case .sailorCollar: return "Sailor collar"
+        case .winterScarf: return "Winter scarf"
+        case .cloudCushion: return "Cloud"
+        case .grassPatch: return "Grass"
+        case .starRug: return "Star rug"
+        case .picnicBlanket: return "Picnic"
+        case .puddle: return "Puddle"
+        case .lilyPad: return "Lily pad"
         }
     }
 
@@ -245,6 +276,7 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .bandana: return "icon-bandana"
         case .bell: return "icon-bell"
         case .star: return "icon-starchain"
+        default: return "icon-" + rawValue.lowercased()      // Pack 10: cut from the layer
         }
     }
 
@@ -263,6 +295,7 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .bandana: return "WearBandana"
         case .bell: return "WearBell"
         case .star: return "WearStar"
+        default: return "Wear" + rawValue.prefix(1).uppercased() + rawValue.dropFirst()      // Pack 10
         }
     }
 
@@ -273,6 +306,11 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .bowTie, .headphones: return Theme.tileLavender
         case .rug, .flowerCrown: return Theme.tileMint
         case .crown, .bell, .star: return Theme.tileButter
+        case .sleepCap, .necktie, .sailorCollar, .puddle, .cloudCushion: return Theme.tileBlue
+        case .beret, .hairBow, .winterScarf, .picnicBlanket, .lei: return Theme.tileCoral
+        case .topHat, .wizardHat, .pirateHat, .heartLocket, .ruff: return Theme.tileLavender
+        case .bucketHat, .grassPatch, .lilyPad, .chefHat: return Theme.tileMint
+        case .strawHat, .halo, .pearls, .medal, .starRug: return Theme.tileButter
         }
     }
 
@@ -291,6 +329,30 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .star: return 55
         case .partyHat: return 60
         case .crown: return 90
+        case .bucketHat: return 35
+        case .beret: return 40
+        case .topHat: return 70
+        case .strawHat: return 50
+        case .chefHat: return 65
+        case .wizardHat: return 100
+        case .pirateHat: return 80
+        case .halo: return 120
+        case .hairBow: return 45
+        case .sleepCap: return 55
+        case .necktie: return 35
+        case .pearls: return 45
+        case .lei: return 50
+        case .medal: return 110
+        case .ruff: return 75
+        case .heartLocket: return 60
+        case .sailorCollar: return 65
+        case .winterScarf: return 70
+        case .cloudCushion: return 100
+        case .grassPatch: return 45
+        case .starRug: return 85
+        case .picnicBlanket: return 65
+        case .puddle: return 50
+        case .lilyPad: return 70
         }
     }
 }

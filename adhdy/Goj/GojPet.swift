@@ -162,9 +162,7 @@ struct GojPet: View {
 
     private var frames: some View {
         ZStack {
-            if worn.contains(.rug) {
-                Image("WearRug").resizable().scaledToFit()
-            }
+            ForEach(worn.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit() }
             // On the rig his clothes are part of the figure, so they tilt and hop with him.
             GojHomeRig(eyes: rigEyes, act: rigAct, wear: worn.filter { $0.slot != .floor }.map(\.layer),
                        happy: shown == .happy || shown == .wink, earTwitch: earFlicks,

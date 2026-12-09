@@ -100,7 +100,7 @@ struct GojDressed: View {
 
     var body: some View {
         ZStack {
-            if wearing.contains(.rug) { Image("WearRug").resizable().scaledToFit().transition(.opacity) }
+            ForEach(wearing.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit().transition(.opacity) }
             GojHomeRig(autoBlink: true)
             ForEach(wearing.filter { $0.slot != .floor }) { outfit in
                 Image(outfit.layer).resizable().scaledToFit().transition(.opacity)

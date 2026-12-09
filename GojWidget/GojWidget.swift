@@ -145,12 +145,17 @@ private struct WidgetGoj: View {
         return "GojHomeIdle"
     }
 
+    /// The layers that lie under his feet (keep in step with `OutfitID.Slot.floor` in the app).
+    private static let floor: Set<String> = ["WearRug", "WearCloudCushion", "WearGrassPatch", "WearStarRug", "WearPicnicBlanket", "WearPuddle", "WearLilyPad"]
+
     var body: some View {
         ZStack {
-            if let snap, snap.worn.contains("WearRug") { Image("WearRug").resizable().scaledToFit() }
+            if let snap {                                // what lies under his feet is drawn first
+                ForEach(snap.worn.filter { Self.floor.contains($0) }, id: \.self) { Image($0).resizable().scaledToFit() }
+            }
             Image(face).resizable().scaledToFit()
             if let snap, face != "GojHomeSleep" {        // his clothes only fit the standing poses
-                ForEach(snap.worn.filter { $0 != "WearRug" }, id: \.self) { layer in
+                ForEach(snap.worn.filter { !Self.floor.contains($0) }, id: \.self) { layer in
                     Image(layer).resizable().scaledToFit()
                 }
             }
