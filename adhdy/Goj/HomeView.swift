@@ -28,6 +28,11 @@ struct HomeView: View {
     @State private var counterFrame: CGRect = .zero
     @State private var celebrationID = 0
     @State private var showGift = false
+    @State private var cheerFace: GojPet.Face = .cheer
+    @State private var playID = 0
+    @State private var playSteps: [(GojPet.Face, Double)] = []
+    @State private var greetedDay = 0.0          // start of the day Goj last said hello in this run
+    @AppStorage("goj.lastOpenDay") private var lastOpenDay = 0.0
 
     // Swing and jiggle: one start time per card / chain, so a new tap restarts instead of queueing.
     @State private var cardKicks: [UUID: Kick] = [:]
@@ -80,9 +85,11 @@ struct HomeView: View {
             Text("You finished a trip. Gifts go in Goj's closet.")
         }
         .onAppear {
+            greet()
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { breathing = true }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in greet() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             day = cal.startOfDay(for: Date())     // midnight: back to the new today
         }
@@ -252,12 +259,73 @@ struct HomeView: View {
                     .position(x: 30 * sx + 35, y: floorY - 48)
                     .accessibilityHidden(true)
 
-                GojPet(cheering: cheering)
+                GojPet(cheering: cheering, cheerFace: cheerFace, playID: playID, playSteps: playSteps,
+                       sleepy: isToday && isNight,
+                       resting: isPast && store.status(of: day) == .rest,
+                       nudge: isToday && store.currentBatch.contains { !$0.isDoneToday })
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                     .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
                     .offset(y: bounce ? -18 : 0)
                     .frame(width: Self.gojSize.width, height: Self.gojSize.height)
                     .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
+            }
+        }
+    }
+
+    // MARK: Goj notices the day
+
+    private var isNight: Bool {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "debug.gojGreet") == "night" { return true }
+        #endif
+        let h = cal.component(.hour, from: Date())
+        return h >= 22 || h < 5
+    }
+
+    private func play(_ steps: [(GojPet.Face, Double)]) {
+        playSteps = steps
+        playID += 1
+    }
+
+    /// Once a day, a moment after Home shows: a yawn and stretch in the morning, a wave later,
+    /// open arms after two or more days away. At night he is asleep instead. Never guilt.
+    private func greet() {
+        let today = cal.startOfDay(for: Date())
+        guard greetedDay != today.timeIntervalSinceReferenceDate else { return }
+        greetedDay = today.timeIntervalSinceReferenceDate
+        let last = lastOpenDay > 0 ? Date(timeIntervalSinceReferenceDate: lastOpenDay) : nil
+        lastOpenDay = today.timeIntervalSinceReferenceDate
+        var away = last.map { cal.dateComponents([.day], from: $0, to: today).day ?? 0 } ?? 1
+        var morning = cal.component(.hour, from: Date()) < 11
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "debug.gojGreet") {
+        case "back": away = 3
+        case "morning": away = 1; morning = true
+        case "hello": away = 1; morning = false
+        default: break
+        }
+        #endif
+        guard !isNight, away >= 1 else { return }
+
+        var steps: [(GojPet.Face, Double)]
+        let words: String
+        if away >= 2 {
+            steps = [(.miss, 2.6)]; words = "You're back. Good to see you."
+        } else if morning {
+            steps = [(.yawn, 1.1), (.stretch, 1.2), (.wave, 1.3)]; words = "Morning. One thing."
+        } else {
+            steps = [(.wave, 1.6)]; words = "Hey. Good to see you."
+        }
+        if store.giftsReady > 0 { steps.append((.surprised, 1.2)) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {      // after the opening screen has gone
+            guard isToday, !cheering else { return }
+            play(steps)
+            celebrationID += 1
+            let cid = celebrationID
+            withAnimation(.easeInOut(duration: 0.25)) { cheer = words }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+                guard cid == celebrationID else { return }
+                withAnimation(.easeInOut) { cheer = nil }
             }
         }
     }
@@ -515,6 +583,9 @@ struct HomeView: View {
     private func tick(_ habit: Habit) {
         let wasDone = habit.isDoneToday
         let before = store.paws
+        let streakBefore = store.streak
+        let left = store.currentBatch.filter { !$0.isDoneToday }
+        let finishesSet = left.count == 1 && left[0].id == habit.id
         var finishedTrip = false
         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
             finishedTrip = store.toggle(habit)
@@ -523,10 +594,20 @@ struct HomeView: View {
             Haptics.tap()        // un-ticked: no party
             return
         }
-        celebrate(from: habit.id, pawsBefore: before, bigger: finishedTrip)
+        // After the cheer: a dance and a proud pose for the whole set, or the badge when the streak grew.
+        var after: [(GojPet.Face, Double)] = []
+        if finishesSet {
+            if !reduceMotion {
+                for _ in 0..<3 { after += [(.dance1, 0.3), (.dance2, 0.3)] }
+            }
+            after.append((.proud, 1.6))
+        } else if store.streak > streakBefore {
+            after = [(.streak, 2.0)]
+        }
+        celebrate(from: habit.id, pawsBefore: before, bigger: finishedTrip, then: after)
     }
 
-    private func celebrate(from id: UUID, pawsBefore: Int, bigger: Bool) {
+    private func celebrate(from id: UUID, pawsBefore: Int, bigger: Bool, then after: [(GojPet.Face, Double)] = []) {
         celebrationID += 1
         let cid = celebrationID
 
@@ -536,6 +617,7 @@ struct HomeView: View {
         withAnimation(.easeInOut(duration: 0.25)) {
             cheer = bigger ? "Trip done. Gift's waiting. So cool." : store.cheerLine()
         }
+        cheerFace = [.cheer, .cheer2, .cheer3].filter { $0 != cheerFace }.randomElement() ?? .cheer
         cheering = true
         if !reduceMotion {
             withAnimation(.spring(response: 0.22, dampingFraction: 0.45)) { bounce = true }
@@ -567,6 +649,7 @@ struct HomeView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
             guard cid == celebrationID else { return }
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { cheering = false }
+            if !after.isEmpty { play(after) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
             guard cid == celebrationID else { return }

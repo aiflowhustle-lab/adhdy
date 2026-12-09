@@ -1,17 +1,29 @@
 import SwiftUI
 
-/// Goj in Home's sky scene. Eight frames of the same size (design/goj-frames) sit on top of each
+/// Goj in Home's sky scene. Twenty-three frames of the same size (design/goj-frames) sit on top of each
 /// other and only their opacity changes, so every frame is loaded up front and a swap never flickers.
 /// Idle: now and then he blinks, looks around, twitches an ear or gets sleepy.
 /// Tap ("Pet Goj"): happy face, a hop and three floating hearts.
 /// `cheering` (a task was just ticked) shows the cheer face and holds the idle actions.
+/// `cheerFace` picks which of the three cheers that is. `playID` + `playSteps`: HomeView bumps the id to
+/// play a short scene (a wave, a dance). `sleepy`: asleep at night until tapped or a task is ticked.
+/// `resting`: sits with the moon (a past rest day). `nudge`: points at the cards once after a while.
 /// HomeView adds the breathing, the cheer bounce and the shadow around this view.
 struct GojPet: View {
     var cheering: Bool
+    var cheerFace: Face = .cheer
+    var playID = 0
+    var playSteps: [(Face, Double)] = []
+    var sleepy = false
+    var resting = false
+    var nudge = false
 
     enum Face: String, CaseIterable {
         case idle = "Idle", blink = "Blink", sleepy = "Sleepy", lookL = "LookL", lookR = "LookR",
-             ear = "Ear", happy = "Happy", cheer = "Cheer"
+             ear = "Ear", happy = "Happy", cheer = "Cheer",
+             cheer2 = "Cheer2", cheer3 = "Cheer3", dance1 = "Dance1", dance2 = "Dance2", miss = "Miss",
+             point = "Point", proud = "Proud", rest = "Rest", sleep = "Sleep", streak = "Streak",
+             stretch = "Stretch", surprised = "Surprised", wave = "Wave", wink = "Wink", yawn = "Yawn"
         var asset: String { "GojHome" + rawValue }
     }
 
@@ -24,7 +36,22 @@ struct GojPet: View {
     @State private var petStart: Date?       // drives the hop and the hearts
 
     private var active: Bool { onScreen && scenePhase == .active }
-    private var shown: Face { cheering ? .cheer : face }
+    @State private var woke = false          // tapped or cheered awake tonight
+    @State private var nudged = false
+    @State private var idleTicks = 0
+
+    /// The face he rests on between actions.
+    private var base: Face {
+        if sleepy && !woke { return .sleep }
+        return resting ? .rest : .idle
+    }
+    private var shown: Face {
+        #if DEBUG
+        if let forced = UserDefaults.standard.string(forKey: "debug.gojFace"), let f = Face(rawValue: forced) { return f }
+        #endif
+        if cheering { return cheerFace }
+        return face == .idle ? base : face
+    }
 
     var body: some View {
         Button(action: pet) {
@@ -46,6 +73,11 @@ struct GojPet: View {
         .accessibilityValue(cheering ? "Cheering" : "")
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false; faceTask?.cancel(); face = .idle }
+        .onChange(of: playID) { _, _ in
+            guard !playSteps.isEmpty, base != .sleep else { return }
+            show(playSteps)
+        }
+        .onChange(of: cheering) { _, now in if now { woke = true } }
         // The idle loop runs only while Home is on screen and the app is in front.
         .task(id: active) {
             guard active else { return }
@@ -71,7 +103,13 @@ struct GojPet: View {
         while !Task.isCancelled {
             let wait = Double.random(in: 2.2...4.4)
             try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-            guard !Task.isCancelled, face == .idle, !cheering else { continue }
+            guard !Task.isCancelled, face == .idle, !cheering, base == .idle else { continue }
+            idleTicks += 1
+            if nudge, !nudged, idleTicks >= 7 {       // about 25 s of nothing: point at the cards, once
+                nudged = true
+                show([(.point, 1.6)])
+                continue
+            }
             switch Double.random(in: 0..<1) {
             case ..<0.55: show([(.blink, 0.14)])
             case ..<0.68: show([(.blink, 0.12), (.idle, 0.16), (.blink, 0.12)])
@@ -100,7 +138,14 @@ struct GojPet: View {
 
     private func pet() {
         Haptics.tap()
-        show([(.happy, 1.5)])
+        if base == .sleep {
+            woke = true
+            show([(.surprised, 0.7), (.happy, 1.2)])
+        } else if Int.random(in: 0..<4) == 0 {
+            show([(.wink, 1.1)])
+        } else {
+            show([(.happy, 1.5)])
+        }
         guard !reduceMotion else { return }
         let start = Date()
         petStart = start           // restarts the hop and the hearts
