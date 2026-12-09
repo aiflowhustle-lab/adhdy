@@ -18,6 +18,7 @@ enum GojPrefs {
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey,
         "goj.profileName", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
+        "goj.lastOpenDay", "goj.moment.firstHabit",
     ]
 }
 

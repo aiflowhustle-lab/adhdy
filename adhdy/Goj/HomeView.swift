@@ -27,7 +27,8 @@ struct HomeView: View {
     @State private var buttonFrames: [UUID: CGRect] = [:]
     @State private var counterFrame: CGRect = .zero
     @State private var celebrationID = 0
-    @State private var showGift = false
+    @State private var moment: GojMoment?
+    @AppStorage("goj.moment.firstHabit") private var sawFirstHabit = false
     @State private var cheerFace: GojPet.Face = .cheer
     @State private var playID = 0
     @State private var playSteps: [(GojPet.Face, Double)] = []
@@ -79,13 +80,22 @@ struct HomeView: View {
             case .breathe: BreatheView()
             }
         }
-        .alert("Goj brought you a gift!", isPresented: $showGift) {
-            Button("Open") { store.openGifts() }
-        } message: {
-            Text("You finished a trip. Gifts go in Goj's closet.")
+        .fullScreenCover(item: $moment) { m in
+            GojMomentView(moment: m, openGift: { store.openGifts() }, done: { moment = nil })
         }
         .onAppear {
             greet()
+            #if DEBUG
+            switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
+            case "first": moment = .firstHabit
+            case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat")
+            case "gift": moment = .gift(stars: 20)
+            case "streak7": moment = .streak(7)
+            case "streak30": moment = .streak(30)
+            case "hug": moment = .hug
+            default: break
+            }
+            #endif
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { breathing = true }
         }
@@ -204,7 +214,11 @@ struct HomeView: View {
 
             Button {
                 Haptics.tap()
-                if store.giftsReady > 0 { showGift = true } else { shortcut = .closet }
+                if store.giftsReady > 0 {
+                    moment = .gift(stars: store.giftsReady * store.starsPerTrip)
+                } else {
+                    shortcut = .closet
+                }
             } label: {
                 Image("icon-gift")
                     .resizable()
@@ -300,6 +314,7 @@ struct HomeView: View {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "debug.gojGreet") {
         case "back": away = 3
+        case "week": away = 8
         case "morning": away = 1; morning = true
         case "hello": away = 1; morning = false
         default: break
@@ -309,7 +324,11 @@ struct HomeView: View {
 
         var steps: [(GojPet.Face, Double)]
         let words: String
-        if away >= 2 {
+        if away >= 7 {
+            // A week or more away: the hug gets its own screen.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { if isToday, moment == nil { moment = .hug } }
+            return
+        } else if away >= 2 {
             steps = [(.miss, 2.6)]; words = "You're back. Good to see you."
         } else if morning {
             steps = [(.yawn, 1.1), (.stretch, 1.2), (.wave, 1.3)]; words = "Morning. One thing."
@@ -604,10 +623,23 @@ struct HomeView: View {
         } else if store.streak > streakBefore {
             after = [(.streak, 2.0)]
         }
-        celebrate(from: habit.id, pawsBefore: before, bigger: finishedTrip, then: after)
+        // A big moment gets its own screen once the cheer is over: a finished trip first, then a
+        // streak milestone, then the very first habit.
+        var big: GojMoment?
+        if finishedTrip {
+            big = .trip(level: store.tripIndex + 1, stars: store.giftsReady * store.starsPerTrip,
+                        levelName: MeFacts(store: store).levelName)
+        } else if store.streak > streakBefore, [7, 30].contains(store.streak) {
+            big = .streak(store.streak)
+        } else if !sawFirstHabit, store.tripIndex == 0, store.completions.count == 1 {
+            big = .firstHabit
+        }
+        if big == .firstHabit || store.completions.count > 1 { sawFirstHabit = true }
+        celebrate(from: habit.id, pawsBefore: before, bigger: finishedTrip, then: after, big: big)
     }
 
-    private func celebrate(from id: UUID, pawsBefore: Int, bigger: Bool, then after: [(GojPet.Face, Double)] = []) {
+    private func celebrate(from id: UUID, pawsBefore: Int, bigger: Bool, then after: [(GojPet.Face, Double)] = [],
+                           big: GojMoment? = nil) {
         celebrationID += 1
         let cid = celebrationID
 
@@ -654,7 +686,7 @@ struct HomeView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
             guard cid == celebrationID else { return }
             withAnimation(.easeInOut) { cheer = nil }
-            if bigger { showGift = true }
+            if let big { moment = big }
         }
     }
 

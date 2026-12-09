@@ -1,0 +1,156 @@
+import SwiftUI
+
+/// A big moment gets its own screen (owner's nine scene pictures, 2026-12-09, design/goj-scenes):
+/// the first habit ever, a finished trip with its gift and the new level, streak day 7 and 30,
+/// a gift opened from the level bar, and coming back after a week. Shown by HomeView as a cover.
+enum GojMoment: Identifiable, Equatable {
+    case firstHabit
+    case trip(level: Int, stars: Int, levelName: String)   // the level that starts now
+    case gift(stars: Int)
+    case streak(Int)
+    case hug
+
+    var id: String {
+        switch self {
+        case .firstHabit: return "first"
+        case .trip(let level, _, _): return "trip\(level)"
+        case .gift: return "gift"
+        case .streak(let n): return "streak\(n)"
+        case .hug: return "hug"
+        }
+    }
+
+    struct Page {
+        var image: String
+        var title: String
+        var line: String
+        var button: String
+        var opensGift = false      // leaving this page opens the gift in the store
+    }
+
+    var pages: [Page] {
+        switch self {
+        case .firstHabit:
+            return [Page(image: "SceneHighFive", title: "High five", line: "Your first one. That's how it starts.", button: "Nice")]
+        case .trip(let level, let stars, let name):
+            return [
+                Page(image: "SceneTripPack", title: "Trip \(level - 1) done", line: "25 paws. Goj is off exploring.", button: "Next"),
+                Page(image: "SceneTripBack", title: "He's back", line: "And he brought you something.", button: "Next"),
+            ] + Self.giftPages(stars: stars, last: "Next") + [
+                Page(image: "SceneLevelUp", title: "Level \(level)", line: "\(name). A new trip starts.", button: "Let's go"),
+            ]
+        case .gift(let stars):
+            return Self.giftPages(stars: stars, last: "Nice")
+        case .streak(let n):
+            return [Page(image: n >= 30 ? "SceneStreak30" : "SceneStreak7", title: "\(n) day streak",
+                         line: n >= 30 ? "A month of showing up. So cool." : "A whole week. So cool.", button: "Nice")]
+        case .hug:
+            return [Page(image: "SceneHug", title: "You're back", line: "No catching up. Just one thing.", button: "Okay")]
+        }
+    }
+
+    private static func giftPages(stars: Int, last: String) -> [Page] {
+        [
+            Page(image: "SceneGiftHold", title: "A gift for you", line: "Goj wrapped it himself.", button: "Open", opensGift: true),
+            Page(image: "SceneGiftOpen", title: "\(stars) stars", line: "Spend them in Goj's closet.", button: last),
+        ]
+    }
+
+    /// Confetti on the happy ones; the comeback stays quiet.
+    var celebrates: Bool { self != .hug }
+}
+
+struct GojMomentView: View {
+    let moment: GojMoment
+    var openGift: () -> Void
+    var done: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var index = 0
+    @State private var popped = false
+    @State private var confetti = 0
+
+    private var page: GojMoment.Page { moment.pages[min(index, moment.pages.count - 1)] }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 0) {
+                Spacer(minLength: 20)
+                Image(page.image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 280, maxHeight: 300)
+                    .scaleEffect(popped || reduceMotion ? 1 : 0.7)
+                    .id(page.image)
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+                Text(page.title)
+                    .font(Theme.font(36, .black))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 22)
+                    .accessibilityAddTraits(.isHeader)
+                Text(page.line)
+                    .font(Theme.font(18, .bold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+                    .padding(.horizontal, 32)
+                Spacer(minLength: 20)
+                if moment.pages.count > 1 {
+                    HStack(spacing: 7) {
+                        ForEach(moment.pages.indices, id: \.self) { i in
+                            Capsule()
+                                .fill(.white.opacity(i == index ? 1 : 0.4))
+                                .frame(width: i == index ? 20 : 8, height: 8)
+                        }
+                    }
+                    .padding(.bottom, 18)
+                    .accessibilityHidden(true)
+                }
+                Button(action: next) {
+                    Text(page.button)
+                        .font(Theme.font(19, .heavy))
+                        .foregroundStyle(Theme.action)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 58)
+                        .background(Capsule().fill(.white))
+                }
+                .buttonStyle(PressScale())
+                .padding(.horizontal, 28)
+                .padding(.bottom, 24)
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            if moment.celebrates { ConfettiBurst(trigger: confetti) }
+        }
+        .onAppear {
+            pop()
+            if moment.celebrates {
+                Haptics.success()
+                confetti += 1
+            }
+        }
+    }
+
+    private func next() {
+        Haptics.tap()
+        if page.opensGift {
+            openGift()
+            Haptics.success()
+            confetti += 1
+        }
+        guard index < moment.pages.count - 1 else { done(); return }
+        popped = false
+        withAnimation(.easeInOut(duration: 0.2)) { index += 1 }
+        pop()
+    }
+
+    private func pop() {
+        guard !reduceMotion else { return }
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { popped = true }
+        }
+    }
+}
