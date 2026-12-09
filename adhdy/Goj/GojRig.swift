@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// Goj built from separate parts (owner's 17 pictures, 2026-12-09, design/goj-rig): shadow, tail,
-/// body, three mouths, paws, the gift in pieces, badge, coin, heart, sparkle. Every part is a
+/// body, three mouths, paws, the gift in pieces, badge, coin, heart, sparkle; then his face without
+/// sunglasses: a bare body and six pairs of eyes (the owner liked him better without). Every part is a
 /// 650 x 700 px picture with the part in its place, so stacking them rebuilds the scene pictures.
-/// Here each part moves on its own: the tail wags, he breathes, his paws and mouth change, the
-/// gift shakes and its lid flies off. Used by the big moments (GojMoment.swift).
+/// Here each part moves on its own: the tail wags, he breathes and blinks, his eyes, paws and mouth
+/// change, the gift shakes and its lid flies off. Used by the big moments (GojMoment.swift).
 ///
 /// All motion is a plain function of time (`RigFrame`), drawn by one TimelineView, so nothing
 /// depends on SwiftUI animations finishing. Reduce Motion: the settled pose, nothing moving.
@@ -19,6 +20,17 @@ struct GojRig: View {
     var pose: Pose
     /// Seconds after it appears before the action starts (while it is still sliding in).
     var delay: Double = 0
+    /// His sunglasses pushed up on his head. Off: the owner wanted him without them (2026-12-09).
+    var glassesUp = GojRig.glassesPreview
+
+    /// Debug builds: `-debug.rigGlasses YES` shows the sunglasses on his head, to compare.
+    static let glassesPreview: Bool = {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "debug.rigGlasses")
+        #else
+        return false
+        #endif
+    }()
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
@@ -31,12 +43,12 @@ struct GojRig: View {
             let s = min(geo.size.width / Self.canvas.width, geo.size.height / Self.canvas.height)
             Group {
                 if reduceMotion {
-                    RigFigure(frame: RigFrame(pose: pose, t: 0, a: 100, u: isOpen ? 100 : nil, still: true), s: s)
+                    RigFigure(frame: RigFrame(pose: pose, t: 0, a: 100, u: isOpen ? 100 : nil, still: true, glasses: glassesUp), s: s)
                 } else {
                     TimelineView(.animation) { context in
                         let t = context.date.timeIntervalSince(start)
                         let u = openedAt.map { max(0, context.date.timeIntervalSince($0)) }
-                        RigFigure(frame: RigFrame(pose: pose, t: t, a: max(0, t - delay), u: u, still: false), s: s)
+                        RigFigure(frame: RigFrame(pose: pose, t: t, a: max(0, t - delay), u: u, still: false, glasses: glassesUp), s: s)
                     }
                 }
             }
@@ -71,6 +83,8 @@ struct RigFrame {
     var hop = 0.0               // up is negative
     var squash = 1.0            // height; width goes the other way
     var mouth = "RigMouthSmall"
+    var eyes = "RigEyesOpen"
+    var glasses: Move? = nil    // the sunglasses pushed up on his head
     var pawsBehind = false
     var pawL: Move? = nil
     var pawR: Move? = nil
@@ -84,20 +98,28 @@ struct RigFrame {
     var propSpin = 0.0          // the coin turning around its upright axis
     var hearts: [Move] = []
     var sparks: [Move] = []     // dx, dy from the middle of the canvas
-    var glint: Double? = nil    // 0...1 across the sunglasses
 
-    init(pose: GojRig.Pose, t: Double, a: Double, u: Double?, still: Bool) {
+    init(pose: GojRig.Pose, t: Double, a: Double, u: Double?, still: Bool, glasses wearsGlasses: Bool = false) {
         let live = still ? 0.0 : 1.0
         func wave(_ period: Double, _ phase: Double = 0) -> Double { live * sin((t / period + phase) * 2 * .pi) }
 
+        /// Open eyes that blink every few seconds, twice now and then.
+        func blinking(_ open: String = "RigEyesOpen") -> String {
+            guard !still else { return open }
+            let period = 3.7
+            let n = Int(t / period), c = t - Double(n) * period
+            func lid(_ c: Double) -> String? {
+                if c < 0 || c >= 0.18 { return nil }
+                return c < 0.05 || c >= 0.13 ? "RigEyesHalf" : "RigEyesClosed"
+            }
+            if let e = lid(c - 2.9) { return e }
+            if n % 3 == 1, let e = lid(c - 3.15) { return e }
+            return open
+        }
+
         breath = 0.012 * wave(3.4)
         var excited = 0.0
-
-        // A shine crossing the sunglasses now and then.
-        if !still, t > 1.2 {
-            let c = (t - 1.2).truncatingRemainder(dividingBy: 4.6)
-            if c < 0.65 { glint = c / 0.65 }
-        }
+        if wearsGlasses { glasses = Move() }
 
         switch pose {
         case .gift:
@@ -109,9 +131,12 @@ struct RigFrame {
                 let v = u - 0.09
                 if v < 0 {
                     gift = .closed
+                    eyes = "RigEyesClosed"      // squeezed shut as he pulls the lid
                 } else {
                     gift = .open
                     mouth = "RigMouthOpen"
+                    // Amazed, then smiling, then back to himself.
+                    eyes = still ? "RigEyesHappy" : u < 1.8 ? "RigEyesWow" : u < 3.4 ? "RigEyesHappy" : blinking()
                     // The lid shoots up spinning and stays in the air above his head, as in the picture.
                     let rise = 1 - exp(-5 * v) * cos(7 * v)
                     lid = Move(dx: 2 * RigFrame.easeOut(v / 0.6),
@@ -125,6 +150,7 @@ struct RigFrame {
                     let kick = 10 * exp(-5 * v) * sin(12 * v)
                     pawL = Move(dx: -kick, dy: -kick * 0.5)
                     pawR = Move(dx: kick, dy: -kick * 0.5)
+                    glasses?.dy = -kick * 1.4
                     // Sparkles thrown out of the box.
                     if !still, v < 1.0 {
                         for i in 0..<7 {
@@ -139,9 +165,12 @@ struct RigFrame {
                 }
             } else {
                 gift = .closed
-                // Every few seconds he gives the box a shake.
+                eyes = blinking()
+                // Every few seconds he looks down at the box and gives it a shake.
+                if !still, a > 0.5, a <= 0.75 { eyes = "RigEyesDown" }
                 if !still, a > 0.75 {
                     let c = (a - 0.75).truncatingRemainder(dividingBy: 2.6)
+                    if c < 0.85 || c > 2.35 { eyes = "RigEyesDown" }
                     if c < 0.6 {
                         let fade = 1 - c / 0.6
                         hands.rot = 8 * sin(c * 2 * .pi * 4.2) * fade
@@ -154,6 +183,7 @@ struct RigFrame {
         case .cheer(let coin):
             mouth = "RigMouthOpen"
             excited = a < 2.6 ? 1 : 0.5
+            eyes = still || a < 1.4 ? "RigEyesHappy" : blinking()
             // Paws go up, then pump in turn.
             let up = min(1.15, RigFrame.springy(max(0, a - 0.1)))
             let pump = 7 * wave(0.45) * (a < 1.8 ? 1 : 0.3)
@@ -173,6 +203,7 @@ struct RigFrame {
                     if !still, d > 1.1 {
                         let c = (d - 1.1).truncatingRemainder(dividingBy: 3.2)
                         if c < 0.7 { propSpin = 360 * RigFrame.easeInOut(c / 0.7) }
+                        if c < 1.0 { eyes = "RigEyesWow" }
                     }
                 } else {
                     propMove.rot = 7 * wave(1.8)
@@ -180,17 +211,20 @@ struct RigFrame {
             }
             propMove.dx = -57
             propMove.dy += coin ? -232 : -268
+            if wearsGlasses { propMove.dy -= coin ? 58 : 36 }      // clear of the sunglasses
 
         case .highFive:
             mouth = "RigMouthOpen"
             excited = 0.6
             pawsBehind = true
             pawL = Move(dx: -14, dy: 12)
+            eyes = still ? "RigEyesHappy" : blinking()
             let up = RigFrame.springy(max(0, a - 0.15))
             var paw = Move(rot: 62 * (1 - up) + 5 * wave(1.3), opacity: min(1, max(0, a - 0.1) / 0.12))
             // The slap, again every few seconds.
             if a > 0.75 {
                 let c = still ? 9 : (a - 0.75).truncatingRemainder(dividingBy: 2.8)
+                if c < 0.6 { eyes = "RigEyesHappy" }
                 if c < 0.24 {
                     let punch = sin(c / 0.24 * .pi)
                     paw.scale = 1 + 0.3 * punch
@@ -214,6 +248,7 @@ struct RigFrame {
             let open = RigFrame.springy(max(0, a - 0.1))
             let squeeze = still ? 0.6 : 0.5 + 0.5 * wave(2.6)
             let out = (24 + 24 * squeeze) * open
+            eyes = still || squeeze < 0.62 ? "RigEyesHappy" : blinking()
             pawL = Move(dx: -out, dy: -20 * open, rot: -20 * open)
             pawR = Move(dx: out, dy: -20 * open, rot: 20 * open)
             lean = 1.6 * wave(2.6)
@@ -298,9 +333,10 @@ private struct RigFigure: View {
         ZStack {
             part("RigTail").rotationEffect(.degrees(frame.tail), anchor: at(415, 588))
             if frame.pawsBehind { paws }
-            part("RigBody")
-            if let glint = frame.glint { shine(glint) }
+            part("RigBodyBare")
+            part(frame.eyes)
             part(frame.mouth)
+            if let glasses = frame.glasses { sunglasses(glasses) }
             hands
             if let paw = frame.pawHigh { moved("RigPawHigh", paw, around: 436, 452) }
             prop
@@ -342,24 +378,19 @@ private struct RigFigure: View {
         }
     }
 
-    /// A soft white band sliding across both lenses.
-    private func shine(_ p: Double) -> some View {
-        ZStack {
-            lens(p, x: 200.5, y: 321)
-            lens(p, x: 318.5, y: 333.5)
-        }
-        .frame(width: w, height: h)
-        .allowsHitTesting(false)
-    }
-
-    private func lens(_ p: Double, x: CGFloat, y: CGFloat) -> some View {
-        Rectangle()
-            .fill(.white.opacity(0.34))
-            .frame(width: 20 * s, height: 150 * s)
-            .rotationEffect(.degrees(24))
-            .offset(x: (-80 + 160 * p) * s)
-            .frame(width: 92 * s, height: 92 * s)
-            .clipShape(Circle())
-            .position(x: x * s, y: y * s)
+    /// The sunglasses resting on top of his head. The picture also holds the eyelashes that sat
+    /// beside the lenses, so only the lenses and the bridge are let through.
+    private func sunglasses(_ m: RigFrame.Move) -> some View {
+        part("RigGlasses")
+            .mask {
+                ZStack {
+                    Circle().frame(width: 116 * s, height: 116 * s).position(x: 200.5 * s, y: 321 * s)
+                    Circle().frame(width: 116 * s, height: 116 * s).position(x: 318.5 * s, y: 333.5 * s)
+                    Rectangle().frame(width: 45 * s, height: 50 * s).position(x: 262.5 * s, y: 325 * s)
+                }
+                .frame(width: w, height: h)
+            }
+            .scaleEffect(0.9, anchor: at(260, 327))
+            .offset(x: m.dx * s, y: (m.dy - 108) * s)
     }
 }
