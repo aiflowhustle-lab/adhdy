@@ -1164,9 +1164,18 @@ private struct HomePlaceArt: View {
             ZStack(alignment: .top) {
                 ForEach(DayPart.allCases, id: \.self) { p in
                     if p == part {
+                        // The picture, and above it its own top edge stretched far up (the wall or sky,
+                        // and the lamp's cord), so pulling the page down shows more of the place
+                        // and never a seam (owner, 2026-12-09).
                         Image(place.asset(p))
                             .resizable()
                             .frame(width: w, height: w * 1320 / 1206)
+                            .overlay(alignment: .top) {
+                                Image(place.asset(p) + "Top")
+                                    .resizable()
+                                    .frame(width: w, height: 900)
+                                    .offset(y: -899)
+                            }
                             .transition(.opacity)
                     }
                 }

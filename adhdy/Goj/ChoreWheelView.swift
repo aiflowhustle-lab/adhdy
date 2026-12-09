@@ -790,11 +790,15 @@ struct WheelGlyph: Shape {
 /// Only debug builds count as testing. TestFlight used to count too (sandbox receipt), but App
 /// Review runs in the same sandbox, so reviewers would have seen the testing tools.
 enum BuildInfo {
-    static let isTesting: Bool = {
+    /// The owner's own switch for TestFlight builds (2026-12-09): seven taps on Me's version line.
+    /// Nothing on screen points to it, so reviewers and users never meet the testing tools.
+    static let ownerKey = "goj.testing.on"
+
+    static var isTesting: Bool {
         #if DEBUG
         return true
         #else
-        return false
+        return UserDefaults.standard.bool(forKey: ownerKey)
         #endif
-    }()
+    }
 }

@@ -12,6 +12,7 @@ struct ProgressTab: View {
     @State private var showWeek = false
     @State private var showCloset = false
     @State private var showJourney = false
+    @AppStorage(BuildInfo.ownerKey) private var testingOn = false
     @State private var showOnboarding = false
     @State private var scrolled = false
     @EnvironmentObject private var nav: GojNav
@@ -100,13 +101,19 @@ struct ProgressTab: View {
                     .padding(.horizontal, 18)
 
                 // Testing builds only: a row that replays the welcome.
-                MeSettingsCard(previewOnboarding: BuildInfo.isTesting ? { showOnboarding = true } : nil)
+                MeSettingsCard(previewOnboarding: testingOn || BuildInfo.isTesting ? { showOnboarding = true } : nil)
 
-                Text(Self.version)
+                // Seven taps here turn the owner's testing tools on or off (see `BuildInfo.ownerKey`).
+                Text(Self.version + (testingOn ? " · testing tools on" : ""))
                     .font(Theme.font(14, .bold))
                     .foregroundStyle(MeLook.section)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 20)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .padding(.top, 10)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 7) {
+                        testingOn.toggle()
+                        Haptics.success()
+                    }
             }
             .padding(.bottom, 28)
         }
