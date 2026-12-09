@@ -157,11 +157,10 @@ struct HomeView: View {
             .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
             .accessibilityHint("Opens your streak calendar")
             .accessibilityAddTraits(.isButton)
-            .padding(.top, 6)
+            .padding(.top, 6 + Self.roomAir)   // the room's upper wall first (owner's picture, 2026-12-09)
             .zIndex(1)
             scene
                 .frame(height: Self.sceneHeight)
-                .padding(.top, Self.roomAir)     // more wall above him (owner vs Finch, 2026-12-09)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             levelBar
                 .padding(.top, 8)                // on the plain floor, clear of the rug
@@ -291,9 +290,9 @@ struct HomeView: View {
     /// Goj on Home: 20% smaller than the first 175 x 185 (owner, 2026-12-08).
     static let gojSize = CGSize(width: 140, height: 148)
     static let sceneHeight: CGFloat = 172
-    /// Empty wall or sky above Goj, so the room has air. 52 pt is as far as the tall pictures allow
-    /// before the high shelf (room) would show cut off under the clock.
-    static let roomAir: CGFloat = 52
+    /// The room's upper wall (high shelf, skylight) or high sky above the streak label, so Goj stands
+    /// near the middle of the screen and two habits show (owner's own pulled-down screenshot).
+    static let roomAir: CGFloat = 146
 
     private var scene: some View {
         GeometryReader { geo in
