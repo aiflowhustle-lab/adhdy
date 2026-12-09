@@ -17,6 +17,27 @@ struct GojPet: View {
     var sleepy = false
     var resting = false
     var nudge = false
+    /// The outfit Goj has on (owner's four layers, 2026-12-09, design/goj-outfits): drawn over him on
+    /// the frames where his body stands as in the idle one; the rug lies under his feet all the time.
+    var wearing: OutfitID? = nil
+
+    /// Frames whose body matches the idle frame, so a clothing layer sits right.
+    private static let wearable: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .ear, .happy,
+                                              .wink, .surprised, .wave, .point, .streak, .proud]
+    private var worn: OutfitID? {
+        #if DEBUG
+        if let forced = UserDefaults.standard.string(forKey: "debug.gojWear"), let o = OutfitID(rawValue: forced) { return o }
+        #endif
+        return wearing
+    }
+    private var wearLayer: String? {
+        switch worn {
+        case .scarf: return "WearScarf"
+        case .beanie: return "WearBeanie"
+        case .bowTie: return "WearBow"
+        default: return nil
+        }
+    }
 
     enum Face: String, CaseIterable {
         case idle = "Idle", blink = "Blink", sleepy = "Sleepy", lookL = "LookL", lookR = "LookR",
@@ -89,11 +110,20 @@ struct GojPet: View {
 
     private var frames: some View {
         ZStack {
+            if worn == .rug {
+                Image("WearRug").resizable().scaledToFit()
+            }
             ForEach(Face.allCases, id: \.self) { f in
                 Image(f.asset)
                     .resizable()
                     .scaledToFit()
                     .opacity(f == shown ? 1 : 0)
+            }
+            if let wearLayer {
+                Image(wearLayer)
+                    .resizable()
+                    .scaledToFit()
+                    .opacity(Self.wearable.contains(shown) ? 1 : 0)
             }
         }
     }

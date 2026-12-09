@@ -276,7 +276,8 @@ struct HomeView: View {
                 GojPet(cheering: cheering, cheerFace: cheerFace, playID: playID, playSteps: playSteps,
                        sleepy: isToday && isNight,
                        resting: isPast && store.status(of: day) == .rest,
-                       nudge: isToday && store.currentBatch.contains { !$0.isDoneToday })
+                       nudge: isToday && store.currentBatch.contains { !$0.isDoneToday },
+                       wearing: store.wearing)
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                     .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
                     .offset(y: bounce ? -18 : 0)
