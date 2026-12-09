@@ -71,6 +71,7 @@ struct MeSettingsCard: View {
     var previewOnboarding: (() -> Void)? = nil
     @EnvironmentObject private var store: HabitStore
     @AppStorage(GojPrefs.soundsKey) private var sounds = true
+    @AppStorage(HomePlace.key) private var place = HomePlace.room.rawValue
     @AppStorage(GojPrefs.hapticsKey) private var haptics = true
     @AppStorage(GojPrefs.reminderOnKey) private var reminderOn = false
     @AppStorage(GojPrefs.reminderMinutesKey) private var reminderMinutes = 9 * 60
@@ -134,6 +135,15 @@ struct MeSettingsCard: View {
                         .tint(Theme.action)
                 }
                 .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+                MeRow(icon: "glossy-globe", title: "Goj's place") {
+                    Picker("Goj's place", selection: $place) {
+                        ForEach(HomePlace.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 150)
+                }
                 .accessibilityElement(children: .combine)
                 MeRow(icon: "glossy-sound", title: "Sounds") {
                     Toggle("Sounds", isOn: $sounds).labelsHidden().tint(Theme.action)

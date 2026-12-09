@@ -46,6 +46,10 @@ struct HomeView: View {
 
     @State private var dayPart = DayPart.now
     @State private var showSouvenirs = false
+    /// Goj's place on Home (owner's eight pictures, 2026-12-09): the cloud room or the cloud island.
+    @AppStorage(HomePlace.key) private var placeName = HomePlace.room.rawValue
+    private var place: HomePlace { HomePlace(rawValue: placeName) ?? .room }
+    @State private var scrolledHome = false
 
     private var cal: Calendar { Calendar.current }
     private var isToday: Bool { cal.isDateInToday(day) }
@@ -63,11 +67,24 @@ struct HomeView: View {
                 .frame(maxWidth: 560)                    // big phones and iPad keep a calm column
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 24)
+                .background(alignment: .top) { HomePlaceArt(place: place, part: dayPart) }
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: HomeScroll.self, value: g.frame(in: .named(Self.space)).minY)
+                })
             }
         }
         .coordinateSpace(name: Self.space)
-        .background(HomeBackground(part: dayPart).ignoresSafeArea())
-        .overlay(alignment: .top) { StatusBarCover(part: dayPart) }
+        .onPreferenceChange(HomeScroll.self) { y in
+            let moved = y < 40          // the content starts at the safe area's top (47 to 62 pt)
+            if moved != scrolledHome { scrolledHome = moved }
+        }
+        .background(HomeBackground(top: place.top(dayPart)).ignoresSafeArea())
+        // The picture runs up under the clock, so the cover only comes in once the page is scrolled.
+        .overlay(alignment: .top) {
+            StatusBarCover(top: place.top(dayPart))
+                .opacity(scrolledHome ? 1 : 0)
+                .animation(.easeOut(duration: 0.15), value: scrolledHome)
+        }
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
@@ -176,6 +193,7 @@ struct HomeView: View {
                 .font(.system(size: 11, weight: .heavy))
                 .foregroundStyle(.white.opacity(0.8))
         }
+        .shadow(color: Color(hex: 0x2F45A8, opacity: 0.45), radius: 3, x: 0, y: 1)   // the room's pale wall
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
         .accessibilityAddTraits(.isHeader)
@@ -281,12 +299,8 @@ struct HomeView: View {
             let floorY = 186 * sy - 4                    // feet clear the level bar tucked under the scene
             ZStack(alignment: .topLeading) {
                 // A soft light behind Goj and a pale floor under his feet.
-                EllipticalGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0)],
-                                   center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-                    .frame(width: max(0, w * 1.2), height: 260 * sy)
-                    .position(x: w / 2, y: 110 * sy)
-
-                SkyDrift(width: w, scaleX: sx, scaleY: sy, animate: !reduceMotion, part: dayPart)
+                // The glow, clouds and stars drawn in code left when the painted places came
+                // (`SkyDrift` is kept below); the picture behind the page has its own sky.
 
                 Ellipse()
                     .fill(Color.white.opacity(0.18))
@@ -1084,7 +1098,7 @@ private struct ChainSparkle: View {
 /// Home's sky follows the clock (2026-12-09): the top of the page and the scene change a little
 /// through the day; the page under the cards stays the same periwinkle. Morning: a soft warm glow.
 /// Sunset: a violet top. Night: a deeper top, stars and a crescent moon, fainter clouds.
-enum DayPart: String {
+enum DayPart: String, CaseIterable {
     case morning, day, sunset, night
 
     static var now: DayPart {
@@ -1109,11 +1123,72 @@ enum DayPart: String {
     }
 }
 
+/// Where Goj lives on Home (owner's eight pictures, 2026-12-09, design/goj-homes-AB): a cloud room
+/// or a cloud island, each in four lights. Saved; the room unless Me's setting says otherwise.
+enum HomePlace: String, CaseIterable, Identifiable {
+    case room, island
+    static let key = "goj.home.place"
+    var id: String { rawValue }
+    var title: String { self == .room ? "Room" : "Island" }
+
+    func asset(_ part: DayPart) -> String {
+        "GojCloud" + (self == .room ? "Room" : "Island") + part.rawValue.capitalized
+    }
+
+    /// The colour of the picture's top edge, for the page behind it and the status bar cover.
+    func top(_ part: DayPart) -> Color {
+        guard self == .room else {
+            return part == .morning ? Color(hex: 0x9DB0F6) : part.top
+        }
+        switch part {
+        case .morning: return Color(hex: 0xB2BEF3)
+        case .day: return Color(hex: 0xA3B6FB)
+        case .sunset: return Color(hex: 0xAB9ADD)
+        case .night: return Color(hex: 0x4D61C8)
+        }
+    }
+}
+
+/// The place's picture behind the top of Home's page. It is drawn for a 402 pt wide screen whose
+/// content starts 59 pt down (1206 x 1320 px = 402 x 440 pt from the very top of the screen), with
+/// the ground under Goj's feet 256 pt from the picture's top. On other widths it is scaled to the
+/// screen's width around that ground line, so he still stands on it. Its bottom is `Theme.peri`.
+private struct HomePlaceArt: View {
+    var place: HomePlace
+    var part: DayPart
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width
+            let scale = w / 402
+            ZStack(alignment: .top) {
+                ForEach(DayPart.allCases, id: \.self) { p in
+                    if p == part {
+                        Image(place.asset(p))
+                            .resizable()
+                            .frame(width: w, height: w * 1320 / 1206)
+                            .transition(.opacity)
+                    }
+                }
+            }
+            .offset(y: 197 - 256 * scale)
+        }
+        .frame(width: UIScreen.main.bounds.width)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct HomeScroll: PreferenceKey {
+    static var defaultValue: CGFloat = 59
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 private struct HomeBackground: View {
-    var part: DayPart = .day
+    var top: Color = Theme.periLight
     var body: some View {
         LinearGradient(stops: [
-            .init(color: part.top, location: 0),
+            .init(color: top, location: 0),
             .init(color: Theme.peri, location: 0.45),
             .init(color: Theme.peri, location: 1),
         ], startPoint: .top, endPoint: .bottom)
@@ -1124,13 +1199,13 @@ private struct HomeBackground: View {
 /// Covers the status bar so cards scroll under a clean edge instead of under the clock: a zero-height
 /// view at the top of the safe area whose fill runs up under the status bar, then a short fade.
 private struct StatusBarCover: View {
-    var part: DayPart = .day
+    var top: Color = Theme.periLight
     var body: some View {
         VStack(spacing: 0) {
             Color.clear
                 .frame(height: 0)
-                .background(part.top.ignoresSafeArea(edges: .top))
-            LinearGradient(colors: [part.top, part.top.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .background(top.ignoresSafeArea(edges: .top))
+            LinearGradient(colors: [top, top.opacity(0)], startPoint: .top, endPoint: .bottom)
                 .frame(height: 14)
         }
         .allowsHitTesting(false)
