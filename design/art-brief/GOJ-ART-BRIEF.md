@@ -54,14 +54,12 @@ Canvas: **650 x 700 px**. Reference: `PoseWave-reference.png`.
 | 23 | SceneStreak30@3x.png | Lifting a large gold paw-print badge over his head with both paws |
 | 24 | SceneHug@3x.png | Arms out for a hug, soft smile |
 
-## Set C: Mood, quiz and small reactions (12 pictures)
+## Set C: Quiz and small reactions (8 pictures)
+
+The four mood pictures (25 to 28) were dropped: the mood check-in already shows a Goj pose for each mood.
 
 | # | File name | Canvas | Reference | Draw |
 |---|---|---|---|---|
-| 25 | MoodSparky@3x.png | 650 x 700 | PoseWave-reference.png | Bright and full of energy, a few small sparkles around him |
-| 26 | MoodOkay@3x.png | 650 x 700 | PoseWave-reference.png | Calm and steady, small smile, paws at his sides |
-| 27 | MoodScattered@3x.png | 650 x 700 | PoseWave-reference.png | Head turned one way and body the other, a few loose swirls around his head |
-| 28 | MoodFoggy@3x.png | 650 x 700 | PoseWave-reference.png | Tired and slow, a small soft cloud over his head |
 | 29 | QuizThink@3x.png | 400 x 377 | QuizClipboard-reference.png | Holding the clipboard, pencil resting on his chin, thinking |
 | 30 | QuizNod@3x.png | 400 x 377 | QuizClipboard-reference.png | Holding the clipboard, eyes closed, nodding with a smile |
 | 31 | QuizHeart@3x.png | 400 x 377 | QuizClipboard-reference.png | Clipboard hugged to his chest, a small pink heart above |
