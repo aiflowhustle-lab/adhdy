@@ -272,16 +272,19 @@ struct SouvenirShelfView: View {
 struct MoodCheckInView: View {
     @EnvironmentObject private var store: HabitStore
     @Environment(\.dismiss) private var dismiss
+    @State private var earned = 0      // paws this check-in gave, so Goj can say so
 
     var body: some View {
         ToolSheet(title: "How's your brain today?", pose: store.moodToday?.pose ?? "PoseThink",
-                  line: store.moodToday == nil ? "No wrong answers." : "Got it. Thanks for checking in.",
+                  line: store.moodToday == nil ? "No wrong answers."
+                      : earned > 0 ? "Got it. \(earned) paws for checking in." : "Got it. Thanks for checking in.",
                   tint: Color(hex: 0xFFE6EE)) {
             ForEach(Mood.allCases) { mood in
                 Button {
                     Haptics.success()
-                    store.checkIn(mood)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { dismiss() }
+                    earned = store.checkIn(mood)
+                    // A moment longer when there is a line about paws to read.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + (earned > 0 ? 1.5 : 0.6)) { dismiss() }
                 } label: {
                     HStack(spacing: 14) {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)

@@ -702,7 +702,10 @@ struct HomeView: View {
         Chime.shared.play()
         confetti += 1
         withAnimation(.easeInOut(duration: 0.25)) {
-            cheer = bigger ? "Trip done. Gift's waiting. So cool." : store.cheerLine()
+            // A daily bonus is named, so the extra paws are felt and not a mystery.
+            let bonus = earned - store.pawsPerHabit
+            cheer = bigger ? "Trip done. Gift's waiting. So cool."
+                : bonus > 0 ? "Nice run. \(bonus) bonus paws." : store.cheerLine()
         }
         cheerFace = [.cheer, .cheer2, .cheer3].filter { $0 != cheerFace }.randomElement() ?? .cheer
         cheering = true

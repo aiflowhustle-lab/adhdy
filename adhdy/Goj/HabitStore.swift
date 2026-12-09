@@ -173,6 +173,7 @@ final class HabitStore: ObservableObject {
         let hour = Calendar.current.component(.hour, from: Date())
         if doneTodayCount == 0 {
             if streak >= 3 { return "Day \(streak + 1) is waiting. One thing keeps it." }
+            if hour < 5 { return "Quiet hours. One thing, or sleep." }   // not "Morning" at 1 am
             if hour < 11 { return "Morning. One tiny thing first." }
             if hour >= 18 { return "Evening counts too. One thing." }
             return "No rush. One thing. You got this."
@@ -495,12 +496,16 @@ final class HabitStore: ObservableObject {
         moods.last { Calendar.current.isDate($0.date, inSameDayAs: day) }?.mood
     }
 
-    /// One check-in a day; checking in again changes today's mood.
-    func checkIn(_ mood: Mood) {
+    /// One check-in a day; checking in again changes today's mood. Returns the paws it earned
+    /// (the day's first check-in gives a bonus; later ones give none).
+    @discardableResult
+    func checkIn(_ mood: Mood) -> Int {
+        let before = tripIndex * pawsPerTrip + paws
         moods.removeAll { Calendar.current.isDateInToday($0.date) }
         moods.append(MoodEntry(date: Date(), mood: mood))
         checkQuests()
         save()
+        return tripIndex * pawsPerTrip + paws - before
     }
 
     // MARK: Lists
