@@ -60,6 +60,7 @@ final class WheelSounds {
     private var land: AVAudioPlayer?
     private var scratches: [AVAudioPlayer] = []  // Lucky Paw card
     private var nextScratch = 0
+    private var petSound: AVAudioPlayer?         // Goj being petted
 
     private init() {
         GojAudio.queue.async { [self] in
@@ -79,6 +80,11 @@ final class WheelSounds {
                     p?.prepareToPlay()
                     return p
                 }
+            }
+            if let url = Bundle.main.url(forResource: "pet_soft", withExtension: "wav") {
+                petSound = try? AVAudioPlayer(contentsOf: url)
+                petSound?.volume = 0.18
+                petSound?.prepareToPlay()
             }
             if let url = Bundle.main.url(forResource: "wheel_land", withExtension: "wav") {
                 land = try? AVAudioPlayer(contentsOf: url)
@@ -111,6 +117,16 @@ final class WheelSounds {
             nextScratch += 1
             p.currentTime = 0
             p.play()
+        }
+    }
+
+    /// Goj's soft "mm-hm" when petted (design/chore-wheel/sounds/make_pet_sound.py). Keep it quiet.
+    func pet() {
+        guard GojPrefs.soundsOn else { return }
+        GojAudio.queue.async { [self] in
+            guard let petSound else { return }
+            petSound.currentTime = 0
+            petSound.play()
         }
     }
 

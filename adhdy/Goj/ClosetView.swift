@@ -93,6 +93,31 @@ struct OutfitCard: View {
     }
 }
 
+/// Goj standing still in what he has on (the Home idle frame with the outfit layer), so the closet
+/// shows the look before you go back to Home.
+struct GojDressed: View {
+    var wearing: OutfitID?
+
+    private var layer: String? {
+        switch wearing {
+        case .scarf: return "WearScarf"
+        case .beanie: return "WearBeanie"
+        case .bowTie: return "WearBow"
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            if wearing == .rug { Image("WearRug").resizable().scaledToFit() }
+            Image("GojHomeIdle").resizable().scaledToFit()
+            if let layer { Image(layer).resizable().scaledToFit().transition(.opacity) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(wearing.map { "Goj wearing the \($0.name.lowercased())" } ?? "Goj, no outfit on")
+    }
+}
+
 /// Every outfit, bigger.
 struct ClosetView: View {
     @EnvironmentObject private var store: HabitStore
@@ -106,6 +131,15 @@ struct ClosetView: View {
                 Spacer()
                 StarsBadge(stars: store.stars)
             }
+            // The look he has on right now.
+            GojDressed(wearing: store.wearing)
+                .frame(height: 170)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom))
+                )
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(OutfitID.allCases) { outfit in
                     OutfitCard(outfit: outfit) { tap(outfit) }

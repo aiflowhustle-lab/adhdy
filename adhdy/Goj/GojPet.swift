@@ -168,6 +168,7 @@ struct GojPet: View {
 
     private func pet() {
         Haptics.tap()
+        WheelSounds.shared.pet()
         if base == .sleep {
             woke = true
             show([(.surprised, 0.7), (.happy, 1.2)])

@@ -147,9 +147,15 @@ final class HabitStore: ObservableObject {
         if today.isEmpty { return "Add one tiny thing. I'll be here." }
         if allDoneToday { return "Done for today. Rest is part of it." }
         if currentBatch.allSatisfy(\.isDoneToday) { return "All three. Take a breather." }
+        // The same line all hour, so it never flickers; it changes with the time of day and the streak.
+        let hour = Calendar.current.component(.hour, from: Date())
         if doneTodayCount == 0 {
+            if streak >= 3 { return "Day \(streak + 1) is waiting. One thing keeps it." }
+            if hour < 11 { return "Morning. One tiny thing first." }
+            if hour >= 18 { return "Evening counts too. One thing." }
             return "No rush. One thing. You got this."
         }
+        if hour >= 18 { return "Nice day. One more, or call it." }
         return "Smooth. One more when you're ready."
     }
 
