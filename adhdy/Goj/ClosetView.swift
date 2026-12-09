@@ -190,6 +190,7 @@ struct ClosetView: View {
 /// place's name, the rest as pale shapes waiting for their trip.
 struct SouvenirShelfView: View {
     @EnvironmentObject private var store: HabitStore
+    @State private var postcard: Souvenir?
 
     private var rows: [[Int]] {
         stride(from: 0, to: Souvenir.all.count, by: 3).map { Array($0..<min($0 + 3, Souvenir.all.count)) }
@@ -197,11 +198,14 @@ struct SouvenirShelfView: View {
 
     var body: some View {
         let have = store.souvenirs.count
-        ToolSheet(title: "Souvenir shelf", pose: "PoseWave",
+        ToolSheet(title: "Goj's travels", pose: "PoseWave",
                   line: have == 0 ? "Empty for now. Every trip brings one back."
                       : have == Souvenir.all.count ? "All ten. What a traveller."
                       : "\(have) of \(Souvenir.all.count). One from every trip.",
                   tint: Color(hex: 0xC8DCF5)) {
+            sectionTitle("Postcards")
+            PostcardRow(have: have) { postcard = $0 }
+            sectionTitle("Souvenirs").padding(.top, 6)
             ForEach(rows, id: \.self) { row in
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom, spacing: 0) {
@@ -233,10 +237,19 @@ struct SouvenirShelfView: View {
                 }
                 .padding(.bottom, 6)
             }
-            Text("Goj goes on a trip every \(store.pawsPerTrip) paws and brings one back.")
+            Text("Goj goes on a trip every \(store.pawsPerTrip) paws. He sends a postcard and brings a souvenir back.")
                 .font(Theme.font(13, .semibold))
                 .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .fullScreenCover(item: $postcard) { PostcardView(souvenir: $0) }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.font(16, .heavy))
+            .foregroundStyle(Theme.muted)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func item(_ i: Int, got: Bool) -> some View {

@@ -30,6 +30,7 @@ enum GojMoment: Identifiable, Equatable {
         var button: String
         var opensGift = false      // leaving this page opens the gift in the store
         var keepsake: String? = nil   // a small picture under the line (the trip's souvenir)
+        var postcard: Souvenir? = nil // the page shows this trip's postcard in place of a scene
     }
 
     var pages: [Page] {
@@ -39,6 +40,7 @@ enum GojMoment: Identifiable, Equatable {
         case .trip(let level, let stars, let name, let souvenir):
             return [
                 Page(image: "SceneTripPack", title: "Trip \(level - 1) done", line: "25 paws. Goj is off exploring.", button: "Next"),
+            ] + (souvenir.map { [Page(image: $0.postcard, title: "A postcard", line: "Goj says hi from \($0.place).", button: "Next", postcard: $0)] } ?? []) + [
                 Page(image: "SceneTripBack", title: "He's back",
                      line: souvenir.map { "With a souvenir from \($0.place)." } ?? "And he brought you something.",
                      button: "Next", keepsake: souvenir?.asset),
@@ -92,14 +94,24 @@ struct GojMomentView: View {
                 .ignoresSafeArea()
             VStack(spacing: 0) {
                 Spacer(minLength: 20)
-                Image(page.image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 280, maxHeight: 300)
-                    .scaleEffect(popped || reduceMotion ? 1 : 0.7)
-                    .id(page.image)
-                    .transition(.opacity)
-                    .accessibilityHidden(true)
+                Group {
+                    if let card = page.postcard {
+                        PostcardCard(souvenir: card)
+                            .frame(maxWidth: 310)
+                            .shadow(color: Color(hex: 0x1E2F7A).opacity(0.2), radius: 18, x: 0, y: 10)
+                            .rotationEffect(.degrees(reduceMotion ? 0 : -3))
+                            .padding(.vertical, 20)
+                    } else {
+                        Image(page.image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: 280, maxHeight: 300)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .scaleEffect(popped || reduceMotion ? 1 : 0.7)
+                .id(page.image)
+                .transition(.opacity)
                 Text(page.title)
                     .font(Theme.font(36, .black))
                     .foregroundStyle(.white)
