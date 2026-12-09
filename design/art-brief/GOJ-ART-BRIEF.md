@@ -67,9 +67,11 @@ Canvas: **650 x 700 px**. Reference: `PoseWave-reference.png`.
 | 31 | QuizHeart@3x.png | 400 x 377 | QuizClipboard-reference.png | Clipboard hugged to his chest, a small pink heart above |
 | 32 | QuizWow@3x.png | 400 x 377 | QuizClipboard-reference.png | Clipboard lowered, impressed face, mouth open |
 | 33 | SpinCatWow@3x.png | 600 x 597 | SpinCatStand-reference.png | Wide-eyed wow, both paws on his cheeks |
-| 34 | GojPeekBlink@3x.png | 820 x 900 | GojPeek-reference.png | The same peeking pose with eyes closed |
-| 35 | GojPeekWave@3x.png | 820 x 900 | GojPeek-reference.png | The same peeking pose with one paw waving |
-| 36 | GojPeekCheer@3x.png | 820 x 900 | GojPeek-reference.png | The same peeking pose with both paws up |
+| 34 | GojPeekOpen@3x.png | 820 x 900 | GojPeek-reference.png | The same pose with his blue eyes open, looking at the viewer, small smile |
+| 35 | GojPeekWave@3x.png | 820 x 900 | GojPeek-reference.png | The same pose, happy closed eyes, free paw raised and waving |
+| 36 | GojPeekCheer@3x.png | 820 x 900 | GojPeek-reference.png | The same pose, happy closed eyes, both paws up in a cheer (sunglasses still in his paw), mouth open |
+
+Note for 34 to 36: the reference has happy closed eyes and holds the sunglasses in his paw; keep the sunglasses there and keep the soft shadow under his feet as it is.
 
 Note for 29 to 32: in the clipboard reference Goj has blue eyes and no sunglasses. Keep him that way in these four.
 
