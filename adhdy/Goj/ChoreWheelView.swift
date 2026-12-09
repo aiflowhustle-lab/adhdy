@@ -235,6 +235,11 @@ struct ChoreWheelView: View {
                 wheelImage = renderer.uiImage
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: ChoresView.resetAsked)) { note in
+            guard BuildInfo.isTesting, note.object as? String == ChoresView.Mode.wheel.rawValue, !busy else { return }
+            Haptics.success()
+            store.resetWheel()
+        }
         .onReceive(tick) { date in
             now = date
             store.refreshWheelIfNeeded(now: date)

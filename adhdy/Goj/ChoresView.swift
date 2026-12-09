@@ -45,6 +45,8 @@ struct ChoresView: View {
         case wheel, scratch
     }
 
+    static let resetAsked = Notification.Name("goj.quests.resetAsked")
+
     @EnvironmentObject private var nav: GojNav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("goj.chores.mode") private var stored = Mode.wheel.rawValue
@@ -136,6 +138,26 @@ struct ChoresView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close, back to Home")
                 Spacer()
+                // Testing builds only (owner asked for it back, 2026-12-09): refills the spins or cards
+                // of the game on screen. Each game does its own reset when it hears this.
+                if BuildInfo.isTesting {
+                    Button {
+                        NotificationCenter.default.post(name: ChoresView.resetAsked, object: mode.rawValue)
+                    } label: {
+                        SVGShape(d: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                            .stroke(.white, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                            .frame(width: 18, height: 18)
+                            .frame(width: 36, height: 36)
+                            .background(
+                                Circle().fill(.white.opacity(0.18))
+                                    .overlay(Circle().stroke(.white.opacity(0.28), lineWidth: 1))
+                            )
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(mode == .wheel ? "Reset spins" : "Reset cards")
+                }
             }
             .padding(.horizontal, 10)
         }

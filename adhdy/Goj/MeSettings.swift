@@ -66,6 +66,8 @@ enum DailyReminder {
 /// Me's settings as two grouped lists ("Settings" and "Other") with their grey titles; every row
 /// does something. Reminder, sounds, haptics, the data note, and starting over.
 struct MeSettingsCard: View {
+    /// Testing builds only: opens the welcome again (a row under Other).
+    var previewOnboarding: (() -> Void)? = nil
     @EnvironmentObject private var store: HabitStore
     @AppStorage(GojPrefs.soundsKey) private var sounds = true
     @AppStorage(GojPrefs.hapticsKey) private var haptics = true
@@ -156,6 +158,17 @@ struct MeSettingsCard: View {
                     Button("Keep my progress", role: .cancel) {}
                 } message: {
                     Text("This erases your habits, paws, streak, outfits and moods from this phone. It can't be undone.")
+                }
+                if let previewOnboarding {
+                    Button {
+                        Haptics.tap()
+                        previewOnboarding()
+                    } label: {
+                        MeRow(icon: "glossy-spark", title: "Preview onboarding",
+                              note: "Testing builds only") { MeArrow() }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 24)

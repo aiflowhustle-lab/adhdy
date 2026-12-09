@@ -88,6 +88,12 @@ struct ScratchCardView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
         .background(alignment: .top) { if page.ownBackground { ChoreBackground() } }
+        .onReceive(NotificationCenter.default.publisher(for: ChoresView.resetAsked)) { note in
+            guard BuildInfo.isTesting, note.object as? String == ChoresView.Mode.scratch.rawValue, !revealing else { return }
+            Haptics.success()
+            store.resetScratch(choreCount: chores.count)
+            freshCard()
+        }
         .onAppear {
             store.refreshScratchIfNeeded()
             if store.scratchCard == nil { store.dealScratchCard(choreCount: chores.count) }

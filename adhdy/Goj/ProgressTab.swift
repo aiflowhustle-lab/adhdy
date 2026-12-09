@@ -93,25 +93,8 @@ struct ProgressTab: View {
                 MoodMonthCard { showMood = true }
                     .padding(.horizontal, 18)
 
-                MeSettingsCard()
-
-                // Debug builds only: replay the welcome flow.
-                if BuildInfo.isTesting {
-                    Button {
-                        Haptics.tap()
-                        showOnboarding = true
-                    } label: {
-                        Text("Preview onboarding")
-                            .font(Theme.font(14, .heavy))
-                            .foregroundStyle(MeLook.section)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 44)
-                            .background(Capsule().fill(.white))
-                    }
-                    .buttonStyle(PressScale())
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
-                }
+                // Testing builds only: a row that replays the welcome.
+                MeSettingsCard(previewOnboarding: BuildInfo.isTesting ? { showOnboarding = true } : nil)
 
                 Text(Self.version)
                     .font(Theme.font(14, .bold))
