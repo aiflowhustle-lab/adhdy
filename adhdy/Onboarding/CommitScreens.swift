@@ -13,7 +13,7 @@ struct ContractScreen: View {
         "I'll make the most of my day",
         "I'll go easy on myself on hard days",
         "I'll come back, even after a break",
-        "I'll take care of me (and Jo)"
+        "I'll take care of me (and Goj)"
     ]
 
     private var signed: Bool { strokes.contains { $0.count > 8 } }
@@ -152,7 +152,7 @@ struct PlanReadyScreen: View {
             Text("Your plan is ready! 🎉")
                 .font(GojoFont.display(30))
                 .foregroundStyle(GojoColor.ink)
-            Text("Jo set up your first tiny steps. Let's do the first one together.")
+            Text("Goj put your first tiny steps on Home. Let's do the first one together.")
                 .font(GojoFont.body(17))
                 .foregroundStyle(GojoColor.inkSoft)
                 .multilineTextAlignment(.center)

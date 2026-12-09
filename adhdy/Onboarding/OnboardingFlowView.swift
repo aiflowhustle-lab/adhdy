@@ -24,7 +24,6 @@ enum JourneyStep {
     case want(title: String, images: [String])
     case celebrate(title: String, big: String?)
     case contract
-    case paywall
     case momentum
     case tasks
     case ready
@@ -36,10 +35,10 @@ enum JourneyStep {
         }
     }
 
-    /// Screens you can't go back from (celebrations, paywall and everything after it).
+    /// Screens you can't go back from (celebrations, the promise and everything after it).
     var showsBack: Bool {
         switch self {
-        case .celebrate, .contract, .paywall, .momentum, .tasks, .ready: return false
+        case .celebrate, .contract, .momentum, .tasks, .ready: return false
         default: return true
         }
     }
@@ -131,8 +130,6 @@ struct OnboardingFlowView: View {
         .want(title: "Ready to meet a calmer, happier you?", images: ["journey_sad", "journey_happy"]),
         .celebrate(title: "This is a great start. Well done!", big: nil),
         .contract,
-        .celebrate(title: "Start your 7-day", big: "free trial!"),
-        .paywall,
         .momentum,
         .tasks,
         .ready
@@ -263,8 +260,6 @@ struct OnboardingFlowView: View {
             CelebrateScreen(title: title, big: big, onNext: next)
         case .contract:
             ContractScreen(onNext: next)
-        case .paywall:
-            PaywallView(name: "friend", onClose: next, onPurchased: next)
         case .momentum:
             MomentumScreen(onNext: next)
         case .tasks:
@@ -312,5 +307,4 @@ struct OnboardingFlowView: View {
 
 #Preview {
     OnboardingFlowView(onFinished: {})
-        .environment(GojoStore())
 }

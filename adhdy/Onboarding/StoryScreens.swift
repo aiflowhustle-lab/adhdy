@@ -44,8 +44,8 @@ struct HowItWorksScreen: View {
 
     private let points: [(String, String, String)] = [
         ("🪜", "Tiny steps", "Big tasks get cut into steps small enough to start right now."),
-        ("🔔", "Kind nudges", "Reminders in Jo's voice, at times you pick. Never guilt."),
-        ("🐟", "Real rewards", "Every step earns Fish Treats and makes Jo happier."),
+        ("🔔", "Kind nudges", "One gentle reminder a day, only if you want it. Never guilt."),
+        ("🐾", "Real rewards", "Every step earns paws for Goj's trips and outfits."),
         ("🔁", "Comebacks count", "Missed a day? Your progress stays. Just pick up again.")
     ]
 
@@ -206,7 +206,7 @@ struct HereForYouScreen: View {
     ]
 
     var body: some View {
-        StoryLayout(title: "Jo's got you. Let's make it easier.", onNext: onNext) {
+        StoryLayout(title: "Goj's got you. Let's make it easier.", onNext: onNext) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                 ForEach(cards.indices, id: \.self) { n in
                     let card = cards[n]
@@ -298,7 +298,7 @@ struct ADHDFriendlyScreen: View {
         StoryLayout(title: "Made for ADHD brains", onNext: onNext) {
             JoMascot(mood: .excited, size: 170)
             VStack(alignment: .leading, spacing: 14) {
-                Text("adhdy helps you:")
+                Text("Goj helps you:")
                     .font(GojoFont.title(18))
                     .foregroundStyle(GojoColor.ink)
                 ForEach(points, id: \.self) { point in
@@ -313,7 +313,7 @@ struct ADHDFriendlyScreen: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(GojoColor.option))
-            Text("adhdy is a self-care app, not a medical treatment.")
+            Text("Goj is a self-care app, not a medical treatment.")
                 .font(GojoFont.caption(12))
                 .foregroundStyle(GojoColor.inkSoft)
         }
@@ -402,7 +402,7 @@ struct MomentumScreen: View {
         Button(action: onNext) {
             VStack(spacing: 28) {
                 Spacer()
-                (Text("Made for how you work, adhdy helps you ")
+                (Text("Made for how you work, Goj helps you ")
                  + Text("build momentum").foregroundColor(GojoColor.butter)
                  + Text(" with tiny habits"))
                     .font(GojoFont.display(30))

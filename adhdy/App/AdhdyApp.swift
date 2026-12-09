@@ -3,7 +3,6 @@ import SwiftData
 
 @main
 struct AdhdyApp: App {
-    @State private var store = GojoStore()
     @StateObject private var habits = HabitStore()
 
     init() { Theme.registerFonts() }
@@ -13,9 +12,8 @@ struct AdhdyApp: App {
             RootView()
                 .overlay { SplashView() }
                 .font(Theme.font(17, .semibold))
-                .environment(store)
                 .environmentObject(habits)
-                .task { await store.refreshEntitlements() }
+                .preferredColorScheme(.light)     // the colours are fixed; Dark Mode is not designed yet
         }
         .modelContainer(for: [Cat.self])
     }
@@ -24,12 +22,17 @@ struct AdhdyApp: App {
 /// Shows onboarding the first time, then Goj's main app (Today + four tabs).
 struct RootView: View {
     @AppStorage("adhdy.didOnboard") private var didOnboard = false
+    @EnvironmentObject private var habits: HabitStore
 
     var body: some View {
         if didOnboard {
             GojRootView()
         } else {
-            OnboardingFlowView { didOnboard = true }
+            OnboardingFlowView {
+                // Home starts with the tiny tasks picked on the last onboarding screen.
+                habits.useStarterTasks(UserDefaults.standard.stringArray(forKey: "adhdy.starterTasks") ?? [])
+                didOnboard = true
+            }
         }
     }
 }

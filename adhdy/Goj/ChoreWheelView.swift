@@ -778,13 +778,14 @@ struct WheelGlyph: Shape {
     }
 }
 
-/// Debug builds and TestFlight builds (sandbox receipt) count as testing; the App Store build does not.
+/// Only debug builds count as testing. TestFlight used to count too (sandbox receipt), but App
+/// Review runs in the same sandbox, so reviewers would have seen the testing tools.
 enum BuildInfo {
     static let isTesting: Bool = {
         #if DEBUG
         return true
         #else
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        return false
         #endif
     }()
 }
