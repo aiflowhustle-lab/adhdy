@@ -72,7 +72,12 @@ struct ProgressTab: View {
                 MoodMonthCard { showMood = true }
                     .padding(.horizontal, 20)
 
-                // Testing builds only (debug and TestFlight): replay the welcome flow.
+                heading("Settings")
+
+                MeSettingsCard()
+                    .padding(.horizontal, 20)
+
+                // Debug builds only: replay the welcome flow.
                 if BuildInfo.isTesting {
                     Button {
                         Haptics.tap()

@@ -38,6 +38,7 @@ final class Chime {
     }
 
     func play() {
+        guard GojPrefs.soundsOn else { return }
         GojAudio.queue.async { [self] in
             guard let player else { return }
             player.currentTime = 0
@@ -91,6 +92,7 @@ final class WheelSounds {
     func warmUp() { _ = WheelSounds.shared }
 
     func tick() {
+        guard GojPrefs.soundsOn else { return }
         GojAudio.queue.async { [self] in
             guard !ticks.isEmpty else { return }
             let p = ticks[next % ticks.count]
@@ -102,6 +104,7 @@ final class WheelSounds {
 
     /// The soft "shh" of the Lucky Paw card being scratched.
     func scratch() {
+        guard GojPrefs.soundsOn else { return }
         GojAudio.queue.async { [self] in
             guard !scratches.isEmpty else { return }
             let p = scratches[nextScratch % scratches.count]
@@ -112,6 +115,7 @@ final class WheelSounds {
     }
 
     func landed() {
+        guard GojPrefs.soundsOn else { return }
         GojAudio.queue.async { [self] in
             guard let land else { return }
             land.currentTime = 0

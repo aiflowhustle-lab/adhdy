@@ -748,6 +748,20 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    /// "Start over" on Me: forgets everything saved and begins again like a fresh install.
+    func eraseEverything() {
+        UserDefaults.standard.removeObject(forKey: saveKey)
+        loading = true
+        completions = []; paws = 0; tripIndex = 0; giftsReady = 0; stars = 0
+        focusSession = nil; focusLogs = []; parkedThoughts = []
+        wheelSpinsLeft = Self.wheelSpinsPerWindow; wheelRefreshAt = nil; choreLogs = []
+        scratchCardsLeft = Self.scratchCardsPerWindow; scratchRefreshAt = nil; scratchCard = nil
+        moods = []; brainDump = []
+        questClaims = [:]; joinedEvents = []; eventDays = [:]; eventsWon = []
+        ownedOutfits = []; wearing = nil
+        seedStarterContent()
+    }
+
     private func seedStarterContent() {
         startDate = Date()
         habits = [
