@@ -131,11 +131,9 @@ struct MeProfileCard: View {
         .buttonStyle(PressScale())
         .background(alignment: .topTrailing) {
             // Drawn behind the card, so the card's top edge covers him from the chest down.
-            Image("GojPeek")
-                .resizable().scaledToFit()
+            PeekGoj(greeting: .open)     // only his head shows here, so the eyes are what moves
                 .frame(width: 104)
                 .offset(x: -30, y: -62)
-                .accessibilityHidden(true)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name.isEmpty ? "Friend" : name), level \(facts.level), \(facts.levelName)")

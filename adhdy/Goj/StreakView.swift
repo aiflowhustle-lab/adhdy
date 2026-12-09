@@ -161,11 +161,9 @@ struct StreakView: View {
 
     private var gojOnHill: some View {
         ZStack(alignment: .bottom) {
-            Image("GojPeek")
-                .resizable().scaledToFit()
+            PeekGoj(greeting: .cheer)
                 .frame(width: 150)
                 .offset(x: 18, y: 26)              // his lower half hides behind the hill
-                .accessibilityHidden(true)
             HillShape()
                 .fill(Color.white)
                 .frame(height: 54)
