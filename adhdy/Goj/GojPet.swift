@@ -30,7 +30,8 @@ struct GojPet: View {
     /// Faces drawn from his parts (GojHomeRig), not from a whole picture.
     private static let rigged: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .lookDown, .ear, .happy,
                                             .cheer, .cheer2, .cheer3, .dance1, .dance2, .proud, .streak,
-                                            .wave, .wink]
+                                            .wave, .wink,
+                                            .yawn, .stretch, .sleep, .rest, .surprised, .point, .miss]
     private static let pictures = Face.allCases.filter { !rigged.contains($0) }
     private var worn: [OutfitID] {
         #if DEBUG
@@ -74,7 +75,12 @@ struct GojPet: View {
         case .lookDown: return .down
         case .happy, .cheer, .cheer2, .dance1, .dance2, .streak: return .happy
         case .cheer3, .wink: return .wink
-        case .proud: return .half
+        case .proud, .rest, .point: return .half
+        case .stretch: return .happy
+        case .sleep: return .closed
+        case .yawn: return .squint
+        case .surprised: return .wide
+        case .miss: return .sparkle
         default: return .open
         }
     }
@@ -89,6 +95,13 @@ struct GojPet: View {
         case .proud: return .proud
         case .streak: return .streak
         case .wave: return .wave
+        case .yawn: return .yawn
+        case .stretch: return .stretch
+        case .sleep: return .sleep
+        case .rest: return .rest
+        case .surprised: return .surprised
+        case .point: return .point
+        case .miss: return .miss
         default: return .stand
         }
     }

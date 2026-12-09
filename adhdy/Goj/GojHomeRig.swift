@@ -18,13 +18,21 @@ import SwiftUI
 struct GojHomeRig: View {
     enum Eyes: String {
         case open = "Open", half = "Half", closed = "Closed", lookL = "LookL", lookR = "LookR",
-             down = "Down", happy = "Happy", wink = "Wink"
+             down = "Down", happy = "Happy", wink = "Wink",
+             squint = "Squint", wide = "Wide", sparkle = "Sparkle"
     }
 
     /// What he is doing. `cheer` has three kinds: 0 one paw up, 1 sunglasses in the air, 2 a wink.
     enum Act: Equatable {
         case stand, cheer(Int), dance, proud, streak, wave
-        var glad: Bool { self != .stand && self != .proud }
+        /// Pack 8 (owner's 12 parts, 2026-12-09): the poses that were whole pictures until then.
+        case yawn, stretch, sleep, rest, surprised, point, miss
+        var glad: Bool {
+            switch self {
+            case .cheer, .dance, .streak, .wave, .miss: return true
+            default: return false
+            }
+        }
     }
 
     var eyes: Eyes = .open
@@ -90,7 +98,10 @@ struct GojHomeRig: View {
         let u = live ? (actAt.map { now.timeIntervalSince($0) } ?? 10) : 10
         let k = live ? 1.0 : 0.0
         let rise = Keyframes.value(min(1, u / 0.3), [(0, 0), (0.6, 1.1), (0.82, 0.97), (1, 1)])
-        var left = "Down", high = false            // which arm pictures
+        var left = "Down", right = "Arm"           // which arm pictures
+        var armOverFace = false                    // the yawning paw covers his mouth
+        var bubble: Double?, moon: Double?, feet = false
+        var calm = 1.0                             // 0 stills the tail and the arm's sway
         var leftTurn = 0.0, rightTurn = sway
         var tilt = 0.0, hop = 0.0, tall = 1.0      // the body: degrees, px up, height
         var mouth = "Small"
@@ -102,14 +113,14 @@ struct GojHomeRig: View {
             left = "Up"; mouth = "Open"
             leftTurn = (1 - rise) * -60 + k * 8 * wave(u, 0.36)
             if kind == 1 {
-                high = true
+                right = "ArmHigh"
                 rightTurn = (1 - rise) * 70 + k * 7 * wave(u, 0.3)
             } else {
                 rightTurn = sway + k * 4 * wave(u, 0.36)
             }
             if kind == 2 { tilt = k * 3 * wave(u, 0.9) }
         case .dance:
-            left = "Up"; high = true; mouth = "Open"
+            left = "Up"; right = "ArmHigh"; mouth = "Open"
             let beat = wave(u, 0.6)
             tilt = k * 7 * beat
             hop = k * 16 * abs(wave(u, 0.6))
@@ -128,12 +139,45 @@ struct GojHomeRig: View {
         case .wave:
             left = "Up"
             leftTurn = (1 - rise) * -60 + k * 14 * wave(u, 0.45)
+        case .yawn:
+            // The paw comes up to his mouth, he grows a little as he breathes in, then lets it out.
+            left = "Yawn"; mouth = "Yawn"; armOverFace = true
+            leftTurn = (1 - rise) * 38 + k * 2 * wave(u, 0.8)
+            tall = 1 + 0.03 * rise * (live ? max(0, 1 - max(0, u - 0.9) / 0.6) : 0)
+        case .stretch:
+            left = "Up"; mouth = "O"
+            leftTurn = (1 - rise) * -60 + k * 5 * wave(u, 0.7)
+            tall = 1 + rise * (0.045 + k * 0.012 * wave(u, 0.7))
+            tilt = k * -2.5 * rise
+        case .sleep:
+            mouth = "W"; calm = 0.25
+            tall = 1 + k * 0.014 * wave(u, 3.6)
+            bubble = live ? 0.95 + 0.22 * wave(u, 3.6) : 1
+        case .rest:
+            mouth = "W"; feet = true; calm = 0.5
+            tall = 1 + k * 0.01 * wave(u, 3.2)
+            moon = k * 5 * wave(u, 2.8)
+        case .surprised:
+            mouth = "O"
+            let p = min(1, u / 0.35)
+            hop = k * 12 * sin(p * .pi)
+            tall = 1 + k * 0.04 * sin(p * .pi)
+        case .point:
+            left = "Point"
+            leftTurn = (1 - rise) * 26 + k * 5 * wave(u, 0.7)
+        case .miss:
+            left = "Out"; right = "ArmOut"; mouth = "Open"
+            leftTurn = (1 - rise) * 55 + k * 6 * wave(u, 0.5)
+            rightTurn = (1 - rise) * -55 - k * 6 * wave(u, 0.5)
+            hop = k * 8 * abs(wave(u, 0.5)) * max(0, 1 - u / 1.5)
         }
+        let tailTurn = tail * calm
+        if right == "Arm" { rightTurn *= calm }
 
         return ZStack {
             part("HomeRigShadow").scaleEffect(1 - hop / 120, anchor: at(215, 520))
             ZStack {
-                part("HomeRigTail").rotationEffect(.degrees(tail), anchor: at(345, 440))
+                part("HomeRigTail").rotationEffect(.degrees(tailTurn), anchor: at(345, 440))
                 if let coin {
                     // Above his raised paw and behind it, so the paw holds its lower edge.
                     part("HomeRigCoin")
@@ -142,18 +186,25 @@ struct GojHomeRig: View {
                         .modifier(Lift(px: 74 + coin.bob))
                 }
                 part("HomeRigBodyNoArm")
-                part("HomeRigArmL" + left)
-                    .rotationEffect(.degrees(leftTurn), anchor: left == "Hip" ? at(78, 332) : at(88, 338))
+                if feet { part("HomeRigFeetOut") }
+                if let moon { part("HomeRigMoon").rotationEffect(.degrees(moon), anchor: at(63, 80)) }
+                if !armOverFace {
+                    part("HomeRigArmL" + left)
+                        .rotationEffect(.degrees(leftTurn), anchor: left == "Hip" ? at(78, 332) : at(88, 338))
+                }
                 part("HomeRigEarL").rotationEffect(.degrees(ear), anchor: at(140, 172))
                 part("HomeRigEarR").rotationEffect(.degrees(-ear * 0.35), anchor: at(305, 174))
                 part("HomeRigEyes" + shownEyes(t).rawValue)
                 part("HomeRigMouth" + mouth)
-                if high {
-                    part("HomeRigArmHigh").rotationEffect(.degrees(rightTurn), anchor: at(352, 352))
-                } else {
-                    part("HomeRigArm").rotationEffect(.degrees(rightTurn), anchor: at(368, 322))
-                }
+                if let bubble { part("HomeRigBubble").scaleEffect(bubble, anchor: at(232, 282)) }
+                part("HomeRig" + right)
+                    .rotationEffect(.degrees(rightTurn),
+                                    anchor: right == "ArmHigh" ? at(352, 352) : right == "ArmOut" ? at(350, 335) : at(368, 322))
                 ForEach(wear, id: \.self) { part($0) }
+                if armOverFace {
+                    // In front of everything, a scarf included: the paw is at his mouth.
+                    part("HomeRigArmL" + left).rotationEffect(.degrees(leftTurn), anchor: at(88, 338))
+                }
             }
             .scaleEffect(x: 1, y: tall, anchor: .bottom)
             .rotationEffect(.degrees(tilt), anchor: at(215, 515))
