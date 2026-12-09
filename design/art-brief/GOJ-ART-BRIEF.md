@@ -12,7 +12,7 @@ You are drawing new frames of **Goj**, the mascot of an iPhone habit app. Goj is
 2. The canvas size in pixels must be **exactly** the size given for the set.
 3. Goj must be the **same size and stand in the same spot** on the canvas as in the reference for that set. The app swaps these frames in place, so if he shifts or changes size he will jump. Change only what the description asks for.
 4. No text, no letters, no numbers and no emoji in the picture.
-5. Sunglasses stay on unless the description says otherwise.
+5. Keep the sunglasses exactly where they are in the reference for that set. In Set A and Set D the reference shows Goj with **blue eyes, holding his sunglasses in his raised paw at his chest**: keep the eyes and the held sunglasses like that in every frame unless the description says otherwise. Do not put the sunglasses on his face.
 6. Name each file exactly as written.
 7. Friendly, calm and cool. Never sad, angry or scolding.
 
@@ -22,21 +22,21 @@ Canvas: **510 x 540 px**. Reference: `GojHomeIdle-reference.png`.
 
 | # | File name | Draw |
 |---|---|---|
-| 1 | GojHomeYawn@3x.png | Big yawn, mouth wide open, one paw near the mouth |
-| 2 | GojHomeStretch@3x.png | Both arms stretched straight up, leaning back a little |
-| 3 | GojHomeSleep@3x.png | Asleep on his feet, head tipped down, mouth closed, sunglasses on |
-| 4 | GojHomeWave@3x.png | One paw up waving, small smile |
-| 5 | GojHomeMiss@3x.png | Both arms open wide, very happy to see you |
-| 6 | GojHomePoint@3x.png | One paw pointing straight down, head tilted down |
-| 7 | GojHomeCheer2@3x.png | Jumping, both paws up, mouth open in joy |
-| 8 | GojHomeCheer3@3x.png | One fist pumped in the air, leaning to one side |
-| 9 | GojHomeDance1@3x.png | Dance step: weight on his left foot, both arms swung to the right |
+| 1 | GojHomeYawn@3x.png | Big yawn, eyes squeezed shut, mouth wide open, free paw near the mouth |
+| 2 | GojHomeStretch@3x.png | Free arm stretched straight up, leaning back a little, eyes closed happily |
+| 3 | GojHomeSleep@3x.png | Asleep on his feet, eyes closed, head tipped down a little, mouth closed |
+| 4 | GojHomeWave@3x.png | Free paw up waving, small smile, eyes open |
+| 5 | GojHomeMiss@3x.png | Both arms open wide (sunglasses still in his paw), very happy, eyes shining |
+| 6 | GojHomePoint@3x.png | Free paw pointing straight down, eyes looking down |
+| 7 | GojHomeCheer2@3x.png | Jumping, both paws up (sunglasses still in his paw), happy closed eyes, mouth open |
+| 8 | GojHomeCheer3@3x.png | Free paw pumped in the air as a fist, leaning to one side, one eye closed |
+| 9 | GojHomeDance1@3x.png | Dance step: weight on his left foot, both arms swung to the right, happy closed eyes |
 | 10 | GojHomeDance2@3x.png | The mirror dance step: weight on his right foot, both arms swung to the left |
-| 11 | GojHomeProud@3x.png | Arms crossed, chin up, cool smile |
-| 12 | GojHomeStreak@3x.png | Holding up a small white paw-print badge in one paw |
-| 13 | GojHomeRest@3x.png | Lying down relaxed on his side, a small crescent moon beside him |
-| 14 | GojHomeSurprised@3x.png | Sunglasses slipped down his nose a little, mouth a small "o", looking up to the right |
-| 15 | GojHomeWink@3x.png | Sunglasses tipped so one eye shows, and that eye is winking |
+| 11 | GojHomeProud@3x.png | Chin up, cool half-closed eyes, small smile, free paw on his hip |
+| 12 | GojHomeStreak@3x.png | Free paw holding up a small white paw-print badge, eyes on the badge |
+| 13 | GojHomeRest@3x.png | Sitting down relaxed with legs out, eyes half closed, a small crescent moon beside him |
+| 14 | GojHomeSurprised@3x.png | Eyes wide, mouth a small "o", looking up to the right |
+| 15 | GojHomeWink@3x.png | One eye closed in a wink, the other open, small smile |
 
 ## Set B: Big moment scenes (9 pictures)
 
