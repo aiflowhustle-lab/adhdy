@@ -73,23 +73,18 @@ Note for 34 to 36: the reference has happy closed eyes and holds the sunglasses 
 
 Note for 29 to 32: the quiz uses the full-body Goj with the black clipboard (blue eyes, no sunglasses). A first batch drawn from the blue clipboard picture did not fit and is in `unused/`.
 
-## Set D: Outfits as layers (11 pictures)
+## Set D: Outfits as layers (4 pictures)
 
-For 37 to 45 draw **only the piece of clothing**, with nothing else, on a **510 x 540 px** transparent canvas, placed so that it sits correctly on Goj when the picture is laid exactly over the reference named. Match the scarf, beanie and colours shown in `GojPlus-reference.png`.
+Cut from 11 to 4 on 2026-12-09: on Home only Goj's eyes change between the idle, blink and look frames, so one layer per outfit is enough, and the closet can show the same Goj with the layer on.
 
-| # | File name | Lies exactly over | Draw |
-|---|---|---|---|
-| 37 | WearScarfFront@3x.png | GojHomeIdle-reference.png | Blue scarf around the neck |
-| 38 | WearScarfLeft@3x.png | GojHomeLookL-reference.png | The same scarf, fitted to this pose |
-| 39 | WearScarfRight@3x.png | GojHomeLookR-reference.png | The same scarf, fitted to this pose |
-| 40 | WearBeanieFront@3x.png | GojHomeIdle-reference.png | Coral beanie with a white pom-pom, ears poking through |
-| 41 | WearBeanieLeft@3x.png | GojHomeLookL-reference.png | The same beanie, fitted to this pose |
-| 42 | WearBeanieRight@3x.png | GojHomeLookR-reference.png | The same beanie, fitted to this pose |
-| 43 | WearBowFront@3x.png | GojHomeIdle-reference.png | Lavender bow tie at the neck |
-| 44 | WearBowLeft@3x.png | GojHomeLookL-reference.png | The same bow tie, fitted to this pose |
-| 45 | WearBowRight@3x.png | GojHomeLookR-reference.png | The same bow tie, fitted to this pose |
-| 46 | WearRugFloor@3x.png | 510 x 540 canvas, rug in the bottom third | A round mint rug with a dashed white ring, seen slightly from above, about 420 px wide |
-| 47 | GojCloset@3x.png | 650 x 700 canvas, reference PoseWave-reference.png | Goj standing straight, facing the viewer, arms slightly out from his body |
+Draw **only the item**, nothing else, on a **510 x 540 px** transparent canvas, placed so it sits correctly when laid exactly over `GojHomeIdle-reference.png`. Colours as in `GojPlus-reference.png`. Goj holds his sunglasses at his chest in the Home picture, so nothing may cover the sunglasses or the paw holding them.
+
+| # | File name | Draw |
+|---|---|---|
+| 37 | WearScarf@3x.png | Blue scarf with white dashes, wrapped just under his cheeks and above the held sunglasses, its short end hanging on the viewer's left side |
+| 38 | WearBeanie@3x.png | Coral beanie with a white brim and white pom-pom on top of his head, sitting between the ears, above the eyebrows |
+| 39 | WearBow@3x.png | Small lavender bow tie just under his mouth, above the held sunglasses |
+| 40 | WearRug@3x.png | A round mint rug with a dashed white ring, seen slightly from above, about 440 px wide, lying where his feet stand in the bottom of the canvas |
 
 ## Before you hand the pictures back, check each one
 
