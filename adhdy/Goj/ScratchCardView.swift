@@ -290,7 +290,7 @@ struct ScratchCardView: View {
         store.revealScratchCard()
         Haptics.success()
         WheelSounds.shared.landed()            // the wheel's landing chime
-        catPose = .cheer
+        catPose = (card?.bonus ?? 0) >= 20 ? .wow : .cheer      // the top prize gets the wow face
         if !reduceMotion {
             let start = Date()
             burstStart = start

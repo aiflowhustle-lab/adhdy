@@ -60,10 +60,10 @@ The four mood pictures (25 to 28) were dropped: the mood check-in already shows 
 
 | # | File name | Canvas | Reference | Draw |
 |---|---|---|---|---|
-| 29 | QuizThink@3x.png | 400 x 377 | QuizClipboard-reference.png | Holding the clipboard, pencil resting on his chin, thinking |
-| 30 | QuizNod@3x.png | 400 x 377 | QuizClipboard-reference.png | Holding the clipboard, eyes closed, nodding with a smile |
-| 31 | QuizHeart@3x.png | 400 x 377 | QuizClipboard-reference.png | Clipboard hugged to his chest, a small pink heart above |
-| 32 | QuizWow@3x.png | 400 x 377 | QuizClipboard-reference.png | Clipboard lowered, impressed face, mouth open |
+| 29 | QuizThink@3x.png | 600 x 611 | QuizBlackClipboard-reference.png | Holding the clipboard, pencil resting on his chin, thinking |
+| 30 | QuizNod@3x.png | 600 x 611 | QuizBlackClipboard-reference.png | Holding the clipboard, eyes closed, nodding with a smile |
+| 31 | QuizHeart@3x.png | 600 x 611 | QuizBlackClipboard-reference.png | Clipboard hugged to his chest, a small pink heart above |
+| 32 | QuizWow@3x.png | 600 x 611 | QuizBlackClipboard-reference.png | Clipboard lowered, impressed face, mouth open |
 | 33 | SpinCatWow@3x.png | 600 x 597 | SpinCatStand-reference.png | Wide-eyed wow, both paws on his cheeks |
 | 34 | GojPeekOpen@3x.png | 820 x 900 | GojPeek-reference.png | The same pose with his blue eyes open, looking at the viewer, small smile |
 | 35 | GojPeekWave@3x.png | 820 x 900 | GojPeek-reference.png | The same pose, happy closed eyes, free paw raised and waving |
@@ -71,7 +71,7 @@ The four mood pictures (25 to 28) were dropped: the mood check-in already shows 
 
 Note for 34 to 36: the reference has happy closed eyes and holds the sunglasses in his paw; keep the sunglasses there and keep the soft shadow under his feet as it is.
 
-Note for 29 to 32: in the clipboard reference Goj has blue eyes and no sunglasses. Keep him that way in these four.
+Note for 29 to 32: the quiz uses the full-body Goj with the black clipboard (blue eyes, no sunglasses). A first batch drawn from the blue clipboard picture did not fit and is in `unused/`.
 
 ## Set D: Outfits as layers (11 pictures)
 

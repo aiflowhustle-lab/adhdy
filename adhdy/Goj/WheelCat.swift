@@ -6,6 +6,7 @@ enum WheelCatPose {
     case reach     // winding up, just before the spin
     case push      // giving the wheel its push
     case cheer     // the spin landed
+    case wow       // a big Lucky Paw prize (20 paws)
 }
 
 /// The cat standing at the wheel's lower left with its speech bubble (owner, 2026-12-08; behaviour
@@ -35,7 +36,7 @@ struct WheelCat: View {
 
     enum Face: String, CaseIterable {
         case stand = "Stand", blink = "Blink", lookW = "LookW", lookU = "LookU", ear = "Ear",
-             shy = "Shy", shy2 = "Shy2", reach = "Reach", push = "Push", cheer = "Cheer"
+             shy = "Shy", shy2 = "Shy2", reach = "Reach", push = "Push", cheer = "Cheer", wow = "Wow"
         var asset: String { "SpinCat" + rawValue }
     }
 
@@ -59,12 +60,14 @@ struct WheelCat: View {
         case .reach: return .reach
         case .push: return .push
         case .cheer: return .cheer
+        case .wow: return .wow
         }
     }
 
     private var bubble: String {
         switch pose {
         case .cheer: return "Yay!"
+        case .wow: return "Whoa!"
         case .idle: return isShy ? "Hehe~ stop it!" : (line ?? "Let's spin!")
         case .reach, .push: return "Wheee!"
         }
@@ -103,7 +106,7 @@ struct WheelCat: View {
         .onDisappear { onScreen = false; faceTask?.cancel(); face = .stand }
         .onChange(of: pose) { _, new in
             if new != .idle { faceTask?.cancel(); face = .stand }
-            if new == .cheer, !reduceMotion { hopStart = Date() }
+            if new == .cheer || new == .wow, !reduceMotion { hopStart = Date() }
         }
         // The idle loop runs only while the wheel is on screen and the app is in front.
         .task(id: active) {
@@ -187,7 +190,7 @@ struct WheelCat: View {
 
     private func motion(at now: Date) -> Motion {
         guard !reduceMotion else { return Motion() }
-        if pose == .cheer, let hopStart {
+        if pose == .cheer || pose == .wow, let hopStart {
             let p = now.timeIntervalSince(hopStart) / Self.hopDuration
             guard p < 1 else { return Motion() }
             return Motion(scaleX: Keyframes.value(p, Self.hopX), scaleY: Keyframes.value(p, Self.hopH),
