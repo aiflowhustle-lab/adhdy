@@ -128,13 +128,12 @@ struct HomeView: View {
                 Haptics.tap()
                 showStreak = true
             } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    streakLabel
-                        .padding(.leading, 22)
-                    WeekStrip()
-                        .padding(.horizontal, 14)
-                }
-                .contentShape(Rectangle())
+                // The week strip left Home on 2026-12-09 so Goj is the first thing on the page
+                // (`WeekStrip` is kept in its file); the streak screen has the calendar.
+                streakLabel
+                    .padding(.leading, 22)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(CardPress(animate: !reduceMotion))
             .accessibilityElement(children: .ignore)
@@ -201,7 +200,9 @@ struct HomeView: View {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.3))
-                        Capsule().fill(Color.white)
+                        // Paws are the page's one warm colour: the bar fills in gold.
+                        Capsule().fill(LinearGradient(colors: [Color(hex: 0xFFD27A), Theme.paw],
+                                                      startPoint: .leading, endPoint: .trailing))
                             .frame(width: max(10, g.size.width * fraction))
                             .opacity(fraction > 0 ? 1 : 0)
                     }
@@ -869,6 +870,18 @@ struct ChainCard: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if !done, editable, !typeSize.isAccessibilitySize {
+                // What this tick earns, in the paws' gold.
+                HStack(spacing: 3) {
+                    Text("+5")
+                        .font(Theme.font(14, .heavy, scales: false))
+                        .foregroundStyle(Theme.muted)
+                    Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
+                        .foregroundStyle(Theme.paw)
+                        .frame(width: 14, height: 14)
+                }
+                .accessibilityHidden(true)
+            }
             check
         }
         .padding(.leading, 16)
@@ -891,6 +904,10 @@ struct ChainCard: View {
                         .frame(width: 20, height: 20)
                 } else {
                     Circle().fill(Theme.checkWell.shadow(.inner(color: Color(hex: 0x2F45A8, opacity: 0.35), radius: 3, x: 0, y: 3)))
+                    // A faint tick, so the well reads as the button to press.
+                    SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                        .stroke(Color(hex: 0x6E82C9, opacity: 0.55), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                        .frame(width: 18, height: 18)
                 }
             }
             .frame(width: 40, height: 40)
