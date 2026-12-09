@@ -460,7 +460,10 @@ struct HomeView: View {
                     Text("Calendar")
                         .font(Theme.font(14, .heavy))
                         .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // beside the big day title: bigger broke it in two ("Calen / dar")
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
                 .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
@@ -651,6 +654,7 @@ struct HomeView: View {
     private func tick(_ habit: Habit) {
         let wasDone = habit.isDoneToday
         let before = store.paws
+        let totalBefore = store.tripIndex * store.pawsPerTrip + store.paws
         let streakBefore = store.streak
         let left = store.currentBatch.filter { !$0.isDoneToday }
         let finishesSet = left.count == 1 && left[0].id == habit.id
@@ -683,11 +687,14 @@ struct HomeView: View {
             big = .firstHabit
         }
         if big == .firstHabit || store.completions.count > 1 { sawFirstHabit = true }
-        celebrate(from: habit.id, pawsBefore: before, bigger: finishedTrip, then: after, big: big)
+        // What this tick really earned: 5 for the habit, more when it also finished a daily bonus.
+        let earned = store.tripIndex * store.pawsPerTrip + store.paws - totalBefore
+        celebrate(from: habit.id, pawsBefore: before, earned: max(earned, store.pawsPerHabit),
+                  bigger: finishedTrip, then: after, big: big)
     }
 
-    private func celebrate(from id: UUID, pawsBefore: Int, bigger: Bool, then after: [(GojPet.Face, Double)] = [],
-                           big: GojMoment? = nil) {
+    private func celebrate(from id: UUID, pawsBefore: Int, earned: Int, bigger: Bool,
+                           then after: [(GojPet.Face, Double)] = [], big: GojMoment? = nil) {
         celebrationID += 1
         let cid = celebrationID
 
@@ -711,7 +718,7 @@ struct HomeView: View {
         shownPaws = pawsBefore
         if let from = buttonFrames[id], counterFrame != .zero {
             let f = Flyer(from: CGPoint(x: from.midX, y: from.midY),
-                          to: CGPoint(x: counterFrame.midX, y: counterFrame.midY))
+                          to: CGPoint(x: counterFrame.midX, y: counterFrame.midY), amount: earned)
             flyers.append(f)
             DispatchQueue.main.async {
                 withAnimation(.easeInOut(duration: max(flight, 0.01))) {
@@ -745,7 +752,7 @@ struct HomeView: View {
                     Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
                         .foregroundStyle(Theme.paw)
                         .frame(width: 16, height: 16)
-                    Text("+\(store.pawsPerHabit)").font(Theme.font(17, .heavy, scales: false))
+                    Text("+\(f.amount)").font(Theme.font(17, .heavy, scales: false))
                 }
                 .foregroundStyle(Theme.action)
                 .padding(.horizontal, 10)
@@ -763,6 +770,7 @@ struct HomeView: View {
         let id = UUID()
         var from: CGPoint
         var to: CGPoint
+        var amount: Int
         var landed = false
     }
 }

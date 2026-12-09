@@ -166,10 +166,12 @@ Additive, beside the Chore Wheel; reference `design/chore-wheel/Scratch.dc.html`
 - Hold a habit card on Home for Edit and Delete (owner agreed to the audit's list 2026-12-08). Edit opens `AddHabitView(editing:)`; `HabitStore.update` keeps whether it is ticked. A new person starts with 0 paws.
 - Ticking: Goj cheers (swap to `GojHomeCheer` + bounce), confetti, soft chime, success haptic, "+5 paws" flies to the level bar, Goj's line changes.
 - +5 paws per habit, 25 paws finish a trip; one missed day a week is a rest day and keeps the streak.
+- **Hidden daily bonuses** (left from the old Quests tab, `HabitStore.todaysQuests` / `checkQuests`, once a day each): +10 the first time today's habits (up to 3) are all ticked, +5 for a mood check-in, +15 for 10 focus minutes (not reachable now). Nothing on screen names them. Since 2026-12-09 the label that flies to the level bar shows what the tick really earned ("+15"), not always "+5". The owner has been told and has not decided whether to keep, show or remove them.
 
 ## Accessibility
 - Touch targets ≥ 44 pt. Every icon-only button has an `accessibilityLabel` (the "Add a goal" row says "Add a goal"). Text keeps 4.5:1 contrast on its background. Dynamic Type must not break the cards.
 - Me's profile card, streak banner, closet card and three tiles are capped at `.xLarge` text (2026-12-09: at accessibility sizes "0 of 4" stacked one word per line and the banner clipped); the lists below them scale fully. `GojMomentView` is capped at `.xxLarge`.
 - `Theme.font` scales with Dynamic Type; pass `scales: false` only where the size already comes from `@ScaledMetric` or the layout can't grow (tab bar, onboarding). Text pinned to art (Home's scene, the Focus glass bar) is capped with `.dynamicTypeSize(...)`. Secondary text is `#5A7894` (4.6:1 on white).
 - Reduce Motion: no breathing, bounce, drifting sparkles or "+5" flight.
+- Checked in the simulator on 2026-12-09: Reduce Motion on every moment and Home (`xcrun simctl spawn <device> defaults write com.apple.Accessibility ReduceMotionEnabled -bool true`, then relaunch; set it back to false after) and the largest text size on the moments and Home (`xcrun simctl ui <device> content_size accessibility-extra-extra-large`, back to `large` after). Home's Calendar chip is capped at `.xxxLarge` on one line (it broke into "Calen / dar").
 - Don't redraw or regenerate the art; use the assets as given. Drawn icons only, never emoji. Don't copy any other app's screens or characters.
