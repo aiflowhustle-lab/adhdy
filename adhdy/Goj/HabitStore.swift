@@ -87,13 +87,24 @@ final class HabitStore: ObservableObject {
     @Published private(set) var eventDays: [String: [String]] = [:]        // event id -> day keys with all quests done
     @Published private(set) var eventsWon: [String] = []
     @Published private(set) var ownedOutfits: [OutfitID] = []
-    @Published private(set) var wearing: OutfitID? = nil
+    /// What Goj has on: at most one piece per slot (head, neck, floor).
+    @Published private(set) var worn: [OutfitID] = []
 
     let pawsPerHabit = 5
     let pawsPerTrip = 25
     let starsPerTrip = 20
     let batchSize = 3                                 // habits shown at once
-    let trips = ["Cloud Garden", "Starry Hill", "Rainbow Lake", "Snow Peak", "Moon Beach"]
+    let trips = Souvenir.all.map(\.place)
+
+    /// Souvenirs on the shelf: one per finished trip whose gift has been opened, up to all ten.
+    var souvenirs: [Souvenir] {
+        #if DEBUG
+        if let forced = UserDefaults.standard.object(forKey: "debug.souvenirs") as? String, let n = Int(forced) {
+            return Array(Souvenir.all.prefix(max(0, n)))
+        }
+        #endif
+        return Array(Souvenir.all.prefix(max(0, tripIndex - giftsReady)))
+    }
 
     private let saveKey = "goj.habits.v1"
     private var loading = false
@@ -535,7 +546,12 @@ final class HabitStore: ObservableObject {
 
     // MARK: Closet
 
-    func owns(_ outfit: OutfitID) -> Bool { ownedOutfits.contains(outfit) }
+    func owns(_ outfit: OutfitID) -> Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "debug.ownAll") { return true }   // try every outfit without stars
+        #endif
+        return ownedOutfits.contains(outfit)
+    }
 
     /// Buys with stars. Returns false if there aren't enough.
     @discardableResult
@@ -547,10 +563,17 @@ final class HabitStore: ObservableObject {
         return true
     }
 
-    /// Puts it on, or takes it off if Goj is already wearing it.
+    func isWearing(_ outfit: OutfitID) -> Bool { worn.contains(outfit) }
+
+    /// Puts it on (in place of whatever was in that slot), or takes it off if he has it on.
     func wear(_ outfit: OutfitID) {
         guard owns(outfit) else { return }
-        wearing = wearing == outfit ? nil : outfit
+        if isWearing(outfit) {
+            worn.removeAll { $0 == outfit }
+        } else {
+            worn.removeAll { $0.slot == outfit.slot }
+            worn.append(outfit)
+        }
         save()
     }
 
@@ -665,7 +688,8 @@ final class HabitStore: ObservableObject {
         var eventDays: [String: [String]]?
         var eventsWon: [String]?
         var ownedOutfits: [OutfitID]?
-        var wearing: OutfitID?
+        var wearing: OutfitID?         // the one piece, before slots; still written for older builds
+        var worn: [OutfitID]?
         var wheelSpinsLeft: Int?
         var wheelRefreshAt: Date?
         var choreLogs: [ChoreLog]?
@@ -681,7 +705,7 @@ final class HabitStore: ObservableObject {
                             focusSession: focusSession, focusLogs: focusLogs, parkedThoughts: parkedThoughts,
                             moods: moods, brainDump: brainDump, funMenu: funMenu, windDown: windDown,
                             questClaims: questClaims, joinedEvents: joinedEvents, eventDays: eventDays,
-                            eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: wearing,
+                            eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: worn.first, worn: worn,
                             wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
                             scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard)
         if let data = try? JSONEncoder().encode(snap) {
@@ -712,7 +736,7 @@ final class HabitStore: ObservableObject {
         eventDays = s.eventDays ?? [:]
         eventsWon = s.eventsWon ?? []
         ownedOutfits = s.ownedOutfits ?? []
-        wearing = s.wearing
+        worn = s.worn ?? s.wearing.map { [$0] } ?? []
         wheelSpinsLeft = s.wheelSpinsLeft ?? Self.wheelSpinsPerWindow
         wheelRefreshAt = s.wheelRefreshAt
         choreLogs = s.choreLogs ?? []
@@ -764,7 +788,7 @@ final class HabitStore: ObservableObject {
         scratchCardsLeft = Self.scratchCardsPerWindow; scratchRefreshAt = nil; scratchCard = nil
         moods = []; brainDump = []
         questClaims = [:]; joinedEvents = []; eventDays = [:]; eventsWon = []
-        ownedOutfits = []; wearing = nil
+        ownedOutfits = []; worn = []
         seedStarterContent()
     }
 

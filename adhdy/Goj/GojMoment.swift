@@ -5,7 +5,7 @@ import SwiftUI
 /// a gift opened from the level bar, and coming back after a week. Shown by HomeView as a cover.
 enum GojMoment: Identifiable, Equatable {
     case firstHabit
-    case trip(level: Int, stars: Int, levelName: String)   // the level that starts now
+    case trip(level: Int, stars: Int, levelName: String, souvenir: Souvenir? = nil)   // the level that starts now
     case gift(stars: Int)
     case streak(Int)
     case hug
@@ -16,7 +16,7 @@ enum GojMoment: Identifiable, Equatable {
     var id: String {
         switch self {
         case .firstHabit: return "first"
-        case .trip(let level, _, _): return "trip\(level)"
+        case .trip(let level, _, _, _): return "trip\(level)"
         case .gift: return "gift"
         case .streak(let n): return "streak\(n)"
         case .hug: return "hug"
@@ -29,16 +29,19 @@ enum GojMoment: Identifiable, Equatable {
         var line: String
         var button: String
         var opensGift = false      // leaving this page opens the gift in the store
+        var keepsake: String? = nil   // a small picture under the line (the trip's souvenir)
     }
 
     var pages: [Page] {
         switch self {
         case .firstHabit:
             return [Page(image: "SceneHighFive", title: "High five", line: "Your first one. That's how it starts.", button: "Nice")]
-        case .trip(let level, let stars, let name):
+        case .trip(let level, let stars, let name, let souvenir):
             return [
                 Page(image: "SceneTripPack", title: "Trip \(level - 1) done", line: "25 paws. Goj is off exploring.", button: "Next"),
-                Page(image: "SceneTripBack", title: "He's back", line: "And he brought you something.", button: "Next"),
+                Page(image: "SceneTripBack", title: "He's back",
+                     line: souvenir.map { "With a souvenir from \($0.place)." } ?? "And he brought you something.",
+                     button: "Next", keepsake: souvenir?.asset),
             ] + Self.giftPages(stars: stars, last: "Next") + [
                 Page(image: "SceneLevelUp", title: "Level \(level)", line: "\(name). A new trip starts.", button: "Let's go"),
             ]
@@ -109,6 +112,18 @@ struct GojMomentView: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 8)
                     .padding(.horizontal, 32)
+                if let keepsake = page.keepsake {
+                    Image(keepsake)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 58, height: 58)
+                        .frame(width: 84, height: 84)
+                        .background(Circle().fill(.white.opacity(0.2)))     // frosted, so a white souvenir still shows
+                        .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1))
+                        .padding(.top, 16)
+                        .scaleEffect(popped || reduceMotion ? 1 : 0.5)
+                        .accessibilityHidden(true)
+                }
                 Spacer(minLength: 20)
                 if moment.pages.count > 1 {
                     HStack(spacing: 7) {

@@ -161,7 +161,7 @@ struct GojIDCard: View {
                      ("\(tickedThisWeek)", "ticked this week"),
                      ("\(moodsThisMonth)", moodsThisMonth == 1 ? "mood check-in" : "mood check-ins")]
         case .style:
-            items = [(store.wearing?.name ?? "Nothing", "wearing now"),
+            items = [(store.worn.first?.name ?? "Nothing", "wearing now"),
                      ("\(store.ownedOutfits.count)/\(OutfitID.allCases.count)", "outfits"),
                      ("\(store.stars)", store.stars == 1 ? "star to spend" : "stars to spend")]
         }
@@ -459,7 +459,7 @@ struct ClosetNotebook: View {
                         }
                         .aspectRatio(1, contentMode: .fit)
                         .overlay(alignment: .topTrailing) {
-                            if store.wearing == outfit {
+                            if store.isWearing(outfit) {
                                 Circle().fill(Theme.doneGreen).frame(width: 18, height: 18)
                                     .overlay(
                                         SVGShape(d: "M5 12l5 5 9-10", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))

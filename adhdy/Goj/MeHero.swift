@@ -209,7 +209,8 @@ struct MeClosetCard: View {
                 .foregroundStyle(MeLook.titleBlue)
             HStack(spacing: 0) {
                 HStack(spacing: -10) {
-                    ForEach(OutfitID.allCases) { outfit in
+                    // Four badges: what he owns first, then the next ones to get.
+                    ForEach(Array((store.ownedOutfits.reversed() + OutfitID.allCases.filter { !store.owns($0) }).prefix(4))) { outfit in
                         let owned = store.ownedOutfits.contains(outfit)
                         ZStack {
                             Circle().fill(owned ? Color.white : Color(hex: 0xEEF1FF))

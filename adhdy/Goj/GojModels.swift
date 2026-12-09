@@ -187,9 +187,32 @@ struct SeasonalEvent: Identifiable {
 
 // MARK: - Goj's closet
 
+/// Something Goj can wear. One piece per slot at a time, so a hat, a neck piece and the rug go together.
 enum OutfitID: String, Codable, CaseIterable, Identifiable {
     case scarf, beanie, bowTie, rug
+    // Pack 2 (owner's 8 layers, 2026-12-09).
+    case cap, partyHat, flowerCrown, crown, headphones, bandana, bell, star
     var id: String { rawValue }
+
+    enum Slot: String, CaseIterable {
+        case head, neck, floor
+        var title: String {
+            switch self {
+            case .head: return "On his head"
+            case .neck: return "Around his neck"
+            case .floor: return "Under his feet"
+            }
+        }
+        var outfits: [OutfitID] { OutfitID.allCases.filter { $0.slot == self }.sorted { $0.price < $1.price } }
+    }
+
+    var slot: Slot {
+        switch self {
+        case .beanie, .cap, .partyHat, .flowerCrown, .crown, .headphones: return .head
+        case .scarf, .bowTie, .bandana, .bell, .star: return .neck
+        case .rug: return .floor
+        }
+    }
 
     var name: String {
         switch self {
@@ -197,6 +220,14 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .beanie: return "Beanie"
         case .bowTie: return "Bow tie"
         case .rug: return "Rug"
+        case .cap: return "Cap"
+        case .partyHat: return "Party hat"
+        case .flowerCrown: return "Flowers"
+        case .crown: return "Crown"
+        case .headphones: return "Headphones"
+        case .bandana: return "Bandana"
+        case .bell: return "Bell collar"
+        case .star: return "Star chain"
         }
     }
 
@@ -206,27 +237,83 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .beanie: return "icon-beanie"
         case .bowTie: return "icon-bow"
         case .rug: return "icon-rug"
+        case .cap: return "icon-cap"
+        case .partyHat: return "icon-partyhat"
+        case .flowerCrown: return "icon-flowercrown"
+        case .crown: return "icon-crown"
+        case .headphones: return "icon-headphones"
+        case .bandana: return "icon-bandana"
+        case .bell: return "icon-bell"
+        case .star: return "icon-starchain"
+        }
+    }
+
+    /// The picture laid over Goj (same 510 x 540 canvas as his idle frame).
+    var layer: String {
+        switch self {
+        case .scarf: return "WearScarf"
+        case .beanie: return "WearBeanie"
+        case .bowTie: return "WearBow"
+        case .rug: return "WearRug"
+        case .cap: return "WearCap"
+        case .partyHat: return "WearPartyHat"
+        case .flowerCrown: return "WearFlowerCrown"
+        case .crown: return "WearCrown"
+        case .headphones: return "WearHeadphones"
+        case .bandana: return "WearBandana"
+        case .bell: return "WearBell"
+        case .star: return "WearStar"
         }
     }
 
     var tile: Color {
         switch self {
-        case .scarf: return Theme.tileBlue
-        case .beanie: return Theme.tileCoral
-        case .bowTie: return Theme.tileLavender
-        case .rug: return Theme.tileMint
+        case .scarf, .cap: return Theme.tileBlue
+        case .beanie, .bandana, .partyHat: return Theme.tileCoral
+        case .bowTie, .headphones: return Theme.tileLavender
+        case .rug, .flowerCrown: return Theme.tileMint
+        case .crown, .bell, .star: return Theme.tileButter
         }
     }
 
-    /// Price in stars.
+    /// Price in stars (a finished trip gives 20).
     var price: Int {
         switch self {
         case .scarf: return 25
         case .beanie: return 30
         case .bowTie: return 40
         case .rug: return 60
+        case .cap: return 30
+        case .bandana: return 30
+        case .bell: return 40
+        case .flowerCrown: return 45
+        case .headphones: return 50
+        case .star: return 55
+        case .partyHat: return 60
+        case .crown: return 90
         }
     }
+}
+
+/// What Goj brings back from a trip (owner's 10 pictures, 2026-12-09, design/goj-souvenirs).
+/// Trip N gives `Souvenir.all[N - 1]`; after the tenth the places repeat and no new one comes.
+struct Souvenir: Identifiable, Equatable {
+    var place: String
+    var asset: String
+    var id: String { asset }
+
+    static let all: [Souvenir] = [
+        Souvenir(place: "Cloud Garden", asset: "SouvenirCloudGarden"),
+        Souvenir(place: "Starry Hill", asset: "SouvenirStarryHill"),
+        Souvenir(place: "Rainbow Lake", asset: "SouvenirRainbowLake"),
+        Souvenir(place: "Snow Peak", asset: "SouvenirSnowPeak"),
+        Souvenir(place: "Moon Beach", asset: "SouvenirMoonBeach"),
+        Souvenir(place: "Lantern Forest", asset: "SouvenirLanternForest"),
+        Souvenir(place: "Coral Cove", asset: "SouvenirCoralCove"),
+        Souvenir(place: "Candy Canyon", asset: "SouvenirCandyCanyon"),
+        Souvenir(place: "Windy Dunes", asset: "SouvenirWindyDunes"),
+        Souvenir(place: "Aurora Bay", asset: "SouvenirAuroraBay"),
+    ]
 }
 
 // MARK: - Day status for the streak card

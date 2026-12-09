@@ -43,6 +43,7 @@ struct HomeView: View {
     static let space = "home"
 
     @State private var dayPart = DayPart.now
+    @State private var showSouvenirs = false
 
     private var cal: Calendar { Calendar.current }
     private var isToday: Bool { cal.isDateInToday(day) }
@@ -71,6 +72,7 @@ struct HomeView: View {
         .sheet(isPresented: $showAdd) { AddHabitView().environmentObject(store) }
         .sheet(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
+        .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }
         .sheet(item: $shortcut) { item in
             switch item {
             case .calendar:
@@ -90,7 +92,7 @@ struct HomeView: View {
             #if DEBUG
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
             case "first": moment = .firstHabit
-            case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat")
+            case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat", souvenir: Souvenir.all[0])
             case "gift": moment = .gift(stars: 20)
             case "streak7": moment = .streak(7)
             case "streak30": moment = .streak(30)
@@ -278,11 +280,29 @@ struct HomeView: View {
                     .position(x: 30 * sx + 35, y: floorY - 48)
                     .accessibilityHidden(true)
 
+                // The newest souvenir stands at his other side; tapping it opens the shelf.
+                if let latest = store.souvenirs.last {
+                    Button {
+                        Haptics.tap()
+                        showSouvenirs = true
+                    } label: {
+                        VStack(spacing: 0) {
+                            Image(latest.asset).resizable().scaledToFit().frame(width: 58, height: 58)
+                            Ellipse().fill(Color.white.opacity(0.18)).frame(width: 46, height: 8).padding(.top, -5)
+                        }
+                        .frame(width: 64, height: 66)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScale())
+                    .position(x: w - 30 * sx - 30, y: floorY - 27)
+                    .accessibilityLabel("Souvenir shelf, \(store.souvenirs.count) of \(Souvenir.all.count)")
+                }
+
                 GojPet(cheering: cheering, cheerFace: cheerFace, playID: playID, playSteps: playSteps,
                        sleepy: isToday && isNight,
                        resting: isPast && store.status(of: day) == .rest,
                        nudge: isToday && store.currentBatch.contains { !$0.isDoneToday },
-                       wearing: store.wearing)
+                       wearing: store.worn)
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                     .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
                     .offset(y: bounce ? -18 : 0)
@@ -634,7 +654,8 @@ struct HomeView: View {
         var big: GojMoment?
         if finishedTrip {
             big = .trip(level: store.tripIndex + 1, stars: store.giftsReady * store.starsPerTrip,
-                        levelName: MeFacts(store: store).levelName)
+                        levelName: MeFacts(store: store).levelName,
+                        souvenir: store.tripIndex <= Souvenir.all.count ? Souvenir.all[store.tripIndex - 1] : nil)
         } else if store.streak > streakBefore, GojMoment.streakDays.contains(store.streak) {
             big = .streak(store.streak)
         } else if !sawFirstHabit, store.tripIndex == 0, store.completions.count == 1 {
