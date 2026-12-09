@@ -23,9 +23,10 @@ enum GojoColor {
     static let ink       = Color(hex: 0x142B4D)   // text (navy, = Theme.ink)
     static let button    = LinearGradient(colors: [Color(hex: 0x6B86F6), Color(hex: 0x4F68E6)], startPoint: .top, endPoint: .bottom)   // primary buttons (white text 4.6:1 at the top)
     static let buttonShadow = Color(hex: 0x3D5AD6, opacity: 0.32)
+    static let buttonEdge = Color(hex: 0x4A66D9)   // the darker bottom edge of a chunky button
     static let accent    = Color(hex: 0x3D5AD6)   // checks, progress (= Theme.action)
     static let inkSoft   = Color(hex: 0x5A7894)   // secondary text
-    static let orange    = Color(hex: 0x6C8CF5)   // main accent (periwinkle); name kept for older code
+    static let orange    = Color(hex: 0x6480F2)   // main accent and button face (periwinkle; white heavy text 3.6:1, large); name kept
     static let orangeDeep = Color(hex: 0x3D5AD6)
     static let mint      = Color(hex: 0x00A979)   // success green
     static let butter    = Color(hex: 0xFDE56F)   // yellow

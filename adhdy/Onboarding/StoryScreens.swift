@@ -176,17 +176,19 @@ struct YesNoButtons: View {
         HStack(spacing: 12) {
             Button { Haptics.tap(); onAnswer(false) } label: {
                 Text(no)
-                    .font(GojoFont.title(18))
+                    .font(Theme.font(18, .heavy, scales: false))
                     .foregroundStyle(GojoColor.ink)
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(Capsule().fill(GojoColor.option))
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(ChunkyCard(fill: .white, edge: GojoColor.line, radius: 20))
+                    .padding(.bottom, 3)
             }
             Button { Haptics.tap(); onAnswer(true) } label: {
                 Text(yes)
-                    .font(GojoFont.title(18))
+                    .font(Theme.font(18, .heavy, scales: false))
                     .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(Capsule().fill(GojoColor.button).shadow(color: GojoColor.buttonShadow, radius: 12, x: 0, y: 6))
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(ChunkyCard(fill: GojoColor.orange, edge: GojoColor.buttonEdge, radius: 20))
+                    .padding(.bottom, 3)
             }
         }
         .buttonStyle(PressableStyle())

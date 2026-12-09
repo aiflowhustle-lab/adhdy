@@ -4,6 +4,7 @@ import SwiftUI
 
 struct Option: Identifiable, Hashable {
     let id: String
+    /// The name of a drawn icon in the asset catalogue (the field once held an emoji).
     let emoji: String
     let title: String
     var subtitle: String? = nil
@@ -59,64 +60,64 @@ struct OnboardingFlowView: View {
 
     static let steps: [JourneyStep] = [
         .question(id: "sleep", title: "Hi! Let's get to know you. How long do you usually sleep?", options: [
-            .init(id: "lt6", emoji: "🥱", title: "Less than 6 hours"),
-            .init(id: "6to8", emoji: "😊", title: "6 to 8 hours"),
-            .init(id: "8to10", emoji: "🙂", title: "8 to 10 hours"),
-            .init(id: "gt10", emoji: "😴", title: "More than 10 hours")
+            .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
+            .init(id: "6to8", emoji: "icon-moon", title: "6 to 8 hours"),
+            .init(id: "8to10", emoji: "glossy-moon", title: "8 to 10 hours"),
+            .init(id: "gt10", emoji: "icon-curtains", title: "More than 10 hours")
         ]),
         .question(id: "wakeup", title: "Got it! How long does it take you to actually get out of bed?", options: [
-            .init(id: "0to10", emoji: "🕐", title: "0 to 10 minutes"),
-            .init(id: "10to20", emoji: "🕒", title: "10 to 20 minutes"),
-            .init(id: "20to30", emoji: "🕕", title: "20 to 30 minutes"),
-            .init(id: "gt30", emoji: "🕗", title: "More than 30 minutes")
+            .init(id: "0to10", emoji: "icon-bolt", title: "0 to 10 minutes"),
+            .init(id: "10to20", emoji: "glossy-timer", title: "10 to 20 minutes"),
+            .init(id: "20to30", emoji: "glossy-clock", title: "20 to 30 minutes"),
+            .init(id: "gt30", emoji: "icon-cloudsun", title: "More than 30 minutes")
         ]),
         .question(id: "energy", title: "How's your energy during the day?", options: [
-            .init(id: "high", emoji: "💪", title: "High", subtitle: "I've got plenty most days"),
-            .init(id: "medium", emoji: "👌", title: "Medium", subtitle: "It fades as the day goes on"),
-            .init(id: "low", emoji: "🪫", title: "Low", subtitle: "I could use a boost")
+            .init(id: "high", emoji: "icon-bolt", title: "High", subtitle: "I've got plenty most days"),
+            .init(id: "medium", emoji: "icon-cloudsun", title: "Medium", subtitle: "It fades as the day goes on"),
+            .init(id: "low", emoji: "icon-rain", title: "Low", subtitle: "I could use a boost")
         ]),
         .question(id: "satisfaction", title: "How happy are you with your days right now?", options: [
-            .init(id: "very", emoji: "🤗", title: "Very", subtitle: "Things are going well"),
-            .init(id: "somewhat", emoji: "😌", title: "Somewhat", subtitle: "I'd like a few things to improve"),
-            .init(id: "notReally", emoji: "😔", title: "Not really", subtitle: "I want a real change")
+            .init(id: "very", emoji: "glossy-heart", title: "Very", subtitle: "Things are going well"),
+            .init(id: "somewhat", emoji: "glossy-spark", title: "Somewhat", subtitle: "I'd like a few things to improve"),
+            .init(id: "notReally", emoji: "icon-rain", title: "Not really", subtitle: "I want a real change")
         ]),
         .howItWorks,
         .question(id: "goal", title: "What would make your life better?", options: [
-            .init(id: "productive", emoji: "⏳", title: "Getting more done"),
-            .init(id: "active", emoji: "💡", title: "Moving more"),
-            .init(id: "consistent", emoji: "📌", title: "Being more consistent"),
-            .init(id: "calm", emoji: "🧘", title: "Feeling calmer"),
-            .init(id: "unsure", emoji: "🤔", title: "Not sure yet")
+            .init(id: "productive", emoji: "icon-trophy", title: "Getting more done"),
+            .init(id: "active", emoji: "icon-sneaker", title: "Moving more"),
+            .init(id: "consistent", emoji: "glossy-timer", title: "Being more consistent"),
+            .init(id: "calm", emoji: "glossy-wind", title: "Feeling calmer"),
+            .init(id: "unsure", emoji: "glossy-help", title: "Not sure yet")
         ]),
         .question(id: "distraction", title: "How easily do you get distracted?", options: [
-            .init(id: "very", emoji: "😵‍💫", title: "Very easily"),
-            .init(id: "sometimes", emoji: "🎯", title: "I lose focus sometimes"),
-            .init(id: "rarely", emoji: "👀", title: "Rarely"),
-            .init(id: "never", emoji: "🧐", title: "I stay locked in")
+            .init(id: "very", emoji: "icon-thoughts", title: "Very easily"),
+            .init(id: "sometimes", emoji: "icon-phone", title: "I lose focus sometimes"),
+            .init(id: "rarely", emoji: "icon-telescope", title: "Rarely"),
+            .init(id: "never", emoji: "icon-lock", title: "I stay locked in")
         ]),
         .question(id: "procrastinate", title: "Do you put things off?", options: [
-            .init(id: "no", emoji: "✌️", title: "Not really, I keep up fine"),
-            .init(id: "sometimes", emoji: "📅", title: "Now and then"),
-            .init(id: "yes", emoji: "👊", title: "Yes, and I want to change that!")
+            .init(id: "no", emoji: "glossy-shield", title: "Not really, I keep up fine"),
+            .init(id: "sometimes", emoji: "glossy-clock", title: "Now and then"),
+            .init(id: "yes", emoji: "icon-bolt", title: "Yes, and I want to change that!")
         ]),
         .question(id: "support", title: "Who's got your back?", options: [
-            .init(id: "strong", emoji: "🫶", title: "Lots of people", subtitle: "I can count on the people around me"),
-            .init(id: "some", emoji: "🧐", title: "A few people", subtitle: "Sometimes I worry they won't be there"),
-            .init(id: "few", emoji: "🐾", title: "Not many", subtitle: "I often feel on my own")
+            .init(id: "strong", emoji: "glossy-heart", title: "Lots of people", subtitle: "I can count on the people around me"),
+            .init(id: "some", emoji: "glossy-chat", title: "A few people", subtitle: "Sometimes I worry they won't be there"),
+            .init(id: "few", emoji: "icon-paw", title: "Not many", subtitle: "I often feel on my own")
         ]),
         .question(id: "motivation", title: "Why do you want better habits?", options: [
-            .init(id: "goals", emoji: "🎯", title: "To reach my goals"),
-            .init(id: "feel", emoji: "😊", title: "To feel better about myself"),
-            .init(id: "health", emoji: "💪", title: "To be healthier"),
-            .init(id: "become", emoji: "✨", title: "To become who I want to be")
+            .init(id: "goals", emoji: "icon-trophy", title: "To reach my goals"),
+            .init(id: "feel", emoji: "glossy-heart", title: "To feel better about myself"),
+            .init(id: "health", emoji: "icon-sneaker", title: "To be healthier"),
+            .init(id: "become", emoji: "glossy-star", title: "To become who I want to be")
         ]),
         .chart,
         .multi(id: "blockers", title: "What gets in your way? Pick all that fit.", options: [
-            .init(id: "adhd", emoji: "🧠", title: "My ADHD brain"),
-            .init(id: "motivation", emoji: "🪫", title: "Low motivation"),
-            .init(id: "plan", emoji: "🗺️", title: "No plan for the day"),
-            .init(id: "time", emoji: "⏰", title: "Not enough time"),
-            .init(id: "nothing", emoji: "🚀", title: "Nothing, I'm ready")
+            .init(id: "adhd", emoji: "icon-thoughts", title: "My ADHD brain"),
+            .init(id: "motivation", emoji: "icon-rain", title: "Low motivation"),
+            .init(id: "plan", emoji: "icon-map", title: "No plan for the day"),
+            .init(id: "time", emoji: "glossy-clock", title: "Not enough time"),
+            .init(id: "nothing", emoji: "glossy-spark", title: "Nothing, I'm ready")
         ]),
         .relate(text: "“When I have a lot to do, I don't know where to start, and that makes me anxious.”",
                 image: "journey_anxious", tint: GojoColor.relatePeach),
@@ -143,14 +144,6 @@ struct OnboardingFlowView: View {
     var body: some View {
         ZStack(alignment: .top) {
             GojoColor.cream.ignoresSafeArea()
-
-            // Light blue only behind Jo at the top of the quiz screens.
-            if step.isQuiz {
-                LinearGradient(colors: [Color(hex: 0xBFCBFF), Color(hex: 0xDCE3FF)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 380)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .ignoresSafeArea(edges: .top)
-            }
 
             screen
                 .id(index)
@@ -184,9 +177,11 @@ struct OnboardingFlowView: View {
                         Haptics.tap()
                         back()
                     } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(GojoColor.ink)
+                        SVGShape(d: "M15 5l-7 7 7 7", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                            .stroke(GojoColor.inkSoft, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                            .frame(width: 18, height: 18)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(GojoColor.option))
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Back")
@@ -196,27 +191,35 @@ struct OnboardingFlowView: View {
             .frame(height: 44)
             .overlay {
                 if step.isQuiz {
-                    Capsule()
-                        .fill(GojoColor.line)
-                        .frame(width: 144, height: 5)
-                        .overlay(alignment: .leading) {
-                            Capsule()
-                                .fill(GojoColor.accent)
-                                .frame(width: 144 * CGFloat(quizDone) / CGFloat(Self.quizTotal), height: 5)
-                                .animation(.easeOut(duration: 0.4), value: quizDone)
-                        }
-                        .accessibilityLabel("Progress")
-                        .accessibilityValue("\(quizDone) of \(Self.quizTotal)")
+                    QuizSteps(done: quizDone, sections: Self.sections)
+                        .frame(width: 230)
                 }
             }
 
             if step.isQuiz {
+                Text(sectionName)
+                    .font(Theme.font(13, .heavy, scales: false))
+                    .tracking(1.6)
+                    .foregroundStyle(GojoColor.inkSoft)
+                    .accessibilityHidden(true)
                 JoClipboardHeader(jo: jo)
-                    .frame(width: 200, height: 204)
+                    .frame(width: 180, height: 184)
                     .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 16)
+    }
+
+    /// The quiz in three parts: how many questions each has, and its label.
+    static let sections: [(name: String, count: Int)] = [("ABOUT YOU", 4), ("YOUR GOALS", 5), ("WHAT'S HARD", 1)]
+
+    private var sectionName: String {
+        var left = quizDone
+        for section in Self.sections {
+            if left <= section.count { return section.name }
+            left -= section.count
+        }
+        return Self.sections.last?.name ?? ""
     }
 
     // MARK: Router

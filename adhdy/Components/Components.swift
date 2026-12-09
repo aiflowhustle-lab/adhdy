@@ -19,14 +19,13 @@ struct PrimaryButton: View {
                 Text(title)
                 if let systemImage { Image(systemName: systemImage) }
             }
-            .font(GojoFont.title(19))
+            .font(Theme.font(19, .heavy, scales: false))
             .foregroundStyle(onColour ? GojoColor.accent : .white)
             .frame(maxWidth: .infinity)
-            .frame(height: 60)
-            .background(
-                Capsule().fill(onColour ? AnyShapeStyle(Color.white) : AnyShapeStyle(GojoColor.button))
-                    .shadow(color: isEnabled ? GojoColor.buttonShadow : .clear, radius: 12, x: 0, y: 6)
-            )
+            .frame(height: 58)
+            .background(ChunkyCard(fill: onColour ? .white : GojoColor.orange,
+                                   edge: onColour ? Color(hex: 0xC9D3FA) : GojoColor.buttonEdge, radius: 20))
+            .padding(.bottom, 3)
             .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(PressableStyle())
