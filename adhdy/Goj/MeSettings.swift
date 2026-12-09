@@ -18,7 +18,7 @@ enum GojPrefs {
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey,
         "goj.profileName", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
-        "goj.lastOpenDay", "goj.moment.firstHabit",
+        "goj.lastOpenDay", "goj.moment.firstHabit", GojReminders.nudgeOnKey, HabitStore.recapSeenKey,
     ]
 }
 
@@ -75,6 +75,7 @@ struct MeSettingsCard: View {
     @AppStorage(GojPrefs.reminderOnKey) private var reminderOn = false
     @AppStorage(GojPrefs.reminderMinutesKey) private var reminderMinutes = 9 * 60
     @AppStorage("adhdy.didOnboard") private var didOnboard = true
+    @AppStorage(GojReminders.nudgeOnKey) private var nudgeOn = false
     @State private var blocked = false
     @State private var confirmErase = false
 
@@ -100,6 +101,7 @@ struct MeSettingsCard: View {
                         .labelsHidden()
                         .tint(Theme.action)
                 }
+                .padding(.vertical, 6)          // two rows with a note each: keep them apart
                 .accessibilityElement(children: .combine)
                 if reminderOn {
                     HStack {
@@ -126,6 +128,13 @@ struct MeSettingsCard: View {
                     }
                     .padding(.leading, 46)
                 }
+                MeRow(icon: "glossy-moon", title: "Evening nudge", note: "At 8 pm, only if nothing is ticked yet.") {
+                    Toggle("Evening nudge", isOn: Binding(get: { nudgeOn }, set: setNudge))
+                        .labelsHidden()
+                        .tint(Theme.action)
+                }
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
                 MeRow(icon: "glossy-sound", title: "Sounds") {
                     Toggle("Sounds", isOn: $sounds).labelsHidden().tint(Theme.action)
                 }
@@ -191,6 +200,20 @@ struct MeSettingsCard: View {
         DailyReminder.turnOn(minutes: reminderMinutes) { granted in
             reminderOn = granted
             blocked = !granted
+        }
+    }
+
+    private func setNudge(_ on: Bool) {
+        blocked = false
+        guard on else {
+            nudgeOn = false
+            store.syncReminders(force: true)
+            return
+        }
+        GojReminders.askPermission { granted in
+            nudgeOn = granted
+            blocked = !granted
+            store.syncReminders(force: true)
         }
     }
 

@@ -2,42 +2,57 @@ import Foundation
 import WidgetKit
 
 /// What the Home Screen widget shows. The widget (the `GojWidget` target) has its own copy of this
-/// struct in `GojWidget/GojWidget.swift`: keep the two the same.
+/// struct in `GojWidget/GojWidget.swift`: keep the stored fields the same.
 struct GojWidgetSnapshot: Codable, Equatable {
     struct Item: Codable, Equatable {
+        var id: String
         var title: String
         var done: Bool
     }
     var day: Date                 // start of the day this was written on
     var batch: [Item]             // the three on Home right now
-    var fresh: [String]           // the first three of a new day, for after midnight
+    var fresh: [Item]             // the first three of a new day, for after midnight
     var doneToday: Int
     var streak: Int
     var worn: [String]            // outfit layer pictures, in drawing order
 
     static let group = "group.com.adhdy.app"
-    static let key = "goj.widget.v1"
+    static let key = "goj.widget.v2"
+    /// Habits ticked on the widget while the app was not looking: [["id": uuid, "at": seconds]].
+    static let ticksKey = "goj.widget.ticks"
 }
 
 extension HabitStore {
-    private static var lastPublished: Data?
-
     /// Writes today's state where the widget can read it (the shared app group) and asks the system
     /// to redraw the widget, only when something it shows has changed.
     func publishWidget() {
+        guard let shared = UserDefaults(suiteName: GojWidgetSnapshot.group) else { return }
         let list = today
         let snap = GojWidgetSnapshot(
             day: Calendar.current.startOfDay(for: Date()),
-            batch: currentBatch.map { .init(title: $0.title, done: $0.isDoneToday) },
-            fresh: list.prefix(batchSize).map(\.title),
+            batch: currentBatch.map { .init(id: $0.id.uuidString, title: $0.title, done: $0.isDoneToday) },
+            fresh: list.prefix(batchSize).map { .init(id: $0.id.uuidString, title: $0.title, done: false) },
             doneToday: list.filter(\.isDoneToday).count,
             streak: streak,
             worn: (worn.filter { $0.slot == .floor } + worn.filter { $0.slot != .floor }).map(\.layer)
         )
-        guard let data = try? JSONEncoder().encode(snap), data != Self.lastPublished,
-              let shared = UserDefaults(suiteName: GojWidgetSnapshot.group) else { return }
-        Self.lastPublished = data
+        guard let data = try? JSONEncoder().encode(snap), data != shared.data(forKey: GojWidgetSnapshot.key) else { return }
         shared.set(data, forKey: GojWidgetSnapshot.key)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Takes in the habits ticked on the widget since the app last looked (paws, streak and all).
+    /// Returns true if one of them finished a trip.
+    @discardableResult
+    func takeWidgetTicks() -> Bool {
+        guard let shared = UserDefaults(suiteName: GojWidgetSnapshot.group),
+              let raw = shared.array(forKey: GojWidgetSnapshot.ticksKey) as? [[String: Any]], !raw.isEmpty else { return false }
+        shared.removeObject(forKey: GojWidgetSnapshot.ticksKey)
+        let ticks: [(UUID, Date)] = raw.compactMap { entry in
+            guard let id = (entry["id"] as? String).flatMap(UUID.init(uuidString:)),
+                  let at = entry["at"] as? Double else { return nil }
+            return (id, Date(timeIntervalSinceReferenceDate: at))
+        }
+        return applyTicks(ticks)
     }
 }

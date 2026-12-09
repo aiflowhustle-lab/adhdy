@@ -156,6 +156,7 @@ struct GojMomentView: View {
             if moment.celebrates {
                 Haptics.success()
                 confetti += 1
+                GojSounds.shared.play(.moment)
             }
         }
     }
@@ -166,6 +167,7 @@ struct GojMomentView: View {
             openGift()
             Haptics.success()
             confetti += 1
+            GojSounds.shared.play(.giftOpen)
         }
         guard index < moment.pages.count - 1 else { done(); return }
         popped = false

@@ -33,6 +33,7 @@ struct Habit: Identifiable, Codable, Equatable {
     var repeatRule: RepeatRule = .daily
     var steps: [String] = []
     var doneOn: Date? = nil
+    var remindAt: Int? = nil             // minutes after midnight; nil = no reminder (added 2026-12-09)
 
     var tile: Color { Color(hex: tileHex) }
 
@@ -113,7 +114,16 @@ final class HabitStore: ObservableObject {
         loading = true
         if !load() { seedStarterContent() }
         loading = false
+        takeWidgetTicks()
         publishWidget()
+        syncReminders()
+        // Coming back to the front: take in what was ticked on the widget, clear the widget's ticks
+        // if a new day began, and top up the next days' reminders.
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.takeWidgetTicks()
+            self?.publishWidget()
+            self?.syncReminders()
+        }
     }
 
     // MARK: Today
@@ -229,6 +239,28 @@ final class HabitStore: ObservableObject {
             if checkQuests() { finishedTrip = true }
         }
         save()
+        return finishedTrip
+    }
+
+    /// Ticks that happened outside the app (the widget), each at its own time: today's are ticked as
+    /// usual, an earlier day's is written into that day. Returns true if a trip finished.
+    @discardableResult
+    func applyTicks(_ ticks: [(UUID, Date)]) -> Bool {
+        let cal = Calendar.current
+        var finishedTrip = false
+        for (id, at) in ticks {
+            guard let i = habits.firstIndex(where: { $0.id == id }) else { continue }
+            if cal.isDateInToday(at) {
+                guard !habits[i].isDoneToday else { continue }
+                habits[i].doneOn = at
+            } else if completions.contains(where: { $0.habitID == id && cal.isDate($0.date, inSameDayAs: at) }) {
+                continue
+            }
+            completions.append(Completion(habitID: id, date: at))
+            if addPaws(pawsPerHabit) { finishedTrip = true }
+        }
+        if checkQuests() { finishedTrip = true }
+        if !ticks.isEmpty { save() }
         return finishedTrip
     }
 
@@ -713,6 +745,7 @@ final class HabitStore: ObservableObject {
             UserDefaults.standard.set(data, forKey: saveKey)
         }
         publishWidget()
+        syncReminders()
     }
 
     private func load() -> Bool {

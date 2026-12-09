@@ -11,6 +11,9 @@ struct AddHabitView: View {
     @State private var split = false
     @State private var steps: [String] = ["", ""]
     @State private var duration = ""
+    @State private var remind = false
+    @State private var remindMinutes = 9 * 60
+    @State private var remindBlocked = false
     @FocusState private var titleFocused: Bool
 
     /// The habit being changed; nil when adding a new one.
@@ -31,6 +34,8 @@ struct AddHabitView: View {
         _time = State(initialValue: habit.time)
         _repeatRule = State(initialValue: habit.repeatRule)
         _duration = State(initialValue: habit.duration)
+        _remind = State(initialValue: habit.remindAt != nil)
+        _remindMinutes = State(initialValue: habit.remindAt ?? 9 * 60)
         _split = State(initialValue: !habit.steps.isEmpty)
         _steps = State(initialValue: habit.steps.count >= 2 ? habit.steps : habit.steps + Array(repeating: "", count: 2 - habit.steps.count))
     }
@@ -132,6 +137,7 @@ struct AddHabitView: View {
                 .background(Capsule(style: .continuous).fill(Theme.rowFill))
                 .padding(.bottom, 18)
 
+                remindBox.padding(.bottom, 12)
                 splitBox.padding(.bottom, 20)
 
                 if editing != nil {
@@ -274,6 +280,63 @@ struct AddHabitView: View {
         )
     }
 
+    private var remindTime: Binding<Date> {
+        Binding(
+            get: { Calendar.current.date(bySettingHour: remindMinutes / 60, minute: remindMinutes % 60, second: 0, of: Date()) ?? Date() },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                remindMinutes = (parts.hour ?? 9) * 60 + (parts.minute ?? 0)
+            }
+        )
+    }
+
+    /// A reminder for this habit, off until asked for. Turning it on is when the system asks to allow
+    /// notifications.
+    private var remindBox: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(get: { remind }, set: { on in
+                remindBlocked = false
+                guard on else { withAnimation(.easeInOut) { remind = false }; return }
+                GojReminders.askPermission { granted in
+                    withAnimation(.easeInOut) { remind = granted; remindBlocked = !granted }
+                }
+            })) {
+                HStack(spacing: 12) {
+                    GlossyIcon(name: "glossy-bell", size: 30)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Remind me").font(Theme.font(15, .heavy)).foregroundStyle(Theme.ink)
+                        Text("One nudge from Goj. Not if it's done.").font(Theme.font(13, .bold)).foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+            .tint(Theme.accentBottom)
+
+            if remind {
+                HStack {
+                    Text("At").font(Theme.font(15, .bold)).foregroundStyle(Theme.muted)
+                    Spacer(minLength: 8)
+                    DatePicker("Reminder time", selection: remindTime, displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                        .tint(Theme.accentBottom)
+                }
+                .transition(.opacity)
+            }
+            if remindBlocked {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                } label: {
+                    Text("Notifications are off for Goj. Open Settings")
+                        .font(Theme.font(14, .heavy))
+                        .foregroundStyle(Theme.link)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(16)
+        .rowFill()
+    }
+
     private var splitBox: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: $split.animation(.easeInOut)) {
@@ -342,6 +405,7 @@ struct AddHabitView: View {
             changed.time = time
             changed.repeatRule = repeatRule
             changed.steps = split ? steps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } : []
+            changed.remindAt = remind ? remindMinutes : nil
             store.update(changed)
             Haptics.success()
             dismiss()
@@ -354,6 +418,7 @@ struct AddHabitView: View {
         if split {
             habit.steps = steps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
+        habit.remindAt = remind ? remindMinutes : nil
         store.add(habit)
         Haptics.success()
         dismiss()

@@ -174,6 +174,7 @@ struct ClosetView: View {
         Haptics.tap()
         if store.owns(outfit) {
             withAnimation { store.wear(outfit) }
+            if store.isWearing(outfit) { GojSounds.shared.play(.outfitOn) }
             note = store.isWearing(outfit) ? "Looking cool." : "Back to basics."
         } else if store.stars >= outfit.price {
             buying = outfit

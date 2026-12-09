@@ -353,6 +353,8 @@ struct MeValue: View {
 
 /// The person's real numbers as a grouped list.
 struct MeNumbersCard: View {
+    /// Opens "Your week so far" from the row about this week.
+    var openWeek: () -> Void = {}
     @EnvironmentObject private var store: HabitStore
 
     var body: some View {
@@ -360,7 +362,20 @@ struct MeNumbersCard: View {
         VStack(spacing: 0) {
             MeRow(icon: "glossy-paw", title: "Paws earned") { MeValue(text: "\(facts.pawsEarned)") }
             MeRow(icon: "glossy-star", title: "Stars to spend") { MeValue(text: "\(store.stars)") }
-            MeRow(icon: "glossy-timer", title: "Ticked this week") { MeValue(text: "\(facts.tickedThisWeek)") }
+            Button {
+                Haptics.tap()
+                openWeek()
+            } label: {
+                MeRow(icon: "glossy-timer", title: "Ticked this week") {
+                    HStack(spacing: 8) {
+                        MeValue(text: "\(facts.tickedThisWeek)")
+                        MeArrow()
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens your week so far")
             MeRow(icon: "glossy-clock", title: "Best time") { MeValue(text: facts.bestTime ?? "Not yet") }
             MeRow(icon: "glossy-heart", title: "Days with Goj") { MeValue(text: "\(facts.daysWithGoj)") }
         }

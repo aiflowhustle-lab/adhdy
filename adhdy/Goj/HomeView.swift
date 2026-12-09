@@ -28,6 +28,7 @@ struct HomeView: View {
     @State private var counterFrame: CGRect = .zero
     @State private var celebrationID = 0
     @State private var moment: GojMoment?
+    @State private var recap: WeekRecap?
     @AppStorage("goj.moment.firstHabit") private var sawFirstHabit = false
     @State private var cheerFace: GojPet.Face = .cheer
     @State private var playID = 0
@@ -84,12 +85,15 @@ struct HomeView: View {
             case .breathe: BreatheView()
             }
         }
+        .fullScreenCover(item: $recap) { WeekRecapView(recap: $0) }
         .fullScreenCover(item: $moment) { m in
             GojMomentView(moment: m, openGift: { store.openGifts() }, done: { moment = nil })
         }
         .onAppear {
             greet()
+            offerRecap()
             #if DEBUG
+            if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
             case "first": moment = .firstHabit
             case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat", souvenir: Souvenir.all[0])
@@ -105,7 +109,7 @@ struct HomeView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             greet()
-            store.publishWidget()       // a new day since the last save: the widget's ticks clear
+            offerRecap()
             withAnimation(.easeInOut(duration: 0.6)) { dayPart = .now }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
@@ -330,6 +334,17 @@ struct HomeView: View {
 
     /// Once a day, a moment after Home shows: a yawn and stretch in the morning, a wave later,
     /// open arms after two or more days away. At night he is asleep instead. Never guilt.
+    /// The week's recap, once, a moment after Home shows and only if nothing else is up.
+    private func offerRecap() {
+        guard store.recapDue != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            guard isToday, moment == nil, recap == nil, !showStreak, shortcut == nil, !cheering,
+                  let due = store.recapDue else { return }
+            store.markRecapSeen(due)
+            recap = due
+        }
+    }
+
     private func greet() {
         let today = cal.startOfDay(for: Date())
         guard greetedDay != today.timeIntervalSinceReferenceDate else { return }

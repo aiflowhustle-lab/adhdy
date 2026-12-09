@@ -140,6 +140,47 @@ final class WheelSounds {
     }
 }
 
+// MARK: - Moment sounds
+
+/// The small sounds of big moments (Sounds/moment.wav, gift_open.wav, outfit_on.wav, synthesized by
+/// design/sounds/make_goj_sounds.py): sine only and quiet, like the rest. Respects the silent switch.
+final class GojSounds {
+    static let shared = GojSounds()
+    enum Sound: String, CaseIterable {
+        case moment, giftOpen = "gift_open", outfitOn = "outfit_on"
+        var volume: Float {
+            switch self {
+            case .moment: return 0.3
+            case .giftOpen: return 0.22
+            case .outfitOn: return 0.2
+            }
+        }
+    }
+    private var players: [Sound: AVAudioPlayer] = [:]     // only touched on GojAudio.queue
+
+    private init() {
+        GojAudio.queue.async { [self] in
+            GojAudio.prepareSession()
+            for sound in Sound.allCases {
+                guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
+                      let p = try? AVAudioPlayer(contentsOf: url) else { continue }
+                p.volume = sound.volume
+                p.prepareToPlay()
+                players[sound] = p
+            }
+        }
+    }
+
+    func play(_ sound: Sound) {
+        guard GojPrefs.soundsOn else { return }
+        GojAudio.queue.async { [self] in
+            guard let p = players[sound] else { return }
+            p.currentTime = 0
+            p.play()
+        }
+    }
+}
+
 // Haptics lives in OnboardingTheme.swift.
 
 // MARK: - Confetti
