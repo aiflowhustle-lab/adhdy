@@ -1169,7 +1169,7 @@ private struct HomePlaceArt: View {
                         // and never a seam (owner, 2026-12-09).
                         Image(place.asset(p))
                             .resizable()
-                            .frame(width: w, height: w * 1320 / 1206)
+                            .frame(width: w, height: w * 2400 / 1206)
                             .overlay(alignment: .top) {
                                 Image(place.asset(p) + "Top")
                                     .resizable()
@@ -1180,7 +1180,9 @@ private struct HomePlaceArt: View {
                     }
                 }
             }
-            .offset(y: 197 - 256 * scale)
+            // The tall pictures (owner, 2026-12-09) are 2400 px: the first 1080 px (360 pt) are the
+            // ceiling or high sky that only shows when the page is pulled down.
+            .offset(y: 197 - (256 + 360) * scale)
         }
         .frame(width: UIScreen.main.bounds.width)
         .allowsHitTesting(false)
