@@ -10,6 +10,9 @@ enum GojMoment: Identifiable, Equatable {
     case streak(Int)
     case hug
 
+    /// The streak days that get a screen.
+    static let streakDays = [3, 7, 14, 30, 50, 100]
+
     var id: String {
         switch self {
         case .firstHabit: return "first"
@@ -42,8 +45,16 @@ enum GojMoment: Identifiable, Equatable {
         case .gift(let stars):
             return Self.giftPages(stars: stars, last: "Nice")
         case .streak(let n):
-            return [Page(image: n >= 30 ? "SceneStreak30" : "SceneStreak7", title: "\(n) day streak",
-                         line: n >= 30 ? "A month of showing up. So cool." : "A whole week. So cool.", button: "Nice")]
+            let line: String
+            switch n {
+            case ..<7: line = "Three in a row. That's a streak."
+            case ..<14: line = "A whole week. So cool."
+            case ..<30: line = "Two weeks. It's a habit now."
+            case ..<50: line = "A month of showing up. So cool."
+            case ..<100: line = "Fifty days. Quietly legendary."
+            default: line = "A hundred days. Goj is speechless."
+            }
+            return [Page(image: n >= 30 ? "SceneStreak30" : "SceneStreak7", title: "\(n) day streak", line: line, button: "Nice")]
         case .hug:
             return [Page(image: "SceneHug", title: "You're back", line: "No catching up. Just one thing.", button: "Okay")]
         }

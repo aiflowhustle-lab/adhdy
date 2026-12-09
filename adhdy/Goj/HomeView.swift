@@ -42,6 +42,8 @@ struct HomeView: View {
 
     static let space = "home"
 
+    @State private var dayPart = DayPart.now
+
     private var cal: Calendar { Calendar.current }
     private var isToday: Bool { cal.isDateInToday(day) }
     private var isPast: Bool { day < cal.startOfDay(for: Date()) }
@@ -61,8 +63,8 @@ struct HomeView: View {
             }
         }
         .coordinateSpace(name: Self.space)
-        .background(HomeBackground().ignoresSafeArea())
-        .overlay(alignment: .top) { StatusBarCover() }
+        .background(HomeBackground(part: dayPart).ignoresSafeArea())
+        .overlay(alignment: .top) { StatusBarCover(part: dayPart) }
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
@@ -99,7 +101,10 @@ struct HomeView: View {
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { breathing = true }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in greet() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            greet()
+            withAnimation(.easeInOut(duration: 0.6)) { dayPart = .now }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             day = cal.startOfDay(for: Date())     // midnight: back to the new today
         }
@@ -260,7 +265,7 @@ struct HomeView: View {
                     .frame(width: max(0, w * 1.2), height: 260 * sy)
                     .position(x: w / 2, y: 110 * sy)
 
-                SkyDrift(width: w, scaleX: sx, scaleY: sy, animate: !reduceMotion)
+                SkyDrift(width: w, scaleX: sx, scaleY: sy, animate: !reduceMotion, part: dayPart)
 
                 Ellipse()
                     .fill(Color.white.opacity(0.18))
@@ -630,7 +635,7 @@ struct HomeView: View {
         if finishedTrip {
             big = .trip(level: store.tripIndex + 1, stars: store.giftsReady * store.starsPerTrip,
                         levelName: MeFacts(store: store).levelName)
-        } else if store.streak > streakBefore, [7, 30].contains(store.streak) {
+        } else if store.streak > streakBefore, GojMoment.streakDays.contains(store.streak) {
             big = .streak(store.streak)
         } else if !sawFirstHabit, store.tripIndex == 0, store.completions.count == 1 {
             big = .firstHabit
@@ -988,10 +993,39 @@ private struct ChainSparkle: View {
 // MARK: - Page pieces
 
 /// Home's page: periwinkle, a touch lighter at the top.
+/// Home's sky follows the clock (2026-12-09): the top of the page and the scene change a little
+/// through the day; the page under the cards stays the same periwinkle. Morning: a soft warm glow.
+/// Sunset: a violet top. Night: a deeper top, stars and a crescent moon, fainter clouds.
+enum DayPart: String {
+    case morning, day, sunset, night
+
+    static var now: DayPart {
+        #if DEBUG
+        if let forced = UserDefaults.standard.string(forKey: "debug.dayPart"), let p = DayPart(rawValue: forced) { return p }
+        #endif
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<11: return .morning
+        case 11..<17: return .day
+        case 17..<20: return .sunset
+        default: return .night
+        }
+    }
+
+    /// The colour at the very top of the page (white text stays readable on all of them).
+    var top: Color {
+        switch self {
+        case .morning, .day: return Theme.periLight
+        case .sunset: return Color(hex: 0x9F8CF2)
+        case .night: return Color(hex: 0x4F66D8)
+        }
+    }
+}
+
 private struct HomeBackground: View {
+    var part: DayPart = .day
     var body: some View {
         LinearGradient(stops: [
-            .init(color: Theme.periLight, location: 0),
+            .init(color: part.top, location: 0),
             .init(color: Theme.peri, location: 0.45),
             .init(color: Theme.peri, location: 1),
         ], startPoint: .top, endPoint: .bottom)
@@ -1002,12 +1036,13 @@ private struct HomeBackground: View {
 /// Covers the status bar so cards scroll under a clean edge instead of under the clock: a zero-height
 /// view at the top of the safe area whose fill runs up under the status bar, then a short fade.
 private struct StatusBarCover: View {
+    var part: DayPart = .day
     var body: some View {
         VStack(spacing: 0) {
             Color.clear
                 .frame(height: 0)
-                .background(Theme.periLight.ignoresSafeArea(edges: .top))
-            LinearGradient(colors: [Theme.periLight, Theme.periLight.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .background(part.top.ignoresSafeArea(edges: .top))
+            LinearGradient(colors: [part.top, part.top.opacity(0)], startPoint: .top, endPoint: .bottom)
                 .frame(height: 14)
         }
         .allowsHitTesting(false)
@@ -1023,6 +1058,13 @@ private struct SkyDrift: View {
     var scaleX: CGFloat
     var scaleY: CGFloat = 1
     var animate: Bool
+    var part: DayPart = .day
+
+    // Night: small stars across the scene (x, y, radius) and a crescent moon at the top right.
+    private let stars: [(CGFloat, CGFloat, CGFloat)] = [
+        (30, 20, 1.6), (66, 60, 1.2), (104, 8, 1.8), (150, 40, 1.2), (196, -6, 1.5), (232, 34, 1.1),
+        (270, 6, 1.7), (312, 44, 1.2), (350, 86, 1.5), (16, 130, 1.3), (372, 30, 1.2), (92, 96, 1.1),
+    ]
 
     // x, y (scene points, mockup layout), width, opacity
     private let clouds: [(CGFloat, CGFloat, CGFloat, Double)] = [
@@ -1042,10 +1084,39 @@ private struct SkyDrift: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate)) { tl in
             let t = animate ? tl.date.timeIntervalSinceReferenceDate : 0
             ZStack(alignment: .topLeading) {
+                if part == .morning {
+                    // A soft warm light from the top left.
+                    EllipticalGradient(colors: [Color(hex: 0xFFE9A8).opacity(0.38), Color(hex: 0xFFE9A8).opacity(0)],
+                                       center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+                        .frame(width: 220 * scaleX, height: 220 * scaleX)
+                        .position(x: 40 * scaleX, y: 20 * scaleY)
+                }
+                if part == .night {
+                    ForEach(stars.indices, id: \.self) { i in
+                        let s = stars[i]
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: s.2 * 2, height: s.2 * 2)
+                            .opacity(0.55 + 0.4 * sin(t * 0.9 + Double(i) * 1.9))
+                            .position(x: s.0 * scaleX, y: s.1 * scaleY)
+                    }
+                    // Crescent moon: a pale disc with a bite taken out.
+                    Circle()
+                        .fill(Color(hex: 0xFFF3C4))
+                        .frame(width: 30, height: 30)
+                        .mask(
+                            Rectangle().overlay(alignment: .center) {
+                                Circle().frame(width: 28, height: 28).offset(x: 9, y: -5).blendMode(.destinationOut)
+                            }
+                            .compositingGroup()
+                        )
+                        .shadow(color: Color(hex: 0xFFF3C4).opacity(0.6), radius: 8)
+                        .position(x: 332 * scaleX, y: 22 * scaleY)
+                }
                 ForEach(clouds.indices, id: \.self) { i in
                     let c = clouds[i]
                     Capsule()
-                        .fill(Color.white.opacity(0.32 * c.3))
+                        .fill(Color.white.opacity((part == .night ? 0.16 : 0.32) * c.3))
                         .frame(width: c.2 * scaleX, height: 30 * max(scaleY, 0.7))
                         .blur(radius: 1.5)
                         .position(x: (c.0 + c.2 / 2) * scaleX + CGFloat(sin(t / 7 + Double(i))) * 6, y: (c.1 + 15) * scaleY)
