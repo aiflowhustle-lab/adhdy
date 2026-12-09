@@ -794,11 +794,16 @@ enum BuildInfo {
     /// Nothing on screen points to it, so reviewers and users never meet the testing tools.
     static let ownerKey = "goj.testing.on"
 
+    /// True for an install from TestFlight: its receipt is the sandbox one.
+    static let isTestFlight: Bool = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+
     static var isTesting: Bool {
         #if DEBUG
         return true
         #else
-        return UserDefaults.standard.bool(forKey: ownerKey)
+        // TestFlight builds show the testing tools by themselves (owner asked five times for the
+        // Quests reset arrow on their phone, 2026-12-09). App Store installs never do.
+        return isTestFlight || UserDefaults.standard.bool(forKey: ownerKey)
         #endif
     }
 }
