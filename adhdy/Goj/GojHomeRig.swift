@@ -9,13 +9,28 @@ import SwiftUI
 /// What moves by itself: the tail sways (and wags fast while he is happy), the arm with the
 /// sunglasses swings a little, an ear flicks when `earTwitch` changes. GojPet picks the eyes.
 /// Standing still (`moving` false, or Reduce Motion) it is exactly the idle picture.
+///
+/// Since the arm parts (owner's 7 pictures, 2026-12-09: the body without the small arm, that arm
+/// down / raised / on his hip, the other arm holding the sunglasses up high, a "w" smile, the gold
+/// coin) he also acts from parts: `act` is what he is doing. The arms swing up from the shoulder,
+/// he waves, dances (tilts and hops), stands proud, and holds up the coin. Body and outfit layers
+/// (`wear`) move together. Reduce Motion: the settled pose of each act, nothing moving.
 struct GojHomeRig: View {
     enum Eyes: String {
         case open = "Open", half = "Half", closed = "Closed", lookL = "LookL", lookR = "LookR",
-             down = "Down", happy = "Happy"
+             down = "Down", happy = "Happy", wink = "Wink"
+    }
+
+    /// What he is doing. `cheer` has three kinds: 0 one paw up, 1 sunglasses in the air, 2 a wink.
+    enum Act: Equatable {
+        case stand, cheer(Int), dance, proud, streak, wave
+        var glad: Bool { self != .stand && self != .proud }
     }
 
     var eyes: Eyes = .open
+    var act: Act = .stand
+    /// Outfit layer pictures drawn over him; they tilt and hop with his body.
+    var wear: [String] = []
     var happy = false
     var earTwitch = 0
     var moving = true
@@ -27,8 +42,10 @@ struct GojHomeRig: View {
     @State private var earAt: Date?
     @State private var happyAt: Date?       // when the happy wag began
     @State private var calmAt: Date?        // when it ended
+    @State private var actAt: Date?         // when the act began
 
     private var live: Bool { moving && !reduceMotion }
+    private var glad: Bool { happy || act.glad }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !live)) { timeline in
@@ -37,10 +54,11 @@ struct GojHomeRig: View {
         // The sway always starts from the resting picture, so coming back from another pose is smooth.
         .onChange(of: moving) { _, on in if on { start = Date() } }
         .onChange(of: earTwitch) { _, _ in earAt = Date() }
-        .onChange(of: happy) { _, on in
+        .onChange(of: glad) { _, on in
             if on { happyAt = Date(); calmAt = nil } else { calmAt = Date() }
         }
-        .onAppear { start = Date() }
+        .onChange(of: act) { _, _ in actAt = Date() }
+        .onAppear { start = Date(); if glad { happyAt = Date() } }
     }
 
     private func at(_ x: CGFloat, _ y: CGFloat) -> UnitPoint { UnitPoint(x: x / 510, y: y / 540) }
@@ -54,12 +72,12 @@ struct GojHomeRig: View {
         // How happy the wag is right now: in fast, out slowly.
         var joy = 0.0
         if live {
-            if happy, let from = happyAt { joy = min(1, now.timeIntervalSince(from) / 0.15) }
+            if glad, let from = happyAt { joy = min(1, now.timeIntervalSince(from) / 0.15) }
             else if let until = calmAt { joy = max(0, 1 - now.timeIntervalSince(until) / 0.4) }
         }
         let wag = 9 * wave(t, 0.42) * joy
         let tail = ease * (1 - joy) * (4.5 * wave(t, 2.6) + 1.2 * wave(t, 1.1)) + wag
-        let arm = ease * 1.8 * wave(t, 3.3) + 0.35 * wag
+        let sway = ease * 1.8 * wave(t, 3.3) + 0.35 * wag
 
         var ear = 0.0
         if live, let from = earAt {
@@ -67,15 +85,87 @@ struct GojHomeRig: View {
             if p < 1 { ear = Keyframes.value(p, [(0, 0), (0.24, -11), (0.48, 3), (0.72, -6), (1, 0)]) }
         }
 
+        // The act: seconds into it (`u`), how far the arms have swung up (`rise`, with a little
+        // overshoot), and `k`, which switches every back-and-forth off when he must hold still.
+        let u = live ? (actAt.map { now.timeIntervalSince($0) } ?? 10) : 10
+        let k = live ? 1.0 : 0.0
+        let rise = Keyframes.value(min(1, u / 0.3), [(0, 0), (0.6, 1.1), (0.82, 0.97), (1, 1)])
+        var left = "Down", high = false            // which arm pictures
+        var leftTurn = 0.0, rightTurn = sway
+        var tilt = 0.0, hop = 0.0, tall = 1.0      // the body: degrees, px up, height
+        var mouth = "Small"
+        var coin: (scale: Double, flip: Double, bob: Double)?
+        switch act {
+        case .stand:
+            break
+        case .cheer(let kind):
+            left = "Up"; mouth = "Open"
+            leftTurn = (1 - rise) * -60 + k * 8 * wave(u, 0.36)
+            if kind == 1 {
+                high = true
+                rightTurn = (1 - rise) * 70 + k * 7 * wave(u, 0.3)
+            } else {
+                rightTurn = sway + k * 4 * wave(u, 0.36)
+            }
+            if kind == 2 { tilt = k * 3 * wave(u, 0.9) }
+        case .dance:
+            left = "Up"; high = true; mouth = "Open"
+            let beat = wave(u, 0.6)
+            tilt = k * 7 * beat
+            hop = k * 16 * abs(wave(u, 0.6))
+            leftTurn = (1 - rise) * -60 + k * 14 * beat
+            rightTurn = (1 - rise) * 70 + k * 12 * beat
+        case .proud:
+            left = "Hip"; mouth = "W"
+            leftTurn = (1 - rise) * -22
+            tall = 1 + 0.025 * rise
+        case .streak:
+            left = "Up"; mouth = "Open"
+            leftTurn = (1 - rise) * -60 + k * 3 * wave(u, 1.2)
+            let p = live ? max(0, min(1, (u - 0.18) / 0.55)) : 1
+            coin = (Keyframes.value(p, [(0, 0), (0.5, 1.2), (0.8, 0.95), (1, 1)]),
+                    abs(cos(p * 2 * .pi)), k * 4 * wave(u, 1.2))
+        case .wave:
+            left = "Up"
+            leftTurn = (1 - rise) * -60 + k * 14 * wave(u, 0.45)
+        }
+
         return ZStack {
-            part("HomeRigShadow")
-            part("HomeRigTail").rotationEffect(.degrees(tail), anchor: at(345, 440))
-            part("HomeRigBody")
-            part("HomeRigEarL").rotationEffect(.degrees(ear), anchor: at(140, 172))
-            part("HomeRigEarR").rotationEffect(.degrees(-ear * 0.35), anchor: at(305, 174))
-            part("HomeRigEyes" + shownEyes(t).rawValue)
-            part("HomeRigMouthSmall")
-            part("HomeRigArm").rotationEffect(.degrees(arm), anchor: at(368, 322))
+            part("HomeRigShadow").scaleEffect(1 - hop / 120, anchor: at(215, 520))
+            ZStack {
+                part("HomeRigTail").rotationEffect(.degrees(tail), anchor: at(345, 440))
+                if let coin {
+                    // Above his raised paw and behind it, so the paw holds its lower edge.
+                    part("HomeRigCoin")
+                        .scaleEffect(x: coin.scale * coin.flip, y: coin.scale, anchor: at(39, 268))
+                        .rotationEffect(.degrees(leftTurn), anchor: at(88, 338))
+                        .modifier(Lift(px: 74 + coin.bob))
+                }
+                part("HomeRigBodyNoArm")
+                part("HomeRigArmL" + left)
+                    .rotationEffect(.degrees(leftTurn), anchor: left == "Hip" ? at(78, 332) : at(88, 338))
+                part("HomeRigEarL").rotationEffect(.degrees(ear), anchor: at(140, 172))
+                part("HomeRigEarR").rotationEffect(.degrees(-ear * 0.35), anchor: at(305, 174))
+                part("HomeRigEyes" + shownEyes(t).rawValue)
+                part("HomeRigMouth" + mouth)
+                if high {
+                    part("HomeRigArmHigh").rotationEffect(.degrees(rightTurn), anchor: at(352, 352))
+                } else {
+                    part("HomeRigArm").rotationEffect(.degrees(rightTurn), anchor: at(368, 322))
+                }
+                ForEach(wear, id: \.self) { part($0) }
+            }
+            .scaleEffect(x: 1, y: tall, anchor: .bottom)
+            .rotationEffect(.degrees(tilt), anchor: at(215, 515))
+            .modifier(Lift(px: hop))
+        }
+    }
+
+    /// Moves a part up by pixels of the 510 x 540 canvas, whatever size it is drawn at.
+    private struct Lift: ViewModifier {
+        var px: Double
+        func body(content: Content) -> some View {
+            content.visualEffect { view, proxy in view.offset(y: -px * proxy.size.height / 540) }
         }
     }
 

@@ -28,7 +28,9 @@ struct GojPet: View {
     private static let wearable: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .lookDown, .ear, .happy,
                                               .wink, .surprised, .wave, .point, .streak, .proud]
     /// Faces drawn from his parts (GojHomeRig), not from a whole picture.
-    private static let rigged: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .lookDown, .ear, .happy]
+    private static let rigged: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .lookDown, .ear, .happy,
+                                            .cheer, .cheer2, .cheer3, .dance1, .dance2, .proud, .streak,
+                                            .wave, .wink]
     private static let pictures = Face.allCases.filter { !rigged.contains($0) }
     private var worn: [OutfitID] {
         #if DEBUG
@@ -70,8 +72,24 @@ struct GojPet: View {
         case .lookL: return .lookL
         case .lookR: return .lookR
         case .lookDown: return .down
-        case .happy: return .happy
+        case .happy, .cheer, .cheer2, .dance1, .dance2, .streak: return .happy
+        case .cheer3, .wink: return .wink
+        case .proud: return .half
         default: return .open
+        }
+    }
+
+    /// What the rig acts out for the face showing.
+    private var rigAct: GojHomeRig.Act {
+        switch shown {
+        case .cheer: return .cheer(0)
+        case .cheer2: return .cheer(1)
+        case .cheer3: return .cheer(2)
+        case .dance1, .dance2: return .dance
+        case .proud: return .proud
+        case .streak: return .streak
+        case .wave: return .wave
+        default: return .stand
         }
     }
 
@@ -134,7 +152,9 @@ struct GojPet: View {
             if worn.contains(.rug) {
                 Image("WearRug").resizable().scaledToFit()
             }
-            GojHomeRig(eyes: rigEyes, happy: shown == .happy, earTwitch: earFlicks,
+            // On the rig his clothes are part of the figure, so they tilt and hop with him.
+            GojHomeRig(eyes: rigEyes, act: rigAct, wear: worn.filter { $0.slot != .floor }.map(\.layer),
+                       happy: shown == .happy || shown == .wink, earTwitch: earFlicks,
                        moving: active && Self.rigged.contains(shown))
                 .opacity(Self.rigged.contains(shown) ? 1 : 0)
             ForEach(Self.pictures, id: \.self) { f in
@@ -147,7 +167,7 @@ struct GojPet: View {
                 Image(outfit.layer)
                     .resizable()
                     .scaledToFit()
-                    .opacity(Self.wearable.contains(shown) ? 1 : 0)
+                    .opacity(Self.wearable.contains(shown) && !Self.rigged.contains(shown) ? 1 : 0)
             }
         }
         .compositingGroup()       // one figure: Home's shadow falls behind him, not from part to part
