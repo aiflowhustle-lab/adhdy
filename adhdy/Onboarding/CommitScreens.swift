@@ -23,7 +23,7 @@ struct ContractScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(promises, id: \.self) { promise in
                     HStack(alignment: .top, spacing: 10) {
-                        Text("🐾")
+                        GlossyIcon(name: "glossy-paw", size: 20)
                         Text(promise).font(GojoFont.body(17)).foregroundStyle(GojoColor.ink)
                     }
                 }
@@ -88,14 +88,16 @@ struct StarterTasksScreen: View {
     var onNext: () -> Void
 
     private let tasks: [Option] = [
-        .init(id: "breathe", emoji: "😮‍💨", title: "Take a deep breath"),
-        .init(id: "teeth", emoji: "🪥", title: "Brush teeth"),
-        .init(id: "face", emoji: "🧼", title: "Wash face"),
-        .init(id: "stretch", emoji: "🙆", title: "Stretch for 1 minute"),
-        .init(id: "bed", emoji: "🛏️", title: "Get out of bed"),
-        .init(id: "joy", emoji: "🥰", title: "Do one thing that brings me joy"),
-        .init(id: "water", emoji: "💧", title: "Drink a glass of water")
+        .init(id: "breathe", emoji: "icon-wind", title: "Take a deep breath"),
+        .init(id: "teeth", emoji: "icon-star", title: "Brush teeth"),
+        .init(id: "face", emoji: "icon-rain", title: "Wash face"),
+        .init(id: "stretch", emoji: "icon-stretch", title: "Stretch for 1 minute"),
+        .init(id: "bed", emoji: "icon-sun", title: "Get out of bed"),
+        .init(id: "joy", emoji: "icon-heart", title: "Do one thing that brings me joy"),
+        .init(id: "water", emoji: "icon-water", title: "Drink a glass of water")
     ]
+
+    private static let tiles: [String: Color] = ["breathe": Color(hex: 0xDDF2FD), "teeth": Color(hex: 0xE0F7EE), "face": Color(hex: 0xE3E6FB), "stretch": Color(hex: 0xEEE8FC), "bed": Color(hex: 0xFFF2D2), "joy": Color(hex: 0xFFE7E1), "water": Color(hex: 0xDDF2FD)]
 
     var body: some View {
         StoryLayout(title: "Pick a tiny task to start with right away", titleColor: .white) {
@@ -111,22 +113,25 @@ struct StarterTasksScreen: View {
                         if on { selected.remove(task.id) } else { selected.insert(task.id) }
                     } label: {
                         HStack(spacing: 14) {
-                            Text(task.emoji).font(.system(size: 28))
+                            // `emoji` holds the habit's drawn icon here, the same one Home shows.
+                            Image(task.emoji).resizable().scaledToFit()
+                                .frame(width: 28, height: 28)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(Self.tiles[task.id] ?? GojoColor.option))
+                                .accessibilityHidden(true)
                             Text(task.title)
                                 .font(GojoFont.body(17))
                                 .foregroundStyle(GojoColor.ink)
                                 .multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
-                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 26))
-                                .foregroundStyle(on ? GojoColor.ink : GojoColor.line)
+                            AnswerMark(on: on)
                         }
                         .padding(.horizontal, 18)
                         .frame(minHeight: 68)
                         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
                         .overlay(
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(on ? GojoColor.butter : .clear, lineWidth: 3)
+                                .stroke(on ? Color(hex: 0xAFC0FF) : .clear, lineWidth: 3)
                         )
                     }
                     .buttonStyle(PressableStyle())

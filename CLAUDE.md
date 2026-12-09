@@ -50,6 +50,9 @@ Version 1.0 ships **free**, with no subscription ("yes for free but first we nee
 - `BuildInfo.isTesting` is DEBUG only: App Review runs in the TestFlight sandbox, so testing tools must not show there.
 - Light mode only (`.preferredColorScheme(.light)` on `RootView`) until Dark Mode is designed.
 
+## Welcome (onboarding) look (2026-12-09)
+Restyled to match the app after the owner asked; same screens and wording. Tokens in `GojoColor` (`Theme/OnboardingTheme.swift`, old names kept): navy text, `GojoColor.button` (periwinkle gradient capsule with a soft shadow) for Continue and Yes, `accent` `#3D5AD6` for ticks and the progress line, pale periwinkle answer rows (`option`, `selected`), a periwinkle sky behind Goj on quiz screens with the white card's rounded top over it. No emoji: quiz answers end in an `AnswerMark` (pale well, blue with a white tick when picked), story screens use glossy icons, starter tasks show the same drawn icon Home gives that habit. `Option.emoji` now holds an asset name on the starter-task screen and is unused on quiz answers. The two purple cliff screens (`PurpleBackdrop`, the owner's art) are unchanged and waiting for the owner's call. Debug builds: launch with `-adhdy.didOnboard NO -debug.obStep N` to open the welcome at screen N for screenshots.
+
 ## App icon and opening screen (owner, 2026-12-08)
 The owner's logo (`design/icons/logo-original.png`, a white cat face on a transparent background) is the app icon and the opening screen. `design/icons/make_app_icon.py` only scales it.
 - **Icon:** `AppIcon-1024.png`: the face fills the whole width on the periwinkle gradient (owner: "should fit 100 percent"; the old icon is `design/icons/appicon-old.png`).

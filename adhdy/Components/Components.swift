@@ -22,8 +22,10 @@ struct PrimaryButton: View {
             .frame(maxWidth: .infinity)
             .frame(height: 60)
             .background(
-                Capsule().fill(isEnabled ? GojoColor.ink : GojoColor.ink.opacity(0.25))
+                Capsule().fill(GojoColor.button)
+                    .shadow(color: isEnabled ? GojoColor.buttonShadow : .clear, radius: 12, x: 0, y: 6)
             )
+            .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(PressableStyle())
         .disabled(!isEnabled)

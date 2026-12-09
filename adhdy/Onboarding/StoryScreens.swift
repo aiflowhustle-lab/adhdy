@@ -43,10 +43,10 @@ struct HowItWorksScreen: View {
     var onNext: () -> Void
 
     private let points: [(String, String, String)] = [
-        ("🪜", "Tiny steps", "Big tasks get cut into steps small enough to start right now."),
-        ("🔔", "Kind nudges", "One gentle reminder a day, only if you want it. Never guilt."),
-        ("🐾", "Real rewards", "Every step earns paws for Goj's trips and outfits."),
-        ("🔁", "Comebacks count", "Missed a day? Your progress stays. Just pick up again.")
+        ("glossy-spark", "Tiny steps", "Big tasks get cut into steps small enough to start right now."),
+        ("glossy-bell", "Kind nudges", "One gentle reminder a day, only if you want it. Never guilt."),
+        ("glossy-paw", "Real rewards", "Every step earns paws for Goj's trips and outfits."),
+        ("glossy-heart", "Comebacks count", "Missed a day? Your progress stays. Just pick up again.")
     ]
 
     var body: some View {
@@ -55,7 +55,7 @@ struct HowItWorksScreen: View {
             VStack(spacing: 12) {
                 ForEach(points, id: \.1) { point in
                     HStack(alignment: .top, spacing: 14) {
-                        Text(point.0).font(.system(size: 30))
+                        GlossyIcon(name: point.0, size: 32)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(point.1).font(GojoFont.title(18)).foregroundStyle(GojoColor.ink)
                             Text(point.2).font(GojoFont.body(15)).foregroundStyle(GojoColor.inkSoft)
@@ -186,7 +186,7 @@ struct YesNoButtons: View {
                     .font(GojoFont.title(18))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(Capsule().fill(GojoColor.ink))
+                    .background(Capsule().fill(GojoColor.button).shadow(color: GojoColor.buttonShadow, radius: 12, x: 0, y: 6))
             }
         }
         .buttonStyle(PressableStyle())
@@ -245,10 +245,10 @@ struct BenefitsScreen: View {
     @State private var shown = false
 
     private let items: [(String, String, CGPoint)] = [
-        ("⏳", "More done", CGPoint(x: 0.18, y: 0.12)),
-        ("📝", "More organized", CGPoint(x: 0.82, y: 0.12)),
-        ("💡", "More energy", CGPoint(x: 0.14, y: 0.78)),
-        ("🧘", "More calm", CGPoint(x: 0.86, y: 0.78))
+        ("glossy-timer", "More done", CGPoint(x: 0.18, y: 0.12)),
+        ("glossy-note", "More organized", CGPoint(x: 0.82, y: 0.12)),
+        ("glossy-star", "More energy", CGPoint(x: 0.14, y: 0.78)),
+        ("glossy-wind", "More calm", CGPoint(x: 0.86, y: 0.78))
     ]
 
     var body: some View {
@@ -268,7 +268,7 @@ struct BenefitsScreen: View {
                     ForEach(items.indices, id: \.self) { n in
                         let item = items[n]
                         VStack(spacing: 4) {
-                            Text(item.0).font(.system(size: 34))
+                            GlossyIcon(name: item.0, size: 36)
                             Text(item.1).font(GojoFont.title(14)).foregroundStyle(GojoColor.ink)
                         }
                         .position(x: geo.size.width * item.2.x, y: geo.size.height * item.2.y)

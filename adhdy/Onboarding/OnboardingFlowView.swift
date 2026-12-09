@@ -146,8 +146,8 @@ struct OnboardingFlowView: View {
 
             // Light blue only behind Jo at the top of the quiz screens.
             if step.isQuiz {
-                GojoColor.catSky
-                    .frame(height: 300)
+                LinearGradient(colors: [Color(hex: 0xBFCBFF), Color(hex: 0xDCE3FF)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 380)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea(edges: .top)
             }
@@ -163,7 +163,14 @@ struct OnboardingFlowView: View {
             topBar
         }
         .preferredColorScheme(.light)
-        .onAppear { tiltForNewQuestion() }
+        .onAppear {
+            #if DEBUG
+            // For screenshots: `-debug.obStep N` on the launch command opens the welcome at screen N.
+            let jump = UserDefaults.standard.integer(forKey: "debug.obStep")
+            if jump > 0 { index = min(jump, Self.steps.count - 1) }
+            #endif
+            tiltForNewQuestion()
+        }
         .onChange(of: index) { tiltForNewQuestion() }
     }
 
@@ -194,7 +201,7 @@ struct OnboardingFlowView: View {
                         .frame(width: 144, height: 5)
                         .overlay(alignment: .leading) {
                             Capsule()
-                                .fill(GojoColor.ink)
+                                .fill(GojoColor.accent)
                                 .frame(width: 144 * CGFloat(quizDone) / CGFloat(Self.quizTotal), height: 5)
                                 .animation(.easeOut(duration: 0.4), value: quizDone)
                         }

@@ -49,7 +49,6 @@ struct QuestionScreen: View {
                             onPick(option.id)
                         } label: {
                             HStack(spacing: 14) {
-                                Text(option.emoji).font(.system(size: 30)).frame(width: 38)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(option.title)
                                         .font(GojoFont.body(18))
@@ -61,17 +60,10 @@ struct QuestionScreen: View {
                                     }
                                 }
                                 Spacer(minLength: 0)
-                                if on {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 15, weight: .heavy))
-                                        .foregroundStyle(.white)
-                                        .frame(width: 34, height: 34)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(GojoColor.ink))
-                                        .transition(.scale.combined(with: .opacity))
-                                }
+                                AnswerMark(on: on)
                             }
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 76)
+                            .padding(.horizontal, 22)
+                            .frame(minHeight: 72)
                             .background(
                                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                                     .fill(on ? GojoColor.selected : GojoColor.option)
@@ -115,16 +107,13 @@ struct MultiScreen: View {
                             onToggle(option.id)
                         } label: {
                             HStack(spacing: 14) {
-                                Image(systemName: on ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 24))
-                                    .foregroundStyle(on ? GojoColor.ink : GojoColor.inkSoft.opacity(0.5))
-                                Text(option.emoji).font(.system(size: 22))
                                 Text(option.title)
                                     .font(GojoFont.body(17))
                                     .foregroundStyle(GojoColor.ink)
                                 Spacer(minLength: 0)
+                                AnswerMark(on: on)
                             }
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, 22)
                             .frame(minHeight: 60)
                             .background(
                                 RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -141,5 +130,22 @@ struct MultiScreen: View {
             PrimaryButton(title: "Continue", isEnabled: !selected.isEmpty, action: onNext)
                 .padding(.vertical, 16)
         }
+    }
+}
+
+/// The mark at the end of an answer row: a pale well, then blue with a white tick when picked.
+struct AnswerMark: View {
+    var on: Bool
+    var body: some View {
+        ZStack {
+            Circle().fill(on ? GojoColor.accent : Color.white)
+            SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .frame(width: 16, height: 16)
+                .opacity(on ? 1 : 0)
+        }
+        .frame(width: 30, height: 30)
+        .overlay(Circle().strokeBorder(on ? Color.clear : GojoColor.line, lineWidth: 2))
+        .accessibilityHidden(true)
     }
 }
