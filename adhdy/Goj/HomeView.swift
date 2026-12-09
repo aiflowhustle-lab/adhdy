@@ -157,10 +157,11 @@ struct HomeView: View {
             .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
             .accessibilityHint("Opens your streak calendar")
             .accessibilityAddTraits(.isButton)
-            .padding(.top, 6 + Self.roomAir)   // the room's upper wall first (owner's picture, 2026-12-09)
+            .padding(.top, 6)                  // the streak stays at the top (owner, 2026-12-09)
             .zIndex(1)
             scene
                 .frame(height: Self.sceneHeight)
+                .padding(.top, Self.roomAir)   // upper wall or high sky, so Goj stands near the middle
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             levelBar
                 .padding(.top, 8)                // on the plain floor, clear of the rug
