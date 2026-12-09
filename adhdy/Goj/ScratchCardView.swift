@@ -97,18 +97,35 @@ struct ScratchCardView: View {
         .onAppear {
             store.refreshScratchIfNeeded()
             if store.scratchCard == nil { store.dealScratchCard(choreCount: chores.count) }
+            renew()
             WheelSounds.shared.warmUp()
         }
         .onReceive(tick) { date in
             now = date
+            let before = store.scratchCardsLeft
             store.refreshScratchIfNeeded(now: date)
+            if store.scratchCardsLeft > before { renew() }     // new cards came in while this one lay open
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            store.refreshScratchIfNeeded()
+            renew()
         }
         .fullScreenCover(item: $action) { chore in
             ChoreActionView(chore: chore) { done in
                 if done { store.finishScratchChore(chore.sentence, bonus: card?.bonus ?? 0) }
                 action = nil
+                // Back from the chore: the used card makes way for a new silver one.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { renew() }
             }
         }
+    }
+
+    /// A card that is already scratched is never what you come back to (owner, 2026-12-09): if one
+    /// is lying open and there are cards left, a fresh one is dealt. With none left it stays, and
+    /// the countdown says when new ones come.
+    private func renew() {
+        guard revealed, !revealing, action == nil, cardsLeft > 0 else { return }
+        if store.dealScratchCard(choreCount: chores.count) { freshCard() }
     }
 
     // MARK: Stage: cat and card

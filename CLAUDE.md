@@ -148,6 +148,7 @@ Additive, beside the Chore Wheel; reference `design/chore-wheel/Scratch.dc.html`
 - **Cat:** idle "Scratch it!"; while scratching `LookW` and "Ooh, what is it?"; finger lifted early "Keep going!"; on reveal `Cheer` with a hop and "Yay!"; petting as on the wheel.
 - **Top prize** (2026-12-09): a 20 paw card shows `SpinCatWow` and "Whoa!" on reveal (`WheelCatPose.wow`) where the others cheer.
 - **After:** the result bar shows the chore ("What will it be?" before). 1.7 s after the reveal the wheel's `ChoreActionView` opens; Mark as Done logs a `ChoreLog` and adds the card's bonus paws (`store.finishScratchChore`). The button then reads "New card (x/3)" or "No cards left".
+- **Never come back to a scratched card** (owner, 2026-12-09): `ScratchCardView.renew()` deals a fresh silver card when a revealed one would be shown again: 0.6 s after the action screen closes (Done or Later), when the page appears, when the app comes to the front and when the 30-minute refill arrives. With no cards left the scratched one stays under the countdown.
 - **Saved in `HabitStore`:** `scratchCardsLeft`, `scratchRefreshAt`, `scratchCard` (chore, bonus 5/10/10/15/20, revealed). 3 cards per 30 minutes, own counter, the countdown starts at the window's first card (the first card on screen counts as one). A new card never repeats the last chore. Testing builds: hold the countdown text (`store.resetScratch`).
 - Reduce Motion: scratching and faces stay; no sway, hop, hearts or sparkle burst.
 
