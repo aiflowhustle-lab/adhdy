@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var showAdd = false
     @State private var editingHabit: Habit?
     @State private var showStreak = false
+    @State private var showJourney = false
     @State private var showMore = false
     @State private var shortcut: HomeShortcut?
     /// The red dot on the Calendar chip shows until it's opened once.
@@ -73,6 +74,7 @@ struct HomeView: View {
         .sheet(isPresented: $showAdd) { AddHabitView().environmentObject(store) }
         .sheet(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }
         .sheet(item: $shortcut) { item in
             switch item {
@@ -187,6 +189,11 @@ struct HomeView: View {
         let value = shownPaws ?? store.paws
         let fraction = store.pawsPerTrip > 0 ? min(1, CGFloat(value) / CGFloat(store.pawsPerTrip)) : 0
         return HStack(spacing: 8) {
+          // The bar opens Goj's journey: the same paws, as a walk on the map.
+          Button {
+            Haptics.tap()
+            showJourney = true
+          } label: {
             HStack(spacing: 8) {
                 Text("Lv.\(level)")
                     .font(Theme.font(12, .black, scales: false))
@@ -221,8 +228,14 @@ struct HomeView: View {
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
             )
             .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
+            .frame(minHeight: 44)                // touch target
+            .contentShape(Rectangle())
+            .padding(.vertical, -6)
+          }
+          .buttonStyle(PressScale())
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
+          .accessibilityHint("Opens Goj's journey")
 
             Button {
                 Haptics.tap()

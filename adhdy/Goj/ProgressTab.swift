@@ -11,6 +11,7 @@ struct ProgressTab: View {
     @State private var showStreak = false
     @State private var showWeek = false
     @State private var showCloset = false
+    @State private var showJourney = false
     @State private var showOnboarding = false
     @State private var scrolled = false
     @EnvironmentObject private var nav: GojNav
@@ -73,7 +74,7 @@ struct ProgressTab: View {
                     }
                     Button {
                         Haptics.tap()
-                        nav.go(.home)
+                        showJourney = true
                     } label: {
                         MeTile(icon: "glossy-paw", title: "Trip \(facts.level)", value: "\(store.paws)/\(store.pawsPerTrip)")
                     }
@@ -120,6 +121,7 @@ struct ProgressTab: View {
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
         .sheet(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .fullScreenCover(isPresented: $showWeek) { WeekRecapView(recap: store.weekSoFar, soFar: true) }
         .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingFlowView { showOnboarding = false }
