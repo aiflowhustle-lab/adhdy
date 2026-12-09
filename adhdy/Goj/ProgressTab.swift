@@ -13,6 +13,13 @@ struct ProgressTab: View {
     @State private var showCloset = false
     @State private var showJourney = false
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
+    @State private var switchTaps = 0
+    @State private var lastSwitchTap = Date.distantPast
+
+    private func flipTesting() {
+        testingOn.toggle()
+        Haptics.success()
+    }
     @State private var showOnboarding = false
     @State private var scrolled = false
     @EnvironmentObject private var nav: GojNav
@@ -103,17 +110,24 @@ struct ProgressTab: View {
                 // Testing builds only: a row that replays the welcome.
                 MeSettingsCard(previewOnboarding: testingOn || BuildInfo.isTesting ? { showOnboarding = true } : nil)
 
-                // Seven taps here turn the owner's testing tools on or off (see `BuildInfo.ownerKey`).
+                // Five taps or a 1.5 s hold here turn the owner's testing tools on or off (see `BuildInfo.ownerKey`).
                 Text(Self.version + (testingOn ? " · testing tools on" : ""))
                     .font(Theme.font(14, .bold))
                     .foregroundStyle(MeLook.section)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .padding(.top, 10)
                     .contentShape(Rectangle())
-                    .onTapGesture(count: 7) {
-                        testingOn.toggle()
-                        Haptics.success()
+                    // The seven-tap gesture never fired on the owner's phone (2026-12-09), so the
+                    // taps are counted by hand (five, each within 1.5 s of the last) and holding
+                    // the line for 1.5 s does the same.
+                    .onTapGesture {
+                        let now = Date()
+                        switchTaps = now.timeIntervalSince(lastSwitchTap) < 1.5 ? switchTaps + 1 : 1
+                        lastSwitchTap = now
+                        if switchTaps >= 5 { switchTaps = 0; flipTesting() }
                     }
+                    .onLongPressGesture(minimumDuration: 1.5) { flipTesting() }
+                    .accessibilityAddTraits(.isStaticText)
             }
             .padding(.bottom, 28)
         }
