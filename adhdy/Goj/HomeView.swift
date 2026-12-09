@@ -161,9 +161,10 @@ struct HomeView: View {
             .zIndex(1)
             scene
                 .frame(height: Self.sceneHeight)
+                .padding(.top, Self.roomAir)     // more wall above him (owner vs Finch, 2026-12-09)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             levelBar
-                .padding(.top, -16)              // tucked right under Goj's feet
+                .padding(.top, 8)                // on the plain floor, clear of the rug
                 .padding(.bottom, 12)
             Text(cheer ?? line)
                 .font(Theme.font(16, .heavy))
@@ -290,6 +291,9 @@ struct HomeView: View {
     /// Goj on Home: 20% smaller than the first 175 x 185 (owner, 2026-12-08).
     static let gojSize = CGSize(width: 140, height: 148)
     static let sceneHeight: CGFloat = 172
+    /// Empty wall or sky above Goj, so the room has air. 52 pt is as far as the tall pictures allow
+    /// before the high shelf (room) would show cut off under the clock.
+    static let roomAir: CGFloat = 52
 
     private var scene: some View {
         GeometryReader { geo in
@@ -307,11 +311,8 @@ struct HomeView: View {
                     .frame(width: Self.gojSize.width * 0.86, height: 12)
                     .position(x: w / 2, y: floorY)
 
-                Image("HomePlant")
-                    .resizable()
-                    .frame(width: 70, height: 96)
-                    .position(x: 30 * sx + 35, y: floorY - 48)
-                    .accessibilityHidden(true)
+                // The flower pot left with the painted places (2026-12-09): it stood on top of the
+                // room's window and the island's house, and both have their own flowers.
 
                 // The newest souvenir stands at his other side; tapping it opens the shelf.
                 if let latest = store.souvenirs.last {
@@ -557,7 +558,8 @@ struct HomeView: View {
     }
 
     /// The tilt pattern from the design: -2°, 1.5°, -1.5°, 2°, then repeat.
-    static let tilts: [Double] = [-2, 1.5, -1.5, 2]
+    /// Straight since 2026-12-09 (owner vs Finch: a calmer list); the design's were -2, 1.5, -1.5, 2.
+    static let tilts: [Double] = [0, 0, 0, 0]
 
     /// The chore chain: tilted cards hanging from each other by short white chains.
     private func chainList(_ list: [Habit]) -> some View {
@@ -596,12 +598,6 @@ struct HomeView: View {
         }
         .padding(.horizontal, 4)
         .padding(.top, 6)
-        .overlay(alignment: .topLeading) {
-            ChainSparkle(size: 24).offset(x: -8, y: -10)
-        }
-        .overlay(alignment: .bottomTrailing) {
-            ChainSparkle(size: 30).offset(x: 6, y: 22)
-        }
     }
 
     private func kick(card id: UUID) {
@@ -1182,7 +1178,7 @@ private struct HomePlaceArt: View {
             }
             // The tall pictures (owner, 2026-12-09) are 2400 px: the first 1080 px (360 pt) are the
             // ceiling or high sky that only shows when the page is pulled down.
-            .offset(y: 197 - (256 + 360) * scale)
+            .offset(y: 197 + HomeView.roomAir - (256 + 360) * scale)
         }
         .frame(width: UIScreen.main.bounds.width)
         .allowsHitTesting(false)
