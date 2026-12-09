@@ -113,6 +113,7 @@ final class HabitStore: ObservableObject {
         loading = true
         if !load() { seedStarterContent() }
         loading = false
+        publishWidget()
     }
 
     // MARK: Today
@@ -711,6 +712,7 @@ final class HabitStore: ObservableObject {
         if let data = try? JSONEncoder().encode(snap) {
             UserDefaults.standard.set(data, forKey: saveKey)
         }
+        publishWidget()
     }
 
     private func load() -> Bool {

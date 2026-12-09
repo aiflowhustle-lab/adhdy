@@ -7,6 +7,7 @@ Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj 
 - State: one `ObservableObject` (`HabitStore`) injected with `.environmentObject`. Saved as JSON in `UserDefaults` (key `goj.habits.v1`); every field added after v1 is optional so old saves load.
 - Images are in `adhdy/Goj/Goj.xcassets` (@3x PNGs). The chime is `adhdy/Goj/Sounds/chime.wav`; the Chore Wheel's tick and landing sounds are next to it.
 - Font: **Nunito** (owner's pick, 2026-12-06), bundled in `adhdy/Theme/Fonts/` (Regular to Black, OFL licence) and registered at launch by `Theme.registerFonts()`. Always go through `Theme.font(size, weight)`; it falls back to the rounded system font.
+- Two targets: the app `adhdy` and the widget `GojWidget` (see "Home Screen widget"); building the `adhdy` scheme builds both.
 - Build: `xcodebuild -project adhdy.xcodeproj -scheme adhdy -destination 'platform=iOS Simulator,name=iPhone 17' build`.
 
 ## Files
@@ -69,6 +70,13 @@ The owner's logo (`design/icons/logo-original.png`, a white cat face on a transp
 - **Launch screen:** `adhdy/App/LaunchScreen.storyboard` (`INFOPLIST_KEY_UILaunchStoryboardName`): `Theme.peri` with the logo at 80 pt in the centre (the first 160 was too big for the owner), so the logo is there from the first instant. The logo is the loose files `adhdy/App/LaunchCat@2x.png` / `@3x.png`: an asset-catalogue image did not show on the launch screen (neither with the `UILaunchScreen` plist keys nor in the storyboard), so keep them loose. The opening animation uses the same picture from the catalogue (`SplashCat`), because SwiftUI did not draw the loose file.
 - **Opening** (`SplashView` in `App/AdhdyApp.swift`, an overlay on `RootView`): the same logo in the same place on `LaunchBackground` (a colour asset = `Theme.peri`), one soft pop, then the logo and the periwinkle fade away together in 0.28 s, straight into the app. The logo leaving first, with an empty blue moment before Home, was tried and the owner did not like it. About 1.3 s. Reduce Motion: fade only.
 - The simulator shows the system launch screen a little more saturated than the app's periwinkle; not checked on a phone.
+
+## Home Screen widget (owner said "now", 2026-12-09)
+A second target, `GojWidget` (bundle `com.adhdy.app.widget`, embedded in the app), in its own synced folder `GojWidget/` at the repo root: `GojWidget.swift`, a small asset catalogue (Goj idle and proud, the 12 outfit layers), three Nunito weights and its own privacy manifest. `Config/` holds what must not be copied as a resource: `GojWidget-Info.plist` and the two `.entitlements` files. The project file is hand-written; the widget's objects have ids starting `B1`.
+- **Shared data:** app group `group.com.adhdy.app` (both targets' entitlements). `HabitStore.publishWidget()` (`adhdy/Goj/WidgetBridge.swift`) writes a `GojWidgetSnapshot` (today's three with ticks, the first three of a fresh day, done today, streak, worn layers) after every save, at launch and when the app comes to the front, and reloads the widget only when it changed. The struct exists twice (app and widget): keep both the same.
+- **Small:** "N day streak", then "N done / today" or, with nothing ticked, "One thing. / No rush." (never a zero), Goj at the bottom right in what he wears. **Medium:** streak and Goj on the left, the three habits as frosted rows with a green tick when done. Goj is `GojHomeProud` once the three are done. Periwinkle gradient, Nunito at fixed sizes. It only shows; a tap opens the app.
+- At midnight the timeline's second entry clears the ticks without the app opening (`rolled(to:)`); after more than a day away it hides the streak rather than show a wrong one.
+- On a real phone the app group has to exist for the Apple team: Xcode's automatic signing creates it the first time (Signing & Capabilities may ask once).
 
 ## Tab bar
 - Tabs: **Home, Quests, Me** (Tools and the old Quests removed, Focus replaced by the Chore Wheel; owner, 2026-12-07). The middle tab's label is "Quests" (owner, 2026-12-08, renamed from "Chores" because that sounded like work); in code it is still `AppTab.wheel` and `ChoresView`. White bar, 96 pt tall including the home indicator area, soft top shadow, no border.
