@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// Goj in Home's sky scene. Twenty-three frames of the same size (design/goj-frames) sit on top of each
-/// other and only their opacity changes, so every frame is loaded up front and a swap never flickers.
-/// Idle: now and then he blinks, looks around, twitches an ear or gets sleepy.
+/// Goj in Home's sky scene. Standing as usual he is `GojHomeRig`: his parts, so the tail sways, an ear
+/// flicks, the arm with the sunglasses swings and only his eyes change (owner's parts, 2026-12-09).
+/// Every other pose is one of sixteen whole pictures of the same size (design/goj-frames) on top of
+/// each other, shown by opacity, so a swap never flickers; the parts stacked are the idle picture to
+/// the pixel, so going from one to the other does not jump.
+/// Idle: now and then he blinks, looks around or down at the list, flicks an ear or gets sleepy.
 /// Tap ("Pet Goj"): happy face, a hop and three floating hearts.
 /// `cheering` (a task was just ticked) shows the cheer face and holds the idle actions.
 /// `cheerFace` picks which of the three cheers that is. `playID` + `playSteps`: HomeView bumps the id to
@@ -22,8 +25,11 @@ struct GojPet: View {
     var wearing: [OutfitID] = []
 
     /// Frames whose body matches the idle frame, so a clothing layer sits right.
-    private static let wearable: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .ear, .happy,
+    private static let wearable: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .lookDown, .ear, .happy,
                                               .wink, .surprised, .wave, .point, .streak, .proud]
+    /// Faces drawn from his parts (GojHomeRig), not from a whole picture.
+    private static let rigged: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .lookDown, .ear, .happy]
+    private static let pictures = Face.allCases.filter { !rigged.contains($0) }
     private var worn: [OutfitID] {
         #if DEBUG
         if let forced = UserDefaults.standard.string(forKey: "debug.gojWear") {
@@ -38,7 +44,8 @@ struct GojPet: View {
              ear = "Ear", happy = "Happy", cheer = "Cheer",
              cheer2 = "Cheer2", cheer3 = "Cheer3", dance1 = "Dance1", dance2 = "Dance2", miss = "Miss",
              point = "Point", proud = "Proud", rest = "Rest", sleep = "Sleep", streak = "Streak",
-             stretch = "Stretch", surprised = "Surprised", wave = "Wave", wink = "Wink", yawn = "Yawn"
+             stretch = "Stretch", surprised = "Surprised", wave = "Wave", wink = "Wink", yawn = "Yawn",
+             lookDown = "LookDown"          // parts only: there is no whole picture of it
         var asset: String { "GojHome" + rawValue }
     }
 
@@ -54,6 +61,19 @@ struct GojPet: View {
     @State private var woke = false          // tapped or cheered awake tonight
     @State private var nudged = false
     @State private var idleTicks = 0
+    @State private var earFlicks = 0
+
+    private var rigEyes: GojHomeRig.Eyes {
+        switch shown {
+        case .blink: return .closed
+        case .sleepy: return .half
+        case .lookL: return .lookL
+        case .lookR: return .lookR
+        case .lookDown: return .down
+        case .happy: return .happy
+        default: return .open
+        }
+    }
 
     /// The face he rests on between actions.
     private var base: Face {
@@ -92,7 +112,14 @@ struct GojPet: View {
             guard !playSteps.isEmpty, base != .sleep else { return }
             show(playSteps)
         }
-        .onChange(of: cheering) { _, now in if now { woke = true } }
+        .onChange(of: cheering) { _, now in
+            if now { woke = true; return }
+            // The cheer is over: a glance down at the list, unless a scene has started.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                if !cheering, face == .idle, base == .idle, active { show([(.lookDown, 1.1)]) }
+            }
+        }
+        .onChange(of: shown) { _, now in if now == .ear { earFlicks += 1 } }
         // The idle loop runs only while Home is on screen and the app is in front.
         .task(id: active) {
             guard active else { return }
@@ -107,7 +134,10 @@ struct GojPet: View {
             if worn.contains(.rug) {
                 Image("WearRug").resizable().scaledToFit()
             }
-            ForEach(Face.allCases, id: \.self) { f in
+            GojHomeRig(eyes: rigEyes, happy: shown == .happy, earTwitch: earFlicks,
+                       moving: active && Self.rigged.contains(shown))
+                .opacity(Self.rigged.contains(shown) ? 1 : 0)
+            ForEach(Self.pictures, id: \.self) { f in
                 Image(f.asset)
                     .resizable()
                     .scaledToFit()
@@ -120,6 +150,7 @@ struct GojPet: View {
                     .opacity(Self.wearable.contains(shown) ? 1 : 0)
             }
         }
+        .compositingGroup()       // one figure: Home's shadow falls behind him, not from part to part
     }
 
     /// Every 2.2–4.4 s, if Goj is idle (not cheering, not being petted), play one action.
@@ -134,12 +165,16 @@ struct GojPet: View {
                 show([(.point, 1.6)])
                 continue
             }
+            // A blink closes through half-shut eyes. Under a hat his ears stay still.
+            let blink: [(Face, Double)] = [(.sleepy, 0.05), (.blink, 0.09), (.sleepy, 0.05)]
+            let hat = worn.contains { $0.slot == .head }
             switch Double.random(in: 0..<1) {
-            case ..<0.55: show([(.blink, 0.14)])
-            case ..<0.68: show([(.blink, 0.12), (.idle, 0.16), (.blink, 0.12)])
-            case ..<0.79: show([(.lookL, 1.4)])
-            case ..<0.90: show([(.lookR, 1.4)])
-            case ..<0.96: show([(.ear, 0.32)])
+            case ..<0.48: show(blink)
+            case ..<0.60: show(blink + [(.idle, 0.16)] + blink)
+            case ..<0.70: show([(.lookL, 1.4)])
+            case ..<0.80: show([(.lookR, 1.4)])
+            case ..<0.89: show([(.lookDown, 1.3)])
+            case ..<0.96: show(hat ? blink : [(.ear, 0.5)])
             default:      show([(.sleepy, 1.8)])
             }
         }

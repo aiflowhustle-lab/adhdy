@@ -93,15 +93,15 @@ struct OutfitCard: View {
     }
 }
 
-/// Goj standing still in what he has on (the Home idle frame with the outfit layers), so the closet
-/// shows the look before you go back to Home.
+/// Goj in what he has on (his Home parts, swaying and blinking, with the outfit layers), so the
+/// closet shows the look before you go back to Home.
 struct GojDressed: View {
     var wearing: [OutfitID]
 
     var body: some View {
         ZStack {
             if wearing.contains(.rug) { Image("WearRug").resizable().scaledToFit().transition(.opacity) }
-            Image("GojHomeIdle").resizable().scaledToFit()
+            GojHomeRig(autoBlink: true)
             ForEach(wearing.filter { $0.slot != .floor }) { outfit in
                 Image(outfit.layer).resizable().scaledToFit().transition(.opacity)
             }
