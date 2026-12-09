@@ -177,6 +177,9 @@ struct ChoreWheelView: View {
                         .accessibilityAddTraits(.isHeader)
                         .opacity(page.chrome)
 
+                    // The spare height of a tall screen goes above and below the stage, so the result
+                    // bar, button and countdown sit at the bottom of the screen (owner, 2026-12-09).
+                    Spacer(minLength: 0)
                     // The wheel turns as a Core Animation layer (see SpinningWheel), so nothing here is
                     // redrawn while it spins and a busy main thread can't make it stutter.
                     wheelStage
@@ -185,6 +188,7 @@ struct ChoreWheelView: View {
                         .modifier(page.stage)
                         .padding(.top, 14)
 
+                    Spacer(minLength: 0)
                     // Only the result bar follows the spin, 30 times a second.
                     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: spin == nil)) { context in
                         let live = sliceUnderPointer(spin?.angle(at: context.date) ?? rotation)

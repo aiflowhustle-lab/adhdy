@@ -55,12 +55,14 @@ struct ScratchCardView: View {
                     .accessibilityAddTraits(.isHeader)
                     .opacity(page.chrome)
 
+                Spacer(minLength: 0)      // as on the wheel: spare height around the stage
                 cardStage
                     .scaleEffect(stage)
                     .frame(width: 390 * box, height: 310 * box)
                     .modifier(page.stage)
                     .padding(.top, 14)
 
+                Spacer(minLength: 0)
                 ChoreResultBar(icon: revealed ? chore.icon : Self.questionIcon,
                                text: revealed ? chore.label : "What will it be?",
                                label: revealed ? "Your chore: \(chore.label)" : "What will it be?")
@@ -73,6 +75,7 @@ struct ScratchCardView: View {
                     .foregroundStyle(WheelColors.caption)
                     .monospacedDigit()
                     .padding(.top, 12)
+                    .padding(.bottom, 20)
                     .opacity(page.chrome)
                     // Testing builds only, like the wheel's: hold the countdown for all cards back.
                     .onLongPressGesture(minimumDuration: 0.8) {
@@ -81,7 +84,6 @@ struct ScratchCardView: View {
                         store.resetScratch(choreCount: chores.count)
                         freshCard()
                     }
-                Spacer(minLength: 0)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
