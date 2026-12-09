@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 /// A big moment gets its own screen (owner's scene pictures, 2026-12-09, design/goj-scenes): the
@@ -29,7 +28,7 @@ enum GojMoment: Identifiable, Equatable {
 
     /// The one-picture moments (everything but the trip).
     struct Card {
-        var image: String
+        var pose: GojRig.Pose
         var count: Int? = nil      // a number that counts up in front of the title
         var title: String
         var line: String
@@ -39,7 +38,7 @@ enum GojMoment: Identifiable, Equatable {
     var card: Card? {
         switch self {
         case .firstHabit:
-            return Card(image: "SceneHighFive", title: "High five", line: "Your first one. That's how it starts.", button: "Nice")
+            return Card(pose: .highFive, title: "High five", line: "Your first one. That's how it starts.", button: "Nice")
         case .streak(let n):
             let line: String
             switch n {
@@ -50,9 +49,9 @@ enum GojMoment: Identifiable, Equatable {
             case ..<100: line = "Fifty days. Quietly legendary."
             default: line = "A hundred days. Goj is speechless."
             }
-            return Card(image: n >= 30 ? "SceneStreak30" : "SceneStreak7", count: n, title: "day streak", line: line, button: "Nice")
+            return Card(pose: .cheer(coin: n >= 30), count: n, title: "day streak", line: line, button: "Nice")
         case .hug:
-            return Card(image: "SceneHug", title: "You're back", line: "No catching up. Just one thing.", button: "Okay")
+            return Card(pose: .hug, title: "You're back", line: "No catching up. Just one thing.", button: "Okay")
         case .trip:
             return nil
         }
@@ -154,18 +153,9 @@ private struct BurstRing: View {
     }
 }
 
-/// Breathing: the picture grows a touch from its feet, forever.
-private struct Breathe: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var on = false
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(x: on ? 0.985 : 1, y: on ? 1.03 : 1, anchor: .bottom)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) { on = true }
-            }
-    }
+/// A button that looks the same when pressed: Goj squashes by himself.
+private struct QuietPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 private struct MomentButton: View {
@@ -210,11 +200,8 @@ private struct CardMomentView: View {
             momentBackground
             VStack(spacing: 0) {
                 Spacer(minLength: 20)
-                Image(card.image)
-                    .resizable()
-                    .scaledToFit()
+                GojRig(pose: card.pose, delay: 0.3)
                     .frame(maxWidth: 280, maxHeight: 300)
-                    .modifier(Breathe())
                     .scaleEffect(pictureIn ? 1 : 0.5, anchor: .bottom)
                     .offset(y: pictureIn ? 0 : 120)
                     .opacity(pictureIn ? 1 : 0)
@@ -309,12 +296,9 @@ private struct TripRevealView: View {
     @State private var chips = 0             // how many reward chips are out
     @State private var shownStars = 0
     @State private var sway = false
-    @State private var wiggle = 0
-    @State private var pop = 0
     @State private var burst = false
     @State private var confetti = 0
 
-    private let wiggleClock = Timer.publish(every: 2.6, on: .main, in: .common).autoconnect()
     private var chipCount: Int { souvenir == nil ? 2 : 3 }
 
     var body: some View {
@@ -351,44 +335,16 @@ private struct TripRevealView: View {
             }
         }
         .onAppear(perform: arrive)
-        .onReceive(wiggleClock) { _ in
-            if gojIn, !opened, !reduceMotion { wiggle += 1 }
-        }
     }
 
     // MARK: Goj
 
     private func goj(_ k: CGFloat) -> some View {
         Button(action: open) {
-            Image(opened ? "SceneGiftOpen" : "SceneGiftHold")
-                .resizable()
-                .scaledToFit()
+            GojRig(pose: .gift(opened: opened), delay: 0.55)
                 .frame(height: (souvenir == nil ? 290 : 232) * k)
-                .modifier(Breathe())
-                // The gift shakes now and then, asking to be opened.
-                .keyframeAnimator(initialValue: 0.0, trigger: wiggle) { view, angle in
-                    view.rotationEffect(.degrees(angle), anchor: .bottom)
-                } keyframes: { _ in
-                    KeyframeTrack {
-                        CubicKeyframe(5, duration: 0.09)
-                        CubicKeyframe(-5, duration: 0.12)
-                        CubicKeyframe(3.5, duration: 0.12)
-                        CubicKeyframe(-2, duration: 0.1)
-                        CubicKeyframe(0, duration: 0.1)
-                    }
-                }
-                // Opening: a squash, a big pop, and back.
-                .keyframeAnimator(initialValue: 1.0, trigger: pop) { view, scale in
-                    view.scaleEffect(scale, anchor: .bottom)
-                } keyframes: { _ in
-                    KeyframeTrack {
-                        CubicKeyframe(0.86, duration: 0.08)
-                        SpringKeyframe(1.16, duration: 0.22, spring: .bouncy)
-                        SpringKeyframe(1.0, duration: 0.3, spring: .smooth)
-                    }
-                }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietPress())          // the plain style greys him for a moment when pressed
         .allowsHitTesting(!opened)          // not .disabled: that would grey him out
         .offset(x: souvenir == nil ? 0 : 22 * k, y: gojIn ? 0 : 420)
         .opacity(gojIn ? 1 : 0)
@@ -493,7 +449,6 @@ private struct TripRevealView: View {
         }
         after(1.25) {
             withAnimation(.easeOut(duration: 0.3)) { buttonIn = true }
-            wiggle += 1
         }
     }
 
@@ -504,7 +459,6 @@ private struct TripRevealView: View {
         GojSounds.shared.play(.giftOpen)
         confetti += 1
         burst = true
-        pop += 1
         withAnimation(.easeOut(duration: 0.2)) { buttonIn = false }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { opened = true }
 
