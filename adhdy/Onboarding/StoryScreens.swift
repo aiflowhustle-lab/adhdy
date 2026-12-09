@@ -11,8 +11,9 @@ struct StoryLayout<Content: View, Bottom: View>: View {
         VStack(spacing: 0) {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 24) {
-                    Text(title)
+                    Text(BalancedLines.split(title, maxPerLine: 23))
                         .font(GojoFont.display(28))
+                        .accessibilityLabel(title)
                         .foregroundStyle(titleColor)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)

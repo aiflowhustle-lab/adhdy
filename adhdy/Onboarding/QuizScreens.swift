@@ -12,7 +12,7 @@ private struct QuizCard<Content: View>: View {
             Color.clear.frame(height: quizHeaderHeight)
             VStack(spacing: 0) { content }
                 .padding(.horizontal, 20)
-                .padding(.top, 6)
+                .padding(.top, 14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
@@ -72,30 +72,54 @@ struct ChunkyCard: View {
     }
 }
 
-/// The question, as what Goj says: a pale periwinkle bubble with no edge, only as wide as its
-/// words, with a tail pointing up at him. Filled and narrower so it never reads as one more answer.
+/// The question, plain and bold under Goj, broken into lines of about the same length.
 private struct QuizTitle: View {
     var text: String
-    private static let fill = Color(hex: 0xE4E9FF)
     var body: some View {
-        Text(text)
-            .font(Theme.font(20, .heavy, scales: false))
+        Text(BalancedLines.split(text, maxPerLine: 25))
+            .font(Theme.font(25, .black, scales: false))
             .foregroundStyle(GojoColor.ink)
             .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.8)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Self.fill))
-            .overlay(alignment: .top) {
-                SVGShape(d: "M0 12 L10 2 Q12 0 14 2 L24 12 Z", viewBox: CGRect(x: 0, y: 0, width: 24, height: 12))
-                    .fill(Self.fill)
-                    .frame(width: 24, height: 12)
-                    .offset(y: -11)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
+            .padding(.top, 8)
+            .accessibilityLabel(text)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Breaks a title into the fewest lines that fit, choosing the breaks that make the lines closest
+/// in length, so there is never one long line over one short one.
+enum BalancedLines {
+    static func split(_ text: String, maxPerLine: Int) -> String {
+        let words = text.split(separator: " ").map(String.init)
+        guard text.count > maxPerLine, words.count > 1 else { return text }
+        var lines = Int((Double(text.count) / Double(maxPerLine)).rounded(.up))
+        while lines <= words.count {
+            if let best = best(words, lines: lines), best.longest <= maxPerLine { return best.text }
+            lines += 1
+        }
+        return text
+    }
+
+    /// The best way to cut the words into exactly `lines` lines: the lines closest in length
+    /// (smallest sum of squared lengths), with `longest` reported so the caller can check the fit.
+    private static func best(_ words: [String], lines: Int) -> (text: String, longest: Int, cost: Int)? {
+        guard lines >= 1, lines <= words.count else { return nil }
+        if lines == 1 {
+            let line = words.joined(separator: " ")
+            return (line, line.count, line.count * line.count)
+        }
+        var result: (text: String, longest: Int, cost: Int)? = nil
+        for cut in 1...(words.count - lines + 1) {
+            let first = words[..<cut].joined(separator: " ")
+            guard let rest = best(Array(words[cut...]), lines: lines - 1) else { continue }
+            let cost = first.count * first.count + rest.cost
+            if result == nil || cost < result!.cost {
+                result = (first + "\n" + rest.text, max(first.count, rest.longest), cost)
+            }
+        }
+        return result
     }
 }
 
@@ -186,42 +210,29 @@ struct AnswerMark: View {
     }
 }
 
-/// The quiz progress as a bar in parts, with a round checkpoint after each part that gets a tick
-/// when the part is finished.
+/// The quiz progress: one short bar for each part of the quiz, side by side, each filling as its
+/// questions are answered. Our own shape (the owner asked that it not look like another app's).
 struct QuizSteps: View {
     var done: Int
     var sections: [(name: String, count: Int)]
 
     var body: some View {
         let total = sections.reduce(0) { $0 + $1.count }
-        GeometryReader { geo in
-            let w = geo.size.width
-            ZStack(alignment: .leading) {
-                Capsule().fill(GojoColor.option).frame(height: 12)
-                Capsule().fill(GojoColor.orange)
-                    .frame(width: max(16, w * CGFloat(done) / CGFloat(max(total, 1))), height: 12)
-                    .overlay(alignment: .top) {
-                        Capsule().fill(.white.opacity(0.35)).frame(height: 3).padding(.horizontal, 6).padding(.top, 2.5)
+        HStack(spacing: 6) {
+            ForEach(Array(sections.enumerated()), id: \.offset) { n, section in
+                let before = sections.prefix(n).reduce(0) { $0 + $1.count }
+                let filled = CGFloat(min(max(done - before, 0), section.count)) / CGFloat(max(section.count, 1))
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(GojoColor.option)
+                        Capsule().fill(GojoColor.orange)
+                            .frame(width: filled > 0 ? max(8, geo.size.width * filled) : 0)
+                            .animation(.easeOut(duration: 0.4), value: done)
                     }
-                    .animation(.easeOut(duration: 0.4), value: done)
-                ForEach(0..<max(sections.count - 1, 0), id: \.self) { n in
-                    let upTo = sections.prefix(n + 1).reduce(0) { $0 + $1.count }
-                    let reached = done > upTo
-                    ZStack {
-                        Circle().fill(reached ? GojoColor.orange : GojoColor.option)
-                        SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                            .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                            .frame(width: 12, height: 12)
-                            .opacity(reached ? 1 : 0)
-                    }
-                    .frame(width: 24, height: 24)
-                    .position(x: w * CGFloat(upTo) / CGFloat(max(total, 1)), y: geo.size.height / 2)
-                    .animation(.easeOut(duration: 0.3), value: reached)
                 }
+                .frame(height: 8)
             }
-            .frame(height: geo.size.height)
         }
-        .frame(height: 24)
         .accessibilityElement()
         .accessibilityLabel("Progress")
         .accessibilityValue("\(done) of \(total)")

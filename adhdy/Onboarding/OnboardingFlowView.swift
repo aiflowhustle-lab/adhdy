@@ -192,7 +192,7 @@ struct OnboardingFlowView: View {
             .overlay {
                 if step.isQuiz {
                     QuizSteps(done: quizDone, sections: Self.sections)
-                        .frame(width: 230)
+                        .frame(width: 200)
                 }
             }
 
