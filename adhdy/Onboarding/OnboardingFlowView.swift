@@ -59,13 +59,13 @@ struct OnboardingFlowView: View {
     @State private var isAdvancing = false
 
     static let steps: [JourneyStep] = [
-        .question(id: "sleep", title: "Hi! Let's get to know you. How long do you usually sleep?", options: [
+        .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
             .init(id: "6to8", emoji: "icon-moon", title: "6 to 8 hours"),
             .init(id: "8to10", emoji: "glossy-moon", title: "8 to 10 hours"),
             .init(id: "gt10", emoji: "icon-curtains", title: "More than 10 hours")
         ]),
-        .question(id: "wakeup", title: "Got it! How long does it take you to actually get out of bed?", options: [
+        .question(id: "wakeup", title: "How long does it take to get out of bed?", options: [
             .init(id: "0to10", emoji: "icon-bolt", title: "0 to 10 minutes"),
             .init(id: "10to20", emoji: "glossy-timer", title: "10 to 20 minutes"),
             .init(id: "20to30", emoji: "glossy-clock", title: "20 to 30 minutes"),
