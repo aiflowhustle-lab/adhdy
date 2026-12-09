@@ -236,6 +236,9 @@ struct OnboardingFlowView: View {
                 Task { @MainActor in
                     try? await Task.sleep(nanoseconds: UInt64((JoController.Clip.write.duration + 0.05) * 1_000_000_000))
                     isAdvancing = false
+                    // Goj reacts to the answer as the next question comes in: a nod, a heart, a wow.
+                    let reactions = ["QuizNod", "QuizHeart", "QuizWow"]
+                    jo.hold(reactions[index % reactions.count], seconds: 1.0)
                     next()
                 }
             }
@@ -286,9 +289,16 @@ struct OnboardingFlowView: View {
         guard step.isQuiz else { return }
         let shown = index
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 400_000_000)
+            // After an answer he is still holding his reaction for a second: wait for it to end.
+            let wait: UInt64 = jo.pose != nil ? 1_250_000_000 : 400_000_000
+            try? await Task.sleep(nanoseconds: wait)
             guard index == shown else { return }
-            jo.play(.tilt, onlyIfIdle: true)
+            // Every other question he thinks with the pencil on his chin; otherwise the head tilt.
+            if shown % 2 == 1 {
+                jo.hold("QuizThink", seconds: 1.3, onlyIfIdle: true)
+            } else {
+                jo.play(.tilt, onlyIfIdle: true)
+            }
         }
     }
 

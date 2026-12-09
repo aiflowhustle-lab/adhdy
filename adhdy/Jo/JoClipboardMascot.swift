@@ -33,10 +33,29 @@ final class JoController {
     private(set) var clip: Clip = .idle
     private(set) var clipStart = Date()
     private var endTask: Task<Void, Never>?
+    /// A still pose shown in place of the clips for a moment (owner's four quiz pictures, 2026-12-09:
+    /// QuizThink, QuizNod, QuizHeart, QuizWow; same canvas as the frames).
+    private(set) var pose: String?
+    private var poseTask: Task<Void, Never>?
+
+    /// Holds a pose, then goes back to the idle loop. Skipped while a clip plays if `onlyIfIdle`.
+    func hold(_ asset: String, seconds: Double, onlyIfIdle: Bool = false) {
+        if onlyIfIdle && (clip != .idle || pose != nil) { return }
+        poseTask?.cancel()
+        pose = asset
+        poseTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.pose = nil
+            self.clipStart = Date()
+        }
+    }
 
     /// - Parameter onlyIfIdle: skip if Jo is busy (used for the "new question" tilt).
     func play(_ newClip: Clip, onlyIfIdle: Bool = false) {
-        if onlyIfIdle && clip != .idle { return }
+        if onlyIfIdle && (clip != .idle || pose != nil) { return }
+        poseTask?.cancel()
+        pose = nil
         clip = newClip
         clipStart = Date()
         if newClip == .write { UIImpactFeedbackGenerator(style: .light).impactOccurred() }   // light tap, no sound
@@ -77,7 +96,12 @@ struct JoClipboardHeader: View {
             // gentle bob + sway computed from the clock (no repeatForever animation to fight with screen transitions)
             let phase = sin(2 * .pi * t / 2.5)
             Group {
-                if let image = JoFrames.image(jo.frameName(at: context.date)) {
+                if let pose = jo.pose {
+                    Image(pose)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                } else if let image = JoFrames.image(jo.frameName(at: context.date)) {
                     Image(uiImage: image)
                         .resizable()
                         .interpolation(.high)
