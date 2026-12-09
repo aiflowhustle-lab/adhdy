@@ -409,8 +409,7 @@ struct MomentumScreen: View {
                     .font(GojoFont.display(30))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
-                    .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
-                JoClipboard(writeTrigger: 1, width: 190)
+                    JoClipboard(writeTrigger: 1, width: 190)
                 Spacer()
             }
             .padding(32)
@@ -426,14 +425,11 @@ struct MomentumScreen: View {
     }
 }
 
-/// Full-screen dreamy purple background used on the momentum and starter-task screens.
+/// The page behind the momentum and starter-task screens: Home's periwinkle. It was a purple
+/// cliff picture until the owner had it removed (2026-12-09); the name is kept.
 struct PurpleBackdrop: View {
     var body: some View {
-        // A colour that fills the whole screen, with the picture laid over it: an image alone
-        // stopped at the safe area and left a white strip at the bottom.
-        Color(hex: 0x5B3FD0)
-            .overlay(Image("journey_purple_cliffs").resizable().scaledToFill())
-            .clipped()
+        LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
             .accessibilityHidden(true)
     }

@@ -131,7 +131,7 @@ struct StarterTasksScreen: View {
                         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
                         .overlay(
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(on ? Color(hex: 0xAFC0FF) : .clear, lineWidth: 3)
+                                .stroke(on ? Theme.action : .clear, lineWidth: 3)
                         )
                     }
                     .buttonStyle(PressableStyle())
@@ -139,7 +139,7 @@ struct StarterTasksScreen: View {
                 }
             }
         } bottom: {
-            PrimaryButton(title: "Continue", isEnabled: !selected.isEmpty, action: onNext)
+            PrimaryButton(title: "Continue", isEnabled: !selected.isEmpty, onColour: true, action: onNext)
         }
         .background(PurpleBackdrop())
     }

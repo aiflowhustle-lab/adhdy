@@ -6,6 +6,8 @@ struct PrimaryButton: View {
     var title: String
     var systemImage: String? = "arrow.right"
     var isEnabled: Bool = true
+    /// On the periwinkle page: a white button with blue text.
+    var onColour = false
     var action: () -> Void
 
     var body: some View {
@@ -18,11 +20,11 @@ struct PrimaryButton: View {
                 if let systemImage { Image(systemName: systemImage) }
             }
             .font(GojoFont.title(19))
-            .foregroundStyle(.white)
+            .foregroundStyle(onColour ? GojoColor.accent : .white)
             .frame(maxWidth: .infinity)
             .frame(height: 60)
             .background(
-                Capsule().fill(GojoColor.button)
+                Capsule().fill(onColour ? AnyShapeStyle(Color.white) : AnyShapeStyle(GojoColor.button))
                     .shadow(color: isEnabled ? GojoColor.buttonShadow : .clear, radius: 12, x: 0, y: 6)
             )
             .opacity(isEnabled ? 1 : 0.4)
