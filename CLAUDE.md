@@ -148,6 +148,7 @@ Additive, beside the Chore Wheel; reference `design/chore-wheel/Scratch.dc.html`
 
 ## Accessibility
 - Touch targets ≥ 44 pt. Every icon-only button has an `accessibilityLabel` (the "Add a goal" row says "Add a goal"). Text keeps 4.5:1 contrast on its background. Dynamic Type must not break the cards.
+- Me's profile card, streak banner, closet card and three tiles are capped at `.xLarge` text (2026-12-09: at accessibility sizes "0 of 4" stacked one word per line and the banner clipped); the lists below them scale fully. `GojMomentView` is capped at `.xxLarge`.
 - `Theme.font` scales with Dynamic Type; pass `scales: false` only where the size already comes from `@ScaledMetric` or the layout can't grow (tab bar, onboarding). Text pinned to art (Home's scene, the Focus glass bar) is capped with `.dynamicTypeSize(...)`. Secondary text is `#5A7894` (4.6:1 on white).
 - Reduce Motion: no breathing, bounce, drifting sparkles or "+5" flight.
 - Don't redraw or regenerate the art; use the assets as given. Drawn icons only, never emoji. Don't copy any other app's screens or characters.

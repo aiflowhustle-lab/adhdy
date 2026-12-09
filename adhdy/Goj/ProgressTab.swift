@@ -35,6 +35,7 @@ struct ProgressTab: View {
                     Haptics.tap()
                     showName = true
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)   // text sits beside art: capped so it fits
                 .padding(.horizontal, 18)
                 .padding(.top, 22)
 
@@ -46,6 +47,7 @@ struct ProgressTab: View {
                 }
                 .buttonStyle(PressScale())
                 .accessibilityHint("Opens your streak")
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
@@ -57,6 +59,7 @@ struct ProgressTab: View {
                 }
                 .buttonStyle(PressScale())
                 .accessibilityHint("Opens Goj's closet")
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
@@ -82,6 +85,7 @@ struct ProgressTab: View {
                     }
                 }
                 .buttonStyle(PressScale())
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)   // three tiles in a row
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
