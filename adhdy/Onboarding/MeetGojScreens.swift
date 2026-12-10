@@ -9,11 +9,8 @@ private struct MeetStage<Content: View>: View {
     var size: CGFloat = 250
     @ViewBuilder var content: Content
     var body: some View {
+        // No coloured circle behind him (owner, 2026-12-10): plain white page, as on the quiz.
         ZStack {
-            Circle()
-                .fill(LinearGradient(colors: [GojoColor.catSky.opacity(0.55), GojoColor.catSky],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: size, height: size)
             content
         }
         .frame(height: size)
@@ -53,10 +50,6 @@ struct WakeGojScreen: View {
             Spacer(minLength: 0)
             Button(action: wake) {
                 MeetStage(size: 270) {
-                    Circle()
-                        .stroke(GojoColor.orange.opacity(ring ? 0 : 0.5), lineWidth: 5)
-                        .frame(width: 270, height: 270)
-                        .scaleEffect(ring ? 1.35 : 1)
                     GojHomeRig(eyes: eyes, act: act, autoBlink: awake)
                         .frame(width: 208, height: 220)
                         .scaleEffect(nudge ? 1.03 : 1)
