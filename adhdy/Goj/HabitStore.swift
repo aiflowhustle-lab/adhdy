@@ -279,6 +279,17 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    /// Moves a habit one place up or down among the habits of its own time of day (Home lists by
+    /// time of day first, then in this order).
+    func move(_ habit: Habit, up: Bool) {
+        let same = habits.indices.filter { habits[$0].time == habit.time }
+        guard let at = same.firstIndex(where: { habits[$0].id == habit.id }) else { return }
+        let to = up ? at - 1 : at + 1
+        guard same.indices.contains(to) else { return }
+        habits.swapAt(same[at], same[to])
+        save()
+    }
+
     func delete(_ habit: Habit) {
         habits.removeAll { $0.id == habit.id }
         save()

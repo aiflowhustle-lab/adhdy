@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var showStreak = false
     @State private var showJourney = false
     @State private var showMore = false
+    @State private var showAllGoals = false
     @State private var shortcut: HomeShortcut?
     /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
@@ -93,6 +94,7 @@ struct HomeView: View {
             // "Can't pick?" closes the sheet and opens Quests (the wheel or the Lucky Paw card).
             AddHabitView(onSpin: { nav.go(.wheel) }).environmentObject(store)
         }
+        .sheet(isPresented: $showAllGoals) { AllGoalsView().environmentObject(store) }
         .sheet(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
@@ -532,7 +534,9 @@ struct HomeView: View {
 
             // Under everything (owner, 2026-12-09), so the three habits get the room: a quiet
             // frosted pill, not a white one between the cards and "Add a goal".
-            if later > 0 {
+            if !store.habits.isEmpty {
+              HStack(spacing: 10) {
+               if later > 0 {
                 Button {
                     Haptics.tap()
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showMore.toggle() }
@@ -553,8 +557,30 @@ struct HomeView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
-                .frame(maxWidth: .infinity)
-                .padding(.top, 2)
+               }
+                // Every goal in one place: Home only shows three at a time.
+                Button {
+                    Haptics.tap()
+                    showAllGoals = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("All goals").font(Theme.font(14, .heavy))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .heavy))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(Color.white.opacity(0.18)))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityHint("Shows every goal, to change, delete or reorder")
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.top, 2)
             }
 
         }

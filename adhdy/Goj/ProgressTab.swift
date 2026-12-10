@@ -10,6 +10,7 @@ struct ProgressTab: View {
     @State private var showName = false
     @State private var showStreak = false
     @State private var showWeek = false
+    @State private var showGoals = false
     @State private var showCloset = false
     @State private var showJourney = false
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
@@ -100,7 +101,7 @@ struct ProgressTab: View {
                 .padding(.top, 14)
 
                 MeSectionTitle(text: "Your numbers")
-                MeNumbersCard { showWeek = true }
+                MeNumbersCard(openWeek: { showWeek = true }, openGoals: { showGoals = true })
                     .padding(.horizontal, 18)
 
                 MeSectionTitle(text: "Mood")
@@ -143,6 +144,7 @@ struct ProgressTab: View {
         .sheet(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
+        .sheet(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showWeek) { WeekRecapView(recap: store.weekSoFar, soFar: true) }
         .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingFlowView { showOnboarding = false }

@@ -355,11 +355,27 @@ struct MeValue: View {
 struct MeNumbersCard: View {
     /// Opens "Your week so far" from the row about this week.
     var openWeek: () -> Void = {}
+    /// Opens "My goals", the list of every goal.
+    var openGoals: () -> Void = {}
     @EnvironmentObject private var store: HabitStore
 
     var body: some View {
         let facts = MeFacts(store: store)
         VStack(spacing: 0) {
+            Button {
+                Haptics.tap()
+                openGoals()
+            } label: {
+                MeRow(icon: "glossy-note", title: "My goals") {
+                    HStack(spacing: 8) {
+                        MeValue(text: "\(store.habits.count)")
+                        MeArrow()
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the list of every goal")
             MeRow(icon: "glossy-paw", title: "Paws earned") { MeValue(text: "\(facts.pawsEarned)") }
             MeRow(icon: "glossy-star", title: "Stars to spend") { MeValue(text: "\(store.stars)") }
             Button {
