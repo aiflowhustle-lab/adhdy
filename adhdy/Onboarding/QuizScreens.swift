@@ -50,17 +50,17 @@ private struct QuizCard<Content: View>: View {
 struct AnswerCard: View {
     var option: Option
     var on: Bool
-    var minHeight: CGFloat = 74
+    var minHeight: CGFloat = 78
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             Image(option.emoji)
                 .resizable().scaledToFit()
-                .frame(width: 38, height: 38)
+                .frame(width: 42, height: 42)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(option.title)
-                    .font(Theme.font(18, .bold, scales: false))
+                    .font(Theme.font(18, on ? .heavy : .bold, scales: false))
                     .foregroundStyle(GojoColor.ink)
                     .multilineTextAlignment(.leading)
                 if let subtitle = option.subtitle {
@@ -76,11 +76,13 @@ struct AnswerCard: View {
                     .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 20)
         .frame(minHeight: minHeight)
-        .background(ChunkyCard(fill: on ? GojoColor.selected : .white,
-                               edge: on ? GojoColor.orange : GojoColor.line, radius: 24))
-        .padding(.bottom, 3)
+        // One calm even line all round, a big soft corner, no heavy bottom edge (owner, 2026-12-10,
+        // from a reference: ours looked sloppy). Picked: the line turns periwinkle.
+        .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous)
+            .strokeBorder(on ? GojoColor.orange : Color(hex: 0xEBEDF2), lineWidth: 2.5))
     }
 }
 
@@ -105,7 +107,7 @@ private struct QuizTitle: View {
     var text: String
     var body: some View {
         Text(BalancedLines.split(text, maxPerLine: 25))
-            .font(Theme.font(22, .black, scales: false))
+            .font(Theme.font(19, .black, scales: false))      // 15% smaller than the first 22 (owner, 2026-12-10)
             .foregroundStyle(GojoColor.ink)
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.8)
