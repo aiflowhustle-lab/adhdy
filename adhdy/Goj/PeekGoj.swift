@@ -22,7 +22,7 @@ struct PeekGoj: View {
         ZStack {
             ForEach(Face.allCases, id: \.self) { f in
                 Image(f.rawValue)
-                    .resizable()
+                    .resizable().gojCoat()
                     .scaledToFit()
                     .opacity(f == face ? 1 : 0)
             }

@@ -24,7 +24,7 @@ struct JoMascot: View {
     var body: some View {
         Image(imageName)
             .resizable()
-            .interpolation(.high)
+            .interpolation(.high).gojCoat()
             .scaledToFit()
             .frame(width: size, height: size)
             // breathing

@@ -17,7 +17,7 @@ enum GojPrefs {
     /// Everything the app keeps outside `HabitStore`, cleared by "Start over".
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey,
-        "goj.profileName", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
+        "goj.profileName", GojCoat.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
         "goj.lastOpenDay", "goj.moment.firstHabit", GojReminders.nudgeOnKey, HabitStore.recapSeenKey,
     ]
 }
@@ -145,6 +145,14 @@ struct MeSettingsCard: View {
                     .frame(width: 150)
                 }
                 .accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Goj's colour")
+                        .font(Theme.font(18, .heavy))
+                        .foregroundStyle(Theme.ink)
+                    CoatPicker(size: 30)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
                 MeRow(icon: "glossy-sound", title: "Sounds") {
                     Toggle("Sounds", isOn: $sounds).labelsHidden().tint(Theme.action)
                 }

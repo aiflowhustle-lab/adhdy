@@ -70,7 +70,7 @@ private struct DayColumn: View {
         ZStack(alignment: .top) {
             fill
             Image(head)
-                .resizable()
+                .resizable().gojCoat()
                 .scaledToFit()
                 .frame(width: 50)
                 .frame(maxHeight: .infinity, alignment: .bottom)

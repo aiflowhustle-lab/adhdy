@@ -58,7 +58,6 @@ struct OnboardingFlowView: View {
     @State private var answers: [String: String] = [:]
     @State private var multiAnswers: [String: Set<String>] = [:]
     @State private var starterTasks: Set<String> = []
-    @State private var gift: OutfitID?
     @State private var name = ""
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
@@ -225,9 +224,9 @@ struct OnboardingFlowView: View {
         case .wake:
             WakeGojScreen(onNext: next)
         case .gift:
-            WelcomeGiftScreen(picked: $gift, onNext: next)
+            GojColourScreen(onNext: next)
         case .name:
-            YourNameScreen(name: $name, wearing: gift, onNext: next)
+            YourNameScreen(name: $name, onNext: next)
         case let .question(id, title, options):
             QuestionScreen(title: title, options: options, selected: answers[id]) { picked in
                 guard !isAdvancing else { return }   // ignore double taps while Jo writes
@@ -320,7 +319,6 @@ struct OnboardingFlowView: View {
         for (key, value) in answers { defaults.set(value, forKey: "adhdy.answer.\(key)") }
         for (key, value) in multiAnswers { defaults.set(Array(value), forKey: "adhdy.answer.\(key)") }
         defaults.set(Array(starterTasks), forKey: "adhdy.starterTasks")
-        defaults.set(gift?.rawValue, forKey: "adhdy.starterOutfit")
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
         defaults.set(true, forKey: "adhdy.didOnboard")

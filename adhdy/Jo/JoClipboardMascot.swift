@@ -100,11 +100,13 @@ struct JoClipboardHeader: View {
                     Image(pose)
                         .resizable()
                         .interpolation(.high)
+                        .gojCoat()
                         .scaledToFit()
                 } else if let image = JoFrames.image(jo.frameName(at: context.date)) {
                     Image(uiImage: image)
                         .resizable()
                         .interpolation(.high)
+                        .gojCoat()
                         .scaledToFit()
                 }
             }

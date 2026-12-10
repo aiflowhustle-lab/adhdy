@@ -340,7 +340,7 @@ struct ToolSheet<Content: View>: View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 12) {
                 Image(pose)
-                    .resizable()
+                    .resizable().gojCoat()
                     .scaledToFit()
                     .frame(width: 96)
                     .offset(y: 12)
@@ -418,7 +418,7 @@ struct ScreenHeader<Trailing: View>: View {
 
             if let pose, !typeSize.isAccessibilitySize {
                 Image(pose)
-                    .resizable()
+                    .resizable().gojCoat()
                     .scaledToFit()
                     .frame(width: poseWidth)
                     .padding(.bottom, -poseHidden)
@@ -505,7 +505,7 @@ struct CornerGoj: View {
     var body: some View {
         ZStack {
             Circle().fill(Theme.skyWash.opacity(0.8)).frame(width: size, height: size)
-            Image(pose).resizable().scaledToFit().frame(width: size * 0.86)
+            Image(pose).resizable().gojCoat().scaledToFit().frame(width: size * 0.86)
                 .offset(y: size * 0.12)
         }
         .frame(width: size, height: size)

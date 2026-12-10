@@ -28,7 +28,7 @@ struct JoClipboard: View {
         let row = frame / Self.cols
         Image("journey_jo_sprite")
             .resizable()
-            .interpolation(.high)
+            .interpolation(.high).gojCoat()
             .frame(width: width * CGFloat(Self.cols), height: height * CGFloat(Self.rows))
             .offset(x: -width * CGFloat(col), y: -height * CGFloat(row))
             .frame(width: width, height: height, alignment: .topLeading)

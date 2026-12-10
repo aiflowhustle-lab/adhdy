@@ -121,7 +121,7 @@ struct WheelCat: View {
         ZStack {
             ForEach(Face.allCases, id: \.self) { f in
                 Image(f.asset)
-                    .resizable()
+                    .resizable().gojCoat()
                     .scaledToFit()
                     .opacity(f == shown ? 1 : 0)
             }
@@ -299,7 +299,7 @@ struct PeekCat: View {
             ZStack {
                 ForEach(Self.frames, id: \.self) { name in
                     Image(name)
-                        .resizable()
+                        .resizable().gojCoat()
                         .scaledToFit()
                         .opacity(name == shown ? 1 : 0)
                 }

@@ -111,62 +111,39 @@ struct WakeGojScreen: View {
     }
 }
 
-// MARK: - 2. A welcome gift
+// MARK: - 2. His colour
 
-struct WelcomeGiftScreen: View {
-    @Binding var picked: OutfitID?
+struct GojColourScreen: View {
     var onNext: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(GojCoat.key) private var raw = GojCoat.snow.rawValue
     @State private var pop = false
-
-    static let choices: [OutfitID] = [.scarf, .beanie, .bowTie, .cap]
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            MeetStage(size: 230) {
-                GojHomeRig(eyes: picked == nil ? .open : .half, act: picked == nil ? .stand : .proud, wear: picked.map { [$0.layer] } ?? [], autoBlink: true)
-                    .frame(width: 180, height: 190)
+            MeetStage(size: 250) {
+                GojHomeRig(act: .stand, autoBlink: true)
+                    .frame(width: 198, height: 210)
                     .scaleEffect(pop ? 1.06 : 1, anchor: .bottom)
             }
-            MeetTitle(title: "Pick a welcome gift", line: "It's his to keep. He'll wear it at home.")
+            MeetTitle(title: "Pick Goj's colour",
+                      line: "\((GojCoat(rawValue: raw) ?? .snow).name). You can change it any time.")
                 .padding(.top, 22)
-            HStack(spacing: 12) {
-                ForEach(Self.choices) { piece in tile(piece) }
+            CoatPicker(size: 34) {
+                guard !reduceMotion else { return }
+                withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { pop = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { pop = false }
+                }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
+            .padding(.top, 22)
             Spacer(minLength: 0)
-            PrimaryButton(title: "Give it to Goj", isEnabled: picked != nil, action: onNext)
+            PrimaryButton(title: "That's my Goj", action: onNext)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 28)
         }
         .padding(.top, 60)
-    }
-
-    private func tile(_ piece: OutfitID) -> some View {
-        let on = picked == piece
-        return Button {
-            Haptics.tap()
-            picked = piece
-            GojSounds.shared.play(.outfitOn)
-            guard !reduceMotion else { return }
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { pop = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { pop = false }
-            }
-        } label: {
-            Image(piece.icon).resizable().scaledToFit()
-                .padding(14)
-                .frame(maxWidth: .infinity)
-                .aspectRatio(1, contentMode: .fit)
-                .background(ChunkyCard(fill: on ? GojoColor.selected : .white,
-                                       edge: on ? GojoColor.orange : GojoColor.line, radius: 20))
-                .padding(.bottom, 3)
-        }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel(piece.name)
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -174,7 +151,6 @@ struct WelcomeGiftScreen: View {
 
 struct YourNameScreen: View {
     @Binding var name: String
-    var wearing: OutfitID?
     var onNext: () -> Void
     @FocusState private var typing: Bool
 
@@ -186,12 +162,13 @@ struct YourNameScreen: View {
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 22)
                 .padding(.vertical, 18)
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(GojoColor.option))
                 .padding(.horizontal, 24)
-            GojHomeRig(act: .wave, wear: wearing.map { [$0.layer] } ?? [], autoBlink: true)
+            GojHomeRig(act: .wave, autoBlink: true)
                 .frame(width: 132, height: 140)
                 .padding(.top, 10)
                 .accessibilityHidden(true)
