@@ -18,11 +18,14 @@ struct AddHabitView: View {
 
     /// The habit being changed; nil when adding a new one.
     private let editing: Habit?
+    /// Opens Quests for a surprise task; nil where the sheet is not opened from Home.
+    private var onSpin: (() -> Void)? = nil
     @State private var confirmDelete = false
 
     /// Brain tools' "Task feels huge" opens this with Split it up already on.
-    init(startSplit: Bool = false) {
+    init(startSplit: Bool = false, onSpin: (() -> Void)? = nil) {
         editing = nil
+        self.onSpin = onSpin
         _split = State(initialValue: startSplit)
     }
 
@@ -312,6 +315,36 @@ struct AddHabitView: View {
                 }
             }
             .scrollClipDisabled()
+            if let onSpin {
+                Button {
+                    Haptics.tap()
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onSpin() }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image("tab-chores").resizable().scaledToFit().frame(width: 30, height: 30)
+                            .frame(width: 46, height: 46)
+                            .background(Circle().fill(Theme.periWash))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Can't pick?")
+                                .font(Theme.font(13, .bold))
+                                .foregroundStyle(Theme.muted)
+                            Text("Let Goj surprise you")
+                                .font(Theme.font(17, .heavy))
+                                .foregroundStyle(Theme.ink)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .heavy))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 66)
+                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.white))
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel("Can't pick? Let Goj surprise you. Opens Quests.")
+            }
             ForEach(ideaGroups[group] ?? []) { idea in
                 Button {
                     Haptics.tap()

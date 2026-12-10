@@ -5,6 +5,7 @@ import SwiftUI
 /// time of day, each with a chunky check that turns green and "+5 paws". "Add a goal" ends the list.
 struct HomeView: View {
     @EnvironmentObject private var store: HabitStore
+    @EnvironmentObject private var nav: GojNav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var day = Calendar.current.startOfDay(for: Date())
@@ -88,7 +89,10 @@ struct HomeView: View {
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
-        .sheet(isPresented: $showAdd) { AddHabitView().environmentObject(store) }
+        .sheet(isPresented: $showAdd) {
+            // "Can't pick?" closes the sheet and opens Quests (the wheel or the Lucky Paw card).
+            AddHabitView(onSpin: { nav.go(.wheel) }).environmentObject(store)
+        }
         .sheet(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
