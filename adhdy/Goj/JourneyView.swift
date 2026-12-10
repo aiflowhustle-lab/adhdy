@@ -84,8 +84,8 @@ struct JourneyView: View {
 
     // MARK: Header
 
-    /// The title on Claude's paper banner and the paws left on a paper tag (owner, 2026-12-09: the
-    /// screen needed crafted pieces, not a plain title and a grey pill).
+    /// The title on Claude's paper banner (owner, 2026-12-09: the screen needed crafted pieces, not a
+    /// plain title). The "Next stop" tag under it was tried and the owner had it taken off the same day.
     private var header: some View {
         VStack(spacing: -6) {
             Image("JourneySign")
@@ -96,19 +96,8 @@ struct JourneyView: View {
                         .font(Theme.font(21, .black, scales: false))
                         .foregroundStyle(Theme.ink)
                         .offset(y: 3)
+                        .accessibilityLabel("Goj's journey. \(headline)")
                         .accessibilityAddTraits(.isHeader)
-                }
-            Image("JourneyTag")
-                .resizable()
-                .frame(width: 250, height: 50)
-                .overlay(alignment: .leading) {
-                    Text(headline)
-                        .font(Theme.font(14, .heavy, scales: false))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(width: 180, alignment: .leading)
-                        .offset(x: 56, y: 3)
                 }
         }
         .frame(maxWidth: .infinity)
