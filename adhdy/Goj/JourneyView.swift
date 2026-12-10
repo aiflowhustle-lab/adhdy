@@ -14,31 +14,29 @@ struct JourneyView: View {
     @State private var postcard: Souvenir?
     @State private var arrived = false          // Goj walks the last stretch when the screen opens
 
-    /// The calm map drawn by Claude (owner, 2026-12-09, `design/goj-journey/calm/`, numbers in its
-    /// `map.txt`): flat ground, a thin road, no outlines. 1206 x 3600 px, shown the width of the screen.
-    private static let mapSize = CGSize(width: 1206, height: 3600)
+    /// The calm map drawn by Claude (owner, 2026-12-09, `design/goj-journey/wide/`, numbers in its
+    /// `map.txt`): flat ground, a thin road, no outlines. 1206 x 4400 px, shown the width of the screen.
+    private static let mapSize = CGSize(width: 1206, height: 4400)
     private static let sky = Color(hex: 0xA3B6FB)           // the picture's top 150 px
 
     /// The eleven clearings on the painted road, in the picture's pixels: Home, then the ten places.
     private static let stops: [CGPoint] = [
-        CGPoint(x: 603, y: 3330), CGPoint(x: 844, y: 3050), CGPoint(x: 362, y: 2770), CGPoint(x: 844, y: 2490),
-        CGPoint(x: 362, y: 2210), CGPoint(x: 844, y: 1930), CGPoint(x: 362, y: 1650), CGPoint(x: 844, y: 1370),
-        CGPoint(x: 362, y: 1090), CGPoint(x: 844, y: 810), CGPoint(x: 603, y: 530),
+        CGPoint(x: 603, y: 4080), CGPoint(x: 986, y: 3720), CGPoint(x: 220, y: 3360), CGPoint(x: 986, y: 3000), CGPoint(x: 220, y: 2640), CGPoint(x: 986, y: 2280), CGPoint(x: 220, y: 1920), CGPoint(x: 986, y: 1560), CGPoint(x: 220, y: 1200), CGPoint(x: 986, y: 840), CGPoint(x: 603, y: 560),
     ]
 
     /// The four small dots painted between each two clearings (from `map.txt`), bottom to top:
     /// a habit's 5 paws move Goj one dot.
     private static let dots: [[CGPoint]] = [
-        [CGPoint(x: 490, y: 3263), CGPoint(x: 565, y: 3233), CGPoint(x: 641, y: 3205), CGPoint(x: 716, y: 3174)],
-        [CGPoint(x: 716, y: 2938), CGPoint(x: 641, y: 2918), CGPoint(x: 565, y: 2902), CGPoint(x: 490, y: 2882)],
-        [CGPoint(x: 490, y: 2658), CGPoint(x: 565, y: 2638), CGPoint(x: 641, y: 2622), CGPoint(x: 716, y: 2602)],
-        [CGPoint(x: 716, y: 2378), CGPoint(x: 641, y: 2358), CGPoint(x: 565, y: 2342), CGPoint(x: 490, y: 2322)],
-        [CGPoint(x: 490, y: 2098), CGPoint(x: 565, y: 2078), CGPoint(x: 641, y: 2062), CGPoint(x: 716, y: 2042)],
-        [CGPoint(x: 716, y: 1818), CGPoint(x: 641, y: 1798), CGPoint(x: 565, y: 1782), CGPoint(x: 490, y: 1762)],
-        [CGPoint(x: 490, y: 1538), CGPoint(x: 565, y: 1518), CGPoint(x: 641, y: 1502), CGPoint(x: 716, y: 1482)],
-        [CGPoint(x: 716, y: 1258), CGPoint(x: 641, y: 1238), CGPoint(x: 565, y: 1222), CGPoint(x: 490, y: 1202)],
-        [CGPoint(x: 490, y: 978), CGPoint(x: 565, y: 958), CGPoint(x: 641, y: 942), CGPoint(x: 716, y: 922)],
-        [CGPoint(x: 895, y: 652), CGPoint(x: 883, y: 597), CGPoint(x: 828, y: 571), CGPoint(x: 768, y: 556)],
+        [CGPoint(x: 839, y: 4080), CGPoint(x: 968, y: 4077), CGPoint(x: 1077, y: 4012), CGPoint(x: 1116, y: 3891)],
+        [CGPoint(x: 674, y: 3720), CGPoint(x: 467, y: 3720), CGPoint(x: 261, y: 3720), CGPoint(x: 102, y: 3606)],
+        [CGPoint(x: 532, y: 3360), CGPoint(x: 739, y: 3360), CGPoint(x: 945, y: 3360), CGPoint(x: 1104, y: 3246)],
+        [CGPoint(x: 674, y: 3000), CGPoint(x: 467, y: 3000), CGPoint(x: 261, y: 3000), CGPoint(x: 102, y: 2886)],
+        [CGPoint(x: 532, y: 2640), CGPoint(x: 739, y: 2640), CGPoint(x: 945, y: 2640), CGPoint(x: 1104, y: 2526)],
+        [CGPoint(x: 674, y: 2280), CGPoint(x: 467, y: 2280), CGPoint(x: 261, y: 2280), CGPoint(x: 102, y: 2166)],
+        [CGPoint(x: 532, y: 1920), CGPoint(x: 739, y: 1920), CGPoint(x: 945, y: 1920), CGPoint(x: 1104, y: 1806)],
+        [CGPoint(x: 674, y: 1560), CGPoint(x: 467, y: 1560), CGPoint(x: 261, y: 1560), CGPoint(x: 102, y: 1446)],
+        [CGPoint(x: 532, y: 1200), CGPoint(x: 739, y: 1200), CGPoint(x: 945, y: 1200), CGPoint(x: 1104, y: 1086)],
+        [CGPoint(x: 815, y: 826), CGPoint(x: 752, y: 808), CGPoint(x: 696, y: 774), CGPoint(x: 654, y: 723)],
     ]
     @State private var drift = false                        // flips once; the repeating animations run on it
 
