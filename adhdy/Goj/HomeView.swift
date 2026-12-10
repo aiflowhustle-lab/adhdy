@@ -94,7 +94,7 @@ struct HomeView: View {
             // "Can't pick?" closes the sheet and opens Quests (the wheel or the Lucky Paw card).
             AddHabitView(onSpin: { nav.go(.wheel) }).environmentObject(store)
         }
-        .sheet(isPresented: $showAllGoals) { AllGoalsView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showAllGoals) { AllGoalsView().environmentObject(store) }
         .fullScreenCover(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }

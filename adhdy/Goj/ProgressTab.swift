@@ -144,7 +144,7 @@ struct ProgressTab: View {
         .sheet(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
-        .sheet(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showWeek) { WeekRecapView(recap: store.weekSoFar, soFar: true) }
         .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingFlowView { showOnboarding = false }
