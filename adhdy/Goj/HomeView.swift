@@ -15,6 +15,7 @@ struct HomeView: View {
     @State private var showJourney = false
     @State private var showMore = false
     @State private var showAllGoals = false
+    @State private var showCloset = false
     @State private var shortcut: HomeShortcut?
     /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
@@ -99,6 +100,7 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .sheet(item: $shortcut) { item in
             switch item {
             case .calendar:
@@ -268,7 +270,7 @@ struct HomeView: View {
                 if store.giftsReady > 0 {
                     moment = tripMoment()
                 } else {
-                    shortcut = .closet
+                    showCloset = true
                 }
             } label: {
                 Image("icon-gift")

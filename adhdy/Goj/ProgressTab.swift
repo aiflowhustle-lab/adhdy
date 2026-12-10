@@ -141,7 +141,7 @@ struct ProgressTab: View {
         .overlay(alignment: .top) { MeStickyHeader(shown: scrolled) }
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
-        .sheet(isPresented: $showCloset) { ClosetView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .fullScreenCover(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }

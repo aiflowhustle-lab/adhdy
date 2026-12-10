@@ -112,77 +112,7 @@ struct GojDressed: View {
     }
 }
 
-/// Every outfit, grouped by where it goes: one hat, one neck piece and the rug can be worn together.
-struct ClosetView: View {
-    @EnvironmentObject private var store: HabitStore
-    @State private var buying: OutfitID? = nil
-    @State private var note: String? = nil
-
-    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
-
-    var body: some View {
-        ToolSheet(title: "Goj's closet", pose: "PoseWave",
-                  line: note ?? "Stars come from finished trips. Pick a look.", tint: Color(hex: 0xC8DCF5)) {
-            HStack {
-                Text("\(store.ownedOutfits.count) of \(OutfitID.allCases.count)")
-                    .font(Theme.font(15, .heavy))
-                    .foregroundStyle(Theme.muted)
-                Spacer()
-                StarsBadge(stars: store.stars)
-            }
-            // The look he has on right now.
-            GojDressed(wearing: store.worn)
-                .frame(height: 170)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom))
-                )
-            ForEach(OutfitID.Slot.allCases, id: \.self) { slot in
-                Text(slot.title)
-                    .font(Theme.font(16, .heavy))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.top, 4)
-                    .accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(slot.outfits) { outfit in
-                        OutfitCard(outfit: outfit) { tap(outfit) }
-                    }
-                }
-            }
-            Text("Just for fun. He can wear one from each row at once. Tap one you own to put it on or take it off.")
-                .font(Theme.font(13, .semibold))
-                .foregroundStyle(Theme.muted)
-        }
-        .alert(buying.map { "Get the \($0.name.lowercased()) for \($0.price) stars?" } ?? "",
-               isPresented: Binding(get: { buying != nil }, set: { if !$0 { buying = nil } })) {
-            Button("Buy it") {
-                if let b = buying, store.buy(b) {
-                    Haptics.success()
-                    Chime.shared.play()
-                    withAnimation { if !store.isWearing(b) { store.wear(b) } }   // straight on, so the buy shows
-                    note = "Ooh. Nice pick."
-                }
-                buying = nil
-            }
-            Button("Not now", role: .cancel) { buying = nil }
-        }
-    }
-
-    private func tap(_ outfit: OutfitID) {
-        Haptics.tap()
-        if store.owns(outfit) {
-            withAnimation { store.wear(outfit) }
-            if store.isWearing(outfit) { GojSounds.shared.play(.outfitOn) }
-            note = store.isWearing(outfit) ? "Looking cool." : "Back to basics."
-        } else if store.stars >= outfit.price {
-            buying = outfit
-        } else {
-            note = "\(outfit.price - store.stars) more stars for that one. No rush."
-        }
-    }
-}
+// `ClosetView`, the dressing room, is in `DressingRoom.swift`.
 
 // MARK: - Souvenir shelf
 
