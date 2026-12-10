@@ -147,32 +147,35 @@ struct HomeView: View {
 
     private var topSection: some View {
         VStack(spacing: 0) {
-            Button {
-                Haptics.tap()
-                showStreak = true
-            } label: {
-                // The week strip left Home on 2026-12-09 so Goj is the first thing on the page
-                // (`WeekStrip` is kept in its file); the streak screen has the calendar.
-                streakLabel
-                    .padding(.leading, 22)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+            // One status row at the top (owner, 2026-12-09): the streak, the level bar and the gift.
+            // The bar used to sit under Goj's feet, between him and his list.
+            HStack(spacing: 8) {
+                Button {
+                    Haptics.tap()
+                    showStreak = true
+                } label: {
+                    streakLabel
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -6)
+                }
+                .buttonStyle(PressScale())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+                .accessibilityHint("Opens your streak calendar")
+                .accessibilityAddTraits(.isButton)
+                levelBar
             }
-            .buttonStyle(CardPress(animate: !reduceMotion))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
-            .accessibilityHint("Opens your streak calendar")
-            .accessibilityAddTraits(.isButton)
-            .padding(.top, 6)                  // the streak stays at the top (owner, 2026-12-09)
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .padding(.top, 6)
             .zIndex(1)
             scene
                 .frame(height: Self.sceneHeight)
                 .padding(.top, Self.roomAir)   // upper wall or high sky, so Goj stands near the middle
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            levelBar
-                .padding(.top, 8)                // on the plain floor, clear of the rug
-                .padding(.bottom, 12)
             Text(cheer ?? line)
+                .padding(.top, 10)
                 .font(Theme.font(16, .heavy))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
@@ -189,24 +192,33 @@ struct HomeView: View {
         }
     }
 
-    /// "N day streak" above the week strip.
+    /// The top row's glass: a touch of the page's blue under the white, so white words read on the
+    /// room's pale wall.
+    private static var topGlass: some View {
+        Capsule().fill(Theme.action.opacity(0.34))
+            .overlay(Capsule().fill(Color.white.opacity(0.12)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+    }
+
+    /// "N day streak", the first chip of the top row.
     private var streakLabel: some View {
         HStack(spacing: 6) {
             PawShape().fill(.white).frame(width: 15, height: 15)
             Text(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
                 .font(Theme.font(14, .heavy, scales: false))
                 .foregroundStyle(.white)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .heavy))
-                .foregroundStyle(.white.opacity(0.8))
         }
-        .shadow(color: Color(hex: 0x2F45A8, opacity: 0.45), radius: 3, x: 0, y: 1)   // the room's pale wall
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 12)
+        .frame(height: 32)
+        .background(Self.topGlass)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// Goj's level, under his feet (owner, 2026-12-08): a slim frosted bar with "Lv.N", the paws
+    /// Goj's level, in the top row beside the streak (under his feet until 2026-12-09): a slim frosted bar with "Lv.N", the paws
     /// toward the next trip and the gift button at its end.
     private var levelBar: some View {
         let level = store.tripIndex + 1
@@ -249,10 +261,7 @@ struct HomeView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 32)
-            .background(
-                Capsule().fill(Color.white.opacity(0.18))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
-            )
+            .background(Self.topGlass)
             .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
             .frame(minHeight: 44)                // touch target
             .contentShape(Rectangle())
@@ -289,7 +298,6 @@ struct HomeView: View {
             .buttonStyle(PressScale())
             .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Rewards: Goj's closet")
         }
-        .frame(width: 270)
     }
 
     // MARK: Scene
