@@ -65,6 +65,7 @@ struct JourneyView: View {
                         map(width: g.size.width)
                             .padding(.top, 60)          // the header covers the map's plain sky
                     }
+                    .ignoresSafeArea(edges: .bottom)    // the map runs to the very bottom of the screen
                     .onAppear {
                         reader.scrollTo("goj", anchor: .bottom)
                         // Once more when the map has its full height: near Home the first try stops short.
@@ -174,6 +175,14 @@ struct JourneyView: View {
             Image("JourneyMap")
                 .resizable()
                 .frame(width: width, height: height)
+                // Under the map its own last row of pixels carries on, so pulling the page up never
+                // shows a band of sky under the bushes (owner, 2026-12-09, as on Home).
+                .overlay(alignment: .bottom) {
+                    Image("JourneyMapBottom")
+                        .resizable()
+                        .frame(width: width, height: 700)
+                        .offset(y: 699)
+                }
                 .accessibilityHidden(true)
 
             // The dots he has stepped on in this stretch turn gold.
@@ -196,7 +205,7 @@ struct JourneyView: View {
             GojDressed(wearing: store.worn)
                 .frame(width: 72, height: 76)
                 .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 5, x: 0, y: 4)
-                .position(x: here.x, y: here.y - (done ? 96 : 26))      // at the end he stands above the last place
+                .position(x: here.x + (!done && shown == 0 ? (here.x < width / 2 ? 46 : -46) : 0), y: here.y - (done ? 96 : 26))      // at the end he stands above the last place
                 .allowsHitTesting(false)
                 .accessibilityLabel(done ? "Goj has been to all ten places"
                                          : "Goj is \(state.paws) of \(store.pawsPerTrip) paws along the way to \(Souvenir.all[trips].place)")
