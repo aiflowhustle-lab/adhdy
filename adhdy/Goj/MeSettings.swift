@@ -149,7 +149,7 @@ struct MeSettingsCard: View {
                     Text("Goj's colour")
                         .font(Theme.font(18, .heavy))
                         .foregroundStyle(Theme.ink)
-                    CoatPicker(size: 42)
+                    CoatPicker(size: 42) { store.publishWidget() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 6)

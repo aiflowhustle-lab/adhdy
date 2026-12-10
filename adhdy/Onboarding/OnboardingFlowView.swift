@@ -205,7 +205,7 @@ struct OnboardingFlowView: View {
             if step.isQuiz {
                 // The question's bubble (drawn by the quiz screen) sits in this gap, above Goj.
                 Color.clear.frame(height: QuizLayout.catDrop)
-                JoClipboardHeader(jo: jo)
+                QuizGoj(jo: jo)
                     .frame(width: QuizLayout.catSize.width, height: QuizLayout.catSize.height)
                     .accessibilityHidden(true)
             }

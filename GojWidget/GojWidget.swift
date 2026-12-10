@@ -20,6 +20,7 @@ struct GojWidgetSnapshot: Codable, Equatable {
     var doneToday: Int
     var streak: Int
     var worn: [String]
+    var coat: String?
 
     static let group = "group.com.adhdy.app"
     static let key = "goj.widget.v2"
@@ -137,7 +138,10 @@ private struct WidgetGoj: View {
     var snap: GojWidgetSnapshot?
     var date: Date
 
-    private var face: String {
+    /// The pose in his coat (pictures put together from the owner's coat parts, 2026-12-10).
+    private var face: String { pose + (snap?.coat ?? "") }
+
+    private var pose: String {
         let hour = Calendar.current.component(.hour, from: date)
         if snap?.allDone == true { return "GojHomeProud" }
         if hour >= 22 || hour < 5 { return "GojHomeSleep" }
@@ -154,7 +158,7 @@ private struct WidgetGoj: View {
                 ForEach(snap.worn.filter { Self.floor.contains($0) }, id: \.self) { Image($0).resizable().scaledToFit() }
             }
             Image(face).resizable().scaledToFit()
-            if let snap, face != "GojHomeSleep" {        // his clothes only fit the standing poses
+            if let snap, pose != "GojHomeSleep" {        // his clothes only fit the standing poses
                 ForEach(snap.worn.filter { !Self.floor.contains($0) }, id: \.self) { layer in
                     Image(layer).resizable().scaledToFit()
                 }

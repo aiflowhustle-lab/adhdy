@@ -47,6 +47,7 @@ struct WheelCat: View {
     @State private var faceTask: Task<Void, Never>?
     @State private var onScreen = false
     @State private var pets = 0
+    @State private var ears = 0
     @State private var petStart: Date?       // drives the wiggle and the hearts
     @State private var hopStart: Date?       // drives the cheer hop
     @State private var swayStart = Date()
@@ -117,16 +118,26 @@ struct WheelCat: View {
 
     // MARK: Faces
 
+    /// Home's Goj from parts, in his coat (owner said yes, 2026-12-10), in place of the ten
+    /// `SpinCat*` pictures: each of their faces becomes eyes and an act.
     private var frames: some View {
-        ZStack {
-            ForEach(Face.allCases, id: \.self) { f in
-                Image(f.asset)
-                    .resizable().gojCoat()
-                    .scaledToFit()
-                    .opacity(f == shown ? 1 : 0)
+        let look: (GojHomeRig.Eyes, GojHomeRig.Act) = {
+            switch shown {
+            case .stand, .ear: return (.open, .stand)
+            case .blink: return (.closed, .stand)
+            case .lookW: return (.lookR, .stand)
+            case .lookU: return (.lookL, .stand)
+            case .shy: return (.happy, .stand)
+            case .shy2: return (.wink, .stand)
+            case .reach: return (.wide, .stretch)
+            case .push: return (.happy, .cheer(1))
+            case .cheer: return (.happy, .cheer(0))
+            case .wow: return (.sparkle, .surprised)
             }
-        }
-        .frame(width: catWidth, height: catHeight)
+        }()
+        return GojHomeRig(eyes: look.0, act: look.1, happy: isShy, earTwitch: ears, moving: active && !away)
+            .frame(width: catWidth, height: catHeight)
+            .onChange(of: face) { _, new in if new == .ear { ears += 1 } }
     }
 
     /// Every 2–4.2 s, if the cat is just standing there, play one small action.

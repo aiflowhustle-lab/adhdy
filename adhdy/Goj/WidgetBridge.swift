@@ -15,6 +15,7 @@ struct GojWidgetSnapshot: Codable, Equatable {
     var doneToday: Int
     var streak: Int
     var worn: [String]            // outfit layer pictures, in drawing order
+    var coat: String?             // "" or nil = white, else "Black", "Orange", "Grey", "Pink"
 
     static let group = "group.com.adhdy.app"
     static let key = "goj.widget.v2"
@@ -34,7 +35,8 @@ extension HabitStore {
             fresh: list.prefix(batchSize).map { .init(id: $0.id.uuidString, title: $0.title, done: false) },
             doneToday: list.filter(\.isDoneToday).count,
             streak: streak,
-            worn: (worn.filter { $0.slot == .floor } + worn.filter { $0.slot != .floor }).map(\.layer)
+            worn: (worn.filter { $0.slot == .floor } + worn.filter { $0.slot != .floor }).map(\.layer),
+            coat: GojCoat.current.suffix
         )
         guard let data = try? JSONEncoder().encode(snap), data != shared.data(forKey: GojWidgetSnapshot.key) else { return }
         shared.set(data, forKey: GojWidgetSnapshot.key)
