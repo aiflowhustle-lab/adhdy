@@ -139,14 +139,13 @@ struct AddHabitView: View {
             }
             .padding(.horizontal, 18)
             .padding(.top, 22)
-            .padding(.bottom, 120)
+            .padding(.bottom, 40)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(
             LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
         )
-        .overlay(alignment: .bottom) { addButton }
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(34)
     }
@@ -182,6 +181,7 @@ struct AddHabitView: View {
     /// The one white card: the icon, the words, and three quiet rows that open in place.
     private var goalCard: some View {
         VStack(alignment: .leading, spacing: 0) {
+          HStack(alignment: .top) {
             Button {
                 Haptics.tap()
                 titleFocused = false
@@ -199,6 +199,9 @@ struct AddHabitView: View {
             }
             .buttonStyle(PressScale())
             .accessibilityLabel("Change the icon")
+            Spacer(minLength: 0)
+            addButton
+          }
 
             if open == .icon {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -225,20 +228,20 @@ struct AddHabitView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
-            quietRow(.when, icon: "glossy-clock", text: time.rawValue) {
+            quietRow(.when, icon: "clock.fill", text: time.rawValue) {
                 FlowLayout(spacing: 8) {
                     ForEach([TimeOfDay.morning, .afternoon, .evening, .anytime]) { t in
-                        ChoicePill(label: t.rawValue, selected: time == t, compact: true) {
+                        periPill(t.rawValue, selected: time == t) {
                             Haptics.tap()
                             time = t
                         }
                     }
                 }
             }
-            quietRow(.often, icon: "glossy-timer", text: repeatRule.rawValue) {
+            quietRow(.often, icon: "repeat", text: repeatRule.rawValue) {
                 FlowLayout(spacing: 8) {
                     ForEach(RepeatRule.allCases) { r in
-                        ChoicePill(label: r.rawValue, selected: repeatRule == r, compact: true) {
+                        periPill(r.rawValue, selected: repeatRule == r) {
                             Haptics.tap()
                             repeatRule = r
                         }
@@ -246,8 +249,8 @@ struct AddHabitView: View {
                 }
             }
 
-            remindBox.padding(.top, 10)
-            splitBox.padding(.top, 10)
+            remindBox
+            splitBox
         }
         .padding(18)
         .background(
@@ -267,7 +270,7 @@ struct AddHabitView: View {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { open = open == row ? nil : row }
             } label: {
                 HStack(spacing: 12) {
-                    GlossyIcon(name: icon, size: 28)
+                    rowMark(icon)
                     Text(text)
                         .font(Theme.font(16, .heavy))
                         .foregroundStyle(Theme.ink)
@@ -403,31 +406,43 @@ struct AddHabitView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    /// In the card's corner, so nothing floats over Goj's ideas (owner, 2026-12-09: the first
+    /// version's bottom button cut the list off and looked sloppy).
     private var addButton: some View {
         Button(action: save) {
-            HStack(spacing: 8) {
-                Text(editing == nil ? "Add goal" : "Save changes")
-                    .font(Theme.font(18, .black))
-                PawShape().fill(Theme.paw).frame(width: 18, height: 18)
-            }
-            .foregroundStyle(Theme.action)
-            .opacity(trimmed.isEmpty ? 0.4 : 1)
-            .frame(maxWidth: .infinity, minHeight: 58)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(.white)
-                    .shadow(color: Color(hex: 0x2F45A8, opacity: 0.3), radius: 12, x: 0, y: 6)
-            )
+            Text(editing == nil ? "Add" : "Save")
+                .font(Theme.font(16, .black))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 22)
+                .frame(minHeight: 44)
+                .background(Capsule(style: .continuous).fill(trimmed.isEmpty ? Color(hex: 0xC9D2F4) : Theme.action))
         }
         .buttonStyle(PressScale())
         .disabled(trimmed.isEmpty)
-        .padding(.horizontal, 20)
-        .padding(.top, 24)
-        .padding(.bottom, 8)
-        .background(
-            LinearGradient(colors: [Theme.peri.opacity(0), Theme.peri], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea(edges: .bottom)
-        )
+        .accessibilityLabel(editing == nil ? "Add goal" : "Save changes")
+    }
+
+    private func periPill(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(Theme.font(15, .heavy))
+                .foregroundStyle(selected ? .white : Theme.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(selected ? Theme.action : Theme.periWash))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Every row in the card starts with the same mark: one colour, one size.
+    private func rowMark(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(Theme.action)
+            .frame(width: 36, height: 36)
+            .background(Circle().fill(Theme.periWash))
+            .accessibilityHidden(true)
     }
 
     private var remindTime: Binding<Date> {
@@ -443,7 +458,7 @@ struct AddHabitView: View {
     /// A reminder for this habit, off until asked for. Turning it on is when the system asks to allow
     /// notifications.
     private var remindBox: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: Binding(get: { remind }, set: { on in
                 remindBlocked = false
                 guard on else { withAnimation(.easeInOut) { remind = false }; return }
@@ -452,23 +467,22 @@ struct AddHabitView: View {
                 }
             })) {
                 HStack(spacing: 12) {
-                    GlossyIcon(name: "glossy-bell", size: 30)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Remind me").font(Theme.font(15, .heavy)).foregroundStyle(Theme.ink)
-                        Text("One nudge from Goj. Not if it's done.").font(Theme.font(13, .bold)).foregroundStyle(Theme.muted)
-                    }
+                    rowMark("bell.fill")
+                    Text("Remind me").font(Theme.font(16, .heavy)).foregroundStyle(Theme.ink)
                 }
             }
-            .tint(Theme.accentBottom)
+            .tint(Theme.action)
+            .frame(minHeight: 46)
 
             if remind {
                 HStack {
-                    Text("At").font(Theme.font(15, .bold)).foregroundStyle(Theme.muted)
+                    Text("One nudge at").font(Theme.font(15, .bold)).foregroundStyle(Theme.muted)
                     Spacer(minLength: 8)
                     DatePicker("Reminder time", selection: remindTime, displayedComponents: .hourAndMinute)
                         .labelsHidden()
-                        .tint(Theme.accentBottom)
+                        .tint(Theme.action)
                 }
+                .padding(.leading, 48)
                 .transition(.opacity)
             }
             if remindBlocked {
@@ -477,46 +491,44 @@ struct AddHabitView: View {
                 } label: {
                     Text("Notifications are off for Goj. Open Settings")
                         .font(Theme.font(14, .heavy))
-                        .foregroundStyle(Theme.link)
+                        .foregroundStyle(Theme.action)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .buttonStyle(.plain)
+                .padding(.leading, 48)
             }
         }
-        .padding(16)
-        .rowFill()
     }
 
     private var splitBox: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: $split.animation(.easeInOut)) {
                 HStack(spacing: 12) {
-                    GlossyIcon(name: "glossy-note", size: 30)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Too big? Split it up").font(Theme.font(15, .heavy)).foregroundStyle(Theme.ink)
-                        Text("Break it into tiny steps").font(Theme.font(13, .bold)).foregroundStyle(Theme.muted)
-                    }
+                    rowMark("list.bullet")
+                    Text("Split into tiny steps").font(Theme.font(16, .heavy)).foregroundStyle(Theme.ink)
                 }
             }
-            .tint(Theme.accentBottom)
+            .tint(Theme.action)
+            .frame(minHeight: 46)
 
             if split {
                 ForEach(steps.indices, id: \.self) { i in
                     HStack(spacing: 8) {
                         Text("\(i + 1)")
                             .font(Theme.font(13, .heavy, scales: false))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.action)
                             .frame(width: 26, height: 26)
-                            .background(Circle().fill(Theme.accent))
+                            .background(Circle().fill(Theme.periWash))
                             .accessibilityHidden(true)
                         TextField(i == 0 ? "First tiny step" : "Next step", text: $steps[i])
                             .font(Theme.font(15, .bold))
                             .foregroundStyle(Theme.ink)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 44)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.rowFill))
                             .accessibilityLabel("Step \(i + 1)")
                     }
+                    .padding(.leading, 10)
                 }
                 if steps.count < 5 {
                     Button {
@@ -524,15 +536,14 @@ struct AddHabitView: View {
                     } label: {
                         Label("Add a step", systemImage: "plus")
                             .font(Theme.font(14, .heavy))
-                            .foregroundStyle(Theme.link)
+                            .foregroundStyle(Theme.action)
                             .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
+                    .padding(.leading, 10)
                 }
             }
         }
-        .padding(16)
-        .rowFill()
     }
 
     private func save() {

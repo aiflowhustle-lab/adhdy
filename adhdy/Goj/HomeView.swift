@@ -90,12 +90,12 @@ struct HomeView: View {
         .overlay { flyerLayer }
         .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
-        .sheet(isPresented: $showAdd) {
+        .fullScreenCover(isPresented: $showAdd) {
             // "Can't pick?" closes the sheet and opens Quests (the wheel or the Lucky Paw card).
             AddHabitView(onSpin: { nav.go(.wheel) }).environmentObject(store)
         }
         .sheet(isPresented: $showAllGoals) { AllGoalsView().environmentObject(store) }
-        .sheet(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
+        .fullScreenCover(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }

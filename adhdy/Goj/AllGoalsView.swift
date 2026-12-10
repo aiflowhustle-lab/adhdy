@@ -54,8 +54,8 @@ struct AllGoalsView: View {
         .overlay(alignment: .bottom) { addButton }
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(34)
-        .sheet(item: $editing) { AddHabitView(editing: $0).environmentObject(store) }
-        .sheet(isPresented: $adding) { AddHabitView().environmentObject(store) }
+        .fullScreenCover(item: $editing) { AddHabitView(editing: $0).environmentObject(store) }
+        .fullScreenCover(isPresented: $adding) { AddHabitView().environmentObject(store) }
     }
 
     private var header: some View {
