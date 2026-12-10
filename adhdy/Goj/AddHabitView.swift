@@ -58,87 +58,55 @@ struct AddHabitView: View {
         let title: String, duration: String, icon: String, tile: UInt32
     }
 
-    private let ideas = [
-        Idea(title: "Brain dump for 2 min", duration: "2 min", icon: "icon-notebook", tile: 0xEFE8FB),
-        Idea(title: "Reply to one text", duration: "1 min", icon: "icon-phone", tile: 0xE3E6FB),
-        Idea(title: "Put one thing back", duration: "30 sec", icon: "icon-boxes", tile: 0xFFF2D2),
-        Idea(title: "Walk to the mailbox", duration: "5 min", icon: "icon-sneaker", tile: 0xFFE7E1),
+    /// Goj's ideas, in four small groups (owner, 2026-12-09: the add screen should feel as easy as
+    /// the best habit apps'; our own words and drawn icons).
+    private enum IdeaGroup: String, CaseIterable, Identifiable {
+        case easy = "Easy wins", body = "Body", home = "Home", mind = "Mind"
+        var id: String { rawValue }
+    }
+
+    private let ideaGroups: [IdeaGroup: [Idea]] = [
+        .easy: [
+            Idea(title: "Drink a glass of water", duration: "1 min", icon: "icon-water", tile: 0xDDF2FD),
+            Idea(title: "Open the curtains", duration: "30 sec", icon: "icon-curtains", tile: 0xFFF2D2),
+            Idea(title: "Put one thing back", duration: "30 sec", icon: "icon-boxes", tile: 0xFFF2D2),
+            Idea(title: "Reply to one text", duration: "1 min", icon: "icon-phone", tile: 0xE3E6FB),
+        ],
+        .body: [
+            Idea(title: "Stretch for 1 minute", duration: "1 min", icon: "icon-stretch", tile: 0xEEE8FC),
+            Idea(title: "Walk to the mailbox", duration: "5 min", icon: "icon-sneaker", tile: 0xFFE7E1),
+            Idea(title: "Take my meds", duration: "1 min", icon: "icon-pills", tile: 0xE0F7EE),
+            Idea(title: "Step outside for air", duration: "2 min", icon: "icon-wind", tile: 0xDDF2FD),
+        ],
+        .home: [
+            Idea(title: "Clear one surface", duration: "2 min", icon: "icon-home", tile: 0xE3E6FB),
+            Idea(title: "Take out the trash", duration: "3 min", icon: "icon-boxes", tile: 0xFFF2D2),
+            Idea(title: "Water one plant", duration: "1 min", icon: "icon-rain", tile: 0xDDF2FD),
+            Idea(title: "Put my keys in the bowl", duration: "10 sec", icon: "icon-star", tile: 0xFFF2D2),
+        ],
+        .mind: [
+            Idea(title: "Brain dump for 2 min", duration: "2 min", icon: "icon-notebook", tile: 0xEFE8FB),
+            Idea(title: "Three slow breaths", duration: "30 sec", icon: "icon-wind", tile: 0xDDF2FD),
+            Idea(title: "Text someone I like", duration: "1 min", icon: "icon-heart", tile: 0xFFE6EE),
+            Idea(title: "Headphones on, one song", duration: "3 min", icon: "icon-headphones", tile: 0xEEE8FC),
+        ],
     ]
+    private var ideas: [Idea] { ideaGroups.values.flatMap { $0 } }
+
+    @State private var group: IdeaGroup = .easy
+    @State private var open: Row? = nil
+    private enum Row { case icon, when, often }
 
     private var trimmed: String { title.trimmingCharacters(in: .whitespaces) }
-    private var tileFor: UInt32 { iconChoices.first(where: { $0.icon == icon })?.tile ?? 0xDDF2FD }
+    private var tileFor: UInt32 {
+        iconChoices.first(where: { $0.icon == icon })?.tile ?? ideas.first(where: { $0.icon == icon })?.tile ?? 0xDDF2FD
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                header.padding(.bottom, 18)
-
-                TextField("Put my keys in the bowl", text: $title)
-                    .font(Theme.font(17, .bold))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 58)
-                    .background(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .fill(titleFocused ? Color.white : Theme.rowFill)
-                            .shadow(color: titleFocused ? Theme.accentBottom.opacity(0.14) : .clear, radius: 12, x: 0, y: 6)
-                    )
-                    .focused($titleFocused)
-                    .submitLabel(.done)
-                    .animation(.easeInOut(duration: 0.2), value: titleFocused)
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(iconChoices) { choice in
-                            iconButton(choice)
-                        }
-                    }
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 2)
-                }
-                .scrollClipDisabled()
-                .padding(.vertical, 4)
-
-                label("When", icon: "glossy-clock")
-                FlowLayout(spacing: 8) {
-                    ForEach([TimeOfDay.morning, .afternoon, .evening, .anytime]) { t in
-                        ChoicePill(label: t.rawValue, selected: time == t, compact: true) {
-                            Haptics.tap()
-                            time = t
-                        }
-                    }
-                }
-                .padding(.bottom, 18)
-
-                label("How often", icon: "glossy-timer")
-                HStack(spacing: 0) {
-                    ForEach(RepeatRule.allCases) { r in
-                        Button {
-                            Haptics.tap()
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { repeatRule = r }
-                        } label: {
-                            Text(r.rawValue)
-                                .font(Theme.font(14, .heavy))
-                                .foregroundStyle(repeatRule == r ? Theme.ink : Theme.muted)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(repeatRule == r ? Color.white : .clear)
-                                        .shadow(color: repeatRule == r ? Theme.softShadow : .clear, radius: 6, x: 0, y: 3)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(repeatRule == r ? .isSelected : [])
-                    }
-                }
-                .padding(4)
-                .background(Capsule(style: .continuous).fill(Theme.rowFill))
-                .padding(.bottom, 18)
-
-                remindBox.padding(.bottom, 12)
-                splitBox.padding(.bottom, 20)
+                header.padding(.bottom, 16)
+                goalCard
 
                 if editing != nil {
                     Button {
@@ -147,12 +115,12 @@ struct AddHabitView: View {
                     } label: {
                         Text("Delete this habit")
                             .font(Theme.font(15, .heavy))
-                            .foregroundStyle(Color(hex: 0xC2362B))
+                            .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Capsule(style: .continuous).fill(Color(hex: 0xFDECEA)))
+                            .background(Capsule(style: .continuous).fill(.white.opacity(0.18)))
                     }
                     .buttonStyle(PressScale())
-                    .padding(.bottom, 110)
+                    .padding(.top, 16)
                     .confirmationDialog("Delete this habit?", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) {
                             if let editing { store.delete(editing) }
@@ -162,48 +130,19 @@ struct AddHabitView: View {
                     } message: {
                         Text("Your paws and streak stay.")
                     }
-                }
-
-                if editing == nil {
-                label("Ideas from Goj", icon: "glossy-spark")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(ideas) { idea in
-                            Button {
-                                Haptics.tap()
-                                title = idea.title
-                                icon = idea.icon
-                                duration = idea.duration
-                            } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Image(idea.icon).resizable().frame(width: 34, height: 34)
-                                    Text(idea.title)
-                                        .font(Theme.font(14, .heavy))
-                                        .foregroundStyle(Theme.ink)
-                                        .multilineTextAlignment(.leading)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Spacer(minLength: 0)
-                                    Text(idea.duration)
-                                        .font(Theme.font(12, .bold))
-                                        .foregroundStyle(Theme.muted)
-                                }
-                                .padding(14)
-                                .frame(width: 136, alignment: .topLeading)
-                                .frame(minHeight: 124, alignment: .topLeading)
-                                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(hex: idea.tile)))
-                            }
-                            .buttonStyle(PressScale())
-                        }
-                    }
-                }
-                .scrollClipDisabled()
-                .padding(.bottom, 110)
+                } else {
+                    ideasSection.padding(.top, 22)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
+            .padding(.horizontal, 18)
+            .padding(.top, 22)
+            .padding(.bottom, 120)
         }
-        .background(Color.white.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .background(
+            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        )
         .overlay(alignment: .bottom) { addButton }
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(34)
@@ -211,27 +150,196 @@ struct AddHabitView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            Image("GojHead")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 40)
-                .offset(y: 6)
-                .frame(width: 52, height: 52)
-                .background(Circle().fill(LinearGradient(colors: [Theme.tabTile, Color(hex: 0xDCEFFF)], startPoint: .top, endPoint: .bottom)))
-                .clipShape(Circle())
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(editing == nil ? "New habit" : "Edit habit")
-                    .font(Theme.font(26, .heavy))
-                    .foregroundStyle(Theme.ink)
+                Text(editing == nil ? "New goal" : "Edit goal")
+                    .font(Theme.font(30, .black))
+                    .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
-                Text("Keep it tiny. What's one small thing?")
+                Text("Keep it tiny. One small thing.")
                     .font(Theme.font(14, .bold))
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(.white.opacity(0.9))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            CloseButton { dismiss() }
+            Button {
+                Haptics.tap()
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(.white.opacity(0.22)))
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel("Close")
+        }
+    }
+
+    /// The one white card: the icon, the words, and three quiet rows that open in place.
+    private var goalCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                Haptics.tap()
+                titleFocused = false
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { open = open == .icon ? nil : .icon }
+            } label: {
+                IconTile(icon: icon, tile: Color(hex: tileFor), size: 60)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(Theme.action))
+                            .offset(x: 5, y: 5)
+                    }
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel("Change the icon")
+
+            if open == .icon {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(iconChoices) { choice in iconButton(choice) }
+                    }
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 2)
+                }
+                .scrollClipDisabled()
+                .transition(.opacity)
+            }
+
+            TextField("One tiny thing...", text: $title, axis: .vertical)
+                .font(Theme.font(24, .heavy))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1...2)
+                .focused($titleFocused)
+                .submitLabel(.done)
+                .onChange(of: title) { new in
+                    if new.contains("\n") { title = new.replacingOccurrences(of: "\n", with: ""); titleFocused = false }
+                }
+                .frame(minHeight: 44)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+
+            quietRow(.when, icon: "glossy-clock", text: time.rawValue) {
+                FlowLayout(spacing: 8) {
+                    ForEach([TimeOfDay.morning, .afternoon, .evening, .anytime]) { t in
+                        ChoicePill(label: t.rawValue, selected: time == t, compact: true) {
+                            Haptics.tap()
+                            time = t
+                        }
+                    }
+                }
+            }
+            quietRow(.often, icon: "glossy-timer", text: repeatRule.rawValue) {
+                FlowLayout(spacing: 8) {
+                    ForEach(RepeatRule.allCases) { r in
+                        ChoicePill(label: r.rawValue, selected: repeatRule == r, compact: true) {
+                            Haptics.tap()
+                            repeatRule = r
+                        }
+                    }
+                }
+            }
+
+            remindBox.padding(.top, 10)
+            splitBox.padding(.top, 10)
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 32, style: .continuous)
+                .fill(.white)
+                .shadow(color: Color(hex: 0x2F45A8, opacity: 0.22), radius: 16, x: 0, y: 8)
+        )
+    }
+
+    /// A row that says what is picked and opens its choices under itself.
+    private func quietRow<Choices: View>(_ row: Row, icon: String, text: String,
+                                         @ViewBuilder choices: () -> Choices) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                Haptics.tap()
+                titleFocused = false
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { open = open == row ? nil : row }
+            } label: {
+                HStack(spacing: 12) {
+                    GlossyIcon(name: icon, size: 28)
+                    Text(text)
+                        .font(Theme.font(16, .heavy))
+                        .foregroundStyle(Theme.ink)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundStyle(Theme.muted)
+                        .rotationEffect(.degrees(open == row ? 180 : 0))
+                }
+                .frame(minHeight: 46)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the choices")
+            if open == row {
+                choices().padding(.bottom, 6).transition(.opacity)
+            }
+        }
+    }
+
+    private var ideasSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("IDEAS FROM GOJ")
+                .font(Theme.font(13, .black))
+                .kerning(1.2)
+                .foregroundStyle(.white.opacity(0.9))
+                .accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(IdeaGroup.allCases) { g in
+                        Button {
+                            Haptics.tap()
+                            withAnimation(.easeInOut(duration: 0.2)) { group = g }
+                        } label: {
+                            Text(g.rawValue)
+                                .font(Theme.font(14, .heavy))
+                                .foregroundStyle(group == g ? Theme.action : .white)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 44)
+                                .background(Capsule(style: .continuous).fill(.white.opacity(group == g ? 1 : 0.18)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(group == g ? .isSelected : [])
+                    }
+                }
+            }
+            .scrollClipDisabled()
+            ForEach(ideaGroups[group] ?? []) { idea in
+                Button {
+                    Haptics.tap()
+                    title = idea.title
+                    icon = idea.icon
+                    duration = idea.duration
+                    titleFocused = false
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(idea.icon).resizable().frame(width: 34, height: 34)
+                            .frame(width: 46, height: 46)
+                            .background(Circle().fill(.white))
+                        Text(idea.title)
+                            .font(Theme.font(17, .heavy))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Text(idea.duration)
+                            .font(Theme.font(13, .bold))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 66)
+                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.white.opacity(0.18)))
+                }
+                .buttonStyle(PressScale())
+            }
         }
     }
 
@@ -265,17 +373,26 @@ struct AddHabitView: View {
     private var addButton: some View {
         Button(action: save) {
             HStack(spacing: 8) {
-                Text(editing == nil ? "Add habit" : "Save changes")
-                Image("glossy-paw").renderingMode(.template).resizable().frame(width: 20, height: 20)
+                Text(editing == nil ? "Add goal" : "Save changes")
+                    .font(Theme.font(18, .black))
+                PawShape().fill(Theme.paw).frame(width: 18, height: 18)
             }
+            .foregroundStyle(Theme.action)
+            .opacity(trimmed.isEmpty ? 0.4 : 1)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.white)
+                    .shadow(color: Color(hex: 0x2F45A8, opacity: 0.3), radius: 12, x: 0, y: 6)
+            )
         }
-        .buttonStyle(PrimaryPill(enabled: !trimmed.isEmpty))
+        .buttonStyle(PressScale())
         .disabled(trimmed.isEmpty)
         .padding(.horizontal, 20)
-        .padding(.top, 20)
+        .padding(.top, 24)
         .padding(.bottom, 8)
         .background(
-            LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .center)
+            LinearGradient(colors: [Theme.peri.opacity(0), Theme.peri], startPoint: .top, endPoint: .center)
                 .ignoresSafeArea(edges: .bottom)
         )
     }
@@ -383,17 +500,6 @@ struct AddHabitView: View {
         }
         .padding(16)
         .rowFill()
-    }
-
-    private func label(_ text: String, icon: String) -> some View {
-        HStack(spacing: 8) {
-            GlossyIcon(name: icon, size: 22)
-            Text(text)
-                .font(Theme.font(15, .heavy))
-                .foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .padding(.bottom, 10)
     }
 
     private func save() {
