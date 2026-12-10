@@ -300,8 +300,12 @@ private struct RigFigure: View {
     private var h: CGFloat { GojRig.canvas.height * s }
     private func at(_ x: CGFloat, _ y: CGFloat) -> UnitPoint { UnitPoint(x: x / 650, y: y / 700) }
     private func part(_ name: String) -> some View {
-        let fur = name.hasPrefix("RigBody") || name.hasPrefix("RigTail") || name.hasPrefix("RigPaw")
-        return Image(name).resizable().frame(width: w, height: h).colorMultiply(fur ? GojCoat.current.tint : .white)
+        // His coat (owner's second set, 2026-12-10): fur parts once per coat, light lines on dark fur.
+        let coat = GojCoat.current
+        let fur = name.hasPrefix("RigBodyBare") || name.hasPrefix("RigTail") || name.hasPrefix("RigPaw")
+        let face = name.hasPrefix("RigEyes") || name.hasPrefix("RigMouth")
+        let picture = fur ? name + coat.suffix : face && coat.lightFace ? name + "Light" : name
+        return Image(picture).resizable().frame(width: w, height: h)
     }
 
     /// A part turned and scaled around its own middle, then moved.

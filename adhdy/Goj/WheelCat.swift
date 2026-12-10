@@ -309,8 +309,7 @@ struct PeekCat: View {
         Button(action: blush) {
             ZStack {
                 ForEach(Self.frames, id: \.self) { name in
-                    Image(name)
-                        .resizable().gojCoat()
+                    CoatImage(name)
                         .scaledToFit()
                         .opacity(name == shown ? 1 : 0)
                 }

@@ -44,8 +44,32 @@ private struct CoatTint: ViewModifier {
     }
 }
 
+extension GojCoat {
+    /// Whole pictures of him that exist once per coat (owner's second set, 2026-12-10,
+    /// `design/goj-coats/pack21/`; the two `GojHome` ones are put together from the coat parts).
+    static let drawn: Set<String> = ["GojPeek", "GojPeekOpen", "GojPeekWave", "GojPeekCheer", "GojHead", "PoseWave",
+                                     "CatPeek", "PeekBlink", "PeekBlush", "PeekBlushBlink", "GojHomeIdle", "GojHomeProud"]
+}
+
+/// A picture of Goj in the chosen coat: its own coat picture where one was drawn, else the white
+/// picture with a plain tint. Resizable; add `scaledToFit()` and a frame.
+struct CoatImage: View {
+    @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
+    var name: String
+    init(_ name: String) { self.name = name }
+
+    var body: some View {
+        let coat = GojCoat(rawValue: raw) ?? .white
+        if GojCoat.drawn.contains(name) {
+            Image(name + coat.suffix).resizable()
+        } else {
+            Image(name).resizable().colorMultiply(coat.tint)
+        }
+    }
+}
+
 extension View {
-    /// Tints a picture of Goj to the chosen coat.
+    /// Tints a picture of Goj to the chosen coat (for the drawings with no coat pictures).
     func gojCoat() -> some View { modifier(CoatTint()) }
 }
 

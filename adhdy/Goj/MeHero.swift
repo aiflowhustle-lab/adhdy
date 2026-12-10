@@ -93,8 +93,7 @@ struct MeProfileCard: View {
         let facts = MeFacts(store: store)
         Button(action: action) {
             HStack(spacing: 16) {
-                Image("GojHead")
-                    .resizable().gojCoat().scaledToFit()
+                CoatImage("GojHead").scaledToFit()
                     .frame(width: 62)
                     .offset(y: 9)
                     .frame(width: 76, height: 76)
@@ -179,8 +178,7 @@ struct MeStreakBanner: View {
         }
         .frame(maxWidth: .infinity, minHeight: 116)
         .background(alignment: .bottomLeading) {
-            Image("PoseWave")
-                .resizable().gojCoat().scaledToFit()
+            CoatImage("PoseWave").scaledToFit()
                 .frame(width: 104)
                 .offset(x: 6, y: 34)
                 .accessibilityHidden(true)

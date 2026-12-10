@@ -101,7 +101,7 @@ struct WeekRecapCard: View {
                 Spacer(minLength: 0)
                 ZStack {
                     ForEach(recap.wearing.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit() }
-                    Image(recap.keptDays >= 5 ? "GojHomeProud" : "GojHomeIdle").resizable().gojCoat().scaledToFit()
+                    CoatImage(recap.keptDays >= 5 ? "GojHomeProud" : "GojHomeIdle").scaledToFit()
                     if recap.keptDays < 5 {       // his clothes only fit the standing pose
                         ForEach(recap.wearing.filter { $0.slot != .floor }) { Image($0.layer).resizable().scaledToFit() }
                     }
