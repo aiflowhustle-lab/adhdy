@@ -1,0 +1,28 @@
+Journey map - positions
+All numbers are pixels on JourneyMap.png (1206 x 3600), x from the left, y from the top.
+
+Clearing centres (each is an empty round clearing 230 px across, radius 115), from the bottom (start) to the top:
+  1  (603, 3330)
+  2  (844, 3050)
+  3  (362, 2770)
+  4  (844, 2490)
+  5  (362, 2210)
+  6  (844, 1930)
+  7  (362, 1650)
+  8  (844, 1370)
+  9  (362, 1090)
+  10 (844, 810)
+  11 (603, 530)
+Confirmed: the eleven clearings are centred exactly on these points, in this order along the road.
+The road is 150 px wide and nothing is drawn over the road or the clearings.
+
+Moving pieces: centre of a good empty spot (place the centre of the 300 x 300 picture here).
+Each spot keeps at least about 150 px of open ground around it, away from the road, clearings and stream.
+  DecoKite      (170, 670)
+  DecoCloud     (170, 1370)   first spot
+  DecoCloud     (170, 3190)   second spot
+  DecoLamp      (1030, 2160)  (the post's foot is about 135 px below this centre, at y 2295)
+  DecoBalloons  (1030, 2690)
+
+Stream bridges (where the road crosses the stream): about (591, 2067) and (611, 2347).
+The top 150 px is plain sky colour #A3B6FB.
