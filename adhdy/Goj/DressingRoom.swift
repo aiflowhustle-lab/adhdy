@@ -80,10 +80,10 @@ struct ClosetView: View {
             ZStack(alignment: .bottom) {
                 Ellipse()
                     .fill(Color.white.opacity(0.2))
-                    .frame(width: 190, height: 20)
+                    .frame(width: 152, height: 16)
                     .offset(y: -6)
                 GojDressed(wearing: look)
-                    .frame(width: 236, height: 250)
+                    .frame(width: 189, height: 200)      // 20% smaller than the first 236 x 250 (owner, 2026-12-10)
                     .scaleEffect(pop ? 1.05 : 1, anchor: .bottom)
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
             }
