@@ -1202,6 +1202,9 @@ private struct HomePlaceArt: View {
                                     .frame(width: w, height: 900)
                                     .offset(y: -899)
                             }
+                            .overlay(alignment: .topLeading) {
+                                if place == .room { RoomLife(scale: w / 402, night: p == .night) }
+                            }
                             .transition(.opacity)
                     }
                 }
@@ -1213,6 +1216,54 @@ private struct HomePlaceArt: View {
         .frame(width: UIScreen.main.bounds.width)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// The room breathes (owner, 2026-12-09: "so it feels alive"): the lantern's glow swells and fades and
+/// a few specks of dust float up through its light. Drawn over the picture in the picture's own
+/// points (402 wide); nothing in the art is changed. Still with Reduce Motion or in the background.
+private struct RoomLife: View {
+    var scale: CGFloat
+    var night: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+
+    /// The lantern's centre and the rug's line, in points of the 402 pt wide picture.
+    private static let lantern = CGPoint(x: 201, y: 444)
+    private static let rugY: CGFloat = 618
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || phase != .active)) { line in
+            Canvas { ctx, _ in
+                let t = line.date.timeIntervalSinceReferenceDate
+                let c = CGPoint(x: Self.lantern.x * scale, y: Self.lantern.y * scale)
+
+                // Glow: one slow breath every 5 s.
+                let breath = 0.5 + 0.5 * sin(t * 2 * .pi / 5)
+                let r = (night ? 74 : 56) * scale * (1 + 0.1 * breath)
+                let strength = (night ? 0.2 : 0.12) + 0.1 * breath
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                         with: .radialGradient(Gradient(colors: [Color(hex: 0xFFF3C4, opacity: strength), Color(hex: 0xFFF3C4, opacity: 0)]),
+                                               center: c, startRadius: 0, endRadius: r))
+
+                // Dust in the light: each speck rises slowly, sways, and fades in and out.
+                for i in 0..<9 {
+                    let k = Double(i)
+                    let life = 9 + k.truncatingRemainder(dividingBy: 4) * 2
+                    let u = ((t + k * 3.7) / life).truncatingRemainder(dividingBy: 1)
+                    let depth = 0.25 + 0.7 * (1 - u)                      // 1 = at the rug, 0 = at the lantern
+                    let spread = (0.5 - ((k * 0.37).truncatingRemainder(dividingBy: 1))) * 2
+                    let x = c.x + spread * 120 * depth * scale + sin(t * 0.6 + k) * 5 * scale
+                    let y = c.y + (Self.rugY - Self.lantern.y) * depth * scale
+                    let fade = sin(u * .pi)
+                    let size = (1.6 + k.truncatingRemainder(dividingBy: 3) * 0.7) * scale
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size)),
+                             with: .color(.white.opacity((night ? 0.75 : 0.55) * fade)))
+                }
+            }
+        }
+        .frame(width: 402 * scale, height: 800 * scale, alignment: .topLeading)
+        .allowsHitTesting(false)
     }
 }
 
