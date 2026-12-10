@@ -174,41 +174,40 @@ struct GojHomeRig: View {
         let tailTurn = tail * calm
         if right == "Arm" { rightTurn *= calm }
 
-        let coat = GojCoat.current.color
-        // The raised arm was too long for the owner (2026-12-10): drawn at 80% from the shoulder.
-        let reach: CGFloat = left == "Up" || left == "Out" ? 0.8 : 1
+        // His coat (owner's pictures, 2026-12-10): fur parts have one picture per coat, and the
+        // dark coats use the light eyes and mouths.
+        let coat = GojCoat.current
+        let fur = coat.suffix, face = coat.lightFace ? "Light" : ""
         return ZStack {
             part("HomeRigShadow").scaleEffect(1 - hop / 120, anchor: at(215, 520))
             ZStack {
-                part("HomeRigTail").colorMultiply(coat).rotationEffect(.degrees(tailTurn), anchor: at(345, 440))
+                part("HomeRigTail" + fur).rotationEffect(.degrees(tailTurn), anchor: at(345, 440))
                 if let coin {
                     // Above his raised paw and behind it, so the paw holds its lower edge.
                     part("HomeRigCoin")
                         .scaleEffect(x: coin.scale * coin.flip, y: coin.scale, anchor: at(39, 268))
-                        .scaleEffect(reach, anchor: at(88, 338))
                         .rotationEffect(.degrees(leftTurn), anchor: at(88, 338))
-                        .modifier(Lift(px: 74 + coin.bob))
+                        .modifier(Lift(px: 60 + coin.bob))      // the raised arm is shorter since the coats
                 }
-                part("HomeRigBodyNoArm").colorMultiply(coat)
-                if feet { part("HomeRigFeetOut").colorMultiply(coat) }
+                part("HomeRigBodyNoArm" + fur)
+                if feet { part("HomeRigFeetOut" + fur) }
                 if let moon { part("HomeRigMoon").rotationEffect(.degrees(moon), anchor: at(63, 80)) }
                 if !armOverFace {
-                    part("HomeRigArmL" + left).colorMultiply(coat)
-                        .scaleEffect(reach, anchor: at(88, 338))
+                    part("HomeRigArmL" + left + fur)
                         .rotationEffect(.degrees(leftTurn), anchor: left == "Hip" ? at(78, 332) : at(88, 338))
                 }
-                part("HomeRigEarL").colorMultiply(coat).rotationEffect(.degrees(ear), anchor: at(140, 172))
-                part("HomeRigEarR").colorMultiply(coat).rotationEffect(.degrees(-ear * 0.35), anchor: at(305, 174))
-                part("HomeRigEyes" + shownEyes(t).rawValue)
-                part("HomeRigMouth" + mouth)
+                part("HomeRigEarL" + fur).rotationEffect(.degrees(ear), anchor: at(140, 172))
+                part("HomeRigEarR" + fur).rotationEffect(.degrees(-ear * 0.35), anchor: at(305, 174))
+                part("HomeRigEyes" + shownEyes(t).rawValue + face)
+                part("HomeRigMouth" + mouth + face)
                 if let bubble { part("HomeRigBubble").scaleEffect(bubble, anchor: at(232, 282)) }
-                part("HomeRig" + right).colorMultiply(coat)
+                part("HomeRig" + right + fur)
                     .rotationEffect(.degrees(rightTurn),
                                     anchor: right == "ArmHigh" ? at(352, 352) : right == "ArmOut" ? at(350, 335) : at(368, 322))
                 ForEach(wear, id: \.self) { part($0) }
                 if armOverFace {
                     // In front of everything, a scarf included: the paw is at his mouth.
-                    part("HomeRigArmL" + left).colorMultiply(coat).rotationEffect(.degrees(leftTurn), anchor: at(88, 338))
+                    part("HomeRigArmL" + left + fur).rotationEffect(.degrees(leftTurn), anchor: at(88, 338))
                 }
             }
             .scaleEffect(x: 1, y: tall, anchor: .bottom)

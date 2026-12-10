@@ -301,7 +301,7 @@ private struct RigFigure: View {
     private func at(_ x: CGFloat, _ y: CGFloat) -> UnitPoint { UnitPoint(x: x / 650, y: y / 700) }
     private func part(_ name: String) -> some View {
         let fur = name.hasPrefix("RigBody") || name.hasPrefix("RigTail") || name.hasPrefix("RigPaw")
-        return Image(name).resizable().frame(width: w, height: h).colorMultiply(fur ? GojCoat.current.color : .white)
+        return Image(name).resizable().frame(width: w, height: h).colorMultiply(fur ? GojCoat.current.tint : .white)
     }
 
     /// A part turned and scaled around its own middle, then moved.

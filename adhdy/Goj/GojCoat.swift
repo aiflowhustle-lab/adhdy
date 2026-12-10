@@ -1,48 +1,46 @@
 import SwiftUI
 
-/// The colour of Goj's fur (owner, 2026-12-10: "the way you can choose different colours").
-/// The art is not redrawn: every picture of him is multiplied by a pale colour, so white fur
-/// takes the colour and the black outlines stay black. Snow is the cat as drawn.
+/// Goj's coat (owner, 2026-12-10): white, black, orange, grey or pink. Home's Goj (`GojHomeRig`)
+/// has real pictures for each (`design/goj-coats/`, made by the owner with Claude). The other
+/// drawings of him (wheel cat, quiz cat, peeks, moments) have none yet: they take a plain tint
+/// for orange, grey and pink and stay white for black, where a tint would swallow the outlines.
 enum GojCoat: String, CaseIterable, Identifiable {
-    case snow, peach, pink, lilac, sky, mint, grey
+    case white, black, orange, grey, pink
     var id: String { rawValue }
 
     static let key = "goj.coat"
 
-    var name: String {
-        switch self {
-        case .snow: return "Snow"
-        case .peach: return "Peach"
-        case .pink: return "Pink"
-        case .lilac: return "Lilac"
-        case .sky: return "Sky"
-        case .mint: return "Mint"
-        case .grey: return "Grey"
-        }
-    }
+    var name: String { rawValue.capitalized }
 
-    var color: Color {
+    /// Added to a fur part's name: `HomeRigTail` + `Black`. White is the part as first drawn.
+    var suffix: String { self == .white ? "" : name }
+
+    /// The picture on his button in the picker.
+    var button: String { "Coat" + name }
+
+    /// Dark and mid coats use the eyes and mouths drawn with light lines.
+    var lightFace: Bool { self == .black || self == .orange || self == .grey }
+
+    /// For the drawings with no coat pictures of their own.
+    var tint: Color {
         switch self {
-        case .snow: return .white
-        case .peach: return Color(hex: 0xFFDCC4)
-        case .pink: return Color(hex: 0xFFD0E0)
-        case .lilac: return Color(hex: 0xE2D6FF)
-        case .sky: return Color(hex: 0xCDE6FF)
-        case .mint: return Color(hex: 0xCDF3DF)
-        case .grey: return Color(hex: 0xD6DAE6)
+        case .white, .black: return .white
+        case .orange: return Color(hex: 0xF9BE86)
+        case .grey: return Color(hex: 0xBCC3D3)
+        case .pink: return Color(hex: 0xFFD3E1)
         }
     }
 
     /// The saved coat, read straight from the defaults (the rigs redraw every frame, so they follow it live).
     static var current: GojCoat {
-        GojCoat(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .snow
+        GojCoat(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .white
     }
 }
 
 private struct CoatTint: ViewModifier {
-    @AppStorage(GojCoat.key) private var raw = GojCoat.snow.rawValue
+    @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
     func body(content: Content) -> some View {
-        content.colorMultiply((GojCoat(rawValue: raw) ?? .snow).color)
+        content.colorMultiply((GojCoat(rawValue: raw) ?? .white).tint)
     }
 }
 
@@ -51,28 +49,28 @@ extension View {
     func gojCoat() -> some View { modifier(CoatTint()) }
 }
 
-/// A row of round swatches to pick his coat (the welcome and Me).
+/// His five heads in a row, to pick a coat (the welcome and Me).
 struct CoatPicker: View {
-    @AppStorage(GojCoat.key) private var raw = GojCoat.snow.rawValue
-    var size: CGFloat = 40
+    @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
+    var size: CGFloat = 54
     var onPick: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: size * 0.22) {
+        HStack(spacing: size * 0.14) {
             ForEach(GojCoat.allCases) { coat in
-                let on = coat.rawValue == raw
+                let on = coat.rawValue == raw || (coat == .white && GojCoat(rawValue: raw) == nil)
                 Button {
                     Haptics.tap()
                     raw = coat.rawValue
                     onPick()
                 } label: {
-                    Circle()
-                        .fill(coat.color)
+                    Image(coat.button).resizable().scaledToFit()
                         .frame(width: size, height: size)
-                        .overlay(Circle().strokeBorder(Color(hex: 0xC9D3FA), lineWidth: 1.5))
-                        .padding(4)
-                        .overlay(Circle().strokeBorder(Theme.action, lineWidth: on ? 3 : 0))
-                        .frame(minWidth: 44, minHeight: 44)
+                        .padding(5)
+                        .background(RoundedRectangle(cornerRadius: size * 0.34, style: .continuous)
+                            .fill(on ? Theme.periWash : Color.clear))
+                        .overlay(RoundedRectangle(cornerRadius: size * 0.34, style: .continuous)
+                            .strokeBorder(Theme.action, lineWidth: on ? 3 : 0))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

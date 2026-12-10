@@ -109,7 +109,7 @@ struct WakeGojScreen: View {
 struct GojColourScreen: View {
     var onNext: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(GojCoat.key) private var raw = GojCoat.snow.rawValue
+    @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
     @State private var pop = false
 
     var body: some View {
@@ -120,10 +120,10 @@ struct GojColourScreen: View {
                     .frame(width: 198, height: 210)
                     .scaleEffect(pop ? 1.06 : 1, anchor: .bottom)
             }
-            MeetTitle(title: "Pick Goj's colour",
-                      line: "\((GojCoat(rawValue: raw) ?? .snow).name). You can change it any time.")
+            MeetTitle(title: "Pick your Goj",
+                      line: "\((GojCoat(rawValue: raw) ?? .white).name). You can change it any time.")
                 .padding(.top, 22)
-            CoatPicker(size: 34) {
+            CoatPicker(size: 54) {
                 guard !reduceMotion else { return }
                 withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { pop = true }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
