@@ -14,8 +14,8 @@ struct JourneyView: View {
     @State private var postcard: Souvenir?
     @State private var arrived = false          // Goj walks the last stretch when the screen opens
 
-    /// The map drawn by Claude in the room's style (owner, 2026-12-09, `design/goj-journey/claude/`,
-    /// numbers in its `map.txt`): 1206 x 3600 px, shown the width of the screen.
+    /// The calm map drawn by Claude (owner, 2026-12-09, `design/goj-journey/calm/`, numbers in its
+    /// `map.txt`): flat ground, a thin road, no outlines. 1206 x 3600 px, shown the width of the screen.
     private static let mapSize = CGSize(width: 1206, height: 3600)
     private static let sky = Color(hex: 0xA3B6FB)           // the picture's top 150 px
 
@@ -26,10 +26,19 @@ struct JourneyView: View {
         CGPoint(x: 362, y: 1090), CGPoint(x: 844, y: 810), CGPoint(x: 603, y: 530),
     ]
 
-    /// The pieces that move, with the centres `map.txt` gives.
-    private static let decos: [(name: String, x: CGFloat, y: CGFloat)] = [
-        ("DecoKite", 170, 670), ("DecoCloud", 170, 1370), ("DecoCloud", 170, 3190),
-        ("DecoLamp", 1030, 2160), ("DecoBalloons", 1030, 2690),
+    /// The four small dots painted between each two clearings (from `map.txt`), bottom to top:
+    /// a habit's 5 paws move Goj one dot.
+    private static let dots: [[CGPoint]] = [
+        [CGPoint(x: 490, y: 3263), CGPoint(x: 565, y: 3233), CGPoint(x: 641, y: 3205), CGPoint(x: 716, y: 3174)],
+        [CGPoint(x: 716, y: 2938), CGPoint(x: 641, y: 2918), CGPoint(x: 565, y: 2902), CGPoint(x: 490, y: 2882)],
+        [CGPoint(x: 490, y: 2658), CGPoint(x: 565, y: 2638), CGPoint(x: 641, y: 2622), CGPoint(x: 716, y: 2602)],
+        [CGPoint(x: 716, y: 2378), CGPoint(x: 641, y: 2358), CGPoint(x: 565, y: 2342), CGPoint(x: 490, y: 2322)],
+        [CGPoint(x: 490, y: 2098), CGPoint(x: 565, y: 2078), CGPoint(x: 641, y: 2062), CGPoint(x: 716, y: 2042)],
+        [CGPoint(x: 716, y: 1818), CGPoint(x: 641, y: 1798), CGPoint(x: 565, y: 1782), CGPoint(x: 490, y: 1762)],
+        [CGPoint(x: 490, y: 1538), CGPoint(x: 565, y: 1518), CGPoint(x: 641, y: 1502), CGPoint(x: 716, y: 1482)],
+        [CGPoint(x: 716, y: 1258), CGPoint(x: 641, y: 1238), CGPoint(x: 565, y: 1222), CGPoint(x: 490, y: 1202)],
+        [CGPoint(x: 490, y: 978), CGPoint(x: 565, y: 958), CGPoint(x: 641, y: 942), CGPoint(x: 716, y: 922)],
+        [CGPoint(x: 895, y: 652), CGPoint(x: 883, y: 597), CGPoint(x: 828, y: 571), CGPoint(x: 768, y: 556)],
     ]
     @State private var drift = false                        // flips once; the repeating animations run on it
 
@@ -54,7 +63,7 @@ struct JourneyView: View {
                 ScrollViewReader { reader in
                     ScrollView(showsIndicators: false) {
                         map(width: g.size.width)
-                            .padding(.top, 118)         // room for the header
+                            .padding(.top, 60)          // the header covers the map's plain sky
                     }
                     .onAppear {
                         reader.scrollTo("goj", anchor: .bottom)
@@ -74,41 +83,50 @@ struct JourneyView: View {
 
     // MARK: Header
 
+    /// The title on Claude's paper banner and the paws left on a paper tag (owner, 2026-12-09: the
+    /// screen needed crafted pieces, not a plain title and a grey pill).
     private var header: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 17, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(.white.opacity(0.22)))
+        VStack(spacing: -6) {
+            Image("JourneySign")
+                .resizable()
+                .frame(width: 300, height: 100)
+                .overlay {
+                    Text("Goj's journey")
+                        .font(Theme.font(21, .black, scales: false))
+                        .foregroundStyle(Theme.ink)
+                        .offset(y: 3)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                .accessibilityLabel("Close")
-                Spacer()
-            }
-            .overlay {
-                Text("Goj's journey")
-                    .font(Theme.font(20, .black))
-                    .foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Text(headline)
-                .font(Theme.font(15, .heavy))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(.white.opacity(0.2)))
+            Image("JourneyTag")
+                .resizable()
+                .frame(width: 250, height: 50)
+                .overlay(alignment: .leading) {
+                    Text(headline)
+                        .font(Theme.font(14, .heavy, scales: false))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 180, alignment: .leading)
+                        .offset(x: 56, y: 3)
+                }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .padding(.horizontal, 18)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .topLeading) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(.white.opacity(0.28)))
+            }
+            .accessibilityLabel("Close")
+            .padding(.leading, 12)
+            .padding(.top, 30)
+        }
+        .padding(.bottom, 12)
         .background(
             LinearGradient(stops: [.init(color: Self.sky, location: 0),
-                                   .init(color: Self.sky, location: 0.86),
+                                   .init(color: Self.sky, location: 0.7),
                                    .init(color: Self.sky.opacity(0), location: 1)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .top)
@@ -133,11 +151,14 @@ struct JourneyView: View {
         return CGPoint(x: p.x * k, y: p.y * k)
     }
 
-    /// The point a share `t` of the way along the road from stop `i` to the next (the painted road
-    /// runs straight from clearing to clearing).
+    /// The point a share `t` of the way from stop `i` to the next, going from dot to dot.
     private func spot(from i: Int, at t: CGFloat, width: CGFloat) -> CGPoint {
-        let a = point(i, width: width), b = point(i + 1, width: width), f = min(max(t, 0), 1)
-        return CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)
+        guard i < Self.dots.count else { return point(i, width: width) }
+        let k = scale(width)
+        let pts = [point(i, width: width)] + Self.dots[i].map { CGPoint(x: $0.x * k, y: $0.y * k) } + [point(i + 1, width: width)]
+        let f = min(max(t, 0), 1) * CGFloat(pts.count - 1)
+        let n = min(Int(f), pts.count - 2), part = f - CGFloat(n)
+        return CGPoint(x: pts[n].x + (pts[n + 1].x - pts[n].x) * part, y: pts[n].y + (pts[n + 1].y - pts[n].y) * part)
     }
 
     private func map(width: CGFloat) -> some View {
@@ -155,8 +176,15 @@ struct JourneyView: View {
                 .frame(width: width, height: height)
                 .accessibilityHidden(true)
 
-            ForEach(Self.decos.indices, id: \.self) { n in
-                deco(n, k: k)
+            // The dots he has stepped on in this stretch turn gold.
+            if !done {
+                ForEach(0..<min(4, state.paws / 5), id: \.self) { n in
+                    Circle()
+                        .fill(Theme.paw)
+                        .frame(width: 9, height: 9)
+                        .position(x: Self.dots[trips][n].x * k, y: Self.dots[trips][n].y * k)
+                }
+                .accessibilityHidden(true)
             }
 
             home.position(point(0, width: width))
@@ -180,38 +208,19 @@ struct JourneyView: View {
         .onAppear { if !reduceMotion { drift = true } }
     }
 
-    /// A piece of scenery that moves by itself: the kite sways, clouds slide, the lantern breathes,
-    /// the balloons bob. Still with Reduce Motion.
-    private func deco(_ n: Int, k: CGFloat) -> some View {
-        let d = Self.decos[n]
-        let slow = Animation.easeInOut(duration: 2.6 + Double(n) * 0.5).repeatForever(autoreverses: true)
-        return Image(d.name)
-            .resizable()
-            .frame(width: 300 * k, height: 300 * k)
-            .rotationEffect(.degrees(d.name == "DecoKite" ? (drift ? 7 : -7) : d.name == "DecoBalloons" ? (drift ? 3 : -3) : 0),
-                            anchor: d.name == "DecoKite" ? .top : .bottom)
-            .scaleEffect(d.name == "DecoLamp" ? (drift ? 1.04 : 1) : 1, anchor: .bottom)
-            .offset(x: d.name == "DecoCloud" ? (drift ? 14 : -10) : 0,
-                    y: d.name == "DecoBalloons" || d.name == "DecoKite" ? (drift ? -5 : 4) : 0)
-            .animation(slow, value: drift)
-            .position(x: d.x * k, y: d.y * k)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
     /// A place's sticker, its island standing on the clearing, floating a little.
-    private func sticker(_ name: String, i: Int, size: CGFloat = 104, dim: Bool = false) -> some View {
+    private func sticker(_ name: String, i: Int, size: CGFloat = 82, dim: Bool = false) -> some View {
         Image(name)
             .resizable()
             .frame(width: size, height: size)
             .opacity(dim ? 0.75 : 1)
-            .offset(y: -size * 0.24 + (drift ? -2.5 : 2.5))
+            .offset(y: -size * 0.1 + (drift ? -2 : 2))
             .animation(.easeInOut(duration: 2.2 + Double(i % 3) * 0.4).repeatForever(autoreverses: true), value: drift)
-            .frame(width: 76, height: 76)           // the touch area and the name's anchor: the clearing
+            .frame(width: 66, height: 66)           // the touch area and the name's anchor: the circle
     }
 
     private var home: some View {
-        named("Home") { sticker("StopHome", i: 0) }
+        sticker("StopHome", i: 0)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Home, where the journey starts")
     }
@@ -226,12 +235,12 @@ struct JourneyView: View {
                 Haptics.tap()
                 postcard = souvenir
             } label: {
-                named(souvenir.place) { sticker(art, i: i) }
+                sticker(art, i: i)
             }
             .buttonStyle(PressScale())
             .accessibilityLabel("Trip \(i), \(souvenir.place). Open the postcard")
         } else if i <= trips {
-            named(souvenir.place) {
+            Group {
                 sticker(art, i: i)
                     .overlay(alignment: .topTrailing) {
                         Image("icon-gift")
@@ -240,7 +249,7 @@ struct JourneyView: View {
                             .frame(width: 34, height: 34)
                             .background(Circle().fill(.white))
                             .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 4, x: 0, y: 2)
-                            .offset(x: 12, y: -22)
+                            .offset(x: 12, y: -14)
                     }
             }
             .accessibilityElement(children: .ignore)
@@ -248,16 +257,16 @@ struct JourneyView: View {
         } else {
             let next = i == trips + 1
             named(next ? souvenir.place : "") {
-                sticker("StopLocked", i: i, size: next ? 96 : 80, dim: !next)
-                    .background {
+                sticker("StopLocked", i: i, size: next ? 74 : 62, dim: !next)
+                    .overlay(alignment: .topTrailing) {
                         if next {
-                            // The next stop calls: a soft ring that grows and fades.
-                            Circle()
-                                .stroke(.white, lineWidth: 3)
-                                .frame(width: 84, height: 84)
-                                .scaleEffect(drift ? 1.25 : 0.9)
-                                .opacity(drift ? 0 : 0.9)
-                                .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: drift)
+                            // The next stop is flagged; the flag waves a little.
+                            Image("JourneyFlag")
+                                .resizable()
+                                .frame(width: 40, height: 48)
+                                .rotationEffect(.degrees(drift ? 5 : -3), anchor: .bottomLeading)
+                                .animation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true), value: drift)
+                                .offset(x: 16, y: -30)
                         }
                     }
             }
