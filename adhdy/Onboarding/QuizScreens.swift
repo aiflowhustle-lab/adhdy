@@ -1,7 +1,34 @@
 import SwiftUI
 
-/// Height kept free at the top of quiz screens for the back button, progress, section label and Goj.
-private let quizHeaderHeight: CGFloat = 266
+/// Height kept free at the top of quiz screens for the back button and progress. Under it comes the
+/// question in its bubble, then Goj (drawn by the flow's top bar, `QuizLayout` keeps the two in step).
+private let quizHeaderHeight: CGFloat = 58
+
+/// Where the quiz's bubble and Goj sit (owner, 2026-12-09: Goj 30% smaller and lower, the question
+/// in a speech bubble above him, no section label).
+enum QuizLayout {
+    static let bubbleHeight: CGFloat = 96
+    static let tail: CGFloat = 12
+    static let catSize = CGSize(width: 126, height: 129)
+    /// The gap in the top bar between the back row and Goj: he starts 4 pt under the bubble's tail.
+    static let catDrop: CGFloat = 58 + 14 + bubbleHeight + tail + 4 - 44 - 12
+}
+
+/// A rounded box with a small tail at the bottom centre, pointing down at Goj.
+private struct QuizBubbleShape: Shape {
+    var tail: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let box = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height - tail)
+        var p = Path(roundedRect: box, cornerRadius: 26, style: .continuous)
+        var t = Path()
+        t.move(to: CGPoint(x: rect.midX - 12, y: box.maxY - 1))
+        t.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.maxY), control: CGPoint(x: rect.midX - 3, y: box.maxY + tail * 0.6))
+        t.addQuadCurve(to: CGPoint(x: rect.midX + 12, y: box.maxY - 1), control: CGPoint(x: rect.midX + 3, y: box.maxY + tail * 0.6))
+        t.closeSubpath()
+        p.addPath(t)
+        return p
+    }
+}
 
 /// The quiz content under Goj, on the white page.
 private struct QuizCard<Content: View>: View {
@@ -72,17 +99,26 @@ struct ChunkyCard: View {
     }
 }
 
-/// The question, plain and bold under Goj, broken into lines of about the same length.
+/// The question in Goj's speech bubble, broken into lines of about the same length, with room
+/// under it for Goj himself.
 private struct QuizTitle: View {
     var text: String
     var body: some View {
         Text(BalancedLines.split(text, maxPerLine: 25))
-            .font(Theme.font(25, .black, scales: false))
+            .font(Theme.font(22, .black, scales: false))
             .foregroundStyle(GojoColor.ink)
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.8)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 8)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity)
+            .frame(height: QuizLayout.bubbleHeight)
+            .padding(.bottom, QuizLayout.tail)
+            .background(
+                QuizBubbleShape(tail: QuizLayout.tail)
+                    .fill(GojoColor.option)
+            )
+            .padding(.horizontal, 6)
+            .padding(.bottom, 4 + QuizLayout.catSize.height + 2)
             .accessibilityLabel(text)
             .accessibilityAddTraits(.isHeader)
     }
@@ -148,7 +184,7 @@ struct QuestionScreen: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                .padding(.top, 20)
+                .padding(.top, 12)
                 .padding(.bottom, 24)
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
             }
@@ -182,7 +218,7 @@ struct MultiScreen: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                .padding(.top, 18)
+                .padding(.top, 12)
                 .padding(.bottom, 8)
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
             }

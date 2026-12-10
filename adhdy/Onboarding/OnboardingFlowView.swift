@@ -197,13 +197,10 @@ struct OnboardingFlowView: View {
             }
 
             if step.isQuiz {
-                Text(sectionName)
-                    .font(Theme.font(13, .heavy, scales: false))
-                    .tracking(1.6)
-                    .foregroundStyle(GojoColor.inkSoft)
-                    .accessibilityHidden(true)
+                // The question's bubble (drawn by the quiz screen) sits in this gap, above Goj.
+                Color.clear.frame(height: QuizLayout.catDrop)
                 JoClipboardHeader(jo: jo)
-                    .frame(width: 180, height: 184)
+                    .frame(width: QuizLayout.catSize.width, height: QuizLayout.catSize.height)
                     .accessibilityHidden(true)
             }
         }
@@ -212,15 +209,6 @@ struct OnboardingFlowView: View {
 
     /// The quiz in three parts: how many questions each has, and its label.
     static let sections: [(name: String, count: Int)] = [("ABOUT YOU", 4), ("YOUR GOALS", 5), ("WHAT'S HARD", 1)]
-
-    private var sectionName: String {
-        var left = quizDone
-        for section in Self.sections {
-            if left <= section.count { return section.name }
-            left -= section.count
-        }
-        return Self.sections.last?.name ?? ""
-    }
 
     // MARK: Router
 
