@@ -14,9 +14,28 @@ struct JourneyView: View {
     @State private var postcard: Souvenir?
     @State private var arrived = false          // Goj walks the last stretch when the screen opens
 
-    private static let gap: CGFloat = 148       // between two stops, up the screen
-    private static let top: CGFloat = 170       // above the last stop: room for Goj at the end
-    private static let bottom: CGFloat = 150    // under Home
+    /// The owner's painted map (2026-12-09, `design/goj-journey/`, 1520 x 2688 px), drawn 1.5 screens
+    /// wide so the stops have room; its road is centred on the screen.
+    private static let mapSize = CGSize(width: 1520, height: 2688)
+    private static let roadCentre: CGFloat = 820
+    private static let zoom: CGFloat = 1.5
+
+    /// The painted road from Home up to the last place, in the picture's pixels (measured from the
+    /// picture). `true` marks a stop: Home, then the ten places. Nine sit on the painted clearings;
+    /// the picture has only nine, so places 1 and 6 stand on plain road.
+    private static let route: [(x: CGFloat, y: CGFloat, stop: Bool)] = [
+        (760, 2404, true), (667, 2350, false), (575, 2295, false), (600, 2240, false), (700, 2180, false),
+        (852, 2100, true), (1000, 2060, false),
+        (1104, 1950, true), (1026, 1850, false), (937, 1800, false), (790, 1760, false), (645, 1730, false),
+        (506, 1632, true), (600, 1565, false), (681, 1550, false), (961, 1500, false),
+        (1077, 1411, true), (1039, 1350, false), (966, 1300, false), (880, 1250, false), (688, 1200, false),
+        (582, 1112, true), (643, 1050, false),
+        (800, 1000, true), (982, 985, false), (1049, 950, false),
+        (1086, 882, true), (1001, 800, false), (696, 750, false),
+        (579, 660, true), (629, 600, false), (907, 550, false),
+        (1036, 493, true), (1047, 400, false), (965, 350, false),
+        (858, 277, true),
+    ]
 
     // Trips finished, postcards in hand, paws into the trip he is on.
     private var state: (trips: Int, cards: Int, paws: Int) {
@@ -111,88 +130,83 @@ struct JourneyView: View {
 
     // MARK: Map
 
-    /// Where stop `i` sits (0 is Home, at the bottom); they swing left and right on the way up.
-    private func point(_ i: Int, width: CGFloat, height: CGFloat) -> CGPoint {
-        let x: CGFloat = i == 0 ? 0.5 : (i % 2 == 1 ? 0.3 : 0.7)
-        return CGPoint(x: width * x, y: height - Self.bottom - CGFloat(i) * Self.gap)
+    private func scale(_ width: CGFloat) -> CGFloat { width * Self.zoom / Self.mapSize.width }
+
+    /// A pixel of the picture, in the map view's points.
+    private func place(_ x: CGFloat, _ y: CGFloat, width: CGFloat) -> CGPoint {
+        let k = scale(width)
+        return CGPoint(x: width / 2 + (x - Self.roadCentre) * k, y: y * k)
     }
 
-    /// The stretch of path from stop `i` to the next: an S-curve that leaves and arrives upright.
-    private func stretch(_ i: Int, width: CGFloat, height: CGFloat) -> (CGPoint, CGPoint, CGPoint, CGPoint) {
-        let a = point(i, width: width, height: height), b = point(i + 1, width: width, height: height)
-        let bend = Self.gap * 0.55
-        return (a, CGPoint(x: a.x, y: a.y - bend), CGPoint(x: b.x, y: b.y + bend), b)
+    /// Where stop `i` sits (0 is Home, at the bottom).
+    private func point(_ i: Int, width: CGFloat) -> CGPoint {
+        let stops = Self.route.filter(\.stop)
+        let p = stops[min(max(i, 0), stops.count - 1)]
+        return place(p.x, p.y, width: width)
     }
 
-    private func curve(_ s: (CGPoint, CGPoint, CGPoint, CGPoint)) -> Path {
-        var p = Path()
-        p.move(to: s.0)
-        p.addCurve(to: s.3, control1: s.1, control2: s.2)
-        return p
-    }
-
-    private func spot(on s: (CGPoint, CGPoint, CGPoint, CGPoint), at t: CGFloat) -> CGPoint {
-        let u = 1 - t
-        let a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t
-        return CGPoint(x: a * s.0.x + b * s.1.x + c * s.2.x + d * s.3.x,
-                       y: a * s.0.y + b * s.1.y + c * s.2.y + d * s.3.y)
+    /// The point a share `t` of the way along the road from stop `i` to the next.
+    private func spot(from i: Int, at t: CGFloat, width: CGFloat) -> CGPoint {
+        let marks = Self.route.indices.filter { Self.route[$0].stop }
+        guard i + 1 < marks.count else { return point(i, width: width) }
+        let pts = (marks[i]...marks[i + 1]).map { place(Self.route[$0].x, Self.route[$0].y, width: width) }
+        let lengths = zip(pts, pts.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }
+        var left = lengths.reduce(0, +) * min(max(t, 0), 1)
+        for (n, length) in lengths.enumerated() {
+            if left <= length || n == lengths.count - 1 {
+                let f = length > 0 ? left / length : 0
+                return CGPoint(x: pts[n].x + (pts[n + 1].x - pts[n].x) * f, y: pts[n].y + (pts[n + 1].y - pts[n].y) * f)
+            }
+            left -= length
+        }
+        return pts[pts.count - 1]
     }
 
     private func map(width: CGFloat) -> some View {
-        let height = Self.top + Self.bottom + CGFloat(count) * Self.gap
+        let height = Self.mapSize.height * scale(width)
         let trips = min(state.trips, count)
         let walked = done ? 0 : CGFloat(state.paws) / CGFloat(max(1, store.pawsPerTrip))
         // Goj starts one stride back and walks up to where he is.
         let shown = arrived ? walked : max(0, walked - 0.22)
-        let here = done ? point(count, width: width, height: height)
-                        : spot(on: stretch(trips, width: width, height: height), at: shown)
+        let here = done ? point(count, width: width) : spot(from: trips, at: shown, width: width)
 
         return ZStack(alignment: .topLeading) {
-            // The whole road, dashed and pale; the part already walked, solid white on top.
-            ForEach(0..<count, id: \.self) { i in
-                let s = curve(stretch(i, width: width, height: height))
-                s.stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [2, 13]))
-                if i < trips {
-                    s.stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                } else if i == trips, shown > 0 {
-                    s.trimmedPath(from: 0, to: shown).stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                }
-            }
-            .accessibilityHidden(true)
+            Image("JourneyMap")
+                .resizable()
+                .frame(width: width * Self.zoom, height: height)
+                .offset(x: width / 2 - Self.roadCentre * scale(width))
+                .accessibilityHidden(true)
 
-            home.position(point(0, width: width, height: height))
+            home.position(point(0, width: width))
             ForEach(1...count, id: \.self) { i in
-                stop(i).position(point(i, width: width, height: height))
+                stop(i).position(point(i, width: width))
             }
 
-            // Goj on the road, his feet on the line.
+            // Goj on the road, his feet on it.
             GojDressed(wearing: store.worn)
-                .frame(width: 80, height: 85)
-                .shadow(color: Theme.periShadow, radius: 6, x: 0, y: 5)
-                .position(x: here.x, y: here.y - (done ? 84 : 35))      // at the end he stands above the last postcard
+                .frame(width: 72, height: 76)
+                .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.35), radius: 5, x: 0, y: 4)
+                .position(x: here.x, y: here.y - (done ? 76 : 24))      // at the end he stands above the last place
                 .allowsHitTesting(false)
                 .accessibilityLabel(done ? "Goj has been to all ten places"
                                          : "Goj is \(state.paws) of \(store.pawsPerTrip) paws along the way to \(Souvenir.all[trips].place)")
             // What the screen scrolls to. (`position` would make it as big as the whole map.)
             // Its bottom edge is 330 pt under Goj, so scrolling that edge to the screen's bottom centres him.
-            Color.clear.frame(width: 1, height: here.y + 330).id("goj").allowsHitTesting(false)
+            Color.clear.frame(width: 1, height: min(height, here.y + 330)).id("goj").allowsHitTesting(false)
         }
-        .frame(width: width, height: height)
+        .frame(width: width, height: height, alignment: .topLeading)
+        .clipped()
     }
 
     private var home: some View {
-        VStack(spacing: 6) {
+        named("Home", strong: true) {
             Image("tab-home-on")
                 .resizable().scaledToFit()
-                .frame(width: 34, height: 34)
-                .frame(width: 64, height: 64)
+                .frame(width: 32, height: 32)
+                .frame(width: 60, height: 60)
                 .background(Circle().fill(.white))
-                .shadow(color: Theme.periShadow, radius: 8, x: 0, y: 5)
-            Text("Home")
-                .font(Theme.font(14, .heavy, scales: false))
-                .foregroundStyle(.white)
+                .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 6, x: 0, y: 4)
         }
-        .offset(y: 13)          // the circle sits on the point, the name under it
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Home, where the journey starts")
     }
@@ -206,61 +220,63 @@ struct JourneyView: View {
                 Haptics.tap()
                 postcard = souvenir
             } label: {
-                label(souvenir.place, strong: true, left: i % 2 == 1) {
+                named(souvenir.place, strong: true) {
                     Image(souvenir.postcard)
                         .resizable().scaledToFill()
-                        .frame(width: 78, height: 78)
+                        .frame(width: 66, height: 66)
                         .clipShape(Circle())
                         .padding(4)
                         .background(Circle().fill(.white))
-                        .shadow(color: Theme.periShadow, radius: 8, x: 0, y: 5)
+                        .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 6, x: 0, y: 4)
                 }
             }
             .buttonStyle(PressScale())
             .accessibilityLabel("Trip \(i), \(souvenir.place). Open the postcard")
         } else if i <= trips {
-            label(souvenir.place, strong: true, left: i % 2 == 1) {
+            named(souvenir.place, strong: true) {
                 Image("icon-gift")
                     .resizable().scaledToFit()
-                    .frame(width: 34, height: 34)
-                    .frame(width: 86, height: 86)
+                    .frame(width: 32, height: 32)
+                    .frame(width: 74, height: 74)
                     .background(Circle().fill(.white))
-                    .shadow(color: Theme.periShadow, radius: 8, x: 0, y: 5)
+                    .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 6, x: 0, y: 4)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Trip \(i), \(souvenir.place). A gift is waiting on Home")
         } else {
             let next = i == trips + 1
-            label(next ? souvenir.place : "", strong: next, left: i % 2 == 1) {
+            named(next ? souvenir.place : "", strong: true) {
                 Text("\(i)")
-                    .font(Theme.font(next ? 26 : 22, .black, scales: false))
-                    .foregroundStyle(.white.opacity(next ? 1 : 0.75))
-                    .frame(width: next ? 86 : 70, height: next ? 86 : 70)
-                    .background(Circle().fill(.white.opacity(next ? 0.3 : 0.16)))
-                    .background(Circle().fill(Theme.peri))       // hides the road running under it
-                    .overlay(Circle().strokeBorder(.white.opacity(next ? 0.9 : 0.3),
-                                                   style: StrokeStyle(lineWidth: next ? 2.5 : 1.5, dash: next ? [] : [5, 6])))
+                    .font(Theme.font(next ? 24 : 20, .black, scales: false))
+                    .foregroundStyle(next ? Theme.action : Color(hex: 0x8C93C9))
+                    .frame(width: next ? 70 : 56, height: next ? 70 : 56)
+                    .background(Circle().fill(.white.opacity(next ? 1 : 0.7)))
+                    .overlay(Circle().strokeBorder(next ? Theme.action : Color(hex: 0x8C93C9),
+                                                   style: StrokeStyle(lineWidth: next ? 3 : 2, dash: next ? [] : [5, 5])))
+                    .shadow(color: Color(hex: 0x2B2F7A, opacity: next ? 0.3 : 0), radius: 6, x: 0, y: 4)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(next ? "Next stop, trip \(i): \(souvenir.place)" : "Trip \(i), not reached yet")
         }
     }
 
-    /// A stop's circle with its name beside it, on the outer side, where Goj never walks (the
-    /// road leaves a stop straight up and down, so the sides are free). The circle stays on the road.
-    private func label<Stop: View>(_ name: String, strong: Bool, left: Bool, @ViewBuilder circle: () -> Stop) -> some View {
-        let words = Text(name.replacingOccurrences(of: " ", with: "\n"))
-            .font(Theme.font(strong ? 15 : 13, .heavy, scales: false))
-            .foregroundStyle(.white.opacity(strong ? 1 : 0.8))
-            .multilineTextAlignment(left ? .trailing : .leading)
-            .lineSpacing(-2)
-            .fixedSize()
-        return circle()
-            .overlay(alignment: left ? .leading : .trailing) {
-                // A zero-wide box at the circle's edge; the words spill out of it, away from the circle.
-                words
-                    .frame(width: 0, alignment: left ? .trailing : .leading)
-                    .offset(x: left ? -10 : 10)
+    /// A stop's circle, centred on its point of the road, with its name on a small white pill under it
+    /// (the painted map is busy, so plain white words would be lost).
+    private func named<Stop: View>(_ name: String, strong: Bool, @ViewBuilder circle: () -> Stop) -> some View {
+        circle()
+            .overlay(alignment: .bottom) {
+                if !name.isEmpty {
+                    Text(name)
+                        .font(Theme.font(12, .heavy, scales: false))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(.white))
+                        .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.2), radius: 3, x: 0, y: 2)
+                        .offset(y: 16)
+                }
             }
     }
 }
