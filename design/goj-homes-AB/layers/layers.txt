@@ -1,0 +1,40 @@
+Goj room layers - measurements
+All numbers are pixels on the 1206 x 2400 picture (x from the left, y from the top).
+They are the same for Morning, Day, Sunset and Night.
+
+Stack order (bottom to top)
+  1. GojRoom<Time>Base.png     (opaque)
+  2. GojRoom<Time>Clouds.png   (cut it to the round glass)
+  3. GojRoom<Time>Window.png
+  4. GojRoom<Time>Lantern.png
+  5. GojRoom<Time>Jar.png
+Stacked like this (clouds cut to the glass circle below), the layers give back the finished picture exactly, except the clock hands.
+
+Window
+  Round glass centre:            x 215, y 1408
+  Glass radius:                  112 (centre of the dark outline ring)
+  Clear glass inside the outline: radius 110
+  Cut the Clouds layer to a circle of radius 112 around (215, 1408).
+  The glass shine stripes are in the Window layer, so clouds slide under them.
+
+Clouds band
+  The band runs from x 0 to x 672 (3 x the 224 px glass width).
+  The clouds sit between x 108 and x 660 and between y 1344 and y 1525.
+  Its pattern repeats every 672 px: to loop, slide it sideways and draw a second copy 672 px to its left or right.
+
+Alarm clock (hands are not in the pictures; draw them in the app)
+  Face centre:                   x 900, y 1640
+  Face radius:                   34
+  Long (minute) hand length:     20  (from the centre; at rest it points straight up, to x 900, y 1620)
+  Short (hour) hand length:      16  (from the centre; at rest it points to x 914, y 1648)
+  Hand colour:                   #1E2147
+  Hand thickness:                4, with round ends
+
+Lantern
+  Cord meets the top of the lantern: x 603, y 1280
+  Use this point as the swing pivot. The cord in Base ends here.
+  The lantern (with its tiny star) fills x 528 to 678, y 1252 to 1415.
+
+Star jar
+  The jar fills x 1042 to 1114, y 1456 to 1553 (it stands on the shelf; its bottom edge is at about y 1550).
+  The jar has no separate shadow; the night glow around it stays in Base.

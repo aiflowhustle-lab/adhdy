@@ -1193,14 +1193,20 @@ private struct HomePlaceArt: View {
                         // The picture, and above it its own top edge stretched far up (the wall or sky,
                         // and the lamp's cord), so pulling the page down shows more of the place
                         // and never a seam (owner, 2026-12-09).
-                        Image(place.asset(p))
-                            .resizable()
+                        Group {
+                            if place == .room {
+                                RoomLayers(part: p, scale: scale)
+                            } else {
+                                Image(place.asset(p)).resizable().allowsHitTesting(false)
+                            }
+                        }
                             .frame(width: w, height: w * 2400 / 1206)
                             .overlay(alignment: .top) {
                                 Image(place.asset(p) + "Top")
                                     .resizable()
                                     .frame(width: w, height: 900)
                                     .offset(y: -899)
+                                    .allowsHitTesting(false)
                             }
                             .overlay(alignment: .topLeading) {
                                 if place == .room { RoomLife(scale: w / 402, night: p == .night) }
@@ -1214,8 +1220,111 @@ private struct HomePlaceArt: View {
             .offset(y: 197 + HomeView.roomAir - (256 + 360) * scale)
         }
         .frame(width: UIScreen.main.bounds.width)
+    }
+}
+
+/// The room from the owner's layers (2026-12-09, `design/goj-homes-AB/layers/`, numbers in its
+/// `layers.txt`): the base picture, clouds drifting behind the window's frame, the alarm clock's hands
+/// at the real time, the cat lantern swaying on its cord and the star jar. A tap swings the lantern or
+/// shakes the jar. Stacked at rest they are the finished picture to the pixel. All positions are
+/// pixels of the 1206 x 2400 picture, drawn at `scale / 3`. Reduce Motion: nothing sways or drifts.
+private struct RoomLayers: View {
+    var part: DayPart
+    var scale: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var lanternTap = Date.distantPast
+    @State private var jarTap = Date.distantPast
+
+    private var name: String { "GojRoom" + part.rawValue.capitalized }
+    private var k: CGFloat { scale / 3 }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Image(name + "Base").resizable()
+                .accessibilityHidden(true)
+            if reduceMotion {
+                TimelineView(.everyMinute) { line in moving(line.date, still: true) }
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: phase != .active)) { line in
+                    moving(line.date, still: false)
+                }
+            }
+            tapArea(x: 603, y: 1334, label: "Swing the lantern") {
+                lanternTap = Date()
+                WheelSounds.shared.pet()
+            }
+            tapArea(x: 1078, y: 1505, label: "Shake the star jar") { jarTap = Date() }
+        }
+    }
+
+    /// An image whose top left corner sits at (x, y) px of the picture.
+    private func piece(_ layer: String, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat) -> some View {
+        Image(name + layer).resizable().frame(width: w * k, height: h * k)
+            .frame(width: 1206 * k, height: 2400 * k, alignment: .topLeading)
+            .offset(x: x * k, y: y * k)
+    }
+
+    @ViewBuilder
+    private func moving(_ now: Date, still: Bool) -> some View {
+        let t = now.timeIntervalSinceReferenceDate
+
+        // Clouds: the 672 px band slides right once every 100 s, with a second copy behind it.
+        let slide = still ? 0 : CGFloat((t / 100).truncatingRemainder(dividingBy: 1)) * 672
+        ZStack(alignment: .topLeading) {
+            piece("Clouds", x: slide, y: 1296, w: 672, h: 224)
+            piece("Clouds", x: slide - 672, y: 1296, w: 672, h: 224)
+        }
+        .mask(alignment: .topLeading) {
+            Circle().frame(width: 224 * k, height: 224 * k).offset(x: (215 - 112) * k, y: (1408 - 112) * k)
+        }
+        piece("Window", x: 60, y: 1232, w: 312, h: 327)
+
+        clockHands(now)
+
+        // The lantern hangs from (603, 1280): a small sway all the time, a damped swing after a tap.
+        let sinceLantern = now.timeIntervalSince(lanternTap)
+        let kick = sinceLantern < 6 ? 11 * exp(-0.9 * sinceLantern) * sin(sinceLantern * 2 * .pi / 1.5) : 0
+        let sway = still ? 0 : 1.4 * sin(t * 2 * .pi / 4.6) + kick
+        piece("Lantern", x: 528, y: 1252, w: 150, h: 165)
+            .rotationEffect(.degrees(sway), anchor: UnitPoint(x: 603.0 / 1206, y: 1280.0 / 2400))
+
+        // The jar rocks on its base after a tap.
+        let sinceJar = now.timeIntervalSince(jarTap)
+        let rock = !still && sinceJar < 2 ? 9 * exp(-2.4 * sinceJar) * sin(sinceJar * 2 * .pi / 0.32) : 0
+        piece("Jar", x: 1042, y: 1456, w: 72, h: 99)
+            .rotationEffect(.degrees(rock), anchor: UnitPoint(x: 1078.0 / 1206, y: 1552.0 / 2400))
+    }
+
+    /// Hands as in the drawing: centre (900, 1640), long 20 px, short 16 px, 4 px thick, round ends.
+    private func clockHands(_ now: Date) -> some View {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: now)
+        let minute = Double(c.minute ?? 0), hour = Double((c.hour ?? 0) % 12) + minute / 60
+        return Canvas { ctx, _ in
+            let centre = CGPoint(x: 900 * k, y: 1640 * k)
+            for (turn, length) in [(minute / 60, 20.0), (hour / 12, 16.0)] {
+                let a = turn * 2 * .pi
+                var hand = Path()
+                hand.move(to: centre)
+                hand.addLine(to: CGPoint(x: centre.x + sin(a) * length * k, y: centre.y - cos(a) * length * k))
+                ctx.stroke(hand, with: .color(Color(hex: 0x1E2147).opacity(part == .night ? 0.75 : 1)),
+                           style: StrokeStyle(lineWidth: 4 * k, lineCap: .round))
+            }
+        }
+        .frame(width: 1206 * k, height: 2400 * k)
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    }
+
+    private func tapArea(x: CGFloat, y: CGFloat, label: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.slice()
+            action()
+        } label: {
+            Color.clear.frame(width: 56, height: 56).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .offset(x: x * k - 28, y: y * k - 28)
+        .accessibilityLabel(label)
     }
 }
 
