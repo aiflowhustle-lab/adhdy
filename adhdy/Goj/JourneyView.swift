@@ -14,29 +14,29 @@ struct JourneyView: View {
     @State private var postcard: Souvenir?
     @State private var arrived = false          // Goj walks the last stretch when the screen opens
 
-    /// The calm map drawn by Claude (owner, 2026-12-09, `design/goj-journey/wide/`, numbers in its
-    /// `map.txt`): flat ground, a thin road, no outlines. 1206 x 4400 px, shown the width of the screen.
-    private static let mapSize = CGSize(width: 1206, height: 4400)
+    /// The calm map drawn by Claude (owner, 2026-12-09, `design/goj-journey/wander/`, numbers in its
+    /// `map.txt`): flat ground, a thin road, no outlines. 1206 x 6100 px, shown the width of the screen.
+    private static let mapSize = CGSize(width: 1206, height: 6100)
     private static let sky = Color(hex: 0xA3B6FB)           // the picture's top 150 px
 
     /// The eleven clearings on the painted road, in the picture's pixels: Home, then the ten places.
     private static let stops: [CGPoint] = [
-        CGPoint(x: 603, y: 4080), CGPoint(x: 986, y: 3720), CGPoint(x: 220, y: 3360), CGPoint(x: 986, y: 3000), CGPoint(x: 220, y: 2640), CGPoint(x: 986, y: 2280), CGPoint(x: 220, y: 1920), CGPoint(x: 986, y: 1560), CGPoint(x: 220, y: 1200), CGPoint(x: 986, y: 840), CGPoint(x: 603, y: 560),
+        CGPoint(x: 603, y: 5720), CGPoint(x: 930, y: 5250), CGPoint(x: 300, y: 4800), CGPoint(x: 760, y: 4230), CGPoint(x: 240, y: 3700), CGPoint(x: 900, y: 3250), CGPoint(x: 420, y: 2700), CGPoint(x: 960, y: 2180), CGPoint(x: 260, y: 1680), CGPoint(x: 820, y: 1160), CGPoint(x: 603, y: 620),
     ]
 
     /// The four small dots painted between each two clearings (from `map.txt`), bottom to top:
     /// a habit's 5 paws move Goj one dot.
     private static let dots: [[CGPoint]] = [
-        [CGPoint(x: 839, y: 4080), CGPoint(x: 968, y: 4077), CGPoint(x: 1077, y: 4012), CGPoint(x: 1116, y: 3891)],
-        [CGPoint(x: 674, y: 3720), CGPoint(x: 467, y: 3720), CGPoint(x: 261, y: 3720), CGPoint(x: 102, y: 3606)],
-        [CGPoint(x: 532, y: 3360), CGPoint(x: 739, y: 3360), CGPoint(x: 945, y: 3360), CGPoint(x: 1104, y: 3246)],
-        [CGPoint(x: 674, y: 3000), CGPoint(x: 467, y: 3000), CGPoint(x: 261, y: 3000), CGPoint(x: 102, y: 2886)],
-        [CGPoint(x: 532, y: 2640), CGPoint(x: 739, y: 2640), CGPoint(x: 945, y: 2640), CGPoint(x: 1104, y: 2526)],
-        [CGPoint(x: 674, y: 2280), CGPoint(x: 467, y: 2280), CGPoint(x: 261, y: 2280), CGPoint(x: 102, y: 2166)],
-        [CGPoint(x: 532, y: 1920), CGPoint(x: 739, y: 1920), CGPoint(x: 945, y: 1920), CGPoint(x: 1104, y: 1806)],
-        [CGPoint(x: 674, y: 1560), CGPoint(x: 467, y: 1560), CGPoint(x: 261, y: 1560), CGPoint(x: 102, y: 1446)],
-        [CGPoint(x: 532, y: 1200), CGPoint(x: 739, y: 1200), CGPoint(x: 945, y: 1200), CGPoint(x: 1104, y: 1086)],
-        [CGPoint(x: 815, y: 826), CGPoint(x: 752, y: 808), CGPoint(x: 696, y: 774), CGPoint(x: 654, y: 723)],
+        [CGPoint(x: 847, y: 5673), CGPoint(x: 972, y: 5615), CGPoint(x: 1076, y: 5522), CGPoint(x: 1111, y: 5390)],
+        [CGPoint(x: 655, y: 5194), CGPoint(x: 483, y: 5150), CGPoint(x: 311, y: 5092), CGPoint(x: 169, y: 4997)],
+        [CGPoint(x: 589, y: 4776), CGPoint(x: 771, y: 4730), CGPoint(x: 908, y: 4604), CGPoint(x: 945, y: 4421)],
+        [CGPoint(x: 505, y: 4185), CGPoint(x: 352, y: 4133), CGPoint(x: 214, y: 4050), CGPoint(x: 132, y: 3918)],
+        [CGPoint(x: 512, y: 3656), CGPoint(x: 683, y: 3656), CGPoint(x: 840, y: 3586), CGPoint(x: 975, y: 3475)],
+        [CGPoint(x: 660, y: 3173), CGPoint(x: 524, y: 3131), CGPoint(x: 417, y: 3036), CGPoint(x: 361, y: 2902)],
+        [CGPoint(x: 695, y: 2628), CGPoint(x: 876, y: 2606), CGPoint(x: 1043, y: 2535), CGPoint(x: 1126, y: 2383)],
+        [CGPoint(x: 633, y: 2170), CGPoint(x: 418, y: 2130), CGPoint(x: 205, y: 2078), CGPoint(x: 87, y: 1904)],
+        [CGPoint(x: 527, y: 1602), CGPoint(x: 692, y: 1579), CGPoint(x: 839, y: 1487), CGPoint(x: 950, y: 1366)],
+        [CGPoint(x: 563, y: 1088), CGPoint(x: 422, y: 1015), CGPoint(x: 330, y: 891), CGPoint(x: 375, y: 748)],
     ]
     @State private var drift = false                        // flips once; the repeating animations run on it
 
@@ -180,10 +180,10 @@ struct JourneyView: View {
                     GeometryReader { m in
                         Image("JourneyFront")
                             .resizable()
-                            .frame(width: width, height: 215 * k)
+                            .frame(width: width, height: 240 * k)
                             .offset(y: max(0, UIScreen.main.bounds.height - m.frame(in: .global).maxY))
                     }
-                    .frame(width: width, height: 215 * k)
+                    .frame(width: width, height: 240 * k)
                     .allowsHitTesting(false)
                 }
                 .accessibilityHidden(true)

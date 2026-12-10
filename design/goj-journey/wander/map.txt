@@ -1,0 +1,63 @@
+Journey map - positions
+All numbers are pixels on JourneyMap.png (1206 x 6100), x from the left, y from the top.
+
+Circle centres (flat cream circles 200 px across, radius 100), from the bottom (start) to the top:
+   1  (603, 5720)
+   2  (930, 5250)
+   3  (300, 4800)
+   4  (760, 4230)
+   5  (240, 3700)
+   6  (900, 3250)
+   7  (420, 2700)
+   8  (960, 2180)
+   9  (260, 1680)
+  10  (820, 1160)
+  11  (603, 620)
+Confirmed: the eleven circles are centred exactly on these points, in this order along the road, and they are empty.
+
+Road dots (48 px across), 4 between each two neighbouring circles, roughly evenly spaced along the road, from the bottom to the top:
+   1  (847, 5673)    between circle 1 and circle 2
+   2  (972, 5615)    between circle 1 and circle 2
+   3  (1076, 5522)    between circle 1 and circle 2
+   4  (1111, 5390)    between circle 1 and circle 2
+   5  (655, 5194)    between circle 2 and circle 3
+   6  (483, 5150)    between circle 2 and circle 3
+   7  (311, 5092)    between circle 2 and circle 3
+   8  (169, 4997)    between circle 2 and circle 3
+   9  (589, 4776)    between circle 3 and circle 4
+  10  (771, 4730)    between circle 3 and circle 4
+  11  (908, 4604)    between circle 3 and circle 4
+  12  (945, 4421)    between circle 3 and circle 4
+  13  (505, 4185)    between circle 4 and circle 5
+  14  (352, 4133)    between circle 4 and circle 5
+  15  (214, 4050)    between circle 4 and circle 5
+  16  (132, 3918)    between circle 4 and circle 5
+  17  (512, 3656)    between circle 5 and circle 6
+  18  (683, 3656)    between circle 5 and circle 6
+  19  (840, 3586)    between circle 5 and circle 6
+  20  (975, 3475)    between circle 5 and circle 6
+  21  (660, 3173)    between circle 6 and circle 7
+  22  (524, 3131)    between circle 6 and circle 7
+  23  (417, 3036)    between circle 6 and circle 7
+  24  (361, 2902)    between circle 6 and circle 7
+  25  (695, 2628)    between circle 7 and circle 8
+  26  (876, 2606)    between circle 7 and circle 8
+  27  (1043, 2535)    between circle 7 and circle 8
+  28  (1126, 2383)    between circle 7 and circle 8
+  29  (633, 2170)    between circle 8 and circle 9
+  30  (418, 2130)    between circle 8 and circle 9
+  31  (205, 2078)    between circle 8 and circle 9
+  32  (87, 1904)    between circle 8 and circle 9
+  33  (527, 1602)    between circle 9 and circle 10
+  34  (692, 1579)    between circle 9 and circle 10
+  35  (839, 1487)    between circle 9 and circle 10
+  36  (950, 1366)    between circle 9 and circle 10
+  37  (563, 1088)    between circle 10 and circle 11
+  38  (422, 1015)    between circle 10 and circle 11
+  39  (330, 891)    between circle 10 and circle 11
+  40  (375, 748)    between circle 10 and circle 11
+
+The road is 72 px wide. The smallest open ground between two passes of the road is 312 px, and between a circle and another pass 305 px.
+No scenery touches the road, a circle or a dot (at least 12 px clear).
+The top 150 px is plain sky colour #A3B6FB; the bottom 240 px is plain ground colour #93A8F8.
+JourneyFront.png (1206 x 240) is the bush-and-flower frame on its own; lay it over the bottom of the screen.
