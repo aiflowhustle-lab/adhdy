@@ -614,6 +614,14 @@ final class HabitStore: ObservableObject {
 
     func isWearing(_ outfit: OutfitID) -> Bool { worn.contains(outfit) }
 
+    /// The welcome's gift: his to keep, and on him from the first minute. Costs nothing.
+    func takeWelcomeGift(_ outfit: OutfitID) {
+        if !ownedOutfits.contains(outfit) { ownedOutfits.append(outfit) }
+        worn.removeAll { $0.slot == outfit.slot }
+        worn.append(outfit)
+        save()
+    }
+
     /// Puts it on (in place of whatever was in that slot), or takes it off if he has it on.
     func wear(_ outfit: OutfitID) {
         guard owns(outfit) else { return }

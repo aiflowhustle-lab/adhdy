@@ -29,6 +29,9 @@ struct RootView: View {
             OnboardingFlowView {
                 // Home starts with the tiny tasks picked on the last onboarding screen.
                 habits.useStarterTasks(UserDefaults.standard.stringArray(forKey: "adhdy.starterTasks") ?? [])
+                if let raw = UserDefaults.standard.string(forKey: "adhdy.starterOutfit"), let gift = OutfitID(rawValue: raw) {
+                    habits.takeWelcomeGift(gift)
+                }
                 didOnboard = true
             }
         }

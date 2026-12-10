@@ -14,6 +14,9 @@ struct Option: Identifiable, Hashable {
 
 /// One screen of the welcome journey. The order of `OnboardingFlowView.steps` is the order of the flow.
 enum JourneyStep {
+    case wake
+    case gift
+    case name
     case question(id: String, title: String, options: [Option])
     case multi(id: String, title: String, options: [Option])
     case howItWorks
@@ -55,10 +58,13 @@ struct OnboardingFlowView: View {
     @State private var answers: [String: String] = [:]
     @State private var multiAnswers: [String: Set<String>] = [:]
     @State private var starterTasks: Set<String> = []
+    @State private var gift: OutfitID?
+    @State private var name = ""
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
 
     static let steps: [JourneyStep] = [
+        .wake, .gift, .name,
         .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
             .init(id: "6to8", emoji: "icon-moon", title: "6 to 8 hours"),
@@ -161,6 +167,7 @@ struct OnboardingFlowView: View {
             // For screenshots: `-debug.obStep N` on the launch command opens the welcome at screen N.
             let jump = UserDefaults.standard.integer(forKey: "debug.obStep")
             if jump > 0 { index = min(jump, Self.steps.count - 1) }
+            if jump < 0 { index = 0 }
             #endif
             tiltForNewQuestion()
         }
@@ -215,6 +222,12 @@ struct OnboardingFlowView: View {
     @ViewBuilder
     private var screen: some View {
         switch step {
+        case .wake:
+            WakeGojScreen(onNext: next)
+        case .gift:
+            WelcomeGiftScreen(picked: $gift, onNext: next)
+        case .name:
+            YourNameScreen(name: $name, wearing: gift, onNext: next)
         case let .question(id, title, options):
             QuestionScreen(title: title, options: options, selected: answers[id]) { picked in
                 guard !isAdvancing else { return }   // ignore double taps while Jo writes
@@ -307,6 +320,9 @@ struct OnboardingFlowView: View {
         for (key, value) in answers { defaults.set(value, forKey: "adhdy.answer.\(key)") }
         for (key, value) in multiAnswers { defaults.set(Array(value), forKey: "adhdy.answer.\(key)") }
         defaults.set(Array(starterTasks), forKey: "adhdy.starterTasks")
+        defaults.set(gift?.rawValue, forKey: "adhdy.starterOutfit")
+        let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
         defaults.set(true, forKey: "adhdy.didOnboard")
         Haptics.success()
         onFinished()
