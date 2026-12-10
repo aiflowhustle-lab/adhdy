@@ -16,6 +16,7 @@ struct JourneyView: View {
 
     /// The calm map drawn by Claude (owner, 2026-12-09, `design/goj-journey/wide/`, numbers in its
     /// `map.txt`): flat ground, a thin road, no outlines. 1206 x 4400 px, shown the width of the screen.
+    private static let ground = Color(hex: 0x93A8F8)
     private static let mapSize = CGSize(width: 1206, height: 4400)
     private static let sky = Color(hex: 0xA3B6FB)           // the picture's top 150 px
 
@@ -75,6 +76,17 @@ struct JourneyView: View {
                     }
                 }
             }
+            // The bushes and flowers cut from the map's bottom edge stay at the bottom of the screen
+            // (owner, 2026-12-09, as on Finch's map). They take no touches.
+            GeometryReader { g in
+                Image("JourneyFront")
+                    .resizable()
+                    .frame(width: g.size.width, height: g.size.width * 215 / 1206)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
             header
         }
         .fullScreenCover(item: $postcard) { PostcardView(souvenir: $0) }
@@ -164,6 +176,11 @@ struct JourneyView: View {
                 .frame(width: width, height: height)
                 // Under the map its own last row of pixels carries on, so pulling the page up never
                 // shows a band of sky under the bushes (owner, 2026-12-09, as on Home).
+                // The map's own bushes are covered with plain ground: they are drawn once, pinned to
+                // the bottom of the screen (`JourneyFront`), so they stay put while the map scrolls.
+                .overlay(alignment: .bottom) {
+                    Self.ground.frame(width: width, height: 215 * k)
+                }
                 .overlay(alignment: .bottom) {
                     Image("JourneyMapBottom")
                         .resizable()
