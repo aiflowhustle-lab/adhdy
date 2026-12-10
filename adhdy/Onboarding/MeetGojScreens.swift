@@ -106,37 +106,77 @@ struct WakeGojScreen: View {
 
 // MARK: - 2. His colour
 
+/// Five cards, one per coat (owner, 2026-12-10, after a picture of collectable cards laid out on
+/// a board; the layout idea only). The picked one is big in the middle and waves; the other four
+/// sit smaller at the corners, a little tilted. A tap on a corner card swaps it into the middle.
 struct GojColourScreen: View {
     var onNext: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
-    @State private var pop = false
+
+    private var picked: GojCoat { GojCoat(rawValue: raw) ?? .white }
+    private static let corners: [(x: CGFloat, y: CGFloat, tilt: Double)] =
+        [(-118, -158, -5), (118, -158, 4), (-118, 158, 4), (118, 158, -5)]
 
     var body: some View {
         VStack(spacing: 0) {
+            MeetTitle(title: "Pick your Goj", line: "You can change it any time.")
             Spacer(minLength: 0)
-            MeetStage(size: 250) {
-                GojHomeRig(act: .stand, autoBlink: true)
-                    .frame(width: 198, height: 210)
-                    .scaleEffect(pop ? 1.06 : 1, anchor: .bottom)
-            }
-            MeetTitle(title: "Pick your Goj",
-                      line: "\((GojCoat(rawValue: raw) ?? .white).name). You can change it any time.")
-                .padding(.top, 22)
-            CoatPicker(size: 54) {
-                guard !reduceMotion else { return }
-                withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { pop = true }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { pop = false }
+            ZStack {
+                let others = GojCoat.allCases.filter { $0 != picked }
+                ForEach(GojCoat.allCases) { coat in
+                    let on = coat == picked
+                    let slot = Self.corners[others.firstIndex(of: coat) ?? 0]
+                    Button {
+                        guard !on else { return }
+                        Haptics.tap()
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.78)) { raw = coat.rawValue }
+                    } label: {
+                        CoatCard(coat: coat, on: on)
+                    }
+                    .buttonStyle(PressableStyle())
+                    .scaleEffect(on ? 1 : 0.66)
+                    .rotationEffect(.degrees(on ? 0 : slot.tilt))
+                    .offset(x: on ? 0 : slot.x, y: on ? 0 : slot.y)
+                    .zIndex(on ? 1 : 0)
+                    .accessibilityLabel(coat.name)
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
             }
-            .padding(.top, 22)
+            .frame(height: 500)
             Spacer(minLength: 0)
             PrimaryButton(title: "That's my Goj", action: onNext)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 28)
         }
-        .padding(.top, 60)
+        .padding(.top, 64)
+    }
+}
+
+/// One coat's card: Goj on a pale panel, the coat's name under him.
+private struct CoatCard: View {
+    var coat: GojCoat
+    var on: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GojHomeRig(act: on ? .wave : .stand, moving: on, autoBlink: on, coat: coat)
+                .frame(width: 140, height: 148)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
+                .frame(maxWidth: .infinity)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(coat.card))
+                .padding(8)
+            Text(coat.name)
+                .font(Theme.font(20, .black, scales: false))
+                .foregroundStyle(GojoColor.ink)
+                .padding(.bottom, 14)
+        }
+        .frame(width: 176)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
+            .strokeBorder(on ? GojoColor.orange : Color(hex: 0xE3E6EF), lineWidth: on ? 3.5 : 3))
+        .shadow(color: Color(hex: 0x3D5AD6).opacity(on ? 0.22 : 0.10), radius: on ? 22 : 10, y: on ? 12 : 6)
     }
 }
 

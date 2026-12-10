@@ -44,6 +44,8 @@ struct GojHomeRig: View {
     var moving = true
     /// Blinks on its own (the closet, where nobody drives his face).
     var autoBlink = false
+    /// Draws him in this coat, not the saved one (the welcome's cards show all five).
+    var coat: GojCoat? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
@@ -176,7 +178,7 @@ struct GojHomeRig: View {
 
         // His coat (owner's pictures, 2026-12-10): fur parts have one picture per coat, and the
         // dark coats use the light eyes and mouths.
-        let coat = GojCoat.current
+        let coat = self.coat ?? GojCoat.current
         let fur = coat.suffix, face = coat.lightFace ? "Light" : ""
         return ZStack {
             part("HomeRigShadow").scaleEffect(1 - hop / 120, anchor: at(215, 520))

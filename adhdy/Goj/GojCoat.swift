@@ -21,6 +21,17 @@ enum GojCoat: String, CaseIterable, Identifiable {
     /// Dark and mid coats use the eyes and mouths drawn with light lines.
     var lightFace: Bool { self == .black || self == .orange || self == .grey }
 
+    /// The pale panel behind him on his card in the welcome.
+    var card: Color {
+        switch self {
+        case .white: return Color(hex: 0xEEF1FB)
+        case .black: return Color(hex: 0xE3E5EE)
+        case .orange: return Color(hex: 0xFFEBD6)
+        case .grey: return Color(hex: 0xE8EBF1)
+        case .pink: return Color(hex: 0xFFE6EE)
+        }
+    }
+
     /// For the drawings with no coat pictures of their own.
     var tint: Color {
         switch self {
