@@ -114,9 +114,11 @@ struct GojColourScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
 
+    @State private var dealt = false
+
     private var picked: GojCoat { GojCoat(rawValue: raw) ?? .white }
     private static let corners: [(x: CGFloat, y: CGFloat, tilt: Double)] =
-        [(-118, -158, -5), (118, -158, 4), (-118, 158, 4), (118, 158, -5)]
+        [(-118, -150, -5), (118, -150, 4), (-118, 150, 4), (118, 150, -5)]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -133,17 +135,23 @@ struct GojColourScreen: View {
                         withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.78)) { raw = coat.rawValue }
                     } label: {
                         CoatCard(coat: coat, on: on)
+                            .modifier(Floating(seed: Double(GojCoat.allCases.firstIndex(of: coat) ?? 0), big: on))
                     }
                     .buttonStyle(PressableStyle())
-                    .scaleEffect(on ? 1 : 0.66)
-                    .rotationEffect(.degrees(on ? 0 : slot.tilt))
-                    .offset(x: on ? 0 : slot.x, y: on ? 0 : slot.y)
+                    .scaleEffect(dealt ? (on ? 1 : 0.66) : 0.3)
+                    .rotationEffect(.degrees(!dealt ? slot.tilt * 5 : on ? 0 : slot.tilt))
+                    .offset(x: on || !dealt ? 0 : slot.x, y: !dealt ? 40 : on ? 0 : slot.y)
+                    .opacity(dealt ? 1 : 0)
+                    // Dealt out from the middle one after another when the screen opens.
+                    .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.68)
+                        .delay(on ? 0 : 0.12 + 0.08 * Double(others.firstIndex(of: coat) ?? 0)), value: dealt)
                     .zIndex(on ? 1 : 0)
                     .accessibilityLabel(coat.name)
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
             }
-            .frame(height: 500)
+            .frame(height: 460)
+            .onAppear { dealt = true }
             Spacer(minLength: 0)
             PrimaryButton(title: "That's my Goj", action: onNext)
                 .padding(.horizontal, 24)
@@ -153,7 +161,26 @@ struct GojColourScreen: View {
     }
 }
 
-/// One coat's card: Goj on a pale panel, the coat's name under him.
+/// A card hanging in the air: it drifts up and down and rocks a little, each card on its own
+/// beat. Still with Reduce Motion.
+private struct Floating: ViewModifier {
+    var seed: Double
+    var big: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { tl in
+            let t = reduceMotion ? 0 : tl.date.timeIntervalSinceReferenceDate
+            let a = t / (3.1 + 0.37 * seed) * 2 * .pi + seed * 1.9
+            let b = t / (4.3 + 0.29 * seed) * 2 * .pi + seed * 0.8
+            content
+                .rotationEffect(.degrees(reduceMotion ? 0 : (big ? 0.8 : 2.2) * sin(b)))
+                .offset(x: reduceMotion ? 0 : (big ? 0 : 3) * cos(b), y: reduceMotion ? 0 : (big ? 5 : 9) * sin(a))
+        }
+    }
+}
+
+/// One coat's card: Goj on a pale panel (no name on it: the owner had the words taken off).
 private struct CoatCard: View {
     var coat: GojCoat
     var on: Bool
@@ -167,10 +194,6 @@ private struct CoatCard: View {
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(coat.card))
                 .padding(8)
-            Text(coat.name)
-                .font(Theme.font(20, .black, scales: false))
-                .foregroundStyle(GojoColor.ink)
-                .padding(.bottom, 14)
         }
         .frame(width: 176)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
