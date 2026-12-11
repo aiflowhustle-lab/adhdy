@@ -93,7 +93,7 @@ struct MeProfileCard: View {
         let facts = MeFacts(store: store)
         Button(action: action) {
             HStack(spacing: 16) {
-                Color.clear.frame(width: 84, height: 96)     // Goj stands here, drawn on top
+                Color.clear.frame(width: 94, height: 104)     // Goj stands here, drawn on top
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name.isEmpty ? "Friend" : name)
                         .font(Theme.font(28, .black))
@@ -130,9 +130,9 @@ struct MeProfileCard: View {
             // no circle). He is Home's Goj: he blinks and looks around, and a tap pets him; the
             // rest of the card still opens the name sheet.
             GojPet(cheering: false, wearing: store.worn)
-                .frame(width: 82, height: 87)
-                .padding(.leading, 22)
-                .offset(y: 6)        // room above his ears, so his hop stays inside the card
+                .frame(width: 100, height: 106)
+                .padding(.leading, 16)
+                .offset(y: 4)        // room above his ears, so his hop stays inside the card
         }
     }
 }
