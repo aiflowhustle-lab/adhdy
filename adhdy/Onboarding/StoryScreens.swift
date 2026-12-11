@@ -235,9 +235,6 @@ struct HereForYouScreen: View {
                                 Image(card.0)
                                     .resizable()
                                     .scaledToFill()
-                                    // The tall doorway picture has empty wall above its thought
-                                    // bubble: pushed up so the bubble and more of her both show.
-                                    .offset(y: card.0 == "relate_doorway" && cards.count > 1 ? -19 : 0)
                             }
                             .clipped()
                             .accessibilityHidden(true)
