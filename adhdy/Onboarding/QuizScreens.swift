@@ -15,7 +15,7 @@ enum QuizLayout {
 }
 
 /// A rounded box with a small tail at the bottom centre, pointing down at Goj.
-private struct QuizBubbleShape: Shape {
+struct QuizBubbleShape: Shape {
     var tail: CGFloat
     func path(in rect: CGRect) -> Path {
         let box = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height - tail)

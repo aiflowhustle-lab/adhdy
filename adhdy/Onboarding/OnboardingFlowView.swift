@@ -17,6 +17,7 @@ enum JourneyStep {
     case wake
     case gift
     case name
+    case intro
     case question(id: String, title: String, options: [Option])
     case multi(id: String, title: String, options: [Option])
     case howItWorks
@@ -94,7 +95,7 @@ struct OnboardingFlowView: View {
     // benefits picture, "Made for ADHD brains", "habits that actually stick" and the starter tasks.
     // Their screens are still in the code. Home then starts with the store's own first habits.
     private static let plan: [JourneyStep] = [
-        .wake, .gift, .name,
+        .wake, .gift, .name, .intro,
         .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
             .init(id: "6to8", emoji: "icon-moon", title: "6 to 8 hours"),
@@ -230,6 +231,7 @@ struct OnboardingFlowView: View {
                 JoClipboardHeader(jo: jo)
                     .frame(width: QuizLayout.catSize.width, height: QuizLayout.catSize.height)
                     .accessibilityHidden(true)
+                    .transition(.identity)     // there at once: the intro's Goj lands exactly here
             }
         }
         .padding(.horizontal, 16)
@@ -249,6 +251,8 @@ struct OnboardingFlowView: View {
             GojColourScreen(onNext: next)
         case .name:
             YourNameScreen(name: $name, onNext: next)
+        case .intro:
+            QuizIntroScreen(name: name, questions: Self.quizTotal, jo: jo, onNext: next)
         case let .question(id, title, options):
             QuestionScreen(title: title, options: options, selected: answers[id]) { picked in
                 guard !isAdvancing else { return }   // ignore double taps while Jo writes
