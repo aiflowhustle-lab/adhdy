@@ -219,7 +219,9 @@ struct OnboardingFlowView: View {
             if step.isQuiz {
                 // The question's bubble (drawn by the quiz screen) sits in this gap, above Goj.
                 Color.clear.frame(height: QuizLayout.catDrop)
-                QuizGoj(jo: jo)
+                // The clipboard cat is back on the questions (owner, 2026-12-11); `QuizGoj`, Home's
+                // Goj from parts, stood here for a day. He has no coat pictures, so he is tinted.
+                JoClipboardHeader(jo: jo)
                     .frame(width: QuizLayout.catSize.width, height: QuizLayout.catSize.height)
                     .accessibilityHidden(true)
             }

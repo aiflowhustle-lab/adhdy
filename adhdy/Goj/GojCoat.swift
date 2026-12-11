@@ -35,7 +35,10 @@ enum GojCoat: String, CaseIterable, Identifiable {
     /// For the drawings with no coat pictures of their own.
     var tint: Color {
         switch self {
-        case .white, .black: return .white
+        case .white: return .white
+        // A dark slate: multiplied in, white fur turns near the black coat's colour and the
+        // black outlines still read (owner, 2026-12-11: every coat on the clipboard cat too).
+        case .black: return Color(hex: 0x565864)
         case .orange: return Color(hex: 0xF9BE86)
         case .grey: return Color(hex: 0xBCC3D3)
         case .pink: return Color(hex: 0xFFD3E1)
