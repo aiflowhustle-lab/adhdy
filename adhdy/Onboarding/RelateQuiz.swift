@@ -33,7 +33,7 @@ struct RelateStatement: Identifiable, Equatable {
 }
 
 /// One statement to answer Yes or No: the same title each time, then a white card with the
-/// statement on pale blue and the picture under it (the card's look after a reference the owner
+/// picture and the statement handwritten under it (the card's look after a reference the owner
 /// sent: a white frame with a soft shadow; our colours and words).
 struct RelateCardScreen: View {
     var statement: RelateStatement
@@ -63,23 +63,12 @@ struct RelateCardScreen: View {
         }
     }
 
+    /// A white photo card: the picture inset at the top, the statement handwritten under it
+    /// (owner, 2026-12-11, from a reference: the words at the bottom of the card, in Caveat).
     private var card: some View {
         VStack(spacing: 0) {
-            Text(BalancedLines.split(statement.text, maxPerLine: 26))
-                .font(Theme.font(20, .heavy))
-                .foregroundStyle(GojoColor.ink)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.75)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .accessibilityLabel(statement.text)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 20)
-                .frame(maxWidth: .infinity, minHeight: 92)
-                .background(Self.sky)
-            // The whole picture always shows: it shrinks to fit a short phone, never crops.
             // Every card is the same size: a square for the picture; a narrower picture (the doorway)
-            // sits in the middle of it on the pale blue.
+            // sits in the middle of it on the pale blue. The whole picture always shows.
             Self.sky.opacity(0.45)
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
@@ -88,12 +77,25 @@ struct RelateCardScreen: View {
                         .scaledToFit()
                         .accessibilityLabel(statement.scene)
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Text(BalancedLines.split(statement.text, maxPerLine: 26))
+                .font(Theme.hand(30))
+                .foregroundStyle(GojoColor.ink)
+                .multilineTextAlignment(.center)
+                .lineSpacing(-2)
+                .lineLimit(3)
+                .minimumScaleFactor(0.7)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .accessibilityLabel(statement.text)
+                .padding(.horizontal, 10)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+                .frame(maxWidth: .infinity, minHeight: 96)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.white))
-        .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color(hex: 0xEBEDF2), lineWidth: 1.5))
-        .shadow(color: Color(hex: 0x3D5AD6).opacity(0.14), radius: 22, y: 12)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color(hex: 0xEBEDF2), lineWidth: 1.5))
+        .shadow(color: Color(hex: 0x3D5AD6).opacity(0.16), radius: 22, y: 12)
     }
 
     private static let sky = Color(hex: 0xDCE9FF)

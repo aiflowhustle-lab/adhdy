@@ -125,6 +125,19 @@ enum Theme {
                   let url = Bundle.main.url(forResource: "Nunito-\(face)", withExtension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
+        // Caveat (owner's pick for handwritten lines, 2026-12-11; OFL licence beside the files).
+        for face in ["Caveat-SemiBold", "Caveat-Bold"] {
+            guard UIFont(name: face, size: 12) == nil,
+                  let url = Bundle.main.url(forResource: face, withExtension: "ttf") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
+    /// Caveat, the handwritten face, for a line written on a card. Falls back to the usual font.
+    static func hand(_ size: CGFloat, relativeTo style: Font.TextStyle = .title2) -> Font {
+        UIFont(name: "Caveat-Bold", size: size) != nil
+            ? .custom("Caveat-Bold", size: size, relativeTo: style)
+            : font(size, .heavy)
     }
 }
 
