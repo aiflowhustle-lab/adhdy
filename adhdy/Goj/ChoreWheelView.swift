@@ -615,10 +615,16 @@ struct ChoreActionView: View {
     /// The owner's cat_peek.png, peeking up from the bottom edge (design: 330 pt wide, 30 pt from the left).
     /// PeekCat adds the blink and the tap blush on top of the same picture.
     private var catPeek: some View {
-        PeekCat()
-            .frame(width: 330)
-            .offset(y: 6)
-            .ignoresSafeArea(edges: .bottom)
+        // He runs to the very bottom of the screen, under the home indicator (owner, 2026-12-11):
+        // on a coloured coat the picture's straight bottom edge showed as a cut above a white band.
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            PeekCat()
+                .frame(width: 330)
+                .offset(y: 6)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(edges: .bottom)
     }
 
     private func markDone() {
