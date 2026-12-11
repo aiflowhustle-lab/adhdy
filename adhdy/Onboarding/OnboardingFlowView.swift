@@ -22,6 +22,9 @@ enum JourneyStep {
     case howItWorks
     case chart
     case relate(text: String, image: String, tint: Color)
+    /// Where the "Do you relate?" screens go; `steps` swaps it for the real ones.
+    case relateSlot
+    case relateCard(RelateStatement)
     case hereForYou
     case benefits
     case adhdFriendly
@@ -57,12 +60,28 @@ struct OnboardingFlowView: View {
     @State private var forward = true
     @State private var answers: [String: String] = [:]
     @State private var multiAnswers: [String: Set<String>] = [:]
+    /// "Do you relate?": statement id to Yes or No. `relateYes` is how many were Yes.
+    @State private var relateAnswers: [String: Bool] = [:]
+    private var relateYes: Int { relateAnswers.values.filter { $0 }.count }
     @State private var starterTasks: Set<String> = []
     @State private var name = ""
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
 
-    static let steps: [JourneyStep] = [
+    /// The flow, with the "Do you relate?" slot filled in: the six picture cards once all their
+    /// pictures are in the app, the two older screens until then.
+    static let steps: [JourneyStep] = plan.flatMap { step -> [JourneyStep] in
+        guard case .relateSlot = step else { return [step] }
+        if RelateStatement.missing.isEmpty { return RelateStatement.all.map { .relateCard($0) } }
+        return [
+            .relate(text: "“When I have a lot to do, I don't know where to start, and that makes me anxious.”",
+                    image: "journey_anxious", tint: GojoColor.relatePeach),
+            .relate(text: "“It's hard to stick with one thing. Something else always grabs my attention.”",
+                    image: "journey_distracted", tint: GojoColor.relateMauve)
+        ]
+    }
+
+    private static let plan: [JourneyStep] = [
         .wake, .gift, .name,
         .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
@@ -124,10 +143,7 @@ struct OnboardingFlowView: View {
             .init(id: "time", emoji: "glossy-clock", title: "Not enough time"),
             .init(id: "nothing", emoji: "glossy-spark", title: "Nothing, I'm ready")
         ]),
-        .relate(text: "“When I have a lot to do, I don't know where to start, and that makes me anxious.”",
-                image: "journey_anxious", tint: GojoColor.relatePeach),
-        .relate(text: "“It's hard to stick with one thing. Something else always grabs my attention.”",
-                image: "journey_distracted", tint: GojoColor.relateMauve),
+        .relateSlot,
         .hereForYou,
         .benefits,
         .adhdFriendly,
@@ -261,6 +277,14 @@ struct OnboardingFlowView: View {
             SmallStepsChartScreen(onNext: next)
         case let .relate(text, image, tint):
             RelateScreen(text: text, image: image, tint: tint, onAnswer: { _ in next() })
+        case .relateSlot:
+            EmptyView()
+        case let .relateCard(statement):
+            RelateCardScreen(statement: statement) { yes in
+                relateAnswers[statement.id] = yes
+                next()
+            }
+            .id(statement.id)
         case .hereForYou:
             HereForYouScreen(onNext: next)
         case .benefits:
@@ -318,6 +342,8 @@ struct OnboardingFlowView: View {
         let defaults = UserDefaults.standard
         for (key, value) in answers { defaults.set(value, forKey: "adhdy.answer.\(key)") }
         for (key, value) in multiAnswers { defaults.set(Array(value), forKey: "adhdy.answer.\(key)") }
+        for (key, value) in relateAnswers { defaults.set(value ? "yes" : "no", forKey: "adhdy.answer.\(key)") }
+        if !relateAnswers.isEmpty { defaults.set(relateYes, forKey: "adhdy.answer.relateYes") }
         defaults.set(Array(starterTasks), forKey: "adhdy.starterTasks")
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
