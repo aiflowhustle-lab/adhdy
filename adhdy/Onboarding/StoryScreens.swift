@@ -226,11 +226,16 @@ struct HereForYouScreen: View {
                 ForEach(cards.indices, id: \.self) { n in
                     let card = cards[n]
                     VStack(spacing: 0) {
-                        Image(card.0)
-                            .resizable()
-                            .scaledToFill()
+                        // Cropped from the top (owner, 2026-12-11): the top of the picture, such
+                        // as a thought bubble, always shows and the bottom is what gets cut.
+                        Color.clear
                             .frame(height: cards.count == 1 ? 220 : 130)
                             .frame(maxWidth: .infinity)
+                            .overlay(alignment: .top) {
+                                Image(card.0)
+                                    .resizable()
+                                    .scaledToFill()
+                            }
                             .clipped()
                             .accessibilityHidden(true)
                         Text(card.1)
