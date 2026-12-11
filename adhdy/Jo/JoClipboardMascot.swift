@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import ImageIO
 import Observation
 
 // MARK: - Jo mascot (white cat with a black clipboard)
@@ -19,7 +20,8 @@ final class JoController {
     enum Clip: String {
         case idle, tilt, write
 
-        var fps: Double { self == .idle ? 12 : 24 }
+        /// Writing plays at 32 a second (was 24), so an answer is taken in 0.7 s, not 0.9 (2026-12-11).
+        var fps: Double { self == .idle ? 12 : self == .write ? 32 : 24 }
         var frames: [String] {
             switch self {
             case .idle: return JoFrameTable.idle
@@ -122,22 +124,65 @@ struct JoClipboardHeader: View {
 
 @MainActor
 enum JoFrames {
-    /// Idle frames are tiny in number (9 unique) and shown constantly, so they're cached.
-    /// Reaction frames are decoded on demand to keep memory low.
+    /// Every frame, decoded once and kept while the welcome is open (speed pass, 2026-12-11).
+    /// Before, only the idle frames were kept and each writing or tilting frame was decoded from
+    /// its lossless WebP on the main thread as it was shown, 24 times a second, on every answer.
+    /// `preload()` decodes all 51 off the main thread, scaled down to the size they are drawn at
+    /// (`pixels` wide, about 0.8 MB each, 40 MB in all); `purge()` frees them when the welcome ends.
     private static var cache: [String: UIImage] = [:]
-    private static let cachedNames = Set(JoFrameTable.idle)
+    private static var loading = false
+    /// He is drawn at most 189 pt wide (the intro, 1.5x), which is 567 px on a 3x screen.
+    private static let pixels = 480
 
     static func image(_ name: String) -> UIImage? {
         if let hit = cache[name] { return hit }
-        let path = Bundle.main.path(forResource: name, ofType: "webp")
-            ?? Bundle.main.path(forResource: name, ofType: "webp", inDirectory: "JoClipboard")
-        guard let path, let image = UIImage(contentsOfFile: path) else { return nil }
-        if cachedNames.contains(name) {
-            let decoded = image.preparingForDisplay() ?? image
-            cache[name] = decoded
-            return decoded
-        }
+        guard let image = decode(name, pixels: pixels) else { return nil }
+        cache[name] = image
         return image
+    }
+
+    /// Decodes every frame in the background, the idle ones first. Safe to call more than once.
+    static func preload() {
+        guard !loading else { return }
+        loading = true
+        var names: [String] = []
+        for name in JoFrameTable.idle + JoFrameTable.write + JoFrameTable.tilt where !names.contains(name) {
+            names.append(name)
+        }
+        let want = names.filter { cache[$0] == nil }
+        let size = pixels
+        Task.detached(priority: .userInitiated) {
+            let started = Date()
+            for name in want {
+                guard let image = decode(name, pixels: size) else { continue }
+                await MainActor.run { if loading { cache[name] = image } }
+            }
+            #if DEBUG
+            print("GOJSPEED clipboard frames ready: \(want.count) in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+            #endif
+        }
+    }
+
+    /// Frees the frames (the welcome is over).
+    static func purge() {
+        loading = false
+        cache.removeAll()
+    }
+
+    /// One frame, decoded now and scaled to `pixels` wide by ImageIO (no full-size bitmap is made).
+    nonisolated private static func decode(_ name: String, pixels: Int) -> UIImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "webp")
+                ?? Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "JoClipboard"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+        else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: Int(Double(pixels) * 611.0 / 600.0)
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
     }
 }
 

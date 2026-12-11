@@ -188,7 +188,9 @@ struct OnboardingFlowView: View {
             if jump < 0 { index = 0 }
             #endif
             tiltForNewQuestion()
+            JoFrames.preload()      // the clipboard cat's frames, decoded in the background
         }
+        .onDisappear { JoFrames.purge() }
         .onChange(of: index) { tiltForNewQuestion() }
     }
 

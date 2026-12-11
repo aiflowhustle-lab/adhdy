@@ -196,10 +196,12 @@ private struct CoatCard: View {
                 .padding(8)
         }
         .frame(width: 176)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
+        // The shadow belongs to the white card's shape alone (speed pass, 2026-12-11): on the whole
+        // card it was blurred again on every frame of the waving Goj inside it.
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white)
+            .shadow(color: Color(hex: 0x3D5AD6).opacity(on ? 0.22 : 0.10), radius: on ? 22 : 10, y: on ? 12 : 6))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
             .strokeBorder(on ? GojoColor.orange : Color(hex: 0xE3E6EF), lineWidth: on ? 3.5 : 3))
-        .shadow(color: Color(hex: 0x3D5AD6).opacity(on ? 0.22 : 0.10), radius: on ? 22 : 10, y: on ? 12 : 6)
     }
 }
 
