@@ -93,9 +93,12 @@ struct MeProfileCard: View {
         let facts = MeFacts(store: store)
         Button(action: action) {
             HStack(spacing: 16) {
-                CoatImage("GojHead").scaledToFit()
-                    .frame(width: 62)
-                    .offset(y: 9)
+                // The peeking Goj's face, without sunglasses (owner, 2026-12-11: he moved here from
+                // the card's top right corner, and the sunglasses head left).
+                CoatImage("GojPeekOpen").scaledToFit()
+                    .frame(width: 104)
+                    .frame(width: 76, height: 76, alignment: .top)
+                    .offset(x: 9, y: 12)
                     .frame(width: 76, height: 76)
                     .background(Circle().fill(LinearGradient(colors: [MeLook.tileTop, Color(hex: 0xB9C6FF)], startPoint: .top, endPoint: .bottom)))
                     .clipShape(Circle())
@@ -128,12 +131,6 @@ struct MeProfileCard: View {
             .meSoftCard(radius: 44)
         }
         .buttonStyle(PressScale())
-        .background(alignment: .topTrailing) {
-            // Drawn behind the card, so the card's top edge covers him from the chest down.
-            PeekGoj(greeting: .open)     // only his head shows here, so the eyes are what moves
-                .frame(width: 104)
-                .offset(x: -30, y: -62)
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name.isEmpty ? "Friend" : name), level \(facts.level), \(facts.levelName)")
         .accessibilityHint("Changes your name")
@@ -154,13 +151,14 @@ struct MeArrow: View {
 
 // MARK: - Streak banner
 
-/// The one coloured block on Me: the streak, with Goj waving from its corner.
+/// The one coloured block on Me: the streak. Goj waved from its corner until the owner had
+/// him taken off (2026-12-11).
 struct MeStreakBanner: View {
     @EnvironmentObject private var store: HabitStore
 
     var body: some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: 126)
+            Color.clear.frame(width: 26)
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(store.streak) day streak")
                     .font(Theme.font(26, .black))
@@ -177,12 +175,6 @@ struct MeStreakBanner: View {
                 .padding(.trailing, 22)
         }
         .frame(maxWidth: .infinity, minHeight: 116)
-        .background(alignment: .bottomLeading) {
-            CoatImage("PoseWave").scaledToFit()
-                .frame(width: 104)
-                .offset(x: 6, y: 34)
-                .accessibilityHidden(true)
-        }
         .background(
             LinearGradient(colors: [Color(hex: 0x7C8FF8), Color(hex: 0x6F7EF2), Color(hex: 0x9A8CF5)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
