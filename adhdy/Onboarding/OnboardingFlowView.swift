@@ -82,6 +82,9 @@ struct OnboardingFlowView: View {
         ]
     }
 
+    // Six steps were taken out on the owner's word (2026-12-11): how it works, the chart, the
+    // benefits picture, "Made for ADHD brains", "habits that actually stick" and the starter tasks.
+    // Their screens are still in the code. Home then starts with the store's own first habits.
     private static let plan: [JourneyStep] = [
         .wake, .gift, .name,
         .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
@@ -106,7 +109,6 @@ struct OnboardingFlowView: View {
             .init(id: "somewhat", emoji: "glossy-spark", title: "Somewhat", subtitle: "I'd like a few things to improve"),
             .init(id: "notReally", emoji: "icon-rain", title: "Not really", subtitle: "I want a real change")
         ]),
-        .howItWorks,
         .question(id: "goal", title: "What would make your life better?", options: [
             .init(id: "productive", emoji: "icon-trophy", title: "Getting more done"),
             .init(id: "active", emoji: "icon-sneaker", title: "Moving more"),
@@ -136,7 +138,6 @@ struct OnboardingFlowView: View {
             .init(id: "health", emoji: "icon-sneaker", title: "To be healthier"),
             .init(id: "become", emoji: "glossy-star", title: "To become who I want to be")
         ]),
-        .chart,
         .multi(id: "blockers", title: "What gets in your way? Pick all that fit.", options: [
             .init(id: "adhd", emoji: "icon-thoughts", title: "My ADHD brain"),
             .init(id: "motivation", emoji: "icon-rain", title: "Low motivation"),
@@ -146,15 +147,11 @@ struct OnboardingFlowView: View {
         ]),
         .relateSlot,
         .hereForYou,
-        .benefits,
-        .adhdFriendly,
         .want(title: "Want help planning your day?", images: ["journey_organize"]),
-        .want(title: "Want to build habits that actually stick?", images: ["journey_habits"]),
         .want(title: "Ready to meet a calmer, happier you?", images: ["journey_sad", "journey_happy"]),
         .celebrate(title: "This is a great start. Well done!", big: nil),
         .contract,
         .momentum,
-        .tasks,
         .ready
     ]
 
