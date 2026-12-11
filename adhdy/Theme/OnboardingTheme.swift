@@ -60,5 +60,9 @@ enum Haptics {
     private static let sliceGenerator = UIImpactFeedbackGenerator(style: .soft)
     /// Wakes the haptic engine before a spin, so the first bumps don't stall.
     static func prepareSlice() { sliceGenerator.prepare() }
+    /// A firm tick under each typed letter of Goj's hello (owner, 2026-12-11: the soft bump was too weak).
+    static func typeTick() { if GojPrefs.hapticsOn { typeGenerator.impactOccurred(intensity: 1.0) } }
+    private static let typeGenerator = UIImpactFeedbackGenerator(style: .medium)
+    static func prepareType() { typeGenerator.prepare() }
     static func success() { if GojPrefs.hapticsOn { UINotificationFeedbackGenerator().notificationOccurred(.success) } }
 }
