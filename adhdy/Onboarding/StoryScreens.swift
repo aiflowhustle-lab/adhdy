@@ -199,10 +199,20 @@ struct YesNoButtons: View {
 // MARK: - Here for you
 
 struct HereForYouScreen: View {
+    /// The statements the person said Yes to in "Do you relate?" (owner, 2026-12-11): up to four
+    /// of them are the cards. With none, the four older cards show.
+    var relate: [RelateStatement] = []
     var onNext: () -> Void
     @State private var shown = false
 
-    private let cards: [(String, String, Color)] = [
+    private var cards: [(String, String, Color)] {
+        let tints = [GojoColor.hereBrown, GojoColor.hereNavy, GojoColor.hereOlive, GojoColor.herePurple]
+        let picked = relate.prefix(4)
+        if picked.isEmpty { return older }
+        return picked.enumerated().map { ($1.image, $1.short, tints[$0 % tints.count]) }
+    }
+
+    private let older: [(String, String, Color)] = [
         ("journey_anxious", "Feeling scattered", GojoColor.hereBrown),
         ("journey_notime", "Never enough time", GojoColor.hereNavy),
         ("journey_distracted", "Easily distracted", GojoColor.hereOlive),
@@ -211,14 +221,16 @@ struct HereForYouScreen: View {
 
     var body: some View {
         StoryLayout(title: "Goj's got you. Let's make it easier.", onNext: onNext) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+            let cards = self.cards
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: cards.count == 1 ? 1 : 2), spacing: 14) {
                 ForEach(cards.indices, id: \.self) { n in
                     let card = cards[n]
                     VStack(spacing: 0) {
                         Image(card.0)
                             .resizable()
                             .scaledToFill()
-                            .frame(height: 130)
+                            .frame(height: cards.count == 1 ? 220 : 130)
+                            .frame(maxWidth: .infinity)
                             .clipped()
                             .accessibilityHidden(true)
                         Text(card.1)

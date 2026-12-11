@@ -62,6 +62,14 @@ struct OnboardingFlowView: View {
     @State private var multiAnswers: [String: Set<String>] = [:]
     /// "Do you relate?": statement id to Yes or No. `relateYes` is how many were Yes.
     @State private var relateAnswers: [String: Bool] = [:]
+    /// The statements answered Yes, in the quiz's order, for "Goj's got you".
+    private var relatePicked: [RelateStatement] {
+        #if DEBUG
+        let forced = UserDefaults.standard.integer(forKey: "debug.relateYes")   // -debug.relateYes 3
+        if forced > 0 { return Array(RelateStatement.ready.prefix(forced)) }
+        #endif
+        return RelateStatement.ready.filter { relateAnswers[$0.id] == true }
+    }
     private var relateYes: Int { relateAnswers.values.filter { $0 }.count }
     @State private var starterTasks: Set<String> = []
     @State private var name = ""
@@ -147,8 +155,6 @@ struct OnboardingFlowView: View {
         ]),
         .relateSlot,
         .hereForYou,
-        .want(title: "Want help planning your day?", images: ["journey_organize"]),
-        .want(title: "Ready to meet a calmer, happier you?", images: ["journey_sad", "journey_happy"]),
         .celebrate(title: "This is a great start. Well done!", big: nil),
         .contract,
         .momentum,
@@ -286,7 +292,7 @@ struct OnboardingFlowView: View {
             }
             .id(statement.id)
         case .hereForYou:
-            HereForYouScreen(onNext: next)
+            HereForYouScreen(relate: relatePicked, onNext: next)
         case .benefits:
             BenefitsScreen(onNext: next)
         case .adhdFriendly:

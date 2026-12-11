@@ -9,21 +9,29 @@ struct RelateStatement: Identifiable, Equatable {
     var text: String
     /// What the picture shows, for VoiceOver (the pictures have no words in them).
     var scene: String
+    /// A few words for the small card on "Goj's got you".
+    var short: String
     var id: String { image }
 
     static let all: [RelateStatement] = [
         .init(image: "relate_chair", text: "My chair holds more clothes than my closet.",
-              scene: "A woman holding a shirt beside a desk chair buried in clothes, the closet behind her nearly empty."),
+              scene: "A woman holding a shirt beside a desk chair buried in clothes, the closet behind her nearly empty.",
+              short: "The clothes chair"),
         .init(image: "relate_tabs", text: "I start one task and open twenty more.",
-              scene: "A woman at a laptop, chin on her hand, with dozens of little windows floating around her head."),
+              scene: "A woman at a laptop, chin on her hand, with dozens of little windows floating around her head.",
+              short: "Twenty open tabs"),
         .init(image: "relate_coffee", text: "I make coffee, then forget to drink it.",
-              scene: "A woman pouring fresh coffee in a kitchen, with three forgotten cups on the counter in front, going cold."),
+              scene: "A woman pouring fresh coffee in a kitchen, with three forgotten cups on the counter in front, going cold.",
+              short: "Cold coffee"),
         .init(image: "relate_doorway", text: "I walk into a room and forget why.",
-              scene: "A woman stopped in a doorway with an empty thought bubble above her head."),
+              scene: "A woman stopped in a doorway with an empty thought bubble above her head.",
+              short: "Why did I come in?"),
         .init(image: "relate_time", text: "Five minutes on my phone becomes five hours.",
-              scene: "Someone on their phone while the clock behind them races ahead."),
+              scene: "Someone on their phone while the clock behind them races ahead.",
+              short: "Lost in my phone"),
         .init(image: "relate_hyperfocus", text: "I get so focused I forget to eat.",
-              scene: "A woman building a tiny model room late at night, a plate of food untouched beside her.")
+              scene: "A woman building a tiny model room late at night, a plate of food untouched beside her.",
+              short: "Forgetting to eat")
     ]
 
     /// The pictures that are not in the app yet. A statement without its picture is left out of
