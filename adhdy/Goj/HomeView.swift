@@ -16,6 +16,7 @@ struct HomeView: View {
     @State private var showMore = false
     @State private var showAllGoals = false
     @State private var showCloset = false
+    @State private var showSettings = false
     @State private var shortcut: HomeShortcut?
     /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
@@ -101,6 +102,7 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .sheet(item: $shortcut) { item in
             switch item {
             case .calendar:
@@ -166,6 +168,26 @@ struct HomeView: View {
             .accessibilityHint("Opens your streak calendar")
             .accessibilityAddTraits(.isButton)
             .padding(.top, 6)                  // the streak stays at the top (owner, 2026-12-09)
+            // The owner's menu icon at the top right opens Settings (2026-12-11).
+            .overlay(alignment: .trailing) {
+                Button {
+                    Haptics.tap()
+                    showSettings = true
+                } label: {
+                    Image("icon-menu")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 19, height: 19)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color.white.opacity(0.92)))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel("Settings")
+                .padding(.trailing, 14)
+                .padding(.top, 6)
+            }
             .zIndex(1)
             scene
                 .frame(height: Self.sceneHeight)

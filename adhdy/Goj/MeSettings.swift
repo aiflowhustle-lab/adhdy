@@ -69,6 +69,8 @@ enum DailyReminder {
 struct MeSettingsCard: View {
     /// Testing builds only: opens the welcome again (a row under Other).
     var previewOnboarding: (() -> Void)? = nil
+    /// The first list's grey title ("General" on the Settings screen, whose own title is "Settings").
+    var title = "Settings"
     @EnvironmentObject private var store: HabitStore
     @AppStorage(GojPrefs.soundsKey) private var sounds = true
     @AppStorage(HomePlace.key) private var place = HomePlace.room.rawValue
@@ -95,7 +97,7 @@ struct MeSettingsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MeSectionTitle(text: "Settings")
+            MeSectionTitle(text: title)
             VStack(spacing: 0) {
                 MeRow(icon: "glossy-bell", title: "Daily reminder", note: "One gentle nudge. Never guilt.") {
                     Toggle("Daily reminder", isOn: Binding(get: { reminderOn }, set: setReminder))
