@@ -95,7 +95,7 @@ struct OnboardingFlowView: View {
     // benefits picture, "Made for ADHD brains", "habits that actually stick" and the starter tasks.
     // Their screens are still in the code. Home then starts with the store's own first habits.
     private static let plan: [JourneyStep] = [
-        .wake, .gift, .name, .intro,
+        .gift, .name, .intro,
         .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
             .init(id: "6to8", emoji: "icon-moon", title: "6 to 8 hours"),
@@ -157,8 +157,6 @@ struct OnboardingFlowView: View {
         .relateSlot,
         .hereForYou,
         .celebrate(title: "This is a great start. Well done!", big: nil),
-        .contract,
-        .momentum,
         .ready
     ]
 
