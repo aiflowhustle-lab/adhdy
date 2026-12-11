@@ -102,8 +102,13 @@ struct QuizIntroScreen: View {
         typed = 0
         typing = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 350_000_000)
+            let letters = Array(line)
+            Haptics.prepareSlice()
             while typed < count, !Task.isCancelled {
                 typed += 1
+                // A soft bump under his words, every second letter (owner, 2026-12-11), so it
+                // purrs along with the typing and does not buzz. Off with the Haptics switch.
+                if typed % 2 == 1, typed <= letters.count, letters[typed - 1] != " " { Haptics.slice() }
                 try? await Task.sleep(nanoseconds: 28_000_000)
             }
         }
