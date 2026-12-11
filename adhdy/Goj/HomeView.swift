@@ -273,10 +273,12 @@ struct HomeView: View {
                     showCloset = true
                 }
             } label: {
-                Image("icon-gift")
+                // The owner's shopping bag (2026-12-11) when the button opens the closet; the gift
+                // only while one waits to be opened.
+                Image(store.giftsReady > 0 ? "icon-gift" : "icon-shop")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 17, height: 17)
+                    .frame(width: store.giftsReady > 0 ? 17 : 21, height: store.giftsReady > 0 ? 17 : 21)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(Color.white.opacity(0.92)))
                     .overlay(alignment: .topTrailing) {
@@ -289,7 +291,7 @@ struct HomeView: View {
                     .padding(-6)
             }
             .buttonStyle(PressScale())
-            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Rewards: Goj's closet")
+            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: Goj's closet")
         }
         .frame(width: 270)
     }
