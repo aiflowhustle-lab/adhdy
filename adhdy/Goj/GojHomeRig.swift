@@ -189,7 +189,7 @@ struct GojHomeRig: View {
                     part("HomeRigCoin")
                         .scaleEffect(x: coin.scale * coin.flip, y: coin.scale, anchor: at(39, 268))
                         .rotationEffect(.degrees(leftTurn), anchor: at(88, 338))
-                        .modifier(Lift(px: 60 + coin.bob))      // the raised arm is shorter since the coats
+                        .modifier(Lift(px: 34 + coin.bob))      // the chubby raised arm ends by his cheek (pack 22)
                 }
                 part("HomeRigBodyNoArm" + fur)
                 if feet { part("HomeRigFeetOut" + fur) }
