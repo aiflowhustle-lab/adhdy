@@ -177,9 +177,7 @@ struct HomeView: View {
                     Image("icon-menu")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 19, height: 19)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(Color.white.opacity(0.92)))
+                        .frame(width: 28, height: 28)   // bare on the wall, medium (owner, 2026-12-11)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -244,7 +242,7 @@ struct HomeView: View {
           } label: {
             HStack(spacing: 8) {
                 Text("Lv.\(level)")
-                    .font(Theme.font(12, .black, scales: false))
+                    .font(Theme.font(14, .black, scales: false))
                     .foregroundStyle(.white)
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
@@ -256,23 +254,23 @@ struct HomeView: View {
                             .opacity(fraction > 0 ? 1 : 0)
                     }
                 }
-                .frame(height: 10)
+                .frame(height: 14)
                 HStack(spacing: 3) {
                     Text("\(value)/\(store.pawsPerTrip)")
-                        .font(Theme.font(12, .heavy, scales: false))
+                        .font(Theme.font(14, .heavy, scales: false))
                         .foregroundStyle(.white)
                         .monospacedDigit()
                         .contentTransition(.numericText(value: Double(value)))
                     Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
                         .foregroundStyle(Theme.paw)
-                        .frame(width: 13, height: 13)
+                        .frame(width: 15, height: 15)
                         .background(GeometryReader { p in
                             Color.clear.preference(key: CounterFrame.self, value: p.frame(in: .named(Self.space)))
                         })
                 }
             }
-            .padding(.horizontal, 12)
-            .frame(height: 32)
+            .padding(.horizontal, 14)
+            .frame(height: 40)                   // medium: was 32 tall in a 270 pt row (owner, 2026-12-11)
             .background(
                 Capsule().fill(Color.white.opacity(0.18))
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
@@ -280,7 +278,7 @@ struct HomeView: View {
             .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
             .frame(minHeight: 44)                // touch target
             .contentShape(Rectangle())
-            .padding(.vertical, -6)
+            .padding(.vertical, -2)
           }
           .buttonStyle(PressScale())
           .accessibilityElement(children: .ignore)
@@ -300,22 +298,22 @@ struct HomeView: View {
                 Image(store.giftsReady > 0 ? "icon-gift" : "icon-shop")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: store.giftsReady > 0 ? 17 : 21, height: store.giftsReady > 0 ? 17 : 21)
-                    .frame(width: 32, height: 32)
+                    .frame(width: store.giftsReady > 0 ? 21 : 26, height: store.giftsReady > 0 ? 21 : 26)
+                    .frame(width: 40, height: 40)
                     .background(Circle().fill(Color.white.opacity(0.92)))
                     .overlay(alignment: .topTrailing) {
                         if store.giftsReady > 0 {
                             Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: 1, y: -1)
                         }
                     }
-                    .padding(6)                     // 44 pt touch target
+                    .padding(2)                     // 44 pt touch target
                     .contentShape(Rectangle())
-                    .padding(-6)
+                    .padding(-2)
             }
             .buttonStyle(PressScale())
             .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: Goj's closet")
         }
-        .frame(width: 270)
+        .frame(width: 330)
     }
 
     // MARK: Scene
