@@ -68,11 +68,12 @@ struct OnboardingFlowView: View {
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
 
-    /// The flow, with the "Do you relate?" slot filled in: the six picture cards once all their
-    /// pictures are in the app, the two older screens until then.
+    /// The flow, with the "Do you relate?" slot filled in: one picture card per statement
+    /// whose picture is in the app, or the two older screens when there are none.
     static let steps: [JourneyStep] = plan.flatMap { step -> [JourneyStep] in
         guard case .relateSlot = step else { return [step] }
-        if RelateStatement.missing.isEmpty { return RelateStatement.all.map { .relateCard($0) } }
+        let ready = RelateStatement.ready
+        if !ready.isEmpty { return ready.map { .relateCard($0) } }
         return [
             .relate(text: "“When I have a lot to do, I don't know where to start, and that makes me anxious.”",
                     image: "journey_anxious", tint: GojoColor.relatePeach),

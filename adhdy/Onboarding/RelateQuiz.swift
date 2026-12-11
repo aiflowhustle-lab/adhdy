@@ -13,22 +13,23 @@ struct RelateStatement: Identifiable, Equatable {
 
     static let all: [RelateStatement] = [
         .init(image: "relate_chair", text: "My chair holds more clothes than my closet.",
-              scene: "A chair buried under a pile of clothes beside a nearly empty closet."),
+              scene: "A woman holding a shirt beside a desk chair buried in clothes, the closet behind her nearly empty."),
         .init(image: "relate_tabs", text: "I start one task and open twenty more.",
-              scene: "A screen crowded with many open tabs and windows."),
+              scene: "A woman at a laptop, chin on her hand, with dozens of little windows floating around her head."),
         .init(image: "relate_coffee", text: "I make coffee, then forget to drink it.",
-              scene: "A full cup of coffee left on a table, gone cold."),
+              scene: "A woman pouring fresh coffee in a kitchen, with three forgotten cups on the counter in front, going cold."),
         .init(image: "relate_doorway", text: "I walk into a room and forget why.",
-              scene: "Someone standing in a doorway, wondering why they came in."),
+              scene: "A woman stopped in a doorway with an empty thought bubble above her head."),
         .init(image: "relate_time", text: "Five minutes on my phone becomes five hours.",
               scene: "Someone on their phone while the clock behind them races ahead."),
         .init(image: "relate_hyperfocus", text: "I get so focused I forget to eat.",
-              scene: "Someone deep in their work with an untouched meal beside them.")
+              scene: "A woman building a tiny model room late at night, a plate of food untouched beside her.")
     ]
 
-    /// The pictures that are not in the app yet. While any is missing the welcome keeps its two
-    /// older "Does this sound like you?" screens, so nobody sees an empty card.
+    /// The pictures that are not in the app yet. A statement without its picture is left out of
+    /// the welcome (never an empty card); with none at all the two older screens show.
     static var missing: [String] { all.map(\.image).filter { UIImage(named: $0) == nil } }
+    static var ready: [RelateStatement] { all.filter { UIImage(named: $0.image) != nil } }
 }
 
 /// One statement to answer Yes or No: the same title each time, then a white card with the
@@ -77,12 +78,16 @@ struct RelateCardScreen: View {
                 .frame(maxWidth: .infinity, minHeight: 92)
                 .background(Self.sky)
             // The whole picture always shows: it shrinks to fit a short phone, never crops.
-            Image(statement.image)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: .infinity)
-                .background(Self.sky.opacity(0.45))
-                .accessibilityLabel(statement.scene)
+            // Every card is the same size: a square for the picture; a narrower picture (the doorway)
+            // sits in the middle of it on the pale blue.
+            Self.sky.opacity(0.45)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    Image(statement.image)
+                        .resizable()
+                        .scaledToFit()
+                        .accessibilityLabel(statement.scene)
+                }
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(10)
