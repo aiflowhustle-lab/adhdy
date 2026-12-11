@@ -177,7 +177,7 @@ struct HomeView: View {
                     Image("icon-menu")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 28, height: 28)   // bare on the wall, medium (owner, 2026-12-11)
+                        .frame(width: 33, height: 33)   // bare on the wall; 28 first, then "a little bit" more (owner, 2026-12-11)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
