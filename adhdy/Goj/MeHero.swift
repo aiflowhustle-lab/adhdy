@@ -83,7 +83,7 @@ struct MeSectionTitle: View {
 
 // MARK: - Profile
 
-/// The profile card, with Goj peeking over its top edge.
+/// The profile card, with Goj standing in it.
 struct MeProfileCard: View {
     @EnvironmentObject private var store: HabitStore
     var name: String
@@ -93,17 +93,7 @@ struct MeProfileCard: View {
         let facts = MeFacts(store: store)
         Button(action: action) {
             HStack(spacing: 16) {
-                // The peeking Goj's face, without sunglasses (owner, 2026-12-11: he moved here from
-                // the card's top right corner, and the sunglasses head left).
-                CoatImage("GojPeekOpen").scaledToFit()
-                    .frame(width: 104)
-                    .frame(width: 76, height: 76, alignment: .top)
-                    .offset(x: 9, y: 12)
-                    .frame(width: 76, height: 76)
-                    .background(Circle().fill(LinearGradient(colors: [MeLook.tileTop, Color(hex: 0xB9C6FF)], startPoint: .top, endPoint: .bottom)))
-                    .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(Color(hex: 0xEEF0F8), lineWidth: 4))
-                    .accessibilityHidden(true)
+                Color.clear.frame(width: 84, height: 96)     // Goj stands here, drawn on top
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name.isEmpty ? "Friend" : name)
                         .font(Theme.font(28, .black))
@@ -135,6 +125,15 @@ struct MeProfileCard: View {
         .accessibilityLabel("\(name.isEmpty ? "Friend" : name), level \(facts.level), \(facts.levelName)")
         .accessibilityHint("Changes your name")
         .accessibilityAddTraits(.isButton)
+        .overlay(alignment: .leading) {
+            // The whole Goj, in his coat and clothes, standing inside the card (owner, 2026-12-11:
+            // no circle). He is Home's Goj: he blinks and looks around, and a tap pets him; the
+            // rest of the card still opens the name sheet.
+            GojPet(cheering: false, wearing: store.worn)
+                .frame(width: 82, height: 87)
+                .padding(.leading, 22)
+                .offset(y: 6)        // room above his ears, so his hop stays inside the card
+        }
     }
 }
 
