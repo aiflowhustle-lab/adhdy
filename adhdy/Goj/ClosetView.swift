@@ -106,6 +106,9 @@ struct GojDressed: View {
                 Image(outfit.layer).resizable().scaledToFit().transition(.opacity)
             }
         }
+        // One picture for whoever adds a shadow: without this every part (ears, arms, clothes)
+        // casts its own shadow onto his body, which showed as grey marks on his face (owner, 2026-12-11).
+        .compositingGroup()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(wearing.isEmpty ? "Goj, no outfit on"
                             : "Goj wearing the " + wearing.map { $0.name.lowercased() }.joined(separator: " and the "))
