@@ -28,32 +28,32 @@ enum MoodWhy: String, CaseIterable, Identifiable {
         switch self {
         case .sleptWell: return "Slept well"
         case .goodNews: return "Good news"
-        case .goodPeople: return "Good people"
-        case .gotMoving: return "Moved a bit"
+        case .goodPeople: return "Time with people"
+        case .gotMoving: return "Moved my body"
         case .gotItDone: return "Got something done"
         case .sleptBadly: return "Slept badly"
         case .tooMuch: return "Too much to do"
-        case .tooLoud: return "Too much noise"
+        case .tooLoud: return "Too noisy"
         case .noFood: return "Forgot to eat"
-        case .hardTalk: return "A hard talk"
-        case .noIdea: return "No idea"
+        case .hardTalk: return "A hard conversation"
+        case .noIdea: return "Not sure"
         }
     }
 
     /// Mei's answer. Short and kind, never advice about health.
     var line: String {
         switch self {
-        case .sleptWell: return "Good sleep. Love that for you."
-        case .goodNews: return "Ooh. Keep that one close."
-        case .goodPeople: return "Good people help. Noted."
-        case .gotMoving: return "A little moving goes far."
-        case .gotItDone: return "Look at you."
-        case .sleptBadly: return "Then today gets a smaller list."
-        case .tooMuch: return "We only need one of them."
-        case .tooLoud: return "Loud out there. Quiet in here."
-        case .noFood: return "Snack first. The rest can wait."
-        case .hardTalk: return "That takes a lot. Go slow."
-        case .noIdea: return "That's fine. No reason needed."
+        case .sleptWell: return "Nice. Sleep helps a lot."
+        case .goodNews: return "That's great. Happy for you!"
+        case .goodPeople: return "Nice. Good company helps."
+        case .gotMoving: return "Great. Moving helps."
+        case .gotItDone: return "Well done!"
+        case .sleptBadly: return "Then let's keep today simple."
+        case .tooMuch: return "Pick just one. The rest can wait."
+        case .tooLoud: return "Noise is tiring. Take a quiet minute."
+        case .noFood: return "Eat something first. Then we start."
+        case .hardTalk: return "That's hard. Take your time."
+        case .noIdea: return "That's fine too."
         }
     }
 
@@ -84,15 +84,15 @@ private extension Mood {
     }
     var line: String {
         switch self {
-        case .sparky: return "Sparky. Let's use it."
-        case .okay: return "Okay is a good place to be."
-        case .scattered: return "Same. Let's put some of it down."
-        case .foggy: return "Foggy days count too. Go slow."
+        case .sparky: return "Yay! Happy to hear that."
+        case .okay: return "Okay is good enough."
+        case .scattered: return "It happens. One thing at a time."
+        case .foggy: return "Then take it easy today."
         }
     }
 }
 
-/// "How's your brain today?": four faces, Mei copies the one you pick, then (both optional) what's
+/// "How do you feel today?": four faces, Mei copies the one you pick, then (both optional) what's
 /// behind it and one small thing that fits. The pick is saved at once, so closing right after it is fine.
 struct MoodCheckInView: View {
     /// Leaves for another tab (the next habit on Home, the Quests).
@@ -104,8 +104,16 @@ struct MoodCheckInView: View {
 
     @State private var mood: Mood?
     @State private var why: MoodWhy?
-    @State private var line = "No wrong answers."
+    @State private var line = Self.hint
     @State private var hop = false
+    @State private var picked = false           // saved; while a finger slides across the faces only `mood` changes
+    @State private var rowWidth: CGFloat = 0
+    @State private var sliding: Bool?           // nil = no drag yet, false = it went up or down (the page scrolls)
+    @State private var petted = false
+    @State private var hearts = 0
+    @State private var beckon: Mood?            // the face hopping to say "tap me"
+    @State private var look: GojHomeRig.Eyes = .open
+    private static let hint = "Tap a face, or slide across them."
     @State private var showJar = false
     @State private var showSit = false
 
@@ -119,15 +127,15 @@ struct MoodCheckInView: View {
                 topRow
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
-                        Text("How's your brain today?")
+                        Text("How do you feel today?")
                             .font(Theme.font(28, .black))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
-                        mei.padding(.top, mood == nil ? 60 : 10)
+                        mei.padding(.top, picked ? 10 : 50)
                         faces.padding(.top, 20)
-                        if let mood {
+                        if picked, let mood {
                             VStack(spacing: 14) {
                                 whyCard(mood)
                                 offer(mood)
@@ -146,9 +154,11 @@ struct MoodCheckInView: View {
         .onAppear {
             guard mood == nil, let today = store.moodToday else { return }
             mood = today
+            picked = true
             why = store.whyToday
             line = why?.line ?? today.line
         }
+        .task { await beckonFaces() }
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
         .fullScreenCover(isPresented: $showSit) { SitWithMeiView(startMinutes: 5).environmentObject(store) }
     }
@@ -167,7 +177,7 @@ struct MoodCheckInView: View {
             }
             .accessibilityLabel("Close")
             Spacer()
-            if mood != nil {
+            if picked {
                 Button {
                     Haptics.tap()
                     dismiss()
@@ -189,11 +199,23 @@ struct MoodCheckInView: View {
 
     private var mei: some View {
         VStack(spacing: 10) {
-            GojDressed(wearing: store.worn, act: mood?.act ?? .stand, eyes: mood?.eyes ?? .open,
-                       happy: mood == .sparky)
-                .frame(width: mood == nil ? 238 : 156, height: mood == nil ? 252 : 165)
-                .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
-                .offset(y: hop ? -12 : 0)
+            ZStack {
+                // The mood's colour glows behind Mei and changes as you slide.
+                Circle()
+                    .fill(RadialGradient(colors: [(mood?.color ?? .white).opacity(mood == nil ? 0.22 : 0.85), (mood?.color ?? .white).opacity(0)],
+                                         center: .center, startRadius: 10, endRadius: picked ? 130 : 190))
+                    .frame(width: picked ? 260 : 380, height: picked ? 260 : 380)
+                    .frame(width: 10, height: 10)
+                GojDressed(wearing: store.worn, act: petted ? .cheer(0) : mood?.act ?? .stand,
+                           eyes: petted ? .happy : mood?.eyes ?? look, happy: petted || mood == .sparky)
+                    .frame(width: picked ? 156 : 238, height: picked ? 165 : 252)
+                    .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
+                    .offset(y: hop ? -14 : 0)
+                    .onTapGesture(perform: pet)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Pets Mei")
+                RisingHearts(trigger: hearts).offset(y: -40)
+            }
             Text(line)
                 .font(Theme.font(17, .heavy))
                 .foregroundStyle(.white)
@@ -206,43 +228,70 @@ struct MoodCheckInView: View {
     }
 
     private var faces: some View {
-        HStack(alignment: .top, spacing: 0) {
+        let cell = rowWidth / CGFloat(Mood.allCases.count)
+        let index = mood.flatMap { Mood.allCases.firstIndex(of: $0) }
+        return HStack(alignment: .top, spacing: 0) {
             ForEach(Mood.allCases) { m in
                 let on = mood == m
                 Button { pick(m) } label: {
                     VStack(spacing: 8) {
-                        MoodFace(mood: m, size: 68)
-                            .scaleEffect(on && !reduceMotion ? 1.06 : 1)
-                            .opacity(mood == nil || on ? 1 : 0.6)
-                        Text(m.rawValue)
+                        MoodFace(mood: m, size: 66)
+                            .scaleEffect(on && !reduceMotion ? 1.12 : 1, anchor: .bottom)
+                            .offset(y: beckon == m ? -9 : 0)
+                            .opacity(mood == nil || on ? 1 : 0.55)
+                        Text(m.label)
                             .font(Theme.font(14, on ? .black : .heavy))
                             .foregroundStyle(on ? Theme.action : Theme.ink)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 12)
                     .padding(.bottom, 10)
+                    .padding(.horizontal, 2)
                     .frame(maxWidth: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(on ? Theme.periWash : .clear))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
-                .accessibilityLabel("\(m.rawValue). \(m.blurb)")
+                .accessibilityLabel(m.label)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        .background(alignment: .leading) {
+            // One tile that slides under the faces.
+            if let index {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Theme.periWash)
+                    .frame(width: cell)
+                    .offset(x: cell * CGFloat(index))
+                    .transition(.opacity)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 10)
+                .onChanged { drag in
+                    if sliding == nil { sliding = abs(drag.translation.width) > abs(drag.translation.height) }
+                    guard sliding == true, cell > 0 else { return }
+                    let i = min(max(Int(drag.location.x / cell), 0), Mood.allCases.count - 1)
+                    show(Mood.allCases[i])
+                }
+                .onEnded { _ in
+                    if sliding == true, let mood { save(mood) }
+                    sliding = nil
+                }
+        )
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.white))
     }
 
     private func whyCard(_ mood: Mood) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("What's behind it?")
+            VStack(alignment: .leading, spacing: 1) {
+                Text("What made you feel this way?")
                     .font(Theme.font(18, .black))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text("Only if you want")
+                Text("Optional")
                     .font(Theme.font(13, .bold))
                     .foregroundStyle(Theme.muted)
             }
@@ -279,14 +328,14 @@ struct MoodCheckInView: View {
     private func offer(_ mood: Mood) -> some View {
         switch mood {
         case .scattered:
-            offerRow(icon: "icon-jar", title: "Empty your head", note: "Drop it all in Mei's jar") { showJar = true }
+            offerRow(icon: "icon-jar", title: "Write it down", note: "Put your thoughts in Mei's jar") { showJar = true }
         case .foggy:
-            offerRow(icon: "icon-clock", title: "Sit with Mei, 5 minutes", note: "One small thing, side by side") { showSit = true }
+            offerRow(icon: "icon-clock", title: "5 minutes with Mei", note: "Do one small thing together") { showSit = true }
         case .sparky:
-            offerRow(icon: "tab-chores", title: "Use the spark", note: "Spin for a quick surprise") { leave(.wheel) }
+            offerRow(icon: "tab-chores", title: "Try a quick quest", note: "Spin the wheel for a small task") { leave(.wheel) }
         case .okay:
             if let next {
-                offerRow(icon: next.icon, title: next.title, note: "Your next tiny thing") { leave(.home) }
+                offerRow(icon: next.icon, title: next.title, note: "Next on your list") { leave(.home) }
             }
         }
     }
@@ -323,19 +372,64 @@ struct MoodCheckInView: View {
     }
 
     private func pick(_ m: Mood) {
+        show(m)
+        save(m)
+    }
+
+    /// Mei copies the face at once; a bump in the hand for every face the finger passes.
+    private func show(_ m: Mood) {
         guard m != mood else { return }
-        Haptics.success()
-        let earned = store.checkIn(m)
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8)) {
+        Haptics.typeTick()
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.32, dampingFraction: 0.72)) {
             mood = m
             why = nil
-            line = earned > 0 ? "\(m.line) +\(earned) paws." : m.line
+            petted = false
+            line = m.line
         }
         guard !reduceMotion else { return }
-        withAnimation(.spring(response: 0.2, dampingFraction: 0.5)) { hop = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+        withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { hop = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.5)) { hop = false }
         }
+    }
+
+    private func save(_ m: Mood) {
+        guard m != store.moodToday else { return }
+        Haptics.success()
+        let earned = store.checkIn(m)
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.82)) {
+            picked = true
+            if earned > 0 { line = "\(m.line) +\(earned) paws" }
+        }
+    }
+
+    private func pet() {
+        Haptics.purr()
+        hearts += 1
+        withAnimation(.easeInOut(duration: 0.15)) { petted = true }
+        let id = hearts
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            if id == hearts { withAnimation(.easeInOut(duration: 0.2)) { petted = false } }
+        }
+    }
+
+    /// Until a face is picked they hop one after another and Mei glances down at them.
+    private func beckonFaces() async {
+        try? await Task.sleep(for: .seconds(0.9))
+        while mood == nil, !Task.isCancelled {
+            look = .down
+            if !reduceMotion {
+                for m in Mood.allCases where mood == nil {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { beckon = m }
+                    try? await Task.sleep(for: .seconds(0.17))
+                }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { beckon = nil }
+            }
+            try? await Task.sleep(for: .seconds(0.7))
+            look = .open
+            try? await Task.sleep(for: .seconds(2.6))
+        }
+        beckon = nil
     }
 }
 
@@ -404,7 +498,7 @@ struct MoodMonthCard: View {
                         .opacity(n == 0 ? 0.45 : 1)
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(m.rawValue), \(n) \(n == 1 ? "day" : "days")")
+                        .accessibilityLabel("\(m.label), \(n) \(n == 1 ? "day" : "days")")
                     }
                 }
             }
@@ -412,7 +506,7 @@ struct MoodMonthCard: View {
             if let p = store.moodPattern {
                 HStack(alignment: .center, spacing: 12) {
                     MoodFace(mood: p.mood, size: 38)
-                    Text("\(p.mood.rawValue) days often start with \u{201C}\(p.habit)\u{201D}.")
+                    Text("\(p.mood == .sparky ? "Great" : "Okay") days often start with \u{201C}\(p.habit)\u{201D}.")
                         .font(Theme.font(15, .heavy))
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -466,7 +560,7 @@ struct MoodMonthCard: View {
         .frame(maxWidth: .infinity)
         .frame(height: 38)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(day.formatted(.dateTime.month(.wide).day())): \(mood?.rawValue ?? (today ? "not yet" : "no check-in"))")
+        .accessibilityLabel("\(day.formatted(.dateTime.month(.wide).day())): \(mood?.label ?? (today ? "not yet" : "no check-in"))")
         if today {
             Button { Haptics.tap(); onCheckIn() } label: { face.contentShape(Rectangle()) }
                 .buttonStyle(PressScale())

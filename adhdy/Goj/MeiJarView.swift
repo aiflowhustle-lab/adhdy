@@ -164,7 +164,6 @@ struct MeiJarView: View {
         guard !trimmed.isEmpty else { return }
         let words = trimmed
         Haptics.success()
-        WheelSounds.shared.pet()
         withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.7)) {
             store.dropInJar(words)
             text = ""

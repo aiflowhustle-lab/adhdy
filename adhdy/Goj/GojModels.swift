@@ -56,6 +56,16 @@ enum Mood: String, CaseIterable, Identifiable, Codable {
     case sparky = "Sparky", okay = "Okay", scattered = "Scattered", foggy = "Foggy"
     var id: String { rawValue }
 
+    /// The word on screen (owner, 2026-12-15: plain words). The saved names above never change.
+    var label: String {
+        switch self {
+        case .sparky: return "Great"
+        case .okay: return "Okay"
+        case .scattered: return "Distracted"
+        case .foggy: return "Tired"
+        }
+    }
+
     var color: Color {
         switch self {
         case .sparky: return Theme.sky

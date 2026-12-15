@@ -459,7 +459,7 @@ struct HomeView: View {
         } else if away >= 2 {
             steps = [(.miss, 2.6)]; words = "You're back. Good to see you."
         } else if morning {
-            steps = [(.yawn, 1.1), (.stretch, 1.2), (.wave, 1.3)]; words = "Morning. One thing."
+            steps = [(.yawn, 1.1), (.stretch, 1.2), (.wave, 1.3)]; words = "Good morning. Pick one small thing."
         } else if store.doneTodayCount == 0, !store.today.isEmpty {
             let mood = MeiMood.of()
             steps = [(.wave, 1.0), (mood.face, 1.8)]; words = mood.ask
@@ -548,7 +548,7 @@ struct HomeView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
-                .accessibilityLabel(store.moodToday.map { "Today's mood: \($0.rawValue). Change it" } ?? "Check in with your mood")
+                .accessibilityLabel(store.moodToday.map { "Today's mood: \($0.label). Change it" } ?? "Check in with your mood")
             }
 
             // Mei's jar (brain dump, 2026-12-15): the shelf's own star jar, with how many notes wait.
@@ -890,7 +890,7 @@ struct HomeView: View {
         withAnimation(.easeInOut(duration: 0.25)) {
             // A daily bonus is named, so the extra paws are felt and not a mystery.
             let bonus = earned - store.pawsPerHabit
-            cheer = bigger ? "Trip done. Gift's waiting. So cool."
+            cheer = bigger ? "Trip done! A gift is waiting."
                 : bonus > 0 ? "Nice run. \(bonus) bonus paws." : store.cheerLine()
         }
         cheerFace = [.cheer, .cheer2, .cheer3].filter { $0 != cheerFace }.randomElement() ?? .cheer
@@ -1387,7 +1387,7 @@ private struct RoomLayers: View {
             }
             tapArea(x: 603, y: 1334, label: "Swing the lantern") {
                 lanternTap = Date()
-                WheelSounds.shared.pet()
+                Haptics.purr()
             }
             tapArea(x: 1078, y: 1505, label: "Open Mei's jar") {
                 jarTap = Date()

@@ -19,30 +19,30 @@ enum MeiMood: String, CaseIterable {
     /// Before the first tick.
     var ask: String {
         switch self {
-        case .sleepy: return "Mei's sleepy today. One tick and Mei gets a nap."
-        case .playful: return "Mei wants to play. One tick and the yarn comes out."
-        case .hungry: return "Mei's tummy is rumbling. One tick fills the bowl."
-        case .cuddly: return "Mei feels cuddly. One tick for a hug."
+        case .sleepy: return "Mei is sleepy. Tick one habit for a nap."
+        case .playful: return "Mei wants to play. Tick one habit to start."
+        case .hungry: return "Mei is hungry. Tick one habit to fill the bowl."
+        case .cuddly: return "Mei wants a hug. Tick one habit to give one."
         }
     }
 
     /// Right after the first tick of the day.
     var thanks: String {
         switch self {
-        case .sleepy: return "Nap time. Thanks for that."
-        case .playful: return "Yarn time. You're the best."
-        case .hungry: return "Bowl's full. Mei's happy."
-        case .cuddly: return "Hug received. Warm."
+        case .sleepy: return "Thank you. Nap time."
+        case .playful: return "Yay. Time to play."
+        case .hungry: return "Yum. Thank you."
+        case .cuddly: return "Aww. Best hug ever."
         }
     }
 
     /// After that, for the rest of the day.
     var after: String {
         switch self {
-        case .sleepy: return "Well rested. One more when you're ready."
-        case .playful: return "Still a little giddy. One more?"
-        case .hungry: return "Full and smooth. One more when you're ready."
-        case .cuddly: return "Feeling warm. One more when you're ready."
+        case .sleepy: return "That was a good nap. Ready for one more?"
+        case .playful: return "That was fun. Ready for one more?"
+        case .hungry: return "That was yummy. Ready for one more?"
+        case .cuddly: return "Mei feels loved. Ready for one more?"
         }
     }
 

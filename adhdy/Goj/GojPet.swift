@@ -227,8 +227,7 @@ struct GojPet: View {
     // MARK: Petting
 
     private func pet() {
-        Haptics.tap()
-        WheelSounds.shared.pet()
+        Haptics.purr()          // no sound (owner, 2026-12-15: "just leave the vibration")
         if base == .sleep {
             woke = true
             show([(.surprised, 0.7), (.happy, 1.2)])

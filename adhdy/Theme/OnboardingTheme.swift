@@ -55,6 +55,15 @@ enum GojoFont {
 
 enum Haptics {
     static func tap() { if GojPrefs.hapticsOn { UIImpactFeedbackGenerator(style: .light).impactOccurred() } }
+    /// Petting Mei: a small purr in the hand, four soft bumps fading out.
+    static func purr() {
+        guard GojPrefs.hapticsOn else { return }
+        for (i, strength) in [0.9, 0.7, 0.55, 0.4].enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.09) {
+                sliceGenerator.impactOccurred(intensity: strength)
+            }
+        }
+    }
     /// A soft, light bump for each wheel slice passing the pointer.
     static func slice() { if GojPrefs.hapticsOn { sliceGenerator.impactOccurred(intensity: 0.55) } }
     private static let sliceGenerator = UIImpactFeedbackGenerator(style: .soft)

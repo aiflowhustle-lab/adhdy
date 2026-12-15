@@ -184,32 +184,32 @@ final class HabitStore: ObservableObject {
     /// What Goj says when nothing is happening. Chill and cool.
     var idleLine: String {
         if today.isEmpty { return "Add one tiny thing. I'll be here." }
-        if allDoneToday { return "Done for today. Rest is part of it." }
-        if currentBatch.allSatisfy(\.isDoneToday) { return "All three. Take a breather." }
+        if allDoneToday { return "All done for today. Time to rest." }
+        if currentBatch.allSatisfy(\.isDoneToday) { return "All three done. Take a break." }
         // The same line all hour, so it never flickers; it changes with the time of day and the streak.
         let hour = Calendar.current.component(.hour, from: Date())
         if doneTodayCount == 0 {
             // The very first day: a line made from the welcome's answers.
             if completions.isEmpty, Calendar.current.isDateInToday(startDate),
                let first = defaults.string(forKey: Self.firstDayLineKey) { return first }
-            if hour < 5 { return "Quiet hours. One thing, or sleep." }   // not "Morning" at 1 am
+            if hour < 5 { return "It's late. Time to rest." }   // not "Morning" at 1 am
             // Mei's mood of the day (2026-12-15) asks for the first tick.
             if hour >= 8 { return MeiMood.of().ask }
-            if streak >= 3 { return "Day \(streak + 1) is waiting. One thing keeps it." }
-            if hour < 11 { return "Morning. One tiny thing first." }
-            if hour >= 18 { return "Evening counts too. One thing." }
-            return "No rush. One thing. You got this."
+            if streak >= 3 { return "One habit today makes it \(streak + 1) days." }
+            if hour < 11 { return "Good morning. Start with one small thing." }
+            if hour >= 18 { return "Good evening. There's still time for one." }
+            return "No rush. Pick one. You got this."
         }
-        if hour >= 18 { return "Nice day. One more, or call it." }
+        if hour >= 18 { return "Good job today. One more, or rest?" }
         return MeiMood.of().after
     }
 
     /// What Goj says right after a tick.
     func cheerLine() -> String {
         if doneTodayCount == 1, !currentBatch.allSatisfy(\.isDoneToday) { return MeiMood.of().thanks }
-        if allDoneToday { return "That's everything. So cool." }
-        if currentBatch.allSatisfy(\.isDoneToday) { return "All three. Take a breather." }
-        return ["Nice. That's one. Easy.", "Smooth. Keep it chill.", "Look at you. Cool.", "Yep. You did that."].randomElement()!
+        if allDoneToday { return "All done for today. Amazing!" }
+        if currentBatch.allSatisfy(\.isDoneToday) { return "All three done. Take a break." }
+        return ["Nice one!", "Well done!", "Look at you go!", "You did it!"].randomElement()!
     }
 
     // MARK: Other days (Home's day switcher)

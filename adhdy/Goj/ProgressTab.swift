@@ -118,7 +118,7 @@ struct ProgressTab: View {
                         showMood = true
                     } label: {
                         MeTile(icon: "glossy-heart", title: "Mood",
-                               value: store.moodToday?.rawValue ?? "Check in", dot: store.moodToday == nil)
+                               value: store.moodToday?.label ?? "Check in", dot: store.moodToday == nil)
                     }
                 }
                 .buttonStyle(PressScale())
