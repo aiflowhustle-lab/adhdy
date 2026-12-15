@@ -19,6 +19,15 @@ struct DecorateView: View {
     @State private var reaction = ShopReaction()
     @State private var confetti = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotionShop
+    // Shop animations (ShopFX.swift), as in the closet.
+    @State private var tileFrames: [Decor: CGRect] = [:]
+    @State private var roomFrame: CGRect = .zero
+    @State private var starsFrame: CGRect = .zero
+    @State private var flights: [ShopFlight] = []
+    @State private var poofs: [(id: UUID, at: CGPoint)] = []
+    @State private var shownStars: Int?
+    @State private var newItem: NewItem?
+    @State private var bought: Decor?
 
     /// What the room shows: what is up, with the piece being tried in its spot.
     private var look: [Decor] {
@@ -35,7 +44,20 @@ struct DecorateView: View {
                 stage
                 panel
             }
+            ZStack {
+                ForEach(flights) { ShopFlightView(flight: $0) }
+                ForEach(poofs, id: \.id) { SparklePoof(at: $0.at) }
+            }
+            .allowsHitTesting(false)
+            if let item = newItem {
+                NewItemCard(item: item, space: "room") { from in
+                    newItem = nil
+                    if let piece = bought { putUpBought(piece, from: from) }
+                }
+                .zIndex(2)
+            }
         }
+        .coordinateSpace(.named("room"))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         // Made a moment after opening, so the screen slides in without waiting for the picture.
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareFile = RoomShareCard.file(store: store) } }
@@ -70,7 +92,7 @@ struct DecorateView: View {
             }
             HStack(spacing: 5) {
                 GlossyIcon(name: "glossy-star", size: 20)
-                Text("\(store.stars)")
+                Text("\(shownStars ?? store.stars)")
                     .font(Theme.font(16, .black, scales: false))
                     .foregroundStyle(Theme.ink)
                     .monospacedDigit()
@@ -79,6 +101,7 @@ struct DecorateView: View {
             .padding(.horizontal, 12)
             .frame(height: 38)
             .background(Capsule().fill(.white))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("room")) } action: { starsFrame = $0 }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(store.stars) stars")
         }
@@ -108,6 +131,7 @@ struct DecorateView: View {
             .allowsHitTesting(false)            // the tall room picture reaches past the card; keep it off the X
             .aspectRatio(1206.0 / 980, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("room")) } action: { roomFrame = $0 }
             .overlay { ConfettiBurst(trigger: confetti).allowsHitTesting(false) }
             .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
             .padding(.horizontal, 18)
@@ -268,6 +292,7 @@ struct DecorateView: View {
         return Button { tap(piece) } label: {
             Image(piece.rawValue).resizable().scaledToFit()
                 .padding(12)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("room")) } action: { tileFrames[piece] = $0 }
                 .frame(maxWidth: .infinity)
                 .aspectRatio(1, contentMode: .fit)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.periWash))
@@ -308,12 +333,17 @@ struct DecorateView: View {
     private func tap(_ piece: Decor) {
         Haptics.tap()
         if store.owns(piece) {
-            withAnimation(.easeOut(duration: 0.2)) {
-                if trying?.spot == piece.spot { trying = nil }
-                store.place(piece)
-            }
-            note = store.isPlaced(piece) ? "Cosy." : "Taken down."
             if store.isPlaced(piece) {
+                withAnimation(.easeOut(duration: 0.2)) { store.place(piece) }
+                note = "Taken down."
+                return
+            }
+            fly(piece, from: tileFrames[piece]) {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    if trying?.spot == piece.spot { trying = nil }
+                    store.place(piece)
+                }
+                note = "Cosy."
                 GojSounds.shared.play(.outfitOn)
                 react([(.cheer(1), .happy, true, 1.3)])
             }
@@ -321,21 +351,95 @@ struct DecorateView: View {
             withAnimation(.easeOut(duration: 0.2)) { trying = nil }
             note = nil
         } else {
-            withAnimation(.easeOut(duration: 0.2)) { trying = piece }
-            react([(.point, .sparkle, false, 1.2)])
             let short = piece.price - store.stars
-            note = short > 0 ? "Just looking. \(short) more stars. No rush." : "Looks good there."
+            fly(piece, from: tileFrames[piece]) {
+                withAnimation(.easeOut(duration: 0.2)) { trying = piece }
+                react([(.point, .sparkle, false, 1.2)])
+                note = short > 0 ? "Just looking. \(short) more stars. No rush." : "Looks good there."
+            }
         }
     }
 
     private func buy(_ piece: Decor) {
+        let before = store.stars
         guard store.buy(piece) else { return }
-        Haptics.success()
+        pay(from: before)
         Chime.shared.play()
         withAnimation(.easeOut(duration: 0.2)) { trying = nil }
-        confetti += 1
-        react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
-        note = "Home sweet home."
+        bought = piece
+        note = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotionShop ? 0 : 0.5)) {
+            newItem = NewItem(image: piece.rawValue, name: piece.name, button: "Put it up")
+        }
+    }
+
+    /// After the "New!" card: the piece flies from the card to its place in the room, then the party.
+    private func putUpBought(_ piece: Decor, from: CGPoint) {
+        bought = nil
+        fly(piece, from: CGRect(x: from.x - 40, y: from.y - 40, width: 80, height: 80)) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                if !store.isPlaced(piece) { store.place(piece) }
+            }
+            GojSounds.shared.play(.outfitOn)
+            confetti += 1
+            react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
+            note = "Home sweet home."
+        }
+    }
+
+    // MARK: Shop animations
+
+    /// Where a piece sits in the room card, in the screen's "room" space.
+    private func landing(_ piece: Decor) -> CGPoint {
+        let k = roomFrame.width / 1206
+        let b = piece.box
+        return CGPoint(x: roomFrame.minX + (b.x + b.w / 2) * k, y: roomFrame.minY + (b.y + b.h / 2 - 960) * k)
+    }
+
+    /// The piece arcs from `source` to its place in the room, a poof where it lands, then `then`.
+    private func fly(_ piece: Decor, from source: CGRect?, then: @escaping () -> Void) {
+        guard !reduceMotionShop, let source, roomFrame != .zero else { then(); return }
+        let to = landing(piece)
+        let k = roomFrame.width / 1206
+        let endSize = max(piece.box.w, piece.box.h) * k
+        let size = min(source.width, 70)
+        let f = ShopFlight(image: piece.rawValue, from: CGPoint(x: source.midX, y: source.midY), to: to,
+                           size: size, endScale: max(0.4, endSize / size), duration: 0.5)
+        flights.append(f)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            flights.removeAll { $0.id == f.id }
+            let poof = (id: UUID(), at: to)
+            poofs.append(poof)
+            Haptics.tap()
+            then()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { poofs.removeAll { $0.id == poof.id } }
+        }
+    }
+
+    /// Stars fly out of the counter into the room while the number ticks down from `before`.
+    private func pay(from before: Int) {
+        guard !reduceMotionShop, starsFrame != .zero, roomFrame != .zero else { return }
+        let after = store.stars
+        let count = min(8, max(4, (before - after) / 12))
+        var ids: [UUID] = []
+        for i in 0..<count {
+            let f = ShopFlight(image: "glossy-star", glossy: true,
+                               from: CGPoint(x: starsFrame.minX + 22, y: starsFrame.midY),
+                               to: CGPoint(x: roomFrame.midX + CGFloat(i % 3 - 1) * 30, y: roomFrame.midY),
+                               size: 22, endScale: 0.6, duration: 0.55, delay: Double(i) * 0.06)
+            flights.append(f); ids.append(f.id)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55 + Double(count) * 0.06) {
+            flights.removeAll { ids.contains($0.id) }
+        }
+        shownStars = before
+        for step in 1...10 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 * Double(step)) {
+                withAnimation(.snappy(duration: 0.08)) {
+                    shownStars = step == 10 ? nil : before - (before - after) * step / 10
+                }
+            }
+        }
     }
 
     private func react(_ steps: [(GojHomeRig.Act, GojHomeRig.Eyes, Bool, Double)]) {

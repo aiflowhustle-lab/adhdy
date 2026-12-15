@@ -31,6 +31,8 @@ struct ClosetView: View {
     @State private var ring = 0
     @State private var spin = 0.0
     @State private var shownStars: Int?
+    @State private var newItem: NewItem?          // the "New!" card after a buy
+    @State private var bought: OutfitID?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
@@ -56,6 +58,13 @@ struct ClosetView: View {
                 ForEach(poofs, id: \.id) { SparklePoof(at: $0.at) }
             }
             .allowsHitTesting(false)
+            if let item = newItem {
+                NewItemCard(item: item, space: "closet") { from in
+                    newItem = nil
+                    if let piece = bought { putOnBought(piece, from: from) }
+                }
+                .zIndex(2)
+            }
         }
         .coordinateSpace(.named("closet"))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -676,19 +685,31 @@ struct ClosetView: View {
         let before = store.stars
         guard store.buy(piece) else { return }
         pay(from: before)
-        Haptics.success()
         Chime.shared.play()
-        showOff()
-        withAnimation(.easeOut(duration: 0.2)) {
-            trying = nil
-            if !store.isWearing(piece) { store.wear(piece) }   // straight on, so the buy shows
+        // The piece comes off for a moment: the "New!" card shows it, then it flies back on.
+        withAnimation(.easeOut(duration: 0.2)) { trying = nil }
+        bought = piece
+        note = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.5)) {
+            newItem = NewItem(image: piece.icon, name: piece.name, button: "Put it on")
         }
-        bump()
-        confetti += 1
-        hearts += 1
-        if !celebrateSet() {
-            react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
-            note = "Ooh. Nice pick. Thank you."
+    }
+
+    /// After the "New!" card: the piece flies from the card onto Mei, then the party.
+    private func putOnBought(_ piece: OutfitID, from: CGPoint) {
+        bought = nil
+        fly([piece], from: CGRect(x: from.x - 40, y: from.y - 40, width: 80, height: 80)) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                if !store.isWearing(piece) { store.wear(piece) }
+            }
+            GojSounds.shared.play(.outfitOn)
+            showOff()
+            confetti += 1
+            hearts += 1
+            if !celebrateSet() {
+                react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
+                note = "Ooh. Nice pick. Thank you."
+            }
         }
     }
 
