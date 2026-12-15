@@ -97,14 +97,16 @@ struct OutfitCard: View {
 /// closet shows the look before you go back to Home.
 struct GojDressed: View {
     var wearing: [OutfitID]
+    var act: GojHomeRig.Act = .stand
+    var eyes: GojHomeRig.Eyes = .open
+    var happy = false
 
     var body: some View {
         ZStack {
             ForEach(wearing.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit().transition(.opacity) }
-            GojHomeRig(autoBlink: true)
-            ForEach(wearing.filter { $0.slot != .floor }) { outfit in
-                Image(outfit.layer).resizable().scaledToFit().transition(.opacity)
-            }
+            // Clothes go into the rig, so they tilt and hop with Mei's reactions.
+            GojHomeRig(eyes: eyes, act: act, wear: wearing.filter { $0.slot != .floor }.map(\.layer),
+                       happy: happy, autoBlink: eyes == .open)
         }
         // One picture for whoever adds a shadow: without this every part (ears, arms, clothes)
         // casts its own shadow onto his body, which showed as grey marks on his face (owner, 2026-12-11).

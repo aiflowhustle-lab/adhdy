@@ -15,6 +15,10 @@ struct ClosetView: View {
     @State private var note: String?
     @State private var pop = false
     @State private var showRoom = false
+    @State private var reaction = ShopReaction()
+    @State private var confetti = 0
+    @State private var hearts = 0
+    @State private var pets = 0
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
@@ -84,11 +88,18 @@ struct ClosetView: View {
                     .fill(Color.white.opacity(0.2))
                     .frame(width: 152, height: 16)
                     .offset(y: -6)
-                GojDressed(wearing: look)
-                    .frame(width: 189, height: 200)      // 20% smaller than the first 236 x 250 (owner, 2026-12-10)
-                    .scaleEffect(pop ? 1.05 : 1, anchor: .bottom)
-                    .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
+                Button(action: pet) {
+                    GojDressed(wearing: look, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy)
+                        .frame(width: 189, height: 200)      // 20% smaller than the first 236 x 250 (owner, 2026-12-10)
+                        .scaleEffect(pop ? 1.05 : 1, anchor: .bottom)
+                        .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Pet Mei")
+                RisingHearts(trigger: hearts)
+                    .offset(y: -150)
             }
+            .overlay { ConfettiBurst(trigger: confetti).allowsHitTesting(false) }
             .frame(maxWidth: .infinity)
             .overlay(alignment: .bottomLeading) {
                 // Decorate the room (pack 24): the same shop, for the room.
@@ -118,6 +129,7 @@ struct ClosetView: View {
                             trying = nil
                             for piece in store.worn { store.wear(piece) }
                         }
+                        react([(.stretch, .closed, false, 1.2)])
                         note = "Back to basics."
                     } label: {
                         Image(systemName: "arrow.counterclockwise")
@@ -352,8 +364,10 @@ struct ClosetView: View {
             if store.isWearing(piece) {
                 GojSounds.shared.play(.outfitOn)
                 bump()
+                react([(.cheer(pets % 3), .happy, true, 1.3)])
                 note = "Looking cool."
             } else {
+                react([(.stand, .squint, false, 0.8)])
                 note = "Back to basics."
             }
         } else if trying == piece {
@@ -362,6 +376,7 @@ struct ClosetView: View {
         } else {
             withAnimation(.easeOut(duration: 0.2)) { trying = piece }
             bump()
+            react([(.surprised, .wide, false, 0.9), (.stand, .sparkle, false, 0.9)])
             let short = piece.price - store.stars
             note = short > 0 ? "Just trying. \(short) more stars. No rush." : "How's this one?"
         }
@@ -376,7 +391,24 @@ struct ClosetView: View {
             if !store.isWearing(piece) { store.wear(piece) }   // straight on, so the buy shows
         }
         bump()
-        note = "Ooh. Nice pick."
+        confetti += 1
+        hearts += 1
+        react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
+        note = "Ooh. Nice pick. Thank you."
+    }
+
+    /// A tap on Mei: happy eyes or a wink, and hearts.
+    private func pet() {
+        Haptics.tap()
+        pets += 1
+        hearts += 1
+        WheelSounds.shared.pet()
+        react([(.stand, pets % 3 == 0 ? .wink : .happy, true, 1.2)])
+        note = ["Hehe.", "That tickles.", "Okay, okay. Cute."][pets % 3]
+    }
+
+    private func react(_ steps: [(GojHomeRig.Act, GojHomeRig.Eyes, Bool, Double)]) {
+        ShopReaction.play($reaction, steps, reduceMotion: reduceMotion)
     }
 
     /// A small hop of pride when a piece goes on.

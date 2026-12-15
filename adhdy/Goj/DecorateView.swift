@@ -16,6 +16,9 @@ struct DecorateView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
     private let part = DayPart.now
     @State private var shareFile: URL?
+    @State private var reaction = ShopReaction()
+    @State private var confetti = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotionShop
 
     /// What the room shows: what is up, with the piece being tried in its spot.
     private var look: [Decor] {
@@ -96,7 +99,7 @@ struct DecorateView: View {
                     RoomDecorLayer(pieces: look, part: part, k: k)
                         .frame(width: 1206 * k, height: 2400 * k)
                         .animation(.easeOut(duration: 0.25), value: look)
-                    GojDressed(wearing: store.worn)
+                    GojDressed(wearing: store.worn, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy)
                         .frame(width: 510 * k * 1.06, height: 540 * k * 1.06)
                         .offset(x: (603 - 270) * k, y: 1350 * k)
                 }
@@ -105,6 +108,7 @@ struct DecorateView: View {
             .allowsHitTesting(false)            // the tall room picture reaches past the card; keep it off the X
             .aspectRatio(1206.0 / 980, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay { ConfettiBurst(trigger: confetti).allowsHitTesting(false) }
             .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
             .padding(.horizontal, 18)
             .accessibilityElement(children: .ignore)
@@ -309,12 +313,16 @@ struct DecorateView: View {
                 store.place(piece)
             }
             note = store.isPlaced(piece) ? "Cosy." : "Taken down."
-            if store.isPlaced(piece) { GojSounds.shared.play(.outfitOn) }
+            if store.isPlaced(piece) {
+                GojSounds.shared.play(.outfitOn)
+                react([(.cheer(1), .happy, true, 1.3)])
+            }
         } else if trying == piece {
             withAnimation(.easeOut(duration: 0.2)) { trying = nil }
             note = nil
         } else {
             withAnimation(.easeOut(duration: 0.2)) { trying = piece }
+            react([(.point, .sparkle, false, 1.2)])
             let short = piece.price - store.stars
             note = short > 0 ? "Just looking. \(short) more stars. No rush." : "Looks good there."
         }
@@ -325,6 +333,12 @@ struct DecorateView: View {
         Haptics.success()
         Chime.shared.play()
         withAnimation(.easeOut(duration: 0.2)) { trying = nil }
+        confetti += 1
+        react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
         note = "Home sweet home."
+    }
+
+    private func react(_ steps: [(GojHomeRig.Act, GojHomeRig.Eyes, Bool, Double)]) {
+        ShopReaction.play($reaction, steps, reduceMotion: reduceMotionShop)
     }
 }
