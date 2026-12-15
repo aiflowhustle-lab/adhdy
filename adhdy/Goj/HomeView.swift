@@ -20,8 +20,6 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var showJar = false
     @State private var showMood = false
-    @State private var showFriends = false
-    @State private var newFriend: Friend?
     @State private var showFocus = false
     @State private var focusHabit: Habit?
     @Environment(\.requestReview) private var requestReview
@@ -115,10 +113,6 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
         .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
-        .fullScreenCover(isPresented: $showFriends) { FriendsView().environmentObject(store) }
-        .fullScreenCover(item: $newFriend) { f in
-            FriendMomentView(friend: f) { store.greeted(f); newFriend = nil }
-        }
         .fullScreenCover(isPresented: $showFocus) { SitWithMeiView(startWith: focusHabit).environmentObject(store) }
         .onReceive(NotificationCenter.default.publisher(for: .openMeiJar)) { _ in showJar = true }
         .sheet(item: $shortcut) { item in
@@ -135,13 +129,11 @@ struct HomeView: View {
             GojMomentView(moment: m, openGift: { store.openGifts() }, done: {
                 moment = nil
                 if case .streak(let days) = m, days >= 7 { askForRating() }
-                welcomeFriend(after: 0.8)
             })
         }
         .onAppear {
             greet()
             offerRecap()
-            welcomeFriend(after: 6)        // one who came with a tick made on the widget
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
@@ -383,15 +375,6 @@ struct HomeView: View {
                     .accessibilityLabel("Souvenir shelf, \(store.souvenirs.count) of \(Souvenir.all.count)")
                 }
 
-                // A tiny friend visiting today (2026-12-15): on the floor at the side without the mood's
-                // props, or in the air between the window and the lantern.
-                if isToday, let friend = store.visitor {
-                    FriendVisitor(friend: friend) { showFriends = true }
-                        .position(x: w / 2 + (friend.spot == .floor && MeiMood.of().propsOnLeft ? 88 : -88),
-                                  y: friend.spot == .air ? 44 : floorY - 18)
-                        .id(friend.id)
-                }
-
                 // Mei's mood of the day: its props beside Mei (pack 25), today only, not at night.
                 if isToday && !isNight && !store.today.isEmpty {
                     MoodProps(mood: MeiMood.of(), met: store.doneTodayCount > 0)
@@ -445,17 +428,6 @@ struct HomeView: View {
                   let due = store.recapDue else { return }
             store.markRecapSeen(due)
             recap = due
-        }
-    }
-
-    /// A new tiny friend gets its own small screen, after anything bigger has closed.
-    private func welcomeFriend(after wait: Double) {
-        guard store.friendToGreet != nil else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            guard isToday, moment == nil, recap == nil, newFriend == nil, shortcut == nil, !cheering,
-                  !showAdd, !showStreak, !showJourney, !showAllGoals, !showCloset, !showSettings, !showJar,
-                  !showMood, !showFriends, !showFocus, editingHabit == nil else { return }
-            newFriend = store.friendToGreet
         }
     }
 
@@ -958,7 +930,7 @@ struct HomeView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
             guard cid == celebrationID else { return }
             withAnimation(.easeInOut) { cheer = nil }
-            if let big { moment = big } else { welcomeFriend(after: 0) }
+            if let big { moment = big }
         }
     }
 

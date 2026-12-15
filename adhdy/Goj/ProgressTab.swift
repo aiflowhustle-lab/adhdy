@@ -13,7 +13,6 @@ struct ProgressTab: View {
     @State private var showGoals = false
     @State private var showCloset = false
     @State private var showRoom = false
-    @State private var showFriends = false
     @State private var showJourney = false
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
     @State private var switchTaps = 0
@@ -101,33 +100,6 @@ struct ProgressTab: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
-                // Tiny friends (2026-12-15): hidden until their pictures are in the app.
-                if !Friend.ready.isEmpty {
-                    Button {
-                        Haptics.tap()
-                        showFriends = true
-                    } label: {
-                        HStack(spacing: 16) {
-                            FriendFigure(friend: store.visitor ?? Friend.ready[0], size: 30, shape: store.visitor == nil)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Mei's friends").font(Theme.font(18, .heavy)).foregroundStyle(Theme.ink)
-                                Text("They stop by on good days").font(Theme.font(13, .bold)).foregroundStyle(Theme.muted)
-                            }
-                            Spacer(minLength: 8)
-                            Text("\(store.friends.count) met").font(Theme.font(16, .heavy)).foregroundStyle(Theme.muted)
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.muted)
-                        }
-                        .frame(minHeight: 62)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 14)
-                        .meSoftCard()
-                    }
-                    .buttonStyle(PressScale())
-                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .padding(.horizontal, 18)
-                    .padding(.top, 14)
-                }
-
                 HStack(spacing: 10) {
                     Button {
                         Haptics.tap()
@@ -176,7 +148,6 @@ struct ProgressTab: View {
         .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
-        .fullScreenCover(isPresented: $showFriends) { FriendsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }

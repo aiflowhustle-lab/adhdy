@@ -206,7 +206,7 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(s.habits.map(\.title), before)
     }
 
-    // MARK: Moods and tiny friends (2026-12-15)
+    // MARK: Moods (2026-12-15)
 
     func testAMoodKeepsItsReasonAndOldMoodsStillLoad() throws {
         let d = scratch()
@@ -242,44 +242,5 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertNil(moodStore(.sparky, firsts: [0, 0, 0]).moodPattern, "three days are too few")
         XCTAssertNil(moodStore(.sparky, firsts: [0, 0, 1, 1]).moodPattern, "no habit came first three times")
         XCTAssertNil(moodStore(.foggy, firsts: [0, 0, 0, 0, 0]).moodPattern, "never about hard days")
-    }
-
-    func testAFriendComesOnAGoodDayAndStays() {
-        let d = scratch()
-        let s = HabitStore(defaults: d, live: false, friendList: Friend.all)
-        let three = Array(s.currentBatch)
-        s.toggle(three[0]); s.toggle(three[1])
-        XCTAssertTrue(s.friends.isEmpty)
-        s.toggle(s.habits.first { $0.id == three[2].id }!)
-        XCTAssertEqual(s.friends.map(\.id), ["Pip"])
-        XCTAssertEqual(s.friendToGreet?.id, "Pip")
-        XCTAssertNil(s.visitor, "not on Home before the hello")
-        s.greeted(Friend.all[0])
-        XCTAssertNil(s.friendToGreet)
-        XCTAssertEqual(s.visitor?.id, "Pip")
-        // Un-ticking and ticking again neither takes the friend away nor brings another.
-        s.toggle(s.habits.first { $0.id == three[2].id }!)
-        s.toggle(s.habits.first { $0.id == three[2].id }!)
-        XCTAssertEqual(s.friends.count, 1)
-        XCTAssertEqual(HabitStore(defaults: d, live: false, friendList: Friend.all).friends.count, 1)
-        XCTAssertTrue(HabitStore(defaults: d, live: false, friendList: []).visitor == nil, "no picture, no friend")
-    }
-
-    func testTheNextFriendWaitsForItsGoodDays() {
-        func friends(goodDaysBefore: [Int]) -> Int {
-            let d = scratch()
-            let met = [0, 1].map { FriendMet(id: Friend.all[$0].id, date: day($0 + 1, month: 1), greeted: true) }
-            let claims = Dictionary(uniqueKeysWithValues: goodDaysBefore.map {
-                (HabitStore.dayKey(day($0, month: 1)), [QuestKind.tickHabits]) })
-            let h = Habit(title: "Water", duration: "", icon: "icon-water", tileHex: 0, time: .morning)
-            let snap = HabitStore.Snapshot(habits: [h], completions: [], paws: 0, tripIndex: 0, giftsReady: 0,
-                                           startDate: day(1, month: 1), questClaims: claims, friends: met)
-            d.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
-            let s = HabitStore(defaults: d, live: false, friendList: Friend.all)
-            s.toggle(h)          // today is a good day too
-            return s.friends.count
-        }
-        XCTAssertEqual(friends(goodDaysBefore: [1, 2]), 2, "the third friend needs two good days after the second")
-        XCTAssertEqual(friends(goodDaysBefore: [1, 2, 5]), 3)
     }
 }

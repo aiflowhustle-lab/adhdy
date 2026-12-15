@@ -80,7 +80,6 @@ final class HabitStore: ObservableObject {
     @Published private(set) var scratchRefreshAt: Date? = nil
     @Published private(set) var scratchCard: ScratchCard? = nil
     @Published private(set) var moods: [MoodEntry] = []
-    @Published private(set) var friends: [FriendMet] = []
     @Published var brainDump: [ListItem] = [] { didSet { save() } }
     @Published var funMenu: [ListItem] = [] { didSet { save() } }
     @Published var windDown: [ListItem] = [] { didSet { save() } }
@@ -121,11 +120,7 @@ final class HabitStore: ObservableObject {
     /// False in tests: no widget, reminders or iCloud.
     private let live: Bool
 
-    /// The tiny friends who can come: those with a picture (tests pass their own list).
-    let friendList: [Friend]
-
-    init(defaults: UserDefaults = .standard, live: Bool = true, friendList: [Friend] = Friend.ready) {
-        self.friendList = friendList
+    init(defaults: UserDefaults = .standard, live: Bool = true) {
         self.defaults = defaults
         self.live = live
         loading = true
@@ -614,51 +609,8 @@ final class HabitStore: ObservableObject {
             if addPaws(q.reward) { finishedTrip = true }
         }
         questClaims[key] = claimed
-        meetFriendIfDue()
         if claimed.count == QuestKind.allCases.count { recordEventDay(key) }
         return finishedTrip
-    }
-
-    // MARK: Tiny friends
-
-    /// Good days (the daily three ticked) since the last friend came. Un-ticking never takes one back.
-    private var goodDaysSinceFriend: Int {
-        let last = friends.map(\.date).max().map(Self.dayKey) ?? ""
-        return questClaims.filter { $0.key > last && $0.value.contains(.tickHabits) }.count
-    }
-
-    /// nil when every friend is here (or their pictures aren't in the app).
-    var goodDaysToNextFriend: Int? {
-        guard friends.count < friendList.count else { return nil }
-        return max(1, Friend.gap(after: friends.count) - goodDaysSinceFriend)
-    }
-
-    private func meetFriendIfDue() {
-        guard (questClaims[Self.dayKey(Date())] ?? []).contains(.tickHabits),
-              goodDaysSinceFriend >= Friend.gap(after: friends.count),
-              let next = friendList.first(where: { f in !friends.contains { $0.id == f.id } }) else { return }
-        friends.append(FriendMet(id: next.id, date: Date()))
-    }
-
-    /// One who came but whose "someone's here" screen hasn't been shown.
-    var friendToGreet: Friend? {
-        friends.last { $0.greeted != true }.flatMap { m in friendList.first { $0.id == m.id } }
-    }
-
-    func greeted(_ friend: Friend) {
-        guard let i = friends.firstIndex(where: { $0.id == friend.id }) else { return }
-        friends[i].greeted = true
-        save()
-    }
-
-    /// Who is at Mei's place today: someone met today, else one of them in turn, the same all day.
-    var visitor: Friend? {
-        let here = friendList.filter { f in friends.contains { $0.id == f.id && $0.greeted == true } }
-        guard !here.isEmpty else { return nil }
-        if let new = friends.last(where: { $0.greeted == true && Calendar.current.isDateInToday($0.date) }),
-           let f = here.first(where: { $0.id == new.id }) { return f }
-        let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
-        return here[day % here.count]
     }
 
     // MARK: Events
@@ -928,7 +880,6 @@ final class HabitStore: ObservableObject {
         var ownedDecor: [String]?
         var placedDecor: [String]?
         var setsDone: [String]?
-        var friends: [FriendMet]?
     }
 
     private func save() {
@@ -941,7 +892,7 @@ final class HabitStore: ObservableObject {
                             eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: worn.first, worn: worn,
                             wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
                             scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard,
-                            ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone, friends: friends)
+                            ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone)
         if let data = try? JSONEncoder().encode(snap) {
             defaults.set(data, forKey: saveKey)
             if live { CloudBackup.push(data) }
@@ -1015,7 +966,6 @@ final class HabitStore: ObservableObject {
         ownedDecor = s.ownedDecor ?? []
         placedDecor = s.placedDecor ?? []
         setsDone = s.setsDone ?? []
-        friends = s.friends ?? []
         return true
     }
 
@@ -1094,7 +1044,7 @@ final class HabitStore: ObservableObject {
         focusSession = nil; focusLogs = []; parkedThoughts = []
         wheelSpinsLeft = Self.wheelSpinsPerWindow; wheelRefreshAt = nil; choreLogs = []
         scratchCardsLeft = Self.scratchCardsPerWindow; scratchRefreshAt = nil; scratchCard = nil
-        moods = []; brainDump = []; friends = []
+        moods = []; brainDump = []
         questClaims = [:]; joinedEvents = []; eventDays = [:]; eventsWon = []
         ownedOutfits = []; worn = []
         ownedDecor = []; placedDecor = []; setsDone = []
