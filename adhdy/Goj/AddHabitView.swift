@@ -20,6 +20,8 @@ struct AddHabitView: View {
     private let editing: Habit?
     /// Opens Quests for a surprise task; nil where the sheet is not opened from Home.
     private var onSpin: (() -> Void)? = nil
+    /// Runs after a new habit is added (Mei's jar removes the note it came from).
+    private var onSaved: (() -> Void)? = nil
     @State private var confirmDelete = false
 
     /// Brain tools' "Task feels huge" opens this with Split it up already on.
@@ -27,6 +29,13 @@ struct AddHabitView: View {
         editing = nil
         self.onSpin = onSpin
         _split = State(initialValue: startSplit)
+    }
+
+    /// A new habit with its words already typed in (from a note in Mei's jar, 2026-12-15).
+    init(prefill text: String, onSaved: @escaping () -> Void) {
+        editing = nil
+        self.onSaved = onSaved
+        _title = State(initialValue: String(text.prefix(60)))
     }
 
     /// Opens the same form filled in with a habit, to change or delete it.
@@ -293,7 +302,7 @@ struct AddHabitView: View {
 
     private var ideasSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("IDEAS FROM GOJ")
+            Text("IDEAS FROM MEI")
                 .font(Theme.font(13, .black))
                 .kerning(1.2)
                 .foregroundStyle(.white.opacity(0.9))
@@ -571,6 +580,7 @@ struct AddHabitView: View {
         habit.remindAt = remind ? remindMinutes : nil
         store.add(habit)
         Haptics.success()
+        onSaved?()
         dismiss()
     }
 }

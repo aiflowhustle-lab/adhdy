@@ -18,6 +18,9 @@ struct HomeView: View {
     @State private var showAllGoals = false
     @State private var showCloset = false
     @State private var showSettings = false
+    @State private var showJar = false
+    @State private var showFocus = false
+    @State private var focusHabit: Habit?
     @Environment(\.requestReview) private var requestReview
     /// Asked once, after the 7-day streak moment closes: a good day, never in the middle of a task.
     @AppStorage("goj.rating.asked") private var ratingAsked = false
@@ -107,6 +110,9 @@ struct HomeView: View {
         .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showSettings) { SettingsView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showFocus) { SitWithMeiView(startWith: focusHabit).environmentObject(store) }
+        .onReceive(NotificationCenter.default.publisher(for: .openMeiJar)) { _ in showJar = true }
         .sheet(item: $shortcut) { item in
             switch item {
             case .calendar:
@@ -513,6 +519,33 @@ struct HomeView: View {
 
             Spacer(minLength: 8)
 
+            // Mei's jar (brain dump, 2026-12-15): the shelf's own star jar, with how many notes wait.
+            Button {
+                Haptics.tap()
+                showJar = true
+            } label: {
+                Image("icon-jar").resizable().scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
+                    .overlay(alignment: .topTrailing) {
+                        if !store.brainDump.isEmpty {
+                            Text("\(min(store.brainDump.count, 99))")
+                                .font(Theme.font(10, .black, scales: false))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 4)
+                                .frame(minWidth: 16, minHeight: 16)
+                                .background(Capsule().fill(Theme.action))
+                                .offset(x: 5, y: -4)
+                        }
+                    }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(store.brainDump.isEmpty ? "Mei's jar. Drop a thought in"
+                                : "Mei's jar, \(store.brainDump.count) notes")
+
             Button {
                 Haptics.tap()
                 calendarSeen = true
@@ -560,7 +593,10 @@ struct HomeView: View {
                 chainList(rows)
             }
 
-            if !isPast && !rows.isEmpty { addGoalRow.padding(.top, 6) }
+            if !isPast && !rows.isEmpty {
+                addGoalRow.padding(.top, 6)
+                if isToday && rows.contains(where: { !$0.isDoneToday }) { sitRow }
+            }
 
             // Under everything (owner, 2026-12-09), so the three habits get the room: a quiet
             // frosted pill, not a white one between the cards and "Add a goal".
@@ -637,6 +673,9 @@ struct HomeView: View {
                 }
                 // Hold a card to change or delete it.
                 .contextMenu {
+                    if isToday && !habit.isDoneToday {
+                        Button { focusHabit = habit; showFocus = true } label: { Label("Sit with Mei", systemImage: "timer") }
+                    }
                     Button { editingHabit = habit } label: { Label("Edit", systemImage: "pencil") }
                     Button(role: .destructive) {
                         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.delete(habit) }
@@ -682,6 +721,40 @@ struct HomeView: View {
         let n = (kickCounts[key] ?? 0) + 1
         kickCounts[key] = n
         return Kick(start: Date(), sign: n % 2 == 1 ? 1 : -1)
+    }
+
+    /// Under "Add a goal": focus together (Sit with Mei, 2026-12-15).
+    private var sitRow: some View {
+        Button {
+            Haptics.tap()
+            focusHabit = nil
+            showFocus = true
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "timer")
+                    .font(.system(size: 19, weight: .heavy))
+                    .foregroundStyle(Theme.action)
+                    .frame(width: 44, height: 44)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Sit with Mei")
+                        .font(Theme.font(17, .heavy))
+                        .foregroundStyle(.white)
+                    Text("Hard to start? Mei works beside you.")
+                        .font(Theme.font(13, .bold))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .frame(minHeight: 58)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.periInset))
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(CardPress(animate: !reduceMotion))
+        .accessibilityLabel("Sit with Mei. Focus together")
     }
 
     /// The last row of the list: a pressed-in row on the page that opens Quick add.
@@ -1291,7 +1364,13 @@ private struct RoomLayers: View {
                 lanternTap = Date()
                 WheelSounds.shared.pet()
             }
-            tapArea(x: 1078, y: 1505, label: "Shake the star jar") { jarTap = Date() }
+            tapArea(x: 1078, y: 1505, label: "Open Mei's jar") {
+                jarTap = Date()
+                // The jar rocks, then opens (2026-12-15: it holds the brain dump now).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    NotificationCenter.default.post(name: .openMeiJar, object: nil)
+                }
+            }
         }
     }
 

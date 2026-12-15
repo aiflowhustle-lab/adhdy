@@ -1,0 +1,357 @@
+import SwiftUI
+import UserNotifications
+
+// MARK: - Sit with Mei (focus buddy, 2026-12-15)
+
+/// Body doubling: pick one thing and 5, 10 or 25 minutes, and Mei works beside you while a soft
+/// rain plays (made in code, `RainSound`). When the time is up the habit ticks itself and the
+/// minutes are logged (`HabitStore.endFocus`, which also gives the hidden 10-minute bonus).
+/// Uses the store's `FocusSession`, so the timer survives the app going to the background.
+/// Until the desk pictures arrive (pack 24) Mei is Home's rig looking down at the work.
+struct SitWithMeiView: View {
+    @EnvironmentObject private var store: HabitStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @ObservedObject private var rain = RainSound.shared
+
+    /// The habit to start with (from a habit card's menu); nil = the first one not done.
+    var startWith: Habit? = nil
+
+    @State private var pickedID: UUID?
+    @State private var minutes = 10
+    @State private var finished: Int?           // minutes logged, once the session ends
+    @State private var tickedTitle: String?
+    @State private var confirmEnd = false
+
+    private static let choices = [5, 10, 25]
+    private var open: [Habit] { store.today.filter { !$0.isDoneToday } }
+    private var session: FocusSession? { store.focusSession }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0x5D6FD8), Theme.peri], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 0) {
+                topRow
+                Spacer(minLength: 8)
+                if let finished {
+                    doneView(finished)
+                } else if let session {
+                    runningView(session)
+                } else {
+                    setupView
+                }
+                Spacer(minLength: 8)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .onAppear {
+            pickedID = startWith?.id ?? open.first?.id
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            rain.stop()
+        }
+        .confirmationDialog("Stop now?", isPresented: $confirmEnd, titleVisibility: .visible) {
+            Button("Stop, it still counts") { finish(early: true) }
+            Button("Keep going", role: .cancel) {}
+        } message: {
+            Text("The minutes still count. The habit stays open.")
+        }
+    }
+
+    // MARK: Top
+
+    private var topRow: some View {
+        HStack {
+            Button {
+                Haptics.tap()
+                if session != nil, finished == nil { confirmEnd = true } else { dismiss() }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.white.opacity(0.2)))
+            }
+            .accessibilityLabel(session != nil && finished == nil ? "Stop focusing" : "Close")
+            Spacer()
+            Button {
+                Haptics.tap()
+                rain.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: rain.isPlaying ? "cloud.rain.fill" : "cloud.rain")
+                    Text(rain.isPlaying ? "Rain on" : "Rain off").font(Theme.font(14, .heavy))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(Color.white.opacity(rain.isPlaying ? 0.3 : 0.18)))
+                .frame(minHeight: 44)
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(rain.isPlaying ? "Rain sound on" : "Rain sound off")
+        }
+        .padding(.top, 8)
+    }
+
+    // MARK: Setup
+
+    private var setupView: some View {
+        VStack(spacing: 18) {
+            MeiAtWork(working: false)
+            VStack(spacing: 6) {
+                Text("Sit with Mei")
+                    .font(Theme.font(32, .black))
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Pick one thing. Mei works too.")
+                    .font(Theme.font(16, .bold))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("What are you doing?")
+                    .font(Theme.font(15, .heavy))
+                    .foregroundStyle(Theme.ink)
+                FlowLayout(spacing: 8) {
+                    ForEach(open) { habit in
+                        chip(habit.title, picked: pickedID == habit.id) { pickedID = habit.id }
+                    }
+                    chip("Just focus", picked: pickedID == nil) { pickedID = nil }
+                }
+                Text("For how long?")
+                    .font(Theme.font(15, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.top, 6)
+                HStack(spacing: 8) {
+                    ForEach(Self.choices, id: \.self) { m in
+                        chip("\(m) min", picked: minutes == m, wide: true) { minutes = m }
+                    }
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color.white))
+
+            Button(action: start) {
+                Text("Start together")
+                    .font(Theme.font(18, .heavy))
+                    .foregroundStyle(Theme.action)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(Capsule().fill(Color.white))
+            }
+            .buttonStyle(PressScale())
+        }
+    }
+
+    private func chip(_ title: String, picked: Bool, wide: Bool = false, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Text(title)
+                .font(Theme.font(15, .heavy))
+                .foregroundStyle(picked ? .white : Theme.ink)
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: wide ? .infinity : nil, minHeight: 40)
+                .background(Capsule().fill(picked ? Theme.action : Theme.periWash))
+        }
+        .buttonStyle(PressScale())
+        .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+
+    // MARK: Running
+
+    private func runningView(_ s: FocusSession) -> some View {
+        VStack(spacing: 22) {
+            MeiAtWork(working: !s.isPaused)
+            TimelineView(.periodic(from: .now, by: 1)) { line in
+                let left = s.remaining(at: line.date)
+                VStack(spacing: 10) {
+                    ZStack {
+                        Circle().stroke(Color.white.opacity(0.22), lineWidth: 12)
+                        Circle()
+                            .trim(from: 0, to: s.total > 0 ? CGFloat(1 - left / s.total) : 0)
+                            .stroke(Color.white, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(reduceMotion ? nil : .linear(duration: 1), value: left)
+                        VStack(spacing: 2) {
+                            Text(clock(left))
+                                .font(Theme.font(44, .black, scales: false))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                            Text(s.task)
+                                .font(Theme.font(14, .bold))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 24)
+                        }
+                    }
+                    .frame(width: 210, height: 210)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(Int(ceil(left / 60))) minutes left. \(s.task)")
+                    Text(s.isPaused ? "Paused. Mei's waiting." : workLine(left: left, total: s.total))
+                        .font(Theme.font(16, .heavy))
+                        .foregroundStyle(.white)
+                }
+                .onChange(of: left <= 0) { _, over in if over && finished == nil { finish(early: false) } }
+            }
+            HStack(spacing: 12) {
+                Button {
+                    Haptics.tap()
+                    if s.isPaused { store.resumeFocus(); scheduleEndNote() } else { store.pauseFocus(); cancelEndNote() }
+                } label: {
+                    Text(s.isPaused ? "Keep going" : "Pause")
+                        .font(Theme.font(17, .heavy))
+                        .foregroundStyle(Theme.action)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(PressScale())
+                // Done with the thing early: it still ticks (the X is for stopping without it).
+                Button {
+                    Haptics.tap()
+                    finish(early: false)
+                } label: {
+                    Text("I'm done")
+                        .font(Theme.font(17, .heavy))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Capsule().fill(Color.white.opacity(0.22)))
+                }
+                .buttonStyle(PressScale())
+            }
+        }
+        .onChange(of: phase) { _, now in
+            // Back from the background with the time already up.
+            if now == .active, let s = store.focusSession, !s.isPaused, s.remaining() <= 0, finished == nil {
+                finish(early: false)
+            }
+        }
+    }
+
+    private func workLine(left: TimeInterval, total: TimeInterval) -> String {
+        let done = total > 0 ? 1 - left / total : 0
+        if done < 0.1 { return "Here we go. Just start." }
+        if done < 0.5 { return "Mei's working too." }
+        if done < 0.85 { return "Halfway there. Easy." }
+        return "Almost. Stay with it."
+    }
+
+    private func clock(_ t: TimeInterval) -> String {
+        let s = Int(ceil(t))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    // MARK: Done
+
+    private func doneView(_ logged: Int) -> some View {
+        VStack(spacing: 18) {
+            GojHomeRig(act: .cheer(1), happy: true)
+                .frame(width: 170, height: 180)
+                .compositingGroup()
+                .accessibilityHidden(true)
+            Text(logged > 1 ? "\(logged) minutes together" : logged == 1 ? "1 minute together" : "You sat down. That counts.")
+                .font(Theme.font(30, .black))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+            if let tickedTitle {
+                Text("\(tickedTitle): done.")
+                    .font(Theme.font(16, .heavy))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .multilineTextAlignment(.center)
+            } else {
+                Text("No rush. Same time tomorrow?")
+                    .font(Theme.font(16, .heavy))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            Button {
+                Haptics.tap()
+                dismiss()
+            } label: {
+                Text("Nice")
+                    .font(Theme.font(18, .heavy))
+                    .foregroundStyle(Theme.action)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(Capsule().fill(Color.white))
+            }
+            .buttonStyle(PressScale())
+            .padding(.top, 10)
+        }
+    }
+
+    // MARK: Actions
+
+    private func start() {
+        let habit = open.first { $0.id == pickedID }
+        Haptics.success()
+        withAnimation(.easeInOut(duration: 0.35)) {
+            store.startFocus(task: habit?.title ?? "Just focus", habitID: habit?.id, minutes: minutes)
+        }
+        scheduleEndNote()
+    }
+
+    /// Ends the session. Time up or "I'm done" ticks its habit; stopping with the X logs the minutes only.
+    private func finish(early: Bool) {
+        cancelEndNote()
+        let habitID = store.focusSession?.habitID
+        let logged = store.endFocus()
+        if !early, let id = habitID, let habit = store.today.first(where: { $0.id == id }), !habit.isDoneToday {
+            _ = store.toggle(habit)
+            tickedTitle = habit.title
+        }
+        rain.stop()
+        Haptics.success()
+        Chime.shared.play()
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.75)) { finished = logged }
+    }
+
+    // A kind note at the end, in case the phone is locked (only if notifications are allowed).
+    private static let noteID = "goj.focus.end"
+    private func scheduleEndNote() {
+        guard let s = store.focusSession, !s.isPaused else { return }
+        let left = s.remaining()
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized, left > 1 else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Mei"
+            content.body = "Time's up. Nice focus. Come see Mei."
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.noteID, content: content, trigger: trigger))
+        }
+    }
+    private func cancelEndNote() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.noteID])
+    }
+}
+
+/// Mei beside you while you work: Home's rig looking down at the work, breathing, with a blink
+/// now and then and a look up every 20 s or so. The desk from pack 24 goes in front when it arrives.
+struct MeiAtWork: View {
+    var working: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { line in
+            let t = line.date.timeIntervalSinceReferenceDate
+            let phase = t.truncatingRemainder(dividingBy: 22)
+            let eyes: GojHomeRig.Eyes = !working ? .open
+                : reduceMotion ? .down
+                : phase < 0.4 ? .closed
+                : phase > 19.5 ? .open
+                : .down
+            GojHomeRig(eyes: eyes)
+                .frame(width: 150, height: 159)
+                .compositingGroup()
+                .shadow(color: Color.black.opacity(0.1), radius: 10, y: 8)
+        }
+        .accessibilityHidden(true)
+    }
+}
