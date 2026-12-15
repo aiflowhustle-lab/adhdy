@@ -14,6 +14,7 @@ struct ClosetView: View {
     @State private var trying: OutfitID?
     @State private var note: String?
     @State private var pop = false
+    @State private var showRoom = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
@@ -34,6 +35,7 @@ struct ClosetView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
     }
 
     // MARK: Top
@@ -88,6 +90,26 @@ struct ClosetView: View {
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
             }
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottomLeading) {
+                // Decorate the room (pack 24): the same shop, for the room.
+                Button {
+                    Haptics.tap()
+                    showRoom = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image("tab-home-on").resizable().scaledToFit().frame(width: 22, height: 22)
+                        Text("Room").font(Theme.font(14, .heavy, scales: false))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 40)
+                    .background(Capsule().fill(.white.opacity(0.24)))
+                    .frame(minHeight: 44)
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel("Decorate Mei's room")
+                .padding(.leading, 18)
+            }
             .overlay(alignment: .bottomTrailing) {
                 if !store.worn.isEmpty || trying != nil {
                     Button {

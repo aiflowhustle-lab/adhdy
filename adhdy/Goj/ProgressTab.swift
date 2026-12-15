@@ -12,6 +12,7 @@ struct ProgressTab: View {
     @State private var showWeek = false
     @State private var showGoals = false
     @State private var showCloset = false
+    @State private var showRoom = false
     @State private var showJourney = false
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
     @State private var switchTaps = 0
@@ -74,6 +75,31 @@ struct ProgressTab: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
+                // Decorate the room (pack 24, 2026-12-15).
+                Button {
+                    Haptics.tap()
+                    showRoom = true
+                } label: {
+                    MeRow(icon: "tab-home-on", title: "Mei's room",
+                          note: "Put up a poster, lights, a plant") {
+                        HStack(spacing: 6) {
+                            Text("\(store.ownedDecor.count) of \(Decor.allCases.count)")
+                                .font(Theme.font(16, .heavy))
+                                .foregroundStyle(Theme.muted)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .heavy))
+                                .foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 14)
+                    .meSoftCard()
+                }
+                .buttonStyle(PressScale())
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
+
                 HStack(spacing: 10) {
                     Button {
                         Haptics.tap()
@@ -122,6 +148,7 @@ struct ProgressTab: View {
         .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .fullScreenCover(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }

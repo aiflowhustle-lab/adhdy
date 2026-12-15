@@ -181,7 +181,7 @@ struct GlossyIcon: View {
     var name: String
     var size: CGFloat = 26
     var body: some View {
-        Image(name.hasPrefix("glossy-") ? name : "glossy-\(name)")
+        Image(name.hasPrefix("glossy-") || name.hasPrefix("tab-") ? name : "glossy-\(name)")
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)

@@ -332,25 +332,39 @@ struct SitWithMeiView: View {
     }
 }
 
-/// Mei beside you while you work: Home's rig looking down at the work, breathing, with a blink
-/// now and then and a look up every 20 s or so. The desk from pack 24 goes in front when it arrives.
+/// Mei at the desk (owner's pack 24, 2026-12-15): Home's rig without arms, looking down at the
+/// laptop, with the desk, the steam and the typing paws on the same 510 x 540 canvas on top. Working:
+/// bursts of typing (the two paw frames swap every 0.2 s for 2.4 s, then the paws rest 1.6 s), the
+/// steam swaps every 0.7 s, a blink and a glance up now and then. Not working (before the start and
+/// while paused): the paws rest and Mei looks at you. Reduce Motion: resting paws, still steam.
 struct MeiAtWork: View {
     var working: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { line in
+        TimelineView(.periodic(from: .now, by: 0.1)) { line in
             let t = line.date.timeIntervalSinceReferenceDate
-            let phase = t.truncatingRemainder(dividingBy: 22)
+            let fur = GojCoat.current.suffix
+            let live = working && !reduceMotion
+            let look = t.truncatingRemainder(dividingBy: 22)
             let eyes: GojHomeRig.Eyes = !working ? .open
                 : reduceMotion ? .down
-                : phase < 0.4 ? .closed
-                : phase > 19.5 ? .open
+                : look < 0.2 ? .closed
+                : look > 19.5 ? .open
                 : .down
-            GojHomeRig(eyes: eyes)
-                .frame(width: 150, height: 159)
-                .compositingGroup()
-                .shadow(color: Color.black.opacity(0.1), radius: 10, y: 8)
+            let burst = t.truncatingRemainder(dividingBy: 4.0) < 2.4
+            let paws = !live || !burst ? "FocusPawsRest"
+                : Int(t / 0.2) % 2 == 0 ? "FocusPawsType1" : "FocusPawsType2"
+            let steam = reduceMotion || Int(t / 0.7) % 2 == 0 ? "FocusSteam1" : "FocusSteam2"
+            ZStack {
+                GojHomeRig(eyes: eyes, wear: [], moving: !reduceMotion, noArms: true)
+                Image("FocusDesk").resizable().scaledToFit()
+                Image(paws + fur).resizable().scaledToFit()
+                Image(steam).resizable().scaledToFit().opacity(0.9)
+            }
+            .frame(width: 230, height: 244)
+            .compositingGroup()
+            .shadow(color: Color.black.opacity(0.1), radius: 10, y: 8)
         }
         .accessibilityHidden(true)
     }

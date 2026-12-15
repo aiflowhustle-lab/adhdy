@@ -1,0 +1,316 @@
+import SwiftUI
+
+/// Decorate Mei's room (pack 24, 2026-12-15): the closet's layout for the room. The room on a card
+/// at the top, three spots as tabs (wall, by the window, floor) and their pieces as tiles. A piece
+/// you own goes up or comes down with a tap; one you don't own is tried in the room first and the
+/// bar buys it with stars. Opened from the closet and from Me. Shows in the room place only.
+struct DecorateView: View {
+    @EnvironmentObject private var store: HabitStore
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("goj.home.place") private var placeRaw = "room"
+
+    @State private var spot = Decor.Spot.wall
+    @State private var trying: Decor?
+    @State private var note: String?
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+    private let part = DayPart.now
+
+    /// What the room shows: what is up, with the piece being tried in its spot.
+    private var look: [Decor] {
+        guard let t = trying else { return store.roomDecor }
+        return store.roomDecor.filter { $0.spot != t.spot } + [t]
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 0) {
+                topBar
+                stage
+                panel
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(.white.opacity(0.24)))
+            }
+            .accessibilityLabel("Close")
+            Spacer()
+            Text("Mei's room")
+                .font(Theme.font(20, .black, scales: false))
+                .foregroundStyle(.white)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            HStack(spacing: 5) {
+                GlossyIcon(name: "glossy-star", size: 20)
+                Text("\(store.stars)")
+                    .font(Theme.font(16, .black, scales: false))
+                    .foregroundStyle(Theme.ink)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .background(Capsule().fill(.white))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(store.stars) stars")
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+    }
+
+    // MARK: Stage: the room, from the high wall to the floor
+
+    private var stage: some View {
+        VStack(spacing: 8) {
+            Spacer(minLength: 0)
+            GeometryReader { geo in
+                let k = geo.size.width / 1206
+                ZStack(alignment: .topLeading) {
+                    Image("GojRoom" + part.rawValue.capitalized + "Base").resizable()
+                        .frame(width: 1206 * k, height: 2400 * k)
+                    RoomDecorLayer(pieces: look, part: part, k: k)
+                        .frame(width: 1206 * k, height: 2400 * k)
+                        .animation(.easeOut(duration: 0.25), value: look)
+                    GojDressed(wearing: store.worn)
+                        .frame(width: 510 * k * 1.06, height: 540 * k * 1.06)
+                        .offset(x: (603 - 270) * k, y: 1350 * k)
+                }
+                .offset(y: -960 * k)
+            }
+            .allowsHitTesting(false)            // the tall room picture reaches past the card; keep it off the X
+            .aspectRatio(1206.0 / 980, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
+            .padding(.horizontal, 18)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(look.isEmpty ? "Mei's room, nothing up yet"
+                                : "Mei's room with " + look.map { $0.name.lowercased() }.joined(separator: ", "))
+            Text(note ?? (placeRaw == "room" ? "Tap anything to try it in the room." : "Shows when Mei's place is the room."))
+                .font(Theme.font(15, .heavy, scales: false))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .frame(minHeight: 22)
+                .padding(.horizontal, 24)
+            buyBar
+                .frame(height: 58)
+                .padding(.bottom, 10)
+        }
+    }
+
+    @ViewBuilder
+    private var buyBar: some View {
+        if let piece = trying {
+            let short = piece.price - store.stars
+            HStack(spacing: 10) {
+                Image(piece.rawValue).resizable().scaledToFit()
+                    .frame(width: 32, height: 32)
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(Theme.periWash))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(piece.name)
+                        .font(Theme.font(16, .black, scales: false))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    HStack(spacing: 3) {
+                        GlossyIcon(name: "glossy-star", size: 14)
+                        Text("\(piece.price)")
+                            .font(Theme.font(13, .heavy, scales: false))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                Spacer(minLength: 6)
+                if short > 0 {
+                    Text("\(short) more stars")
+                        .font(Theme.font(14, .heavy, scales: false))
+                        .foregroundStyle(Theme.muted)
+                        .padding(.horizontal, 14)
+                        .frame(height: 40)
+                        .background(Capsule().fill(Theme.periWash))
+                } else {
+                    Button { buy(piece) } label: {
+                        Text("Buy")
+                            .font(Theme.font(16, .black, scales: false))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 24)
+                            .frame(height: 40)
+                            .background(Capsule().fill(Theme.action))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel("Buy the \(piece.name.lowercased()) for \(piece.price) stars")
+                }
+            }
+            .padding(.leading, 8)
+            .padding(.trailing, 9)
+            .frame(height: 58)
+            .background(Capsule().fill(.white))
+            .padding(.horizontal, 18)
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        } else {
+            Color.clear
+        }
+    }
+
+    // MARK: Panel
+
+    private var panel: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                ForEach(Decor.Spot.allCases, id: \.self) { tab($0) }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+            ScrollView(showsIndicators: false) {
+                LazyVGrid(columns: columns, spacing: 10) {
+                    noneTile
+                    ForEach(spot.pieces) { tile($0) }
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 24)
+            }
+        }
+        .frame(height: 250)
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0,
+                                   bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous)
+                .fill(.white)
+                .ignoresSafeArea(edges: .bottom)
+        )
+    }
+
+    private func tab(_ s: Decor.Spot) -> some View {
+        let on = s == spot
+        let have = s.pieces.filter { store.owns($0) }.count
+        return Button {
+            Haptics.tap()
+            spot = s
+        } label: {
+            VStack(spacing: -1) {
+                Text(s.title)
+                    .font(Theme.font(15, on ? .black : .heavy, scales: false))
+                    .foregroundStyle(on ? Theme.action : Theme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text("\(have)/\(s.pieces.count)")
+                    .font(Theme.font(11, .heavy, scales: false))
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 50)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Theme.periWash : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(s.title), \(have) of \(s.pieces.count) owned")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var noneTile: some View {
+        let empty = !look.contains { $0.spot == spot }
+        return Button {
+            Haptics.tap()
+            withAnimation(.easeOut(duration: 0.2)) {
+                if trying?.spot == spot { trying = nil }
+                store.clear(spot)
+            }
+            note = "A bit of empty space is nice too."
+        } label: {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color(hex: 0xF1F4FB))
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    Image(systemName: "circle.slash")
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundStyle(Theme.muted.opacity(0.7))
+                }
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Theme.action, lineWidth: empty ? 3 : 0))
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel("Nothing here")
+        .accessibilityAddTraits(empty ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func tile(_ piece: Decor) -> some View {
+        let up = store.isPlaced(piece) && trying?.spot != piece.spot
+        let tried = trying == piece
+        let owned = store.owns(piece)
+        return Button { tap(piece) } label: {
+            Image(piece.rawValue).resizable().scaledToFit()
+                .padding(12)
+                .frame(maxWidth: .infinity)
+                .aspectRatio(1, contentMode: .fit)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.periWash))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Theme.action, style: StrokeStyle(lineWidth: up || tried ? 3 : 0, dash: tried ? [6, 5] : [])))
+                .overlay(alignment: .topTrailing) {
+                    if up {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundStyle(.white)
+                            .frame(width: 20, height: 20)
+                            .background(Circle().fill(Theme.action))
+                            .offset(x: 4, y: -4)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if !owned {
+                        HStack(spacing: 2) {
+                            GlossyIcon(name: "glossy-star", size: 12)
+                            Text("\(piece.price)")
+                                .font(Theme.font(12, .black, scales: false))
+                                .foregroundStyle(Theme.ink)
+                        }
+                        .padding(.horizontal, 7)
+                        .frame(height: 20)
+                        .background(Capsule().fill(.white))
+                        .offset(y: 7)
+                    }
+                }
+                .padding(.bottom, owned ? 0 : 7)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(up ? "\(piece.name), up. Tap to take down."
+                            : owned ? "\(piece.name), owned. Tap to put up."
+                            : "\(piece.name), \(piece.price) stars. Tap to try it.")
+    }
+
+    private func tap(_ piece: Decor) {
+        Haptics.tap()
+        if store.owns(piece) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                if trying?.spot == piece.spot { trying = nil }
+                store.place(piece)
+            }
+            note = store.isPlaced(piece) ? "Cosy." : "Taken down."
+            if store.isPlaced(piece) { GojSounds.shared.play(.outfitOn) }
+        } else if trying == piece {
+            withAnimation(.easeOut(duration: 0.2)) { trying = nil }
+            note = nil
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) { trying = piece }
+            let short = piece.price - store.stars
+            note = short > 0 ? "Just looking. \(short) more stars. No rush." : "Looks good there."
+        }
+    }
+
+    private func buy(_ piece: Decor) {
+        guard store.buy(piece) else { return }
+        Haptics.success()
+        Chime.shared.play()
+        withAnimation(.easeOut(duration: 0.2)) { trying = nil }
+        note = "Home sweet home."
+    }
+}

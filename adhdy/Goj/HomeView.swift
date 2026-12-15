@@ -1345,6 +1345,7 @@ private struct RoomLayers: View {
     @Environment(\.scenePhase) private var phase
     @State private var lanternTap = Date.distantPast
     @State private var jarTap = Date.distantPast
+    @EnvironmentObject private var store: HabitStore
 
     private var name: String { "GojRoom" + part.rawValue.capitalized }
     private var k: CGFloat { scale / 3 }
@@ -1353,6 +1354,7 @@ private struct RoomLayers: View {
         ZStack(alignment: .topLeading) {
             Image(name + "Base").resizable()
                 .accessibilityHidden(true)
+            RoomDecorLayer(pieces: store.roomDecor, part: part, k: k)
             if reduceMotion {
                 TimelineView(.everyMinute) { line in moving(line.date, still: true) }
             } else {

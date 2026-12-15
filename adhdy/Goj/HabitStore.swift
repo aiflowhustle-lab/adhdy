@@ -90,6 +90,9 @@ final class HabitStore: ObservableObject {
     @Published private(set) var ownedOutfits: [OutfitID] = []
     /// What Goj has on: at most one piece per slot (head, neck, floor).
     @Published private(set) var worn: [OutfitID] = []
+    /// Room decor (pack 24): pieces bought with stars, and the ones up in the room (one per spot).
+    @Published private(set) var ownedDecor: [String] = []
+    @Published private(set) var placedDecor: [String] = []
 
     let pawsPerHabit = 5
     let pawsPerTrip = 25
@@ -633,6 +636,48 @@ final class HabitStore: ObservableObject {
 
     func isWearing(_ outfit: OutfitID) -> Bool { worn.contains(outfit) }
 
+    // MARK: Room decor (pack 24)
+
+    func owns(_ piece: Decor) -> Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "debug.ownAll") { return true }
+        #endif
+        return ownedDecor.contains(piece.rawValue)
+    }
+
+    func isPlaced(_ piece: Decor) -> Bool { placedDecor.contains(piece.rawValue) }
+
+    /// The pieces up in the room, in a fixed order.
+    var roomDecor: [Decor] { Decor.allCases.filter { isPlaced($0) } }
+
+    /// Buys with stars and puts it up at once. Returns false if there aren't enough.
+    @discardableResult
+    func buy(_ piece: Decor) -> Bool {
+        guard !owns(piece), stars >= piece.price else { return false }
+        stars -= piece.price
+        ownedDecor.append(piece.rawValue)
+        place(piece)
+        return true
+    }
+
+    /// Puts it up (in place of whatever was in that spot), or takes it down if it is up.
+    func place(_ piece: Decor) {
+        guard owns(piece) else { return }
+        if isPlaced(piece) {
+            placedDecor.removeAll { $0 == piece.rawValue }
+        } else {
+            placedDecor.removeAll { Decor(rawValue: $0)?.spot == piece.spot }
+            placedDecor.append(piece.rawValue)
+        }
+        save()
+    }
+
+    /// Clears one spot.
+    func clear(_ spot: Decor.Spot) {
+        placedDecor.removeAll { Decor(rawValue: $0)?.spot == spot }
+        save()
+    }
+
     /// The welcome's gift: his to keep, and on him from the first minute. Costs nothing.
     func takeWelcomeGift(_ outfit: OutfitID) {
         if !ownedOutfits.contains(outfit) { ownedOutfits.append(outfit) }
@@ -772,6 +817,8 @@ final class HabitStore: ObservableObject {
         var scratchCardsLeft: Int?
         var scratchRefreshAt: Date?
         var scratchCard: ScratchCard?
+        var ownedDecor: [String]?
+        var placedDecor: [String]?
     }
 
     private func save() {
@@ -783,7 +830,8 @@ final class HabitStore: ObservableObject {
                             questClaims: questClaims, joinedEvents: joinedEvents, eventDays: eventDays,
                             eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: worn.first, worn: worn,
                             wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
-                            scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard)
+                            scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard,
+                            ownedDecor: ownedDecor, placedDecor: placedDecor)
         if let data = try? JSONEncoder().encode(snap) {
             defaults.set(data, forKey: saveKey)
             if live { CloudBackup.push(data) }
@@ -854,6 +902,8 @@ final class HabitStore: ObservableObject {
         scratchCardsLeft = s.scratchCardsLeft ?? Self.scratchCardsPerWindow
         scratchRefreshAt = s.scratchRefreshAt
         scratchCard = s.scratchCard
+        ownedDecor = s.ownedDecor ?? []
+        placedDecor = s.placedDecor ?? []
         return true
     }
 
@@ -935,6 +985,7 @@ final class HabitStore: ObservableObject {
         moods = []; brainDump = []
         questClaims = [:]; joinedEvents = []; eventDays = [:]; eventsWon = []
         ownedOutfits = []; worn = []
+        ownedDecor = []; placedDecor = []
         seedStarterContent()
     }
 

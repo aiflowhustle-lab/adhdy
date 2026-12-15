@@ -46,6 +46,8 @@ struct GojHomeRig: View {
     var autoBlink = false
     /// Draws him in this coat, not the saved one (the welcome's cards show all five).
     var coat: GojCoat? = nil
+    /// Draws no arms (and so no sunglasses): Sit with Mei puts its own typing paws on top (pack 24).
+    var noArms = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
@@ -194,7 +196,7 @@ struct GojHomeRig: View {
                 part("HomeRigBodyNoArm" + fur)
                 if feet { part("HomeRigFeetOut" + fur) }
                 if let moon { part("HomeRigMoon").rotationEffect(.degrees(moon), anchor: at(63, 80)) }
-                if !armOverFace {
+                if !armOverFace && !noArms {
                     part("HomeRigArmL" + left + fur)
                         .rotationEffect(.degrees(leftTurn), anchor: left == "Hip" ? at(78, 332) : at(88, 338))
                 }
@@ -203,9 +205,11 @@ struct GojHomeRig: View {
                 part("HomeRigEyes" + shownEyes(t).rawValue + face)
                 part("HomeRigMouth" + mouth + face)
                 if let bubble { part("HomeRigBubble").scaleEffect(bubble, anchor: at(232, 282)) }
-                part("HomeRig" + right + fur)
-                    .rotationEffect(.degrees(rightTurn),
-                                    anchor: right == "ArmHigh" ? at(352, 352) : right == "ArmOut" ? at(350, 335) : at(368, 322))
+                if !noArms {
+                    part("HomeRig" + right + fur)
+                        .rotationEffect(.degrees(rightTurn),
+                                        anchor: right == "ArmHigh" ? at(352, 352) : right == "ArmOut" ? at(350, 335) : at(368, 322))
+                }
                 ForEach(wear, id: \.self) { part($0) }
                 if armOverFace {
                     // In front of everything, a scarf included: the paw is at his mouth.
