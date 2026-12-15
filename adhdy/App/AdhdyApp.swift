@@ -27,8 +27,14 @@ struct RootView: View {
             GojRootView()
         } else {
             OnboardingFlowView {
-                // Home starts with the tiny tasks picked on the last onboarding screen.
-                habits.useStarterTasks(UserDefaults.standard.stringArray(forKey: "adhdy.starterTasks") ?? [])
+                // Home starts with habits picked from the welcome's answers (2026-12-15).
+                let d = UserDefaults.standard
+                var answers: [String: String] = [:]
+                for (key, value) in d.dictionaryRepresentation() where key.hasPrefix("adhdy.answer.") {
+                    if let text = value as? String { answers[String(key.dropFirst("adhdy.answer.".count))] = text }
+                }
+                let blockers = Set(d.stringArray(forKey: "adhdy.answer.blockers") ?? [])
+                habits.useStarterPlan(answers: answers, blockers: blockers)
                 if let raw = UserDefaults.standard.string(forKey: "adhdy.starterOutfit"), let gift = OutfitID(rawValue: raw) {
                     habits.takeWelcomeGift(gift)
                 }

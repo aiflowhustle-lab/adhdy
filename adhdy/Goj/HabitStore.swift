@@ -107,13 +107,25 @@ final class HabitStore: ObservableObject {
         return Array(Souvenir.all.prefix(max(0, tripIndex - giftsReady)))
     }
 
-    private let saveKey = "goj.habits.v1"
+    static let saveKey = "goj.habits.v1"
+    private var saveKey: String { Self.saveKey }
     private var loading = false
+    /// Where the progress is saved: the app's own defaults, or a scratch suite in tests.
+    private let defaults: UserDefaults
+    /// False in tests: no widget, reminders or iCloud.
+    private let live: Bool
 
-    init() {
+    init(defaults: UserDefaults = .standard, live: Bool = true) {
+        self.defaults = defaults
+        self.live = live
         loading = true
-        if !load() { seedStarterContent() }
+        // A new phone or a reinstall: nothing saved here yet, so take the copy in iCloud (2026-12-15).
+        if !load() {
+            if live, restoreFromCloud() {} else { seedStarterContent() }
+        }
         loading = false
+        guard live else { return }
+        CloudBackup.start { [weak self] in self?.cloudArrived() }
         takeWidgetTicks()
         publishWidget()
         syncReminders()
@@ -172,6 +184,9 @@ final class HabitStore: ObservableObject {
         // The same line all hour, so it never flickers; it changes with the time of day and the streak.
         let hour = Calendar.current.component(.hour, from: Date())
         if doneTodayCount == 0 {
+            // The very first day: a line made from the welcome's answers.
+            if completions.isEmpty, Calendar.current.isDateInToday(startDate),
+               let first = defaults.string(forKey: Self.firstDayLineKey) { return first }
             if streak >= 3 { return "Day \(streak + 1) is waiting. One thing keeps it." }
             if hour < 5 { return "Quiet hours. One thing, or sleep." }   // not "Morning" at 1 am
             if hour < 11 { return "Morning. One tiny thing first." }
@@ -302,7 +317,7 @@ final class HabitStore: ObservableObject {
 
     /// Adds paws. Returns true if that finished a trip (which also gives stars).
     @discardableResult
-    private func addPaws(_ amount: Int) -> Bool {
+    func addPaws(_ amount: Int) -> Bool {
         paws += amount
         var finished = false
         while paws >= pawsPerTrip {
@@ -353,11 +368,11 @@ final class HabitStore: ObservableObject {
 
     /// The rest day of the week that holds `day`: the first missed day of that week
     /// (between your first day and yesterday). Missing another day that week breaks the streak.
-    func restDay(inWeekOf day: Date) -> Date? {
+    func restDay(inWeekOf day: Date, asOf now: Date = Date()) -> Date? {
         let cal = weekCalendar
         guard let week = cal.dateInterval(of: .weekOfYear, for: day) else { return nil }
         let first = cal.startOfDay(for: startDate)
-        let todayStart = cal.startOfDay(for: Date())
+        let todayStart = cal.startOfDay(for: now)
         var d = week.start
         while d < week.end && d < todayStart {
             if d >= first && !didWin(on: d) { return d }
@@ -367,27 +382,29 @@ final class HabitStore: ObservableObject {
         return nil
     }
 
-    func status(of day: Date) -> DayStatus {
+    func status(of day: Date, asOf now: Date = Date()) -> DayStatus {
         let cal = Calendar.current
         let d = cal.startOfDay(for: day)
-        let todayStart = cal.startOfDay(for: Date())
+        let todayStart = cal.startOfDay(for: now)
         if d == todayStart { return .today(wins(on: d)) }
         if d > todayStart || d < cal.startOfDay(for: startDate) { return .future }
         if didWin(on: d) { return .done }
-        if let rest = restDay(inWeekOf: d), cal.isDate(rest, inSameDayAs: d) { return .rest }
+        if let rest = restDay(inWeekOf: d, asOf: now), cal.isDate(rest, inSameDayAs: d) { return .rest }
         return .missed
     }
 
     /// Rest days still free this week (0 or 1).
     var restDaysLeftThisWeek: Int { restDay(inWeekOf: Date()) == nil ? 1 : 0 }
 
-    var streak: Int {
+    var streak: Int { streak(asOf: Date()) }
+
+    func streak(asOf now: Date) -> Int {
         let cal = Calendar.current
-        var count = didWin(on: Date()) ? 1 : 0
-        guard var day = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date())) else { return count }
+        var count = didWin(on: now) ? 1 : 0
+        guard var day = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: now)) else { return count }
         let first = cal.startOfDay(for: startDate)
         while day >= first {
-            switch status(of: day) {
+            switch status(of: day, asOf: now) {
             case .done: count += 1
             case .rest: break
             default: return count
@@ -399,13 +416,15 @@ final class HabitStore: ObservableObject {
     }
 
     /// The longest run of days ever, counted the same way as `streak` (rest days keep a run going).
-    var longestStreak: Int {
+    var longestStreak: Int { longestStreak(asOf: Date()) }
+
+    func longestStreak(asOf now: Date) -> Int {
         let cal = Calendar.current
         var day = cal.startOfDay(for: startDate)
-        let todayStart = cal.startOfDay(for: Date())
+        let todayStart = cal.startOfDay(for: now)
         var run = 0, best = 0
         while day <= todayStart {
-            switch status(of: day) {
+            switch status(of: day, asOf: now) {
             case .done: run += 1
             case .today(let n): if n > 0 { run += 1 }
             case .missed: run = 0
@@ -415,7 +434,7 @@ final class HabitStore: ObservableObject {
             guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
             day = next
         }
-        return max(best, streak)
+        return max(best, streak(asOf: now))
     }
 
     // MARK: Focus
@@ -724,7 +743,7 @@ final class HabitStore: ObservableObject {
 
     // MARK: Saving
 
-    private struct Snapshot: Codable {
+    struct Snapshot: Codable {
         var habits: [Habit]
         var completions: [Completion]
         var paws: Int
@@ -766,14 +785,47 @@ final class HabitStore: ObservableObject {
                             wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
                             scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard)
         if let data = try? JSONEncoder().encode(snap) {
-            UserDefaults.standard.set(data, forKey: saveKey)
+            defaults.set(data, forKey: saveKey)
+            if live { CloudBackup.push(data) }
         }
+        guard live else { return }
+        publishWidget()
+        syncReminders()
+    }
+
+    // MARK: iCloud backup (2026-12-15)
+
+    /// Nothing worth keeping yet: no ticks, no paws, no trips, no outfits.
+    var isFresh: Bool { completions.isEmpty && paws == 0 && tripIndex == 0 && ownedOutfits.isEmpty }
+
+    /// Loads the iCloud copy if it holds real progress. Returns true if it did.
+    @discardableResult
+    private func restoreFromCloud() -> Bool {
+        guard let data = CloudBackup.saved,
+              let s = try? JSONDecoder().decode(Snapshot.self, from: data),
+              !s.completions.isEmpty || s.paws > 0 || s.tripIndex > 0 else { return false }
+        defaults.set(data, forKey: saveKey)
+        let was = loading
+        loading = true
+        _ = load()
+        loading = was
+        CloudBackup.restorePrefs()
+        // Their Goj is back: no need for the welcome again.
+        defaults.set(true, forKey: "adhdy.didOnboard")
+        return true
+    }
+
+    /// iCloud's copy came down after launch (a new phone's first minutes): take it only if
+    /// nothing has happened here yet, so it never replaces progress made on this phone.
+    private func cloudArrived() {
+        guard isFresh, restoreFromCloud() else { return }
+        objectWillChange.send()
         publishWidget()
         syncReminders()
     }
 
     private func load() -> Bool {
-        guard let data = UserDefaults.standard.data(forKey: saveKey),
+        guard let data = defaults.data(forKey: saveKey),
               let s = try? JSONDecoder().decode(Snapshot.self, from: data) else { return false }
         habits = s.habits
         completions = s.completions
@@ -837,9 +889,64 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    /// The welcome's answers turned into Home's first habits (2026-12-15). The quiz used to be
+    /// saved and never read. Water always comes; the rest is picked by what the person said,
+    /// at most six, so the first three on Home are the ones that fit them best.
+    static func starterPlan(answers: [String: String], blockers: Set<String>) -> [Habit] {
+        typealias Pick = (score: Int, order: Int, habit: Habit)
+        func h(_ t: String, _ d: String, _ i: String, _ tile: UInt32, _ time: TimeOfDay) -> Habit {
+            Habit(title: t, duration: d, icon: i, tileHex: tile, time: time)
+        }
+        let a = answers
+        let slowMornings = ["20to30", "gt30"].contains(a["wakeup"] ?? "")
+        let lowEnergy = a["energy"] == "low" || a["sleep"] == "lt6"
+        let scattered = ["very", "sometimes"].contains(a["distraction"] ?? "")
+        var picks: [Pick] = [
+            (100, 0, h("Drink a glass of water", "1 min", "icon-water", 0xDDF2FD, .morning)),
+            ((slowMornings ? 90 : 0), 1, h("Get out of bed", "1 min", "icon-sun", 0xFFF2D2, .morning)),
+            ((lowEnergy ? 60 : 20), 2, h("Open the curtains", "10 sec", "icon-curtains", 0xFFF2D2, .morning)),
+            ((blockers.contains("adhd") ? 70 : 0), 3, h("Take my meds", "10 sec", "icon-pills", 0xE0F7EE, .morning)),
+            ((a["goal"] == "active" || a["motivation"] == "health" ? 60 : 25), 4, h("Stretch like a cat", "2 min", "icon-stretch", 0xEEE8FC, .morning)),
+            ((a["goal"] == "active" || a["motivation"] == "health" ? 55 : 15), 5, h("Walk to the mailbox", "5 min", "icon-sneaker", 0xFFE7E1, .afternoon)),
+            ((a["goal"] == "calm" || a["distraction"] == "very" ? 55 : 10), 6, h("Take a deep breath", "10 sec", "icon-wind", 0xDDF2FD, .anytime)),
+            ((a["procrastinate"] == "yes" || blockers.contains("motivation") ? 55 : 0), 7, h("Start one task for 2 minutes", "2 min", "icon-bolt", 0xFFF2D2, .anytime)),
+            ((scattered || a["procrastinate"] == "yes" ? 45 : 15), 8, h("Brain dump for 2 min", "2 min", "icon-notebook", 0xEEE8FC, .evening)),
+            ((blockers.contains("plan") || ["productive", "consistent"].contains(a["goal"] ?? "") ? 50 : 0), 9, h("Write tomorrow's one thing", "1 min", "icon-map", 0xE3E6FB, .evening)),
+            ((a["sleep"] == "lt6" ? 50 : 0), 10, h("Phone on the charger at bedtime", "10 sec", "icon-phone", 0xE3E6FB, .evening)),
+            ((["some", "few"].contains(a["support"] ?? "") ? 40 : 10), 11, h("Reply to one text", "1 min", "icon-phone", 0xE3E6FB, .afternoon)),
+            ((a["satisfaction"] == "notReally" || a["motivation"] == "feel" ? 45 : 5), 12, h("Do one thing that brings me joy", "5 min", "icon-heart", 0xFFE7E1, .anytime)),
+        ]
+        picks.sort { $0.score == $1.score ? $0.order < $1.order : $0.score > $1.score }
+        let chosen = picks.filter { $0.score > 0 }.prefix(6)
+        // Keep the plan's own order inside each time of day (Home sorts by time of day first).
+        return chosen.sorted { $0.order < $1.order }.map(\.habit)
+    }
+
+    /// Goj's line on the very first day, from the same answers (nil = his usual lines).
+    static func firstDayLine(answers: [String: String]) -> String? {
+        if ["20to30", "gt30"].contains(answers["wakeup"] ?? "") { return "Slow mornings are fine. Bed first, then we see." }
+        if answers["energy"] == "low" { return "Low energy day? One tiny thing is plenty." }
+        if answers["goal"] == "calm" { return "No rush here. One calm thing." }
+        if answers["procrastinate"] == "yes" { return "Two minutes. That's all I'm asking." }
+        return nil
+    }
+
+    static let firstDayLineKey = "goj.firstDayLine"
+
+    /// First run only: Home starts with the plan from the welcome's answers instead of the
+    /// built-in list. Does nothing once anything has been ticked.
+    func useStarterPlan(answers: [String: String], blockers: Set<String>) {
+        guard completions.isEmpty, habits.allSatisfy({ $0.doneOn == nil }) else { return }
+        let plan = Self.starterPlan(answers: answers, blockers: blockers)
+        guard !plan.isEmpty else { return }
+        habits = plan
+        defaults.set(Self.firstDayLine(answers: answers), forKey: Self.firstDayLineKey)
+        save()
+    }
+
     /// "Start over" on Me: forgets everything saved and begins again like a fresh install.
     func eraseEverything() {
-        UserDefaults.standard.removeObject(forKey: saveKey)
+        defaults.removeObject(forKey: saveKey)
         loading = true
         completions = []; paws = 0; tripIndex = 0; giftsReady = 0; stars = 0
         focusSession = nil; focusLogs = []; parkedThoughts = []
