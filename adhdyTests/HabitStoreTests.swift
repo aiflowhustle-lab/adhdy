@@ -241,6 +241,8 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(moodStore(.sparky, firsts: [0, 0, 1, 0]).moodPattern?.habit, "Water")
         XCTAssertNil(moodStore(.sparky, firsts: [0, 0, 0]).moodPattern, "three days are too few")
         XCTAssertNil(moodStore(.sparky, firsts: [0, 0, 1, 1]).moodPattern, "no habit came first three times")
-        XCTAssertNil(moodStore(.foggy, firsts: [0, 0, 0, 0, 0]).moodPattern, "never about hard days")
+        for hard in [Mood.foggy, .scattered, .stressed, .sad] {
+            XCTAssertNil(moodStore(hard, firsts: [0, 0, 0, 0, 0]).moodPattern, "never about hard days")
+        }
     }
 }

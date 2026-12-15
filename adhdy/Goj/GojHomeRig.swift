@@ -48,6 +48,8 @@ struct GojHomeRig: View {
     var coat: GojCoat? = nil
     /// Draws no arms (and so no sunglasses): Sit with Mei puts its own typing paws on top (pack 24).
     var noArms = false
+    /// A small frown in place of the act's own mouth (the Stressed and Sad moods).
+    var frown = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
@@ -203,7 +205,7 @@ struct GojHomeRig: View {
                 part("HomeRigEarL" + fur).rotationEffect(.degrees(ear), anchor: at(140, 172))
                 part("HomeRigEarR" + fur).rotationEffect(.degrees(-ear * 0.35), anchor: at(305, 174))
                 part("HomeRigEyes" + shownEyes(t).rawValue + face)
-                part("HomeRigMouth" + mouth + face)
+                part("HomeRigMouth" + (frown ? "Sad" : mouth) + face)
                 if let bubble { part("HomeRigBubble").scaleEffect(bubble, anchor: at(232, 282)) }
                 if !noArms {
                     part("HomeRig" + right + fur)

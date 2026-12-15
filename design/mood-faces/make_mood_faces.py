@@ -1,4 +1,4 @@
-"""Mei's four mood faces in the five coats, put together from Home's own parts (nothing redrawn).
+"""Mei's six mood faces in the five coats, put together from Home's own parts (nothing redrawn).
 Every face uses the same head, the same circle and the same eye line, so they match in a row.
 Lashes are left out: at 38 pt they read as scratches. Run with --write to update the assets."""
 import sys,site,glob,os,json;sys.path.append(site.getusersitepackages())
@@ -28,16 +28,29 @@ def scaled(im,k,ax,ay,dy=0):
     x,y=round((ax*k-ax)*Q),round((ay*k-ay-dy)*Q)
     o.alpha_composite(g.crop((x,y,x+im.width,y+im.height))); return o
 D,RING,CX,CY=404,15,211,232             # outer circle, the ring left showing, its centre
+SAD='HomeRigMouthSad'                   # made here too: one closed happy eye, used as a small frown
+def frown(line):
+    """The frown on the rig's canvas: the left happy eye's arc, smaller, where the mouth sits."""
+    e=ink('HomeRigEyesHappy',line,7).crop((120*Q,195*Q,206*Q,262*Q)); e=e.crop(e.getbbox())
+    w=30*Q; e=e.resize((w,round(e.height*w/e.width*1.1)),Image.LANCZOS)
+    o=Image.new('RGBA',(W*Q,H*Q),(0,0,0,0)); o.alpha_composite(e,(217*Q-w//2,262*Q)); return o
+def tear(im):
+    """One small tear under the left eye."""
+    d=ImageDraw.Draw(im); x,y,r=138*Q,290*Q,11*Q
+    def drop(k,c): d.polygon([(x,y-r*2.1*k),(x-r*.86*k,y-r*.5*k),(x+r*.86*k,y-r*.5*k)],fill=c); d.ellipse([x-r*k,y-r*k,x+r*k,y+r*k],fill=c)
+    drop(1.35,DARK+(255,)); drop(1,(120,196,255,255)); d.ellipse([x-r*.5,y-r*.3,x-r*.05,y+r*.15],fill=(255,255,255,230))
 MOODS={'Sparky':((124,192,255),None,'HomeRigMouthOpen',1.3),'Okay':((139,221,190),'HomeRigEyesHappy','HomeRigMouthW',1.5),
-       'Scattered':((255,210,92),'HomeRigEyesSquint','HomeRigMouthO',1.7),'Foggy':((196,178,240),'HomeRigEyesClosed','HomeRigMouthW',1.2)}
+       'Foggy':((196,178,240),'HomeRigEyesClosed','HomeRigMouthW',1.2),'Scattered':((255,210,92),'*HomeRigEyesLookR','HomeRigMouthO',1.5),
+       'Stressed':((255,158,140),'HomeRigEyesSquint',SAD,1.9),'Sad':((122,148,212),'*HomeRigEyesDown',SAD,1.9)}
 def face(coat,mood):
     col,eye,mouth,mk=MOODS[mood]; line=PALE if coat=='Black' else DARK
     im=Image.new('RGBA',(W,H),(0,0,0,0))
     for n in ('HomeRigBodyNoArm','HomeRigEarL','HomeRigEarR'): im.alpha_composite(P(n+coat))
     im=im.resize((W*Q,H*Q),Image.LANCZOS)
-    e=eyes_only('HomeRigEyesSparkle') if eye is None else ink(eye,line,9)
-    m=ink(mouth,line,7) if mouth.endswith('W') else P(mouth).resize((W*Q,H*Q),Image.BICUBIC)
+    e=eyes_only('HomeRigEyesSparkle') if eye is None else eyes_only(eye[1:]) if eye[0]=='*' else ink(eye,line,9)
+    m=frown(line) if mouth==SAD else ink(mouth,line,7) if mouth.endswith('W') else P(mouth).resize((W*Q,H*Q),Image.BICUBIC)
     im.alpha_composite(scaled(e,1.22,217,236)); im.alpha_composite(scaled(m,mk,217,270,10))
+    if mood=='Sad': tear(im)
     r=D/2-RING; mask=Image.new('L',im.size,0); d=ImageDraw.Draw(mask)
     d.ellipse([(CX-r)*Q,(CY-r)*Q,(CX+r)*Q,(CY+r)*Q],fill=255); d.rectangle([0,0,W*Q,CY*Q],fill=255)
     im.putalpha(ImageChops.multiply(im.getchannel('A'),mask))
@@ -47,7 +60,12 @@ def face(coat,mood):
     box=[round(v*Q) for v in (CX-s/2,CY+D/2+4-s-10,CX+s/2,CY+D/2+4)]
     return out.crop(box)                # 412 x 422: the ears stand a little above the circle
 if __name__=='__main__':
-    sheet=Image.new('RGB',(4*330,5*215),'white')
+    if '--write' in sys.argv:
+        for suffix,line in (('',DARK),('Light',PALE)):
+            p=f'{A}/{SAD}{suffix}.imageset'; os.makedirs(p,exist_ok=True)
+            frown(line).resize((W,H),Image.LANCZOS).save(p+'/mouth.png',optimize=True)
+            json.dump({"images":[{"idiom":"universal","filename":"mouth.png"}],"info":{"author":"xcode","version":1}},open(p+'/Contents.json','w'))
+    sheet=Image.new('RGB',(6*330,5*215),'white')
     for r,c in enumerate(['','Black','Orange','Grey','Pink']):
         for i,n in enumerate(MOODS):
             f=face(c,n)

@@ -53,16 +53,21 @@ struct ScratchCard: Codable, Equatable {
 // MARK: - Mood
 
 enum Mood: String, CaseIterable, Identifiable, Codable {
-    case sparky = "Sparky", okay = "Okay", scattered = "Scattered", foggy = "Foggy"
+    /// The saved names (and the pictures' names) never change; `label` is what a person reads.
+    /// In the order the check-in shows them: three lighter ones, three harder ones.
+    case sparky = "Sparky", okay = "Okay", foggy = "Foggy"
+    case scattered = "Scattered", stressed = "Stressed", sad = "Sad"
     var id: String { rawValue }
 
-    /// The word on screen (owner, 2026-12-15: plain words). The saved names above never change.
+    /// The word on screen (owner, 2026-12-15: plain words; Stressed and Sad added the same day).
     var label: String {
         switch self {
         case .sparky: return "Great"
         case .okay: return "Okay"
-        case .scattered: return "Distracted"
         case .foggy: return "Tired"
+        case .scattered: return "Distracted"
+        case .stressed: return "Stressed"
+        case .sad: return "Sad"
         }
     }
 
@@ -70,26 +75,10 @@ enum Mood: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .sparky: return Theme.sky
         case .okay: return Color(hex: 0x9BE3C9)
-        case .scattered: return Color(hex: 0xFFD66B)
         case .foggy: return Color(hex: 0xC9B6F0)
-        }
-    }
-
-    var blurb: String {
-        switch self {
-        case .sparky: return "Lots of energy"
-        case .okay: return "Steady enough"
-        case .scattered: return "All over the place"
-        case .foggy: return "Slow and blurry"
-        }
-    }
-
-    var pose: String {
-        switch self {
-        case .sparky: return "PoseCheer"
-        case .okay: return "PoseCalm"
-        case .scattered: return "PoseDizzy"
-        case .foggy: return "PoseSleepy"
+        case .scattered: return Color(hex: 0xFFD66B)
+        case .stressed: return Color(hex: 0xFF9E8C)
+        case .sad: return Color(hex: 0x7A94D4)
         }
     }
 }
