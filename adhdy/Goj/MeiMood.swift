@@ -66,3 +66,47 @@ enum MeiMood: String, CaseIterable {
         }
     }
 }
+
+import SwiftUI
+
+/// The mood's props beside Mei on Home (owner's pack 25, 2026-12-15, 510 x 540 like Mei's pictures,
+/// in `Goj.xcassets/Mood/`): before the first tick the need (pillow with z's, yarn, empty bowl,
+/// blanket), after it the answer (pillow, unrolled yarn, full bowl, blanket with a heart). Floor
+/// props are moved out from Mei's sides so they don't sit on her or him.
+struct MoodProps: View {
+    var mood: MeiMood
+    var met: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var float = false
+
+    private var layers: [(name: String, dx: CGFloat, floats: Bool)] {
+        switch (mood, met) {
+        case (.sleepy, false): return [("MoodPillow", -0.2, false), ("MoodPillowZzz", 0.04, true)]
+        case (.sleepy, true): return [("MoodPillow", -0.2, false)]
+        case (.playful, false): return [("MoodYarn", 0.12, false)]
+        case (.playful, true): return [("MoodYarnRolled", 0.14, false)]
+        case (.hungry, false): return [("MoodBowlEmpty", 0.1, false)]
+        case (.hungry, true): return [("MoodBowlFull", 0.1, false)]
+        case (.cuddly, false): return [("MoodBlanket", -0.2, false)]
+        case (.cuddly, true): return [("MoodBlanket", -0.2, false), ("MoodHeartBig", 0, true)]
+        }
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                ForEach(layers, id: \.name) { l in
+                    Image(l.name).resizable().scaledToFit()
+                        .offset(x: l.dx * g.size.width, y: l.floats && float ? -5 : 0)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { float = true }
+        }
+    }
+}

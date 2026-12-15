@@ -374,6 +374,13 @@ struct HomeView: View {
                     .accessibilityLabel("Souvenir shelf, \(store.souvenirs.count) of \(Souvenir.all.count)")
                 }
 
+                // Mei's mood of the day: its props beside Mei (pack 25), today only, not at night.
+                if isToday && !isNight && !store.today.isEmpty {
+                    MoodProps(mood: MeiMood.of(), met: store.doneTodayCount > 0)
+                        .frame(width: Self.gojSize.width, height: Self.gojSize.height)
+                        .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
+                        .animation(.spring(response: 0.45, dampingFraction: 0.7), value: store.doneTodayCount > 0)
+                }
                 GojPet(cheering: cheering, cheerFace: cheerFace, playID: playID, playSteps: playSteps,
                        sleepy: isToday && isNight,
                        resting: isPast && store.status(of: day) == .rest,
