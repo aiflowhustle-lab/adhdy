@@ -180,6 +180,14 @@ struct MeSettingsCard: View {
                       note: "Mei is a self-care app, not a medical treatment. For ADHD care, talk to a doctor.") { EmptyView() }
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
+                // The owner's public Notion pages (2026-12-15); also in the App Store listing.
+                ForEach(MeiLinks.all, id: \.title) { link in
+                    Link(destination: link.url) {
+                        MeRow(icon: link.icon, title: link.title) { MeArrow() }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens in Safari")
+                }
                 Button {
                     Haptics.tap()
                     confirmErase = true
@@ -253,4 +261,19 @@ struct MeSettingsCard: View {
         store.eraseEverything()
         didOnboard = false          // back to the welcome, like a fresh install
     }
+}
+
+
+/// The public pages for Mei (owner's Notion pages, 2026-12-15). The privacy and support links are
+/// also the ones in App Store Connect; change them in both places.
+enum MeiLinks {
+    struct Page { let title: String; let icon: String; let url: URL }
+    static let privacy = URL(string: "https://app.notion.com/p/Mei-Privacy-Policy-4322796a24538078bd8edaf81abcb649")!
+    static let terms = URL(string: "https://app.notion.com/p/Mei-Terms-of-Service-4322796a245380f29540fd3732683bb2")!
+    static let support = URL(string: "https://app.notion.com/p/Mei-Help-Support-4322796a245380a3b4c3c911df79c484")!
+    static let all: [Page] = [
+        Page(title: "Help and support", icon: "glossy-help", url: support),
+        Page(title: "Privacy policy", icon: "glossy-shield", url: privacy),
+        Page(title: "Terms of use", icon: "glossy-note", url: terms),
+    ]
 }
