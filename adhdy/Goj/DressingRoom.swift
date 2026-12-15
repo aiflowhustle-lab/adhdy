@@ -21,6 +21,16 @@ struct ClosetView: View {
     @State private var pets = 0
     @State private var onSets = false            // the Sets tab
     @State private var tryingSet: OutfitSet?     // a whole set tried on, not all owned
+    // Shop animations (ShopFX.swift): where things are, and what is flying.
+    @State private var tileFrames: [OutfitID: CGRect] = [:]
+    @State private var setFrames: [String: CGRect] = [:]
+    @State private var meiFrame: CGRect = .zero
+    @State private var starsFrame: CGRect = .zero
+    @State private var flights: [ShopFlight] = []
+    @State private var poofs: [(id: UUID, at: CGPoint)] = []
+    @State private var ring = 0
+    @State private var spin = 0.0
+    @State private var shownStars: Int?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
@@ -40,7 +50,14 @@ struct ClosetView: View {
                 stage
                 panel
             }
+            // Flights and poofs over everything.
+            ZStack {
+                ForEach(flights) { ShopFlightView(flight: $0) }
+                ForEach(poofs, id: \.id) { SparklePoof(at: $0.at) }
+            }
+            .allowsHitTesting(false)
         }
+        .coordinateSpace(.named("closet"))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
     }
@@ -65,7 +82,7 @@ struct ClosetView: View {
             Spacer()
             HStack(spacing: 5) {
                 GlossyIcon(name: "glossy-star", size: 20)
-                Text("\(store.stars)")
+                Text("\(shownStars ?? store.stars)")
                     .font(Theme.font(16, .black, scales: false))
                     .foregroundStyle(Theme.ink)
                     .monospacedDigit()
@@ -75,6 +92,7 @@ struct ClosetView: View {
             .frame(height: 38)
             .background(Capsule().fill(.white))
             .accessibilityElement(children: .ignore)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("closet")) } action: { starsFrame = $0 }
             .accessibilityLabel("\(store.stars) stars")
         }
         .padding(.horizontal, 14)
@@ -94,11 +112,15 @@ struct ClosetView: View {
                 Button(action: pet) {
                     GojDressed(wearing: look, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy)
                         .frame(width: 189, height: 200)      // 20% smaller than the first 236 x 250 (owner, 2026-12-10)
+                        .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
                         .scaleEffect(pop ? 1.05 : 1, anchor: .bottom)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("closet")) } action: { meiFrame = $0 }
                         .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Pet Mei")
+                FloorRing(trigger: ring)
+                    .offset(y: -4)
                 RisingHearts(trigger: hearts)
                     .offset(y: -150)
             }
@@ -376,6 +398,7 @@ struct ClosetView: View {
                 }
             }
             .padding(10)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("closet")) } action: { setFrames[set.id] = $0 }
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(hex: 0xF5F7FD)))
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(Theme.action, style: StrokeStyle(lineWidth: tried || wearing ? 2.5 : 0, dash: tried ? [6, 5] : [])))
@@ -397,36 +420,44 @@ struct ClosetView: View {
     private func trySet(_ set: OutfitSet) {
         Haptics.tap()
         if set.pieces.allSatisfy({ store.owns($0) }) { wearSet(set); return }
-        withAnimation(.easeOut(duration: 0.2)) {
-            trying = nil
-            tryingSet = tryingSet == set ? nil : set
+        if tryingSet == set {
+            withAnimation(.easeOut(duration: 0.2)) { tryingSet = nil }
+            note = nil
+            return
         }
-        if tryingSet != nil {
+        fly(set.pieces, from: setFrames[set.id]) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                trying = nil
+                tryingSet = set
+            }
             bump()
             react([(.surprised, .wide, false, 0.9), (.stand, .sparkle, false, 0.9)])
             note = "The whole \(set.name.lowercased()) look. How's it?"
-        } else {
-            note = nil
         }
     }
 
     private func wearSet(_ set: OutfitSet) {
         Haptics.tap()
-        withAnimation(.easeOut(duration: 0.2)) {
-            tryingSet = nil
-            trying = nil
-            store.wear(set: set)
-        }
-        GojSounds.shared.play(.outfitOn)
-        bump()
-        if !celebrateSet() {
-            react([(.cheer(2), .happy, true, 1.3)])
-            note = set.line
+        fly(set.pieces.filter { !store.isWearing($0) }, from: setFrames[set.id]) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                tryingSet = nil
+                trying = nil
+                store.wear(set: set)
+            }
+            GojSounds.shared.play(.outfitOn)
+            showOff()
+            if !celebrateSet() {
+                react([(.cheer(2), .happy, true, 1.3)])
+                note = set.line
+            }
         }
     }
 
     private func buyRest(of set: OutfitSet) {
+        let before = store.stars
         guard store.buyRest(of: set) else { return }
+        pay(from: before)
+        showOff()
         Haptics.success()
         Chime.shared.play()
         withAnimation(.easeOut(duration: 0.2)) {
@@ -440,6 +471,70 @@ struct ClosetView: View {
             react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
             note = set.line
         }
+    }
+
+    // MARK: Shop animations
+
+    /// Flies the pieces' icons from `source` onto Mei (one after another), with a poof where each
+    /// lands, then runs `then`. Without a source or with Reduce Motion, runs `then` at once.
+    private func fly(_ pieces: [OutfitID], from source: CGRect?, then: @escaping () -> Void) {
+        guard !reduceMotion, let source, meiFrame != .zero, !pieces.isEmpty else { then(); return }
+        let duration = 0.5
+        var last = 0.0
+        for (i, piece) in pieces.enumerated() {
+            let delay = Double(i) * 0.12
+            let to = CGPoint(x: meiFrame.minX + meiFrame.width * piece.slot.landing.x,
+                             y: meiFrame.minY + meiFrame.height * piece.slot.landing.y)
+            let f = ShopFlight(image: piece.icon, from: CGPoint(x: source.midX, y: source.midY), to: to,
+                               size: min(source.width, 70), endScale: 0.55, duration: duration, delay: delay)
+            flights.append(f)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay + duration) {
+                flights.removeAll { $0.id == f.id }
+                let poof = (id: UUID(), at: to)
+                poofs.append(poof)
+                Haptics.tap()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { poofs.removeAll { $0.id == poof.id } }
+            }
+            last = delay + duration
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + last, execute: then)
+    }
+
+    /// Stars fly out of the counter into Mei while the number ticks down from `before`.
+    private func pay(from before: Int) {
+        guard !reduceMotion, starsFrame != .zero, meiFrame != .zero else { return }
+        let after = store.stars
+        let count = min(8, max(4, (before - after) / 12))
+        for i in 0..<count {
+            let jitter = CGFloat(i % 3 - 1) * 18
+            flights.append(ShopFlight(image: "glossy-star", glossy: true,
+                                      from: CGPoint(x: starsFrame.minX + 22, y: starsFrame.midY),
+                                      to: CGPoint(x: meiFrame.midX + jitter, y: meiFrame.midY),
+                                      size: 22, endScale: 0.6, duration: 0.55, delay: Double(i) * 0.06))
+        }
+        let ids = flights.suffix(count).map(\.id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55 + Double(count) * 0.06) {
+            flights.removeAll { ids.contains($0.id) }
+        }
+        // The counter steps down in ten ticks.
+        shownStars = before
+        for step in 1...10 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 * Double(step)) {
+                withAnimation(.snappy(duration: 0.08)) {
+                    shownStars = step == 10 ? nil : before - (before - after) * step / 10
+                }
+            }
+        }
+    }
+
+    /// A quick turn so the new look can be admired, and a ring of light at the feet.
+    private func showOff() {
+        bump()
+        guard !reduceMotion else { return }
+        ring += 1
+        spin = 0
+        withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) { spin = 360 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { spin = 0 }
     }
 
     /// A whole set on for the first time: its bonus, confetti and a dance. Returns false if none.
@@ -488,6 +583,7 @@ struct ClosetView: View {
         return Button { tap(piece) } label: {
             Image(piece.icon).resizable().scaledToFit()
                 .padding(13)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("closet")) } action: { tileFrames[piece] = $0 }
                 .frame(maxWidth: .infinity)
                 .aspectRatio(1, contentMode: .fit)
                 .background(
@@ -538,18 +634,27 @@ struct ClosetView: View {
     private func tap(_ piece: OutfitID) {
         Haptics.tap()
         if store.owns(piece) {
+            if !store.isWearing(piece) {
+                // Goes on: the piece flies from its tile onto Mei, then Mei shows it off.
+                fly([piece], from: tileFrames[piece]) {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        if trying?.slot == piece.slot { trying = nil }
+                        store.wear(piece)
+                    }
+                    GojSounds.shared.play(.outfitOn)
+                    showOff()
+                    if !celebrateSet() {
+                        react([(.cheer(pets % 3), .happy, true, 1.3)])
+                        note = "Looking cool."
+                    }
+                }
+                return
+            }
             withAnimation(.easeOut(duration: 0.2)) {
                 if trying?.slot == piece.slot { trying = nil }
                 store.wear(piece)
             }
-            if store.isWearing(piece) {
-                GojSounds.shared.play(.outfitOn)
-                bump()
-                if !celebrateSet() {
-                    react([(.cheer(pets % 3), .happy, true, 1.3)])
-                    note = "Looking cool."
-                }
-            } else {
+            do {
                 react([(.stand, .squint, false, 0.8)])
                 note = "Back to basics."
             }
@@ -557,18 +662,23 @@ struct ClosetView: View {
             withAnimation(.easeOut(duration: 0.2)) { trying = nil }
             note = nil
         } else {
-            withAnimation(.easeOut(duration: 0.2)) { trying = piece }
-            bump()
-            react([(.surprised, .wide, false, 0.9), (.stand, .sparkle, false, 0.9)])
             let short = piece.price - store.stars
-            note = short > 0 ? "Just trying. \(short) more stars. No rush." : "How's this one?"
+            fly([piece], from: tileFrames[piece]) {
+                withAnimation(.easeOut(duration: 0.2)) { trying = piece }
+                bump()
+                react([(.surprised, .wide, false, 0.9), (.stand, .sparkle, false, 0.9)])
+                note = short > 0 ? "Just trying. \(short) more stars. No rush." : "How's this one?"
+            }
         }
     }
 
     private func buy(_ piece: OutfitID) {
+        let before = store.stars
         guard store.buy(piece) else { return }
+        pay(from: before)
         Haptics.success()
         Chime.shared.play()
+        showOff()
         withAnimation(.easeOut(duration: 0.2)) {
             trying = nil
             if !store.isWearing(piece) { store.wear(piece) }   // straight on, so the buy shows
