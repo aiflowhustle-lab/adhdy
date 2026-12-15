@@ -17,7 +17,7 @@ enum GojPrefs {
     /// Everything the app keeps outside `HabitStore`, cleared by "Start over".
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey,
-        "goj.profileName", GojCoat.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
+        "goj.profileName", GojCoat.key, MeiPronoun.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
         "goj.lastOpenDay", "goj.moment.firstHabit", GojReminders.nudgeOnKey, HabitStore.recapSeenKey,
     ]
 }
@@ -152,6 +152,14 @@ struct MeSettingsCard: View {
                         .font(Theme.font(18, .heavy))
                         .foregroundStyle(Theme.ink)
                     CoatPicker(size: 42) { store.publishWidget() }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Mei goes by")
+                        .font(Theme.font(18, .heavy))
+                        .foregroundStyle(Theme.ink)
+                    PronounPicker()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 6)

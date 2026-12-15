@@ -170,7 +170,7 @@ struct SouvenirShelfView: View {
                 }
                 .padding(.bottom, 6)
             }
-            Text("Mei goes on a trip every \(store.pawsPerTrip) paws, then sends a postcard and brings a souvenir back.")
+            Text("Mei goes on a trip every \(store.pawsPerTrip) paws. \(MeiPronoun.subject) sends a postcard and brings a souvenir back.")
                 .font(Theme.font(13, .semibold))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

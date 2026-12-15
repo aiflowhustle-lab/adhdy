@@ -364,7 +364,7 @@ private struct TripRevealView: View {
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
                 .accessibilityAddTraits(.isHeader)
             Text(opened ? "\(levelName). A new trip starts."
-                 : souvenir.map { "From \($0.place), with a gift for you." } ?? "Trip \(level - 1) done. A gift came back with Mei.")
+                 : souvenir.map { "From \($0.place), with a gift for you." } ?? "Trip \(level - 1) done. \(MeiPronoun.subject) brought you a gift.")
                 .font(Theme.font(17, .bold))
                 .foregroundStyle(.white.opacity(0.92))
                 .multilineTextAlignment(.center)

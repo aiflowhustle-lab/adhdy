@@ -48,6 +48,8 @@ struct GojColourScreen: View {
     @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
 
     @State private var dealt = false
+    @AppStorage(MeiPronoun.key) private var pronoun = ""
+    private var pronounPicked: Bool { MeiPronoun(rawValue: pronoun) != nil }
 
     private var picked: GojCoat { GojCoat(rawValue: raw) ?? .white }
     private static let corners: [(x: CGFloat, y: CGFloat, tilt: Double)] =
@@ -83,10 +85,19 @@ struct GojColourScreen: View {
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
             }
-            .frame(height: 460)
+            .frame(height: 430)
             .onAppear { dealt = true }
             Spacer(minLength: 0)
-            PrimaryButton(title: "That's my Mei", action: onNext)
+            // She or he (owner, 2026-12-15).
+            VStack(spacing: 8) {
+                Text("Mei goes by")
+                    .font(Theme.font(15, .heavy, scales: false))
+                    .foregroundStyle(GojoColor.inkSoft)
+                PronounPicker()
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 14)
+            PrimaryButton(title: "That's my Mei", isEnabled: pronounPicked, action: onNext)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 28)
         }

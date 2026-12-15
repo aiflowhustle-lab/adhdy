@@ -202,9 +202,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case head, neck, floor
         var title: String {
             switch self {
-            case .head: return "On the head"
-            case .neck: return "Around the neck"
-            case .floor: return "Under the feet"
+            case .head: return "On \(MeiPronoun.possessive(or: "the")) head"
+            case .neck: return "Around \(MeiPronoun.possessive(or: "the")) neck"
+            case .floor: return "Under \(MeiPronoun.possessive(or: "the")) feet"
             }
         }
         var outfits: [OutfitID] { OutfitID.allCases.filter { $0.slot == self }.sorted { $0.price < $1.price } }
