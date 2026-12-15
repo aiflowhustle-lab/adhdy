@@ -328,16 +328,18 @@ struct ClosetView: View {
         let tried = tryingSet == set
         return Button { trySet(set) } label: {
             HStack(spacing: 12) {
-                HStack(spacing: -10) {
-                    ForEach(set.pieces) { piece in
-                        Image(piece.icon).resizable().scaledToFit()
-                            .frame(width: 30, height: 30)
-                            .frame(width: 46, height: 46)
-                            .background(Circle().fill(piece.tile))
-                            .overlay(Circle().strokeBorder(.white, lineWidth: 3))
-                            .opacity(store.owns(piece) ? 1 : 0.55)
-                    }
+                // Mei wearing the whole set, as a small still picture (cheaper than the moving rig).
+                ZStack {
+                    ForEach(set.pieces.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit() }
+                    CoatImage("GojHomeIdle")
+                    ForEach(set.pieces.filter { $0.slot != .floor }) { Image($0.layer).resizable().scaledToFit() }
                 }
+                .frame(width: 58, height: 61)
+                .padding(.top, 4)
+                .frame(width: 70, height: 70)
+                .background(Circle().fill(set.pieces[0].tile))
+                .opacity(all ? 1 : 0.9)
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
                         Text(set.name)
