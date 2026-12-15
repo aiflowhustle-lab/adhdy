@@ -135,7 +135,7 @@ struct GojPet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(NoPressDim())        // .plain fades him while pressed
-        .accessibilityLabel("Pet Goj")
+        .accessibilityLabel("Pet Mei")
         .accessibilityValue(cheering ? "Cheering" : "")
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false; faceTask?.cancel(); face = .idle }

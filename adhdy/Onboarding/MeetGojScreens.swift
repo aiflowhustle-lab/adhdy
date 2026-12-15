@@ -55,7 +55,7 @@ struct GojColourScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MeetTitle(title: "Pick your Goj", line: "You can change it any time.")
+            MeetTitle(title: "Pick your Mei", line: "You can change it any time.")
             Spacer(minLength: 0)
             ZStack {
                 let others = GojCoat.allCases.filter { $0 != picked }
@@ -86,7 +86,7 @@ struct GojColourScreen: View {
             .frame(height: 460)
             .onAppear { dealt = true }
             Spacer(minLength: 0)
-            PrimaryButton(title: "That's my Goj", action: onNext)
+            PrimaryButton(title: "That's my Mei", action: onNext)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 28)
         }
@@ -149,7 +149,7 @@ struct YourNameScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("I'm Goj. What should I call you?")
+            Text("I'm Mei. What should I call you?")
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)

@@ -298,7 +298,7 @@
 				DEVELOPMENT_TEAM = K2Q9PMD826;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Goj;
+				INFOPLIST_KEY_CFBundleDisplayName = Mei;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.health-fitness";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -329,7 +329,7 @@
 				DEVELOPMENT_TEAM = K2Q9PMD826;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Goj;
+				INFOPLIST_KEY_CFBundleDisplayName = Mei;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.health-fitness";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -417,7 +417,7 @@
 				DEVELOPMENT_TEAM = K2Q9PMD826;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GojWidget-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Goj;
+				INFOPLIST_KEY_CFBundleDisplayName = Mei;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -442,7 +442,7 @@
 				DEVELOPMENT_TEAM = K2Q9PMD826;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GojWidget-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Goj;
+				INFOPLIST_KEY_CFBundleDisplayName = Mei;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

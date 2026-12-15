@@ -208,7 +208,7 @@ struct HomeView: View {
                 .padding(.horizontal, 24)
                 .id(cheer ?? line)
                 .transition(.opacity)
-                .accessibilityLabel("Goj says: \(cheer ?? line)")
+                .accessibilityLabel("Mei says: \(cheer ?? line)")
                 .padding(.bottom, 6)
         }
         .overlay {
@@ -289,7 +289,7 @@ struct HomeView: View {
           .buttonStyle(PressScale())
           .accessibilityElement(children: .ignore)
           .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
-          .accessibilityHint("Opens Goj's journey")
+          .accessibilityHint("Opens Mei's journey")
 
             Button {
                 Haptics.tap()
@@ -317,7 +317,7 @@ struct HomeView: View {
                     .padding(-2)
             }
             .buttonStyle(PressScale())
-            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: Goj's closet")
+            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: Mei's closet")
         }
         .frame(width: 330)
     }
@@ -892,7 +892,7 @@ enum HomeShortcut: String, CaseIterable, Identifiable {
     var accessibilityLabel: String {
         switch self {
         case .calendar: return "Pick a day"
-        case .closet: return "Goj's closet"
+        case .closet: return "Mei's closet"
         case .mood: return "Mood check-in"
         }
     }

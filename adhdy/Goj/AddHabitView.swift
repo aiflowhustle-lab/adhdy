@@ -332,7 +332,7 @@ struct AddHabitView: View {
                             Text("Can't pick?")
                                 .font(Theme.font(13, .bold))
                                 .foregroundStyle(Theme.muted)
-                            Text("Let Goj surprise you")
+                            Text("Let Mei surprise you")
                                 .font(Theme.font(17, .heavy))
                                 .foregroundStyle(Theme.ink)
                         }
@@ -346,7 +346,7 @@ struct AddHabitView: View {
                     .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.white))
                 }
                 .buttonStyle(PressScale())
-                .accessibilityLabel("Can't pick? Let Goj surprise you. Opens Quests.")
+                .accessibilityLabel("Can't pick? Let Mei surprise you. Opens Quests.")
             }
             ForEach(ideaGroups[group] ?? []) { idea in
                 Button {
@@ -489,7 +489,7 @@ struct AddHabitView: View {
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 } label: {
-                    Text("Notifications are off for Goj. Open Settings")
+                    Text("Notifications are off for Mei. Open Settings")
                         .font(Theme.font(14, .heavy))
                         .foregroundStyle(Theme.action)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

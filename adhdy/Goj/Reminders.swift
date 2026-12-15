@@ -19,12 +19,12 @@ enum GojReminders {
 
     private static let habitLines = [
         "%@. The tiny version counts.",
-        "%@? Goj's around. No rush.",
+        "%@? Mei's around. No rush.",
         "Time for: %@. You got this.",
     ]
     private static let nudgeLines = [
         "Still time for one tiny thing. No rush.",
-        "One small thing before bed? Goj's around.",
+        "One small thing before bed? Mei's around.",
         "Tiny counts. Pick the easiest one.",
     ]
 
@@ -63,7 +63,7 @@ enum GojReminders {
                 guard let fire = cal.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day),
                       fire > now else { return nil }
                 let content = UNMutableNotificationContent()
-                content.title = "Goj"
+                content.title = "Mei"
                 content.body = body
                 content.sound = .default
                 let parts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)

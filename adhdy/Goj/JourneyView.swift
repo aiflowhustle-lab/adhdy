@@ -90,11 +90,11 @@ struct JourneyView: View {
                 .resizable()
                 .frame(width: 300, height: 100)
                 .overlay {
-                    Text("Goj's journey")
+                    Text("Mei's journey")
                         .font(Theme.font(21, .black, scales: false))
                         .foregroundStyle(Theme.ink)
                         .offset(y: 3)
-                        .accessibilityLabel("Goj's journey. \(headline)")
+                        .accessibilityLabel("Mei's journey. \(headline)")
                         .accessibilityAddTraits(.isHeader)
                 }
         }
@@ -210,8 +210,8 @@ struct JourneyView: View {
                 .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 5, x: 0, y: 4)
                 .position(x: here.x + (!done && shown == 0 ? (here.x < width / 2 ? 46 : -46) : 0), y: here.y - (done ? 96 : 26))      // at the end he stands above the last place
                 .allowsHitTesting(false)
-                .accessibilityLabel(done ? "Goj has been to all ten places"
-                                         : "Goj is \(state.paws) of \(store.pawsPerTrip) paws along the way to \(Souvenir.all[trips].place)")
+                .accessibilityLabel(done ? "Mei has been to all ten places"
+                                         : "Mei is \(state.paws) of \(store.pawsPerTrip) paws along the way to \(Souvenir.all[trips].place)")
             // What the screen scrolls to. (`position` would make it as big as the whole map.)
             // Its bottom edge is 330 pt under Goj, so scrolling that edge to the screen's bottom centres him.
             Color.clear.frame(width: 1, height: min(height, here.y + 330)).id("goj").allowsHitTesting(false)

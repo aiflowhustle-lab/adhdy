@@ -110,8 +110,8 @@ struct GojDressed: View {
         // casts its own shadow onto his body, which showed as grey marks on his face (owner, 2026-12-11).
         .compositingGroup()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(wearing.isEmpty ? "Goj, no outfit on"
-                            : "Goj wearing the " + wearing.map { $0.name.lowercased() }.joined(separator: " and the "))
+        .accessibilityLabel(wearing.isEmpty ? "Mei, no outfit on"
+                            : "Mei wearing the " + wearing.map { $0.name.lowercased() }.joined(separator: " and the "))
     }
 }
 
@@ -131,7 +131,7 @@ struct SouvenirShelfView: View {
 
     var body: some View {
         let have = store.souvenirs.count
-        ToolSheet(title: "Goj's travels", pose: "PoseWave",
+        ToolSheet(title: "Mei's travels", pose: "PoseWave",
                   line: have == 0 ? "Empty for now. Every trip brings one back."
                       : have == Souvenir.all.count ? "All ten. What a traveller."
                       : "\(have) of \(Souvenir.all.count). One from every trip.",
@@ -170,7 +170,7 @@ struct SouvenirShelfView: View {
                 }
                 .padding(.bottom, 6)
             }
-            Text("Goj goes on a trip every \(store.pawsPerTrip) paws. He sends a postcard and brings a souvenir back.")
+            Text("Mei goes on a trip every \(store.pawsPerTrip) paws, then sends a postcard and brings a souvenir back.")
                 .font(Theme.font(13, .semibold))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

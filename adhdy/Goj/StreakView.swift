@@ -80,7 +80,7 @@ struct StreakView: View {
             }
             .accessibilityLabel("Close")
             Spacer()
-            ShareLink(item: store.streak == 1 ? "I'm on a 1 day streak with Goj." : "I'm on a \(store.streak) day streak with Goj.") {
+            ShareLink(item: store.streak == 1 ? "I'm on a 1 day streak with Mei." : "I'm on a \(store.streak) day streak with Mei.") {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(.white)
@@ -123,7 +123,7 @@ struct StreakView: View {
                 Text("Rest day")
                     .font(Theme.font(19, .heavy))
                     .foregroundStyle(.white)
-                Text("Miss one day a week and your streak stays. Goj gets it.")
+                Text("Miss one day a week and your streak stays. Mei gets it.")
                     .font(Theme.font(14, .semibold))
                     .foregroundStyle(.white.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)

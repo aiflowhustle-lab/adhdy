@@ -179,7 +179,7 @@ private struct WeekRecapPoster: View {
     var recap: WeekRecap
     var body: some View {
         VStack(spacing: 4) {
-            Text("My week with Goj")
+            Text("My week with Mei")
                 .font(Theme.font(28, .black, scales: false))
                 .foregroundStyle(.white)
             Text(recap.range)
@@ -221,7 +221,7 @@ struct WeekRecapView: View {
                     .accessibilityLabel("Close")
                     Spacer()
                     if let poster {
-                        ShareLink(item: poster, preview: SharePreview("My week with Goj", image: Image("GojHead"))) {
+                        ShareLink(item: poster, preview: SharePreview("My week with Mei", image: Image("GojHead"))) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.system(size: 17, weight: .bold))
                                 .foregroundStyle(.white)
@@ -235,7 +235,7 @@ struct WeekRecapView: View {
                 .padding(.top, 8)
 
                 Spacer(minLength: 12)
-                Text(soFar ? "Your week so far" : "Your week with Goj")
+                Text(soFar ? "Your week so far" : "Your week with Mei")
                     .font(Theme.font(32, .black))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
@@ -272,7 +272,7 @@ struct WeekRecapView: View {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.7).delay(0.1)) { popped = true }
             let renderer = ImageRenderer(content: WeekRecapPoster(recap: recap))
             renderer.scale = 3
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("My week with Goj.png")
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("My week with Mei.png")
             if let data = renderer.uiImage?.pngData(), (try? data.write(to: file, options: .atomic)) != nil { poster = file }
         }
     }

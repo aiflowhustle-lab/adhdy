@@ -100,7 +100,7 @@ private struct PostcardPoster: View {
     var body: some View {
         VStack(spacing: 14) {
             PostcardCard(souvenir: souvenir)
-            Text("A postcard from Goj")
+            Text("A postcard from Mei")
                 .font(Theme.font(15, .heavy, scales: false))
                 .foregroundStyle(.white)
         }
@@ -136,7 +136,7 @@ struct PostcardView: View {
                     .accessibilityLabel("Close")
                     Spacer()
                     if let poster {
-                        ShareLink(item: poster, preview: SharePreview("A postcard from Goj", image: Image(souvenir.postcard))) {
+                        ShareLink(item: poster, preview: SharePreview("A postcard from Mei", image: Image(souvenir.postcard))) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.system(size: 17, weight: .bold))
                                 .foregroundStyle(.white)
@@ -164,7 +164,7 @@ struct PostcardView: View {
                         .background(Circle().fill(.white.opacity(0.2)))
                         .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1))
                         .accessibilityHidden(true)
-                    Text("Goj was here, and brought this back.")
+                    Text("Mei was here, and brought this back.")
                         .font(Theme.font(17, .bold))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)

@@ -30,7 +30,7 @@ enum DailyReminder {
 
     static let lines = [
         "No rush. One tiny thing today?",
-        "Goj saved you a spot. One small thing.",
+        "Mei saved you a spot. One small thing.",
         "Tiny step time. You got this.",
     ]
 
@@ -47,7 +47,7 @@ enum DailyReminder {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [id])
         let content = UNMutableNotificationContent()
-        content.title = "Goj"
+        content.title = "Mei"
         content.body = lines.randomElement() ?? lines[0]
         content.sound = .default
         var when = DateComponents()
@@ -124,7 +124,7 @@ struct MeSettingsCard: View {
                     Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     } label: {
-                        Text("Notifications are off for Goj. Open Settings")
+                        Text("Notifications are off for Mei. Open Settings")
                             .font(Theme.font(14, .heavy))
                             .foregroundStyle(Theme.action)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -138,8 +138,8 @@ struct MeSettingsCard: View {
                 }
                 .padding(.vertical, 6)
                 .accessibilityElement(children: .combine)
-                MeRow(icon: "glossy-globe", title: "Goj's place") {
-                    Picker("Goj's place", selection: $place) {
+                MeRow(icon: "glossy-globe", title: "Mei's place") {
+                    Picker("Mei's place", selection: $place) {
                         ForEach(HomePlace.allCases) { Text($0.title).tag($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
@@ -148,7 +148,7 @@ struct MeSettingsCard: View {
                 }
                 .accessibilityElement(children: .combine)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Goj's colour")
+                    Text("Mei's colour")
                         .font(Theme.font(18, .heavy))
                         .foregroundStyle(Theme.ink)
                     CoatPicker(size: 42) { store.publishWidget() }
@@ -177,7 +177,7 @@ struct MeSettingsCard: View {
                     .accessibilityElement(children: .combine)
                 // App Store wording for an app that names ADHD (2026-12-15).
                 MeRow(icon: "glossy-heart", title: "Self-care, not medicine",
-                      note: "Goj is a self-care app, not a medical treatment. For ADHD care, talk to a doctor.") { EmptyView() }
+                      note: "Mei is a self-care app, not a medical treatment. For ADHD care, talk to a doctor.") { EmptyView() }
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
                 Button {

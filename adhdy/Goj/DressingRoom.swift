@@ -49,7 +49,7 @@ struct ClosetView: View {
             }
             .accessibilityLabel("Close")
             Spacer()
-            Text("Goj's closet")
+            Text("Mei's closet")
                 .font(Theme.font(20, .black, scales: false))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
@@ -118,7 +118,7 @@ struct ClosetView: View {
                 .transition(.opacity)
                 .frame(minHeight: 22)
                 .padding(.horizontal, 24)
-                .accessibilityLabel("Goj says: \(note ?? "Tap anything to try it on.")")
+                .accessibilityLabel("Mei says: \(note ?? "Tap anything to try it on.")")
             buyBar
                 .frame(height: 58)
                 .padding(.bottom, 10)

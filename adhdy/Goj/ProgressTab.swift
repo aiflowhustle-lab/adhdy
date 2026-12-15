@@ -69,7 +69,7 @@ struct ProgressTab: View {
                     MeClosetCard()
                 }
                 .buttonStyle(PressScale())
-                .accessibilityHint("Opens Goj's closet")
+                .accessibilityHint("Opens Mei's closet")
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
@@ -134,7 +134,7 @@ struct ProgressTab: View {
     static var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        return "Goj v\(v) (\(b))"
+        return "Mei v\(v) (\(b))"
     }
 }
 
@@ -295,7 +295,7 @@ struct NameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("What should Goj call you?")
+            Text("What should Mei call you?")
                 .font(Theme.font(24, .heavy))
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)

@@ -171,7 +171,7 @@ private struct WidgetGoj: View {
 private struct StreakLine: View {
     var streak: Int
     var body: some View {
-        Text(streak > 0 ? "\(streak) day streak" : "Goj")
+        Text(streak > 0 ? "\(streak) day streak" : "Mei")
             .font(Look.font(12, "ExtraBold"))
             .foregroundStyle(.white.opacity(0.9))
             .lineLimit(1)
@@ -191,7 +191,7 @@ private struct Headline: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(snap == nil ? "Open Goj." : done > 0 ? "today" : "No rush.")
+            Text(snap == nil ? "Open Mei." : done > 0 ? "today" : "No rush.")
                 .font(Look.font(12, "Bold"))
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
@@ -274,7 +274,7 @@ private struct MediumView: View {
                         }
                     }
                 } else {
-                    Text("Open Goj and pick one tiny habit.")
+                    Text("Open Mei and pick one tiny habit.")
                         .font(Look.font(14, "ExtraBold"))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -294,7 +294,7 @@ private struct LockView: View {
     private var done: Int { snap?.batch.filter(\.done).count ?? 0 }
     private var total: Int { max(1, snap?.batch.count ?? 3) }
     private var nextLine: String {
-        guard let snap, !snap.batch.isEmpty else { return "Open Goj to start" }
+        guard let snap, !snap.batch.isEmpty else { return "Open Mei to start" }
         return snap.next?.title ?? "All done. So cool."
     }
 
@@ -302,17 +302,17 @@ private struct LockView: View {
         switch family {
         case .accessoryCircular:
             Gauge(value: Double(done), in: 0...Double(total)) {
-                Text("Goj")
+                Text("Mei")
             } currentValueLabel: {
                 Text("\(done)/\(total)").font(.system(size: 13, weight: .heavy, design: .rounded))
             }
             .gaugeStyle(.accessoryCircularCapacity)
-            .accessibilityLabel("Goj, \(done) of \(total) done")
+            .accessibilityLabel("Mei, \(done) of \(total) done")
         case .accessoryInline:
             Text(snap?.next.map { "Next: \($0.title)" } ?? nextLine)
         default:
             VStack(alignment: .leading, spacing: 1) {
-                Text((snap?.streak ?? 0) > 0 ? "Goj · \(snap?.streak ?? 0) day streak" : "Goj")
+                Text((snap?.streak ?? 0) > 0 ? "Mei · \(snap?.streak ?? 0) day streak" : "Mei")
                     .font(.system(size: 13, weight: .heavy, design: .rounded))
                     .widgetAccentable()
                 Text(nextLine)
@@ -351,8 +351,8 @@ struct GojWidget: Widget {
         StaticConfiguration(kind: "GojWidget", provider: GojProvider()) { entry in
             GojWidgetView(entry: entry)
         }
-        .configurationDisplayName("Goj")
-        .description("Goj, your streak and today's three. Tick them on the wide one.")
+        .configurationDisplayName("Mei")
+        .description("Mei, your streak and today's three. Tick them on the wide one.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

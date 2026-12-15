@@ -1,4 +1,6 @@
-# Goj — ADHD-friendly habit app (iOS, SwiftUI)
+# Mei (was Goj) — ADHD-friendly habit app (iOS, SwiftUI)
+
+Shown name: **Mei** since 2026-12-15 (see Shipping plan). Everywhere below, "Goj" means the cat Mei.
 
 Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj reacts, and they earn **paws**. Built for people with ADHD: little on screen at once, no shame, quick wins. Game features: paws and trips, Goj's closet (outfits bought with stars). The Tools and Quests tabs were removed by the owner on 2026-12-07.
 
@@ -46,7 +48,7 @@ The UI must feel premium and calm, never generic. The rules that create that:
 
 ## Shipping plan (owner, 2026-12-08)
 Version 1.0 ships **free**, with no subscription ("yes for free but first we need to perfect it"). The paywall, `GojoStore`, the `.storekit` file and the old `SettingsView` were deleted on 2026-12-08 (they are in git history for a later Goj Plus). The audit and the order of work are in the Claude Doc "Goj: App Store readiness audit". Rules that came out of it:
-- The app's name is **Goj** everywhere a person can read it (`CFBundleDisplayName`, onboarding copy). The bundle ID is still `com.adhdy.app` and UserDefaults keys keep their `adhdy.` prefix.
+- The app's and the cat's name is **Mei** everywhere a person can read it (owner, 2026-12-15, picked over Kip, Miso and others because "Goj" did not look right). It was Goj before: code names (`GojPet`, `HabitStore`'s `goj.` keys, asset names `Goj*`), comments and this file still say Goj, and that is fine; only text on screen, the display name (`CFBundleDisplayName` = Mei for the app and the widget), notifications and VoiceOver say Mei. The few he/his lines were made neutral ("On the head"); keep new lines free of he/she until the owner says. The bundle ID is still `com.adhdy.app` and UserDefaults keys keep their `adhdy.` prefix.
 - Onboarding must only promise what the app does. Its last screen's picks become Home's first habits (`HabitStore.useStarterTasks`, called from `RootView`; not from "Preview onboarding").
 - `BuildInfo.isTesting` is DEBUG only: App Review runs in the TestFlight sandbox, so testing tools must not show there.
 - Light mode only (`.preferredColorScheme(.light)` on `RootView`) until Dark Mode is designed.

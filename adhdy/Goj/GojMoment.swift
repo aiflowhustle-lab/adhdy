@@ -47,7 +47,7 @@ enum GojMoment: Identifiable, Equatable {
             case ..<30: line = "Two weeks. It's a habit now."
             case ..<50: line = "A month of showing up. So cool."
             case ..<100: line = "Fifty days. Quietly legendary."
-            default: line = "A hundred days. Goj is speechless."
+            default: line = "A hundred days. Mei is speechless."
             }
             return Card(pose: .cheer(coin: n >= 30), count: n, title: "day streak", line: line, button: "Nice")
         case .hug:
@@ -350,21 +350,21 @@ private struct TripRevealView: View {
         .opacity(gojIn ? 1 : 0)
         .background { ZStack { MomentRays(); BurstRing(fired: burst) }.opacity(gojIn ? 1 : 0) }
         .overlay { MomentSparkles().opacity(opened ? 1 : 0) }
-        .accessibilityLabel(opened ? "Goj with the open gift" : "Open the gift")
+        .accessibilityLabel(opened ? "Mei with the open gift" : "Open the gift")
     }
 
     // MARK: Words
 
     private var texts: some View {
         VStack(spacing: 6) {
-            Text(opened ? "Level \(level)" : "Goj's back")
+            Text(opened ? "Level \(level)" : "Mei's back")
                 .font(Theme.font(34, .black))
                 .foregroundStyle(.white)
                 .id(opened)
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
                 .accessibilityAddTraits(.isHeader)
             Text(opened ? "\(levelName). A new trip starts."
-                 : souvenir.map { "From \($0.place), with a gift for you." } ?? "Trip \(level - 1) done. He brought a gift.")
+                 : souvenir.map { "From \($0.place), with a gift for you." } ?? "Trip \(level - 1) done. A gift came back with Mei.")
                 .font(Theme.font(17, .bold))
                 .foregroundStyle(.white.opacity(0.92))
                 .multilineTextAlignment(.center)

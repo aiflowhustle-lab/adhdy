@@ -125,7 +125,7 @@ struct HereForYouScreen: View {
     ]
 
     var body: some View {
-        StoryLayout(title: "Goj's got you. Let's make it easier.", onNext: onNext) {
+        StoryLayout(title: "Mei's got you. Let's make it easier.", onNext: onNext) {
             let cards = self.cards
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: cards.count == 1 ? 1 : 2), spacing: 14) {
                 ForEach(cards.indices, id: \.self) { n in

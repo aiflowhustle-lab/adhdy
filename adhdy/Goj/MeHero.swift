@@ -193,7 +193,7 @@ struct MeClosetCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Goj's closet")
+            Text("Mei's closet")
                 .font(Theme.font(26, .black))
                 .foregroundStyle(MeLook.titleBlue)
             HStack(spacing: 0) {
@@ -239,7 +239,7 @@ struct MeClosetCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Goj's closet, \(store.ownedOutfits.count) of \(OutfitID.allCases.count) outfits, \(store.stars) stars")
+        .accessibilityLabel("Mei's closet, \(store.ownedOutfits.count) of \(OutfitID.allCases.count) outfits, \(store.stars) stars")
     }
 }
 
@@ -382,7 +382,7 @@ struct MeNumbersCard: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens your week so far")
             MeRow(icon: "glossy-clock", title: "Best time") { MeValue(text: facts.bestTime ?? "Not yet") }
-            MeRow(icon: "glossy-heart", title: "Days with Goj") { MeValue(text: "\(facts.daysWithGoj)") }
+            MeRow(icon: "glossy-heart", title: "Days with Mei") { MeValue(text: "\(facts.daysWithGoj)") }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 10)

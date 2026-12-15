@@ -555,7 +555,7 @@ final class HabitStore: ObservableObject {
                   icon: "icon-paw", tile: Theme.tileBlue,
                   progress: min(habitGoal, wins(on: Date())), goal: habitGoal, reward: 10,
                   claimed: claimed.contains(.tickHabits)),
-            Quest(kind: .focusMinutes, title: "Focus with Goj for 10 min",
+            Quest(kind: .focusMinutes, title: "Focus with Mei for 10 min",
                   icon: "icon-clock", tile: Theme.tileCoral,
                   progress: min(10, focusMinutes(on: Date())), goal: 10, reward: 15,
                   claimed: claimed.contains(.focusMinutes)),

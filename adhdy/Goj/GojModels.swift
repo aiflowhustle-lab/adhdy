@@ -158,7 +158,7 @@ struct SeasonalEvent: Identifiable {
                                       prize: "Win 50 stars", prizeOutfit: nil, prizeStars: 50, daysNeeded: 5))
             list.append(SeasonalEvent(id: "stargazing-\(y)", name: "Stargazing Week", season: "Winter event",
                                       start: d(y, 12, 1), end: d(y, 12, 14),
-                                      prize: "Win Goj's star scarf", prizeOutfit: .scarf, prizeStars: 0, daysNeeded: 5))
+                                      prize: "Win Mei's star scarf", prizeOutfit: .scarf, prizeStars: 0, daysNeeded: 5))
         }
         return list.sorted { $0.start < $1.start }
     }
@@ -202,9 +202,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case head, neck, floor
         var title: String {
             switch self {
-            case .head: return "On his head"
-            case .neck: return "Around his neck"
-            case .floor: return "Under his feet"
+            case .head: return "On the head"
+            case .neck: return "Around the neck"
+            case .floor: return "Under the feet"
             }
         }
         var outfits: [OutfitID] { OutfitID.allCases.filter { $0.slot == self }.sorted { $0.price < $1.price } }
