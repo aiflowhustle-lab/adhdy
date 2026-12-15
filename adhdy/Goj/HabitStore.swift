@@ -869,26 +869,6 @@ final class HabitStore: ObservableObject {
         "Wash my face", "Stretch like a cat",
     ].map { ListItem(text: $0) }
 
-    /// The tiny tasks offered on onboarding's last screen, by their id there.
-    private static let starterTasks: [(id: String, habit: Habit)] = [
-        ("bed", Habit(title: "Get out of bed", duration: "1 min", icon: "icon-sun", tileHex: 0xFFF2D2, time: .morning)),
-        ("water", Habit(title: "Drink a glass of water", duration: "1 min", icon: "icon-water", tileHex: 0xDDF2FD, time: .morning)),
-        ("teeth", Habit(title: "Brush teeth", duration: "2 min", icon: "icon-star", tileHex: 0xE0F7EE, time: .morning)),
-        ("face", Habit(title: "Wash face", duration: "1 min", icon: "icon-rain", tileHex: 0xE3E6FB, time: .morning)),
-        ("stretch", Habit(title: "Stretch for 1 minute", duration: "1 min", icon: "icon-stretch", tileHex: 0xEEE8FC, time: .morning)),
-        ("breathe", Habit(title: "Take a deep breath", duration: "10 sec", icon: "icon-wind", tileHex: 0xDDF2FD, time: .anytime)),
-        ("joy", Habit(title: "Do one thing that brings me joy", duration: "5 min", icon: "icon-heart", tileHex: 0xFFE7E1, time: .anytime)),
-    ]
-
-    /// First run only: Home starts with the tasks the person picked in onboarding instead of the
-    /// built-in list. Does nothing once anything has been ticked or added.
-    func useStarterTasks(_ ids: [String]) {
-        let picked = Self.starterTasks.filter { ids.contains($0.id) }.map(\.habit)
-        guard !picked.isEmpty, completions.isEmpty, habits.allSatisfy({ $0.doneOn == nil }) else { return }
-        habits = picked
-        save()
-    }
-
     /// The welcome's answers turned into Home's first habits (2026-12-15). The quiz used to be
     /// saved and never read. Water always comes; the rest is picked by what the person said,
     /// at most six, so the first three on Home are the ones that fit them best.

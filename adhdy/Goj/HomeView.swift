@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// Home, in the periwinkle style (owner, 2026-12-07): the white status card and Goj's scene on a bold
@@ -17,6 +18,9 @@ struct HomeView: View {
     @State private var showAllGoals = false
     @State private var showCloset = false
     @State private var showSettings = false
+    @Environment(\.requestReview) private var requestReview
+    /// Asked once, after the 7-day streak moment closes: a good day, never in the middle of a task.
+    @AppStorage("goj.rating.asked") private var ratingAsked = false
     @State private var shortcut: HomeShortcut?
     /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
@@ -111,12 +115,14 @@ struct HomeView: View {
                     .presentationCornerRadius(34)
             case .closet: ClosetView().environmentObject(store)
             case .mood: MoodCheckInView().environmentObject(store)
-            case .breathe: BreatheView()
             }
         }
         .fullScreenCover(item: $recap) { WeekRecapView(recap: $0) }
         .fullScreenCover(item: $moment) { m in
-            GojMomentView(moment: m, openGift: { store.openGifts() }, done: { moment = nil })
+            GojMomentView(moment: m, openGift: { store.openGifts() }, done: {
+                moment = nil
+                if case .streak(let days) = m, days >= 7 { askForRating() }
+            })
         }
         .onAppear {
             greet()
@@ -860,10 +866,19 @@ struct HomeView: View {
     }
 }
 
+extension HomeView {
+    /// Apple's own rating card (iOS shows it at most three times a year and may skip it).
+    func askForRating() {
+        guard !ratingAsked else { return }
+        ratingAsked = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { requestReview() }
+    }
+}
+
 // MARK: - Shortcuts
 
 enum HomeShortcut: String, CaseIterable, Identifiable {
-    case calendar, closet, mood, breathe
+    case calendar, closet, mood
     var id: String { rawValue }
 
     var title: String {
@@ -871,7 +886,6 @@ enum HomeShortcut: String, CaseIterable, Identifiable {
         case .calendar: return "Calendar"
         case .closet: return "Closet"
         case .mood: return "Mood"
-        case .breathe: return "Breathe"
         }
     }
 
@@ -880,7 +894,6 @@ enum HomeShortcut: String, CaseIterable, Identifiable {
         case .calendar: return "Pick a day"
         case .closet: return "Goj's closet"
         case .mood: return "Mood check-in"
-        case .breathe: return "Breathe with Goj"
         }
     }
 }

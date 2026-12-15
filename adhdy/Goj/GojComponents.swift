@@ -7,31 +7,31 @@ import SwiftUI
 
 // MARK: - Navigation between tabs
 
-/// Lets one tab open another, e.g. Brain tools opening Focus with 2 minutes.
+/// Lets one tab open another, e.g. Home's "Can't pick?" opening Quests.
 final class GojNav: ObservableObject {
     @Published var tab: AppTab = .home
     @Published var previousTab: AppTab = .home
-    /// Minutes to preselect the next time Focus opens.
-    @Published var focusPreset: Int? = nil
 
     func go(_ new: AppTab) {
         guard new != tab else { return }
-        if tab != .focus { previousTab = tab }
+        previousTab = tab
         tab = new
-    }
-
-    func openFocus(minutes: Int) {
-        focusPreset = minutes
-        go(.focus)
     }
 
     /// Today's tiny things live on Home.
     func openTasks() {
         go(.home)
     }
+}
 
-    func leaveFocus() {
-        tab = previousTab == .focus ? .home : previousTab
+// MARK: - Press feedback
+
+/// A button that dips a little while pressed (it lived in BreatheView.swift until 2026-12-15).
+struct PressScale: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 

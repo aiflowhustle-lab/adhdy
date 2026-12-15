@@ -191,59 +191,6 @@ extension View {
 
 // MARK: - Streak
 
-/// This week's streak on Me, in the streak screen's own look (owner, 2026-12-08): the paw badge
-/// beside the number, and the same week row as its calendar (kept days joined into a blue pill,
-/// a moon on the rest day, today as a paw).
-struct StreakCard: View {
-    @EnvironmentObject private var store: HabitStore
-
-    private let letters = ["M", "T", "W", "T", "F", "S", "S"]
-
-    var body: some View {
-        let days = store.thisWeek
-        let rest = store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "Rest day used"
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                StreakBadge(size: 46)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.streak > 0 ? (store.streak == 1 ? "1 day streak" : "\(store.streak) day streak") : "Start a streak today")
-                        .font(Theme.font(21, .black))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .contentTransition(.numericText())
-                    Text("Longest \(store.longestStreak) · \(rest)")
-                        .font(Theme.font(13, .bold))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 6)
-                RoundChevron()
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel((store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
-                                + ". Longest \(store.longestStreak) days. \(rest)")
-
-            VStack(spacing: 10) {
-                HStack(spacing: 0) {
-                    ForEach(0..<7, id: \.self) { i in
-                        Text(letters[i])
-                            .font(Theme.font(13, .heavy))
-                            .foregroundStyle(i < days.count && Calendar.current.isDateInToday(days[i]) ? Theme.action : Theme.muted)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .accessibilityHidden(true)
-                WeekRow(days: (0..<7).map { $0 < days.count ? days[$0] : nil }, inLine: true)
-            }
-        }
-        .padding(18)
-        .meCard()
-        .contentShape(Rectangle())
-    }
-}
-
 // MARK: - Mood this month
 
 struct MoodMonthCard: View {

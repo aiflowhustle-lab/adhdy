@@ -14,26 +14,17 @@ struct Option: Identifiable, Hashable {
 
 /// One screen of the welcome journey. The order of `OnboardingFlowView.steps` is the order of the flow.
 enum JourneyStep {
-    case wake
     case gift
     case name
     case intro
     case question(id: String, title: String, options: [Option])
     case multi(id: String, title: String, options: [Option])
-    case howItWorks
-    case chart
     case relate(text: String, image: String, tint: Color)
     /// Where the "Do you relate?" screens go; `steps` swaps it for the real ones.
     case relateSlot
     case relateCard(RelateStatement)
     case hereForYou
-    case benefits
-    case adhdFriendly
-    case want(title: String, images: [String])
     case celebrate(title: String, big: String?)
-    case contract
-    case momentum
-    case tasks
     case ready
 
     var isQuiz: Bool {
@@ -46,7 +37,7 @@ enum JourneyStep {
     /// Screens you can't go back from (celebrations, the promise and everything after it).
     var showsBack: Bool {
         switch self {
-        case .celebrate, .contract, .momentum, .tasks, .ready: return false
+        case .celebrate, .ready: return false
         default: return true
         }
     }
@@ -72,7 +63,6 @@ struct OnboardingFlowView: View {
         return RelateStatement.ready.filter { relateAnswers[$0.id] == true }
     }
     private var relateYes: Int { relateAnswers.values.filter { $0 }.count }
-    @State private var starterTasks: Set<String> = []
     @State private var name = ""
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
@@ -245,8 +235,6 @@ struct OnboardingFlowView: View {
     @ViewBuilder
     private var screen: some View {
         switch step {
-        case .wake:
-            WakeGojScreen(onNext: next)
         case .gift:
             GojColourScreen(onNext: next)
         case .name:
@@ -281,10 +269,6 @@ struct OnboardingFlowView: View {
                 },
                 onNext: next
             )
-        case .howItWorks:
-            HowItWorksScreen(onNext: next)
-        case .chart:
-            SmallStepsChartScreen(onNext: next)
         case let .relate(text, image, tint):
             RelateScreen(text: text, image: image, tint: tint, onAnswer: { _ in next() })
         case .relateSlot:
@@ -297,20 +281,8 @@ struct OnboardingFlowView: View {
             .id(statement.id)
         case .hereForYou:
             HereForYouScreen(relate: relatePicked, onNext: next)
-        case .benefits:
-            BenefitsScreen(onNext: next)
-        case .adhdFriendly:
-            ADHDFriendlyScreen(onNext: next)
-        case let .want(title, images):
-            WantScreen(title: title, images: images, onAnswer: { _ in next() })
         case let .celebrate(title, big):
             CelebrateScreen(title: title, big: big, onNext: next)
-        case .contract:
-            ContractScreen(onNext: next)
-        case .momentum:
-            MomentumScreen(onNext: next)
-        case .tasks:
-            StarterTasksScreen(selected: $starterTasks, onNext: next)
         case .ready:
             PlanReadyScreen(onStart: finish)
         }
@@ -354,7 +326,6 @@ struct OnboardingFlowView: View {
         for (key, value) in multiAnswers { defaults.set(Array(value), forKey: "adhdy.answer.\(key)") }
         for (key, value) in relateAnswers { defaults.set(value ? "yes" : "no", forKey: "adhdy.answer.\(key)") }
         if !relateAnswers.isEmpty { defaults.set(relateYes, forKey: "adhdy.answer.relateYes") }
-        defaults.set(Array(starterTasks), forKey: "adhdy.starterTasks")
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
         defaults.set(true, forKey: "adhdy.didOnboard")

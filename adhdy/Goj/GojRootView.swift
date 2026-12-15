@@ -2,15 +2,12 @@ import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
     case home = "Home", wheel = "Quests", me = "Me"
-    /// Focus is no longer in the bar (the Chore Wheel took its place, owner 2026-12-07).
-    /// Its code stays; nothing opens it for now.
-    case focus = "Focus"
     var id: String { rawValue }
 
     var icon: String {
         switch self {
         case .home: return "tab-home"
-        case .wheel, .focus: return ""
+        case .wheel: return ""
         case .me: return "tab-me"
         }
     }
@@ -24,9 +21,8 @@ struct GojRootView: View {
     @EnvironmentObject private var store: HabitStore
     @StateObject private var nav = GojNav()
 
-    /// Focus hides the tab bar while a session is running. Quests hides it the whole time
-    /// (owner, 2026-12-08); its back arrow at the top left returns to Home.
-    private var hideTabBar: Bool { (nav.tab == .focus && store.focusSession != nil) || nav.tab == .wheel }
+    /// Quests hides the tab bar the whole time (owner, 2026-12-08); its X at the top left returns to Home.
+    private var hideTabBar: Bool { nav.tab == .wheel }
 
     static let barTabs: [AppTab] = [.home, .wheel, .me]
 
@@ -36,7 +32,6 @@ struct GojRootView: View {
                 switch nav.tab {
                 case .home: HomeView()
                 case .wheel: ChoresView()
-                case .focus: FocusView()
                 case .me: MeView()
                 }
             }

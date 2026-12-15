@@ -4,3 +4,6 @@ xcuserdata/
 DerivedData/
 build/
 design/videos/
+
+# Art zips from the owner stay on the Mac, out of git (2026-12-15)
+*.zip

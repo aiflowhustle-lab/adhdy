@@ -172,7 +172,13 @@ struct MeSettingsCard: View {
             MeSectionTitle(text: "Other")
             VStack(spacing: 0) {
                 MeRow(icon: "glossy-shield", title: "Your data stays here",
-                      note: "Goj keeps everything on this phone. No account, nothing sent anywhere.") { EmptyView() }
+                      note: "On this phone, with a copy in your own iCloud. No account, nothing sent to us.") { EmptyView() }
+                    .padding(.vertical, 6)
+                    .accessibilityElement(children: .combine)
+                // App Store wording for an app that names ADHD (2026-12-15).
+                MeRow(icon: "glossy-heart", title: "Self-care, not medicine",
+                      note: "Goj is a self-care app, not a medical treatment. For ADHD care, talk to a doctor.") { EmptyView() }
+                    .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
                 Button {
                     Haptics.tap()
