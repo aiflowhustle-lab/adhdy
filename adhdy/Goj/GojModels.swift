@@ -87,6 +87,7 @@ enum Mood: String, CaseIterable, Identifiable, Codable {
 struct MoodEntry: Codable {
     var date: Date
     var mood: Mood
+    var why: String? = nil       // a MoodWhy, if the person gave one
 }
 
 // MARK: - Lists for Brain tools

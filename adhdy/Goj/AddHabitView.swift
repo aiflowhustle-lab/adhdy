@@ -70,11 +70,56 @@ struct AddHabitView: View {
         let title: String, duration: String, icon: String, tile: UInt32
     }
 
-    /// Goj's ideas, in four small groups (owner, 2026-12-09: the add screen should feel as easy as
-    /// the best habit apps'; our own words and drawn icons).
+    /// Mei's ideas by area of life (owner, 2026-12-15, replaces four word chips): each area is a card
+    /// with Mei acting it out, built from Home's parts and the closet's clothes. Four tiny ideas each.
     private enum IdeaGroup: String, CaseIterable, Identifiable {
-        case easy = "Easy wins", body = "Body", home = "Home", mind = "Mind"
+        case easy = "Easy wins", sleep = "Sleep", food = "Food", move = "Move"
+        case tidy = "Tidy", calm = "Calm", people = "People", focus = "Focus"
         var id: String { rawValue }
+
+        var act: GojHomeRig.Act {
+            switch self {
+            case .easy: return .cheer(0)
+            case .sleep: return .sleep
+            case .food: return .proud
+            case .move: return .stretch
+            case .tidy: return .point
+            case .calm: return .rest
+            case .people: return .wave
+            case .focus: return .stand
+            }
+        }
+        var eyes: GojHomeRig.Eyes {
+            switch self {
+            case .easy: return .sparkle
+            case .sleep, .calm: return .closed
+            case .food, .people: return .happy
+            case .move: return .squint
+            case .tidy: return .open
+            case .focus: return .down
+            }
+        }
+        var wear: [String] {
+            switch self {
+            case .sleep: return ["WearSleepCap"]
+            case .food: return ["WearChefHat"]
+            case .tidy: return ["WearBandana"]
+            case .focus: return ["WearHeadphones"]
+            default: return []
+            }
+        }
+        var tile: Color {
+            switch self {
+            case .easy: return Color(hex: 0xFFF2D2)
+            case .sleep: return Color(hex: 0xE3E6FB)
+            case .food: return Color(hex: 0xFFE7E1)
+            case .move: return Color(hex: 0xE0F7EE)
+            case .tidy: return Color(hex: 0xDDF2FD)
+            case .calm: return Color(hex: 0xEEE8FC)
+            case .people: return Color(hex: 0xFFE6EE)
+            case .focus: return Color(hex: 0xE2ECFF)
+            }
+        }
     }
 
     private let ideaGroups: [IdeaGroup: [Idea]] = [
@@ -82,25 +127,49 @@ struct AddHabitView: View {
             Idea(title: "Drink a glass of water", duration: "1 min", icon: "icon-water", tile: 0xDDF2FD),
             Idea(title: "Open the curtains", duration: "30 sec", icon: "icon-curtains", tile: 0xFFF2D2),
             Idea(title: "Put one thing back", duration: "30 sec", icon: "icon-boxes", tile: 0xFFF2D2),
-            Idea(title: "Reply to one text", duration: "1 min", icon: "icon-phone", tile: 0xE3E6FB),
+            Idea(title: "Take my meds", duration: "1 min", icon: "icon-pills", tile: 0xE0F7EE),
         ],
-        .body: [
+        .sleep: [
+            Idea(title: "Phone on the charger", duration: "10 sec", icon: "icon-phone", tile: 0xE3E6FB),
+            Idea(title: "Dim the lights", duration: "10 sec", icon: "icon-moon", tile: 0xE3E6FB),
+            Idea(title: "Put pyjamas on early", duration: "2 min", icon: "icon-sleepcap", tile: 0xEEE8FC),
+            Idea(title: "Write tomorrow's one thing", duration: "1 min", icon: "icon-notebook", tile: 0xEEE8FC),
+        ],
+        .food: [
+            Idea(title: "Eat something small", duration: "5 min", icon: "icon-chefhat", tile: 0xFFE7E1),
+            Idea(title: "Put a snack where I can see it", duration: "1 min", icon: "icon-star", tile: 0xFFF2D2),
+            Idea(title: "Fill my water bottle", duration: "1 min", icon: "icon-water", tile: 0xDDF2FD),
+            Idea(title: "Pick what's for dinner", duration: "2 min", icon: "icon-clock", tile: 0xFFE7E1),
+        ],
+        .move: [
             Idea(title: "Stretch for 1 minute", duration: "1 min", icon: "icon-stretch", tile: 0xEEE8FC),
             Idea(title: "Walk to the mailbox", duration: "5 min", icon: "icon-sneaker", tile: 0xFFE7E1),
-            Idea(title: "Take my meds", duration: "1 min", icon: "icon-pills", tile: 0xE0F7EE),
             Idea(title: "Step outside for air", duration: "2 min", icon: "icon-wind", tile: 0xDDF2FD),
+            Idea(title: "Dance to one song", duration: "3 min", icon: "icon-headphones", tile: 0xEEE8FC),
         ],
-        .home: [
+        .tidy: [
             Idea(title: "Clear one surface", duration: "2 min", icon: "icon-home", tile: 0xE3E6FB),
             Idea(title: "Take out the trash", duration: "3 min", icon: "icon-boxes", tile: 0xFFF2D2),
             Idea(title: "Water one plant", duration: "1 min", icon: "icon-rain", tile: 0xDDF2FD),
             Idea(title: "Put my keys in the bowl", duration: "10 sec", icon: "icon-star", tile: 0xFFF2D2),
         ],
-        .mind: [
-            Idea(title: "Brain dump for 2 min", duration: "2 min", icon: "icon-notebook", tile: 0xEFE8FB),
+        .calm: [
             Idea(title: "Three slow breaths", duration: "30 sec", icon: "icon-wind", tile: 0xDDF2FD),
-            Idea(title: "Text someone I like", duration: "1 min", icon: "icon-heart", tile: 0xFFE6EE),
+            Idea(title: "Brain dump for 2 min", duration: "2 min", icon: "icon-notebook", tile: 0xEFE8FB),
             Idea(title: "Headphones on, one song", duration: "3 min", icon: "icon-headphones", tile: 0xEEE8FC),
+            Idea(title: "Look out of the window", duration: "1 min", icon: "icon-cloudsun", tile: 0xDDF2FD),
+        ],
+        .people: [
+            Idea(title: "Reply to one text", duration: "1 min", icon: "icon-phone", tile: 0xE3E6FB),
+            Idea(title: "Text someone I like", duration: "1 min", icon: "icon-heart", tile: 0xFFE6EE),
+            Idea(title: "Say thanks to someone", duration: "1 min", icon: "icon-heart", tile: 0xFFE6EE),
+            Idea(title: "Send a friend a meme", duration: "1 min", icon: "icon-star", tile: 0xFFF2D2),
+        ],
+        .focus: [
+            Idea(title: "Start one task for 2 minutes", duration: "2 min", icon: "icon-bolt", tile: 0xFFF2D2),
+            Idea(title: "Phone in another room", duration: "10 sec", icon: "icon-phone", tile: 0xE3E6FB),
+            Idea(title: "Open the thing I'm avoiding", duration: "1 min", icon: "icon-telescope", tile: 0xDDF2FD),
+            Idea(title: "Pick today's one thing", duration: "1 min", icon: "icon-map", tile: 0xE0F7EE),
         ],
     ]
     private var ideas: [Idea] { ideaGroups.values.flatMap { $0 } }
@@ -308,23 +377,10 @@ struct AddHabitView: View {
                 .foregroundStyle(.white.opacity(0.9))
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(IdeaGroup.allCases) { g in
-                        Button {
-                            Haptics.tap()
-                            withAnimation(.easeInOut(duration: 0.2)) { group = g }
-                        } label: {
-                            Text(g.rawValue)
-                                .font(Theme.font(14, .heavy))
-                                .foregroundStyle(group == g ? Theme.action : .white)
-                                .padding(.horizontal, 16)
-                                .frame(minHeight: 44)
-                                .background(Capsule(style: .continuous).fill(.white.opacity(group == g ? 1 : 0.18)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(group == g ? .isSelected : [])
-                    }
+                HStack(spacing: 10) {
+                    ForEach(IdeaGroup.allCases) { g in areaCard(g) }
                 }
+                .padding(.vertical, 2)
             }
             .scrollClipDisabled()
             if let onSpin {
@@ -386,6 +442,37 @@ struct AddHabitView: View {
                 .buttonStyle(PressScale())
             }
         }
+    }
+
+    /// Mei moves only on the picked card: eight moving cats in a row would be a lot.
+    private func areaCard(_ g: IdeaGroup) -> some View {
+        let on = group == g
+        return Button {
+            Haptics.tap()
+            withAnimation(.easeInOut(duration: 0.2)) { group = g }
+        } label: {
+            VStack(spacing: 0) {
+                GojHomeRig(eyes: g.eyes, act: g.act, wear: g.wear, moving: on)
+                    .frame(width: 78, height: 83)
+                    .compositingGroup()
+                    .frame(width: 104, height: 96, alignment: .bottom)
+                    .background(g.tile)
+                Text(g.rawValue)
+                    .font(Theme.font(14, .black))
+                    .foregroundStyle(on ? .white : Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
+                    .frame(width: 104, height: 36)
+                    .background(on ? Theme.action : .white)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 3))
+        }
+        .buttonStyle(PressScale())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(g.rawValue)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
     private func iconButton(_ choice: IconChoice) -> some View {

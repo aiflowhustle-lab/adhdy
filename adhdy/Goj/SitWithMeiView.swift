@@ -17,6 +17,8 @@ struct SitWithMeiView: View {
 
     /// The habit to start with (from a habit card's menu); nil = the first one not done.
     var startWith: Habit? = nil
+    /// The length picked when it opens (a foggy mood offers 5).
+    var startMinutes = 10
 
     @State private var pickedID: UUID?
     @State private var minutes = 10
@@ -54,6 +56,7 @@ struct SitWithMeiView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onAppear {
             pickedID = startWith?.id ?? open.first?.id
+            minutes = startMinutes
             UIApplication.shared.isIdleTimerDisabled = true
             if session != nil { updateActivity() }
         }

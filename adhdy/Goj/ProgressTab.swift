@@ -13,6 +13,7 @@ struct ProgressTab: View {
     @State private var showGoals = false
     @State private var showCloset = false
     @State private var showRoom = false
+    @State private var showFriends = false
     @State private var showJourney = false
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
     @State private var switchTaps = 0
@@ -100,6 +101,33 @@ struct ProgressTab: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
+                // Tiny friends (2026-12-15): hidden until their pictures are in the app.
+                if !Friend.ready.isEmpty {
+                    Button {
+                        Haptics.tap()
+                        showFriends = true
+                    } label: {
+                        HStack(spacing: 16) {
+                            FriendFigure(friend: store.visitor ?? Friend.ready[0], size: 30, shape: store.visitor == nil)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Mei's friends").font(Theme.font(18, .heavy)).foregroundStyle(Theme.ink)
+                                Text("They stop by on good days").font(Theme.font(13, .bold)).foregroundStyle(Theme.muted)
+                            }
+                            Spacer(minLength: 8)
+                            Text("\(store.friends.count) met").font(Theme.font(16, .heavy)).foregroundStyle(Theme.muted)
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.muted)
+                        }
+                        .frame(minHeight: 62)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 14)
+                        .meSoftCard()
+                    }
+                    .buttonStyle(PressScale())
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 14)
+                }
+
                 HStack(spacing: 10) {
                     Button {
                         Haptics.tap()
@@ -145,9 +173,10 @@ struct ProgressTab: View {
         }
         .background(MeSky())
         .overlay(alignment: .top) { MeStickyHeader(shown: scrolled) }
-        .sheet(isPresented: $showMood) { MoodCheckInView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showFriends) { FriendsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
@@ -213,87 +242,6 @@ extension View {
                 .fill(.white)
                 .shadow(color: Theme.periShadow, radius: 15, x: 0, y: 10)
         )
-    }
-}
-
-// MARK: - Streak
-
-// MARK: - Mood this month
-
-struct MoodMonthCard: View {
-    @EnvironmentObject private var store: HabitStore
-    var onCheckIn: () -> Void
-
-    private var days: [Date] {
-        let cal = Calendar.current
-        guard let month = cal.dateInterval(of: .month, for: Date()) else { return [] }
-        let count = cal.range(of: .day, in: .month, for: Date())?.count ?? 30
-        return (0..<count).compactMap { cal.date(byAdding: .day, value: $0, to: month.start) }
-    }
-
-    var body: some View {
-        let list = days
-        let cells = Int((Double(list.count) / 7).rounded(.up)) * 7
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                CardLabel(icon: "icon-heart", title: Date().formatted(.dateTime.month(.wide)))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button {
-                    Haptics.tap()
-                    onCheckIn()
-                } label: {
-                    SVGShape(d: "M12 5v14M5 12h14", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                        .stroke(Theme.action, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
-                        .frame(width: 18, height: 18)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(Theme.periWash))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(store.moodToday == nil ? "Check in with your mood" : "Change today's mood")
-            }
-
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
-                ForEach(0..<cells, id: \.self) { i in
-                    if i < list.count {
-                        let day = list[i]
-                        let mood = store.mood(on: day)
-                        let isToday = Calendar.current.isDateInToday(day)
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(mood?.color ?? Theme.periWash)
-                            .aspectRatio(1, contentMode: .fit)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(isToday && mood == nil ? Theme.action.opacity(0.6) : .clear,
-                                                  style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
-                            )
-                            .accessibilityLabel("\(day.formatted(.dateTime.month(.wide).day())): \(mood?.rawValue ?? "no check-in")")
-                    } else {
-                        Color.clear.aspectRatio(1, contentMode: .fit)
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
-
-            FlowLayout(spacing: 12) {
-                ForEach(Mood.allCases) { mood in
-                    HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 4).fill(mood.color).frame(width: 16, height: 16)
-                        Text(mood.rawValue).font(Theme.font(14, .bold)).foregroundStyle(Theme.muted)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-
-            if store.moodToday == nil {
-                Button("Check in for today", action: onCheckIn)
-                    .buttonStyle(MePill())
-            }
-        }
-        .padding(22)
-        .meSoftCard(radius: 36)
     }
 }
 

@@ -73,6 +73,11 @@ import SwiftUI
 /// in `Goj.xcassets/Mood/`): before the first tick the need (pillow with z's, yarn, empty bowl,
 /// blanket), after it the answer (pillow, unrolled yarn, full bowl, blanket with a heart). Floor
 /// props are moved out from Mei's sides so they don't sit on her or him.
+extension MeiMood {
+    /// The pillow and the blanket lie at Mei's left; the yarn and the bowl at the right.
+    var propsOnLeft: Bool { self == .sleepy || self == .cuddly }
+}
+
 struct MoodProps: View {
     var mood: MeiMood
     var met: Bool

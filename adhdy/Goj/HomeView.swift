@@ -19,6 +19,9 @@ struct HomeView: View {
     @State private var showCloset = false
     @State private var showSettings = false
     @State private var showJar = false
+    @State private var showMood = false
+    @State private var showFriends = false
+    @State private var newFriend: Friend?
     @State private var showFocus = false
     @State private var focusHabit: Habit?
     @Environment(\.requestReview) private var requestReview
@@ -111,6 +114,11 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
+        .fullScreenCover(isPresented: $showFriends) { FriendsView().environmentObject(store) }
+        .fullScreenCover(item: $newFriend) { f in
+            FriendMomentView(friend: f) { store.greeted(f); newFriend = nil }
+        }
         .fullScreenCover(isPresented: $showFocus) { SitWithMeiView(startWith: focusHabit).environmentObject(store) }
         .onReceive(NotificationCenter.default.publisher(for: .openMeiJar)) { _ in showJar = true }
         .sheet(item: $shortcut) { item in
@@ -120,7 +128,6 @@ struct HomeView: View {
                     .presentationDetents([.large])
                     .presentationCornerRadius(34)
             case .closet: ClosetView().environmentObject(store)
-            case .mood: MoodCheckInView().environmentObject(store)
             }
         }
         .fullScreenCover(item: $recap) { WeekRecapView(recap: $0) }
@@ -128,11 +135,13 @@ struct HomeView: View {
             GojMomentView(moment: m, openGift: { store.openGifts() }, done: {
                 moment = nil
                 if case .streak(let days) = m, days >= 7 { askForRating() }
+                welcomeFriend(after: 0.8)
             })
         }
         .onAppear {
             greet()
             offerRecap()
+            welcomeFriend(after: 6)        // one who came with a tick made on the widget
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
@@ -374,6 +383,15 @@ struct HomeView: View {
                     .accessibilityLabel("Souvenir shelf, \(store.souvenirs.count) of \(Souvenir.all.count)")
                 }
 
+                // A tiny friend visiting today (2026-12-15): on the floor at the side without the mood's
+                // props, or in the air between the window and the lantern.
+                if isToday, let friend = store.visitor {
+                    FriendVisitor(friend: friend) { showFriends = true }
+                        .position(x: w / 2 + (friend.spot == .floor && MeiMood.of().propsOnLeft ? 88 : -88),
+                                  y: friend.spot == .air ? 44 : floorY - 18)
+                        .id(friend.id)
+                }
+
                 // Mei's mood of the day: its props beside Mei (pack 25), today only, not at night.
                 if isToday && !isNight && !store.today.isEmpty {
                     MoodProps(mood: MeiMood.of(), met: store.doneTodayCount > 0)
@@ -427,6 +445,17 @@ struct HomeView: View {
                   let due = store.recapDue else { return }
             store.markRecapSeen(due)
             recap = due
+        }
+    }
+
+    /// A new tiny friend gets its own small screen, after anything bigger has closed.
+    private func welcomeFriend(after wait: Double) {
+        guard store.friendToGreet != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            guard isToday, moment == nil, recap == nil, newFriend == nil, shortcut == nil, !cheering,
+                  !showAdd, !showStreak, !showJourney, !showAllGoals, !showCloset, !showSettings, !showJar,
+                  !showMood, !showFriends, !showFocus, editingHabit == nil else { return }
+            newFriend = store.friendToGreet
         }
     }
 
@@ -511,7 +540,7 @@ struct HomeView: View {
     // MARK: Title
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 4) {
             Button {
                 guard !isToday else { return }
                 Haptics.tap()
@@ -528,6 +557,27 @@ struct HomeView: View {
             .accessibilityAddTraits(.isHeader)
 
             Spacer(minLength: 8)
+
+            // The mood check-in: Mei's face for today, or a quiet one with a dot until you pick.
+            if isToday {
+                Button {
+                    Haptics.tap()
+                    showMood = true
+                } label: {
+                    MoodFace(mood: store.moodToday ?? .okay, size: 34)
+                        .saturation(store.moodToday == nil ? 0.15 : 1)
+                        .offset(y: -1)
+                        .overlay(alignment: .topTrailing) {
+                            if store.moodToday == nil {
+                                Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: 1, y: 3)
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(store.moodToday.map { "Today's mood: \($0.rawValue). Change it" } ?? "Check in with your mood")
+            }
 
             // Mei's jar (brain dump, 2026-12-15): the shelf's own star jar, with how many notes wait.
             Button {
@@ -561,26 +611,17 @@ struct HomeView: View {
                 calendarSeen = true
                 shortcut = .calendar
             } label: {
-                HStack(spacing: 6) {
-                    CalendarGlyph()
-                        .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        .frame(width: 17, height: 17)
-                    Text("Calendar")
-                        .font(Theme.font(14, .heavy))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // beside the big day title: bigger broke it in two ("Calen / dar")
-                .padding(.horizontal, 14)
-                .frame(minHeight: 36)
-                .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
+                CalendarGlyph()
+                    .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .frame(width: 17, height: 17)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
                 .overlay(alignment: .topTrailing) {
                     if !calendarSeen {
                         Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: -2, y: 1)
                     }
                 }
-                .frame(minHeight: 44)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressScale())
@@ -917,7 +958,7 @@ struct HomeView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
             guard cid == celebrationID else { return }
             withAnimation(.easeInOut) { cheer = nil }
-            if let big { moment = big }
+            if let big { moment = big } else { welcomeFriend(after: 0) }
         }
     }
 
@@ -963,14 +1004,13 @@ extension HomeView {
 // MARK: - Shortcuts
 
 enum HomeShortcut: String, CaseIterable, Identifiable {
-    case calendar, closet, mood
+    case calendar, closet
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .calendar: return "Calendar"
         case .closet: return "Closet"
-        case .mood: return "Mood"
         }
     }
 
@@ -978,7 +1018,6 @@ enum HomeShortcut: String, CaseIterable, Identifiable {
         switch self {
         case .calendar: return "Pick a day"
         case .closet: return "Mei's closet"
-        case .mood: return "Mood check-in"
         }
     }
 }
@@ -1508,7 +1547,7 @@ private struct RoomLife: View {
 
 private struct HomeScroll: PreferenceKey {
     static var defaultValue: CGFloat = 59
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = min(value, nextValue()) }
 }
 
 private struct HomeBackground: View {
