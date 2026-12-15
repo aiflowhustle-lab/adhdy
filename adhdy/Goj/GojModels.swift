@@ -196,7 +196,17 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
     case bucketHat, beret, topHat, strawHat, chefHat, wizardHat, pirateHat, halo, hairBow, sleepCap
     case necktie, pearls, lei, medal, ruff, heartLocket, sailorCollar, winterScarf
     case cloudCushion, grassPatch, starRug, picnicBlanket, puddle, lilyPad
+    // Pack 26, six outfit sets (2026-12-15): hidden in the shop until their pictures are in.
+    case strawberryBonnet, ginghamKerchief, strawberryPicnic
+    case moonNightcap, moonPendant, moonRug
+    case matchaBeret, latteBib, cafeMat
+    case sakuraClip, sakuraRibbon, petalMat
+    case lemonVisor, lemonCharm, lemonTowel
+    case mapleHat, plaidScarf, leafPile
     var id: String { rawValue }
+
+    /// The pieces the shop shows: those whose picture is in the app.
+    static let inShop: [OutfitID] = allCases.filter { UIImage(named: $0.layer) != nil }
 
     enum Slot: String, CaseIterable {
         case head, neck, floor
@@ -207,7 +217,7 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
             case .floor: return "Under \(MeiPronoun.possessive(or: "the")) feet"
             }
         }
-        var outfits: [OutfitID] { OutfitID.allCases.filter { $0.slot == self }.sorted { $0.price < $1.price } }
+        var outfits: [OutfitID] { OutfitID.inShop.filter { $0.slot == self }.sorted { $0.price < $1.price } }
     }
 
     var slot: Slot {
@@ -218,6 +228,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .bucketHat, .beret, .topHat, .strawHat, .chefHat, .wizardHat, .pirateHat, .halo, .hairBow, .sleepCap: return .head
         case .necktie, .pearls, .lei, .medal, .ruff, .heartLocket, .sailorCollar, .winterScarf: return .neck
         case .cloudCushion, .grassPatch, .starRug, .picnicBlanket, .puddle, .lilyPad: return .floor
+        case .strawberryBonnet, .moonNightcap, .matchaBeret, .sakuraClip, .lemonVisor, .mapleHat: return .head
+        case .ginghamKerchief, .moonPendant, .latteBib, .sakuraRibbon, .lemonCharm, .plaidScarf: return .neck
+        case .strawberryPicnic, .moonRug, .cafeMat, .petalMat, .lemonTowel, .leafPile: return .floor
         }
     }
 
@@ -259,6 +272,24 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .picnicBlanket: return "Picnic"
         case .puddle: return "Puddle"
         case .lilyPad: return "Lily pad"
+        case .strawberryBonnet: return "Berry bonnet"
+        case .ginghamKerchief: return "Gingham kerchief"
+        case .strawberryPicnic: return "Berry picnic"
+        case .moonNightcap: return "Moon nightcap"
+        case .moonPendant: return "Moon pendant"
+        case .moonRug: return "Moon rug"
+        case .matchaBeret: return "Matcha beret"
+        case .latteBib: return "Latte bib"
+        case .cafeMat: return "Café mat"
+        case .sakuraClip: return "Blossom clip"
+        case .sakuraRibbon: return "Blossom ribbon"
+        case .petalMat: return "Petal mat"
+        case .lemonVisor: return "Lemon visor"
+        case .lemonCharm: return "Lemon charm"
+        case .lemonTowel: return "Lemon towel"
+        case .mapleHat: return "Maple hat"
+        case .plaidScarf: return "Plaid scarf"
+        case .leafPile: return "Leaf pile"
         }
     }
 
@@ -311,6 +342,11 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .topHat, .wizardHat, .pirateHat, .heartLocket, .ruff: return Theme.tileLavender
         case .bucketHat, .grassPatch, .lilyPad, .chefHat: return Theme.tileMint
         case .strawHat, .halo, .pearls, .medal, .starRug: return Theme.tileButter
+        case .strawberryBonnet, .ginghamKerchief, .strawberryPicnic, .mapleHat, .plaidScarf, .leafPile: return Theme.tileCoral
+        case .moonNightcap, .moonPendant, .moonRug: return Theme.tileLavender
+        case .matchaBeret, .latteBib, .cafeMat: return Theme.tileMint
+        case .sakuraClip, .sakuraRibbon, .petalMat: return Theme.tileCoral
+        case .lemonVisor, .lemonCharm, .lemonTowel: return Theme.tileButter
         }
     }
 
@@ -353,6 +389,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .picnicBlanket: return 65
         case .puddle: return 50
         case .lilyPad: return 70
+        case .strawberryBonnet, .moonNightcap, .matchaBeret, .sakuraClip, .lemonVisor, .mapleHat: return 55
+        case .ginghamKerchief, .moonPendant, .latteBib, .sakuraRibbon, .lemonCharm, .plaidScarf: return 45
+        case .strawberryPicnic, .moonRug, .cafeMat, .petalMat, .lemonTowel, .leafPile: return 70
         }
     }
 }

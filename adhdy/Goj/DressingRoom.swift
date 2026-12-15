@@ -19,11 +19,14 @@ struct ClosetView: View {
     @State private var confetti = 0
     @State private var hearts = 0
     @State private var pets = 0
+    @State private var onSets = false            // the Sets tab
+    @State private var tryingSet: OutfitSet?     // a whole set tried on, not all owned
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
     /// What he has on, with the piece being tried in its slot.
     private var look: [OutfitID] {
+        if let set = tryingSet { return set.pieces }
         guard let t = trying else { return store.worn }
         return store.worn.filter { $0.slot != t.slot } + [t]
     }
@@ -122,11 +125,12 @@ struct ClosetView: View {
                 .padding(.leading, 18)
             }
             .overlay(alignment: .bottomTrailing) {
-                if !store.worn.isEmpty || trying != nil {
+                if !store.worn.isEmpty || trying != nil || tryingSet != nil {
                     Button {
                         Haptics.tap()
                         withAnimation(.easeOut(duration: 0.2)) {
                             trying = nil
+                            tryingSet = nil
                             for piece in store.worn { store.wear(piece) }
                         }
                         react([(.stretch, .closed, false, 1.2)])
@@ -221,16 +225,29 @@ struct ClosetView: View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
                 ForEach(OutfitID.Slot.allCases, id: \.self) { tab($0) }
+                setsTab
             }
             .padding(.horizontal, 14)
             .padding(.top, 14)
             ScrollView(showsIndicators: false) {
-                LazyVGrid(columns: columns, spacing: 10) {
-                    noneTile
-                    ForEach(slot.outfits) { tile($0) }
+                if onSets {
+                    VStack(spacing: 10) {
+                        ForEach(OutfitSet.available) { setCard($0) }
+                        Text("Wear a whole set for \(OutfitSet.all[0].bonus) bonus stars, once per set.")
+                            .font(Theme.font(13, .heavy, scales: false))
+                            .foregroundStyle(Theme.muted)
+                            .padding(.top, 4)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 24)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        noneTile
+                        ForEach(slot.outfits) { tile($0) }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 24)
             }
         }
         .frame(height: 356)
@@ -243,11 +260,13 @@ struct ClosetView: View {
     }
 
     private func tab(_ s: OutfitID.Slot) -> some View {
-        let on = s == slot
+        let on = s == slot && !onSets
         let have = s.outfits.filter { store.owns($0) }.count
         return Button {
             Haptics.tap()
             slot = s
+            onSets = false
+            tryingSet = nil
         } label: {
             HStack(spacing: 6) {
                 Image(s.icon).resizable().scaledToFit()
@@ -271,6 +290,166 @@ struct ClosetView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(s.title), \(have) of \(s.outfits.count) owned")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    // MARK: Sets
+
+    private var setsTab: some View {
+        let done = OutfitSet.available.filter { store.setsDone.contains($0.id) }.count
+        return Button {
+            Haptics.tap()
+            onSets = true
+            withAnimation(.easeOut(duration: 0.2)) { trying = nil }
+        } label: {
+            VStack(spacing: -1) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(onSets ? Theme.action : Theme.muted)
+                    .frame(height: 22)
+                Text("Sets")
+                    .font(Theme.font(13, onSets ? .black : .heavy, scales: false))
+                    .foregroundStyle(onSets ? Theme.action : Theme.muted)
+            }
+            .frame(width: 62, height: 50)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(onSets ? Theme.periWash : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Outfit sets, \(done) of \(OutfitSet.available.count) done")
+        .accessibilityAddTraits(onSets ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func setCard(_ set: OutfitSet) -> some View {
+        let owned = set.pieces.filter { store.owns($0) }.count
+        let all = owned == set.pieces.count
+        let wearing = set.pieces.allSatisfy { store.isWearing($0) } && tryingSet == nil && trying == nil
+        let done = store.setsDone.contains(set.id)
+        let rest = store.cost(ofRest: set)
+        let tried = tryingSet == set
+        return Button { trySet(set) } label: {
+            HStack(spacing: 12) {
+                HStack(spacing: -10) {
+                    ForEach(set.pieces) { piece in
+                        Image(piece.icon).resizable().scaledToFit()
+                            .frame(width: 30, height: 30)
+                            .frame(width: 46, height: 46)
+                            .background(Circle().fill(piece.tile))
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 3))
+                            .opacity(store.owns(piece) ? 1 : 0.55)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 5) {
+                        Text(set.name)
+                            .font(Theme.font(16, .black, scales: false))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        if done {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(Theme.action)
+                                .accessibilityLabel("done")
+                        }
+                    }
+                    Text(all ? "All yours" : "\(owned) of 3 · \(rest) to go")
+                        .font(Theme.font(12, .heavy, scales: false))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if all {
+                    if !wearing {
+                        Button { wearSet(set) } label: { pill("Wear", filled: true) }
+                            .buttonStyle(PressScale())
+                            .accessibilityLabel("Wear the \(set.name) set")
+                    }
+                } else if tried {
+                    if store.stars >= rest {
+                        Button { buyRest(of: set) } label: { pill("Get it", filled: true) }
+                            .buttonStyle(PressScale())
+                            .accessibilityLabel("Buy the rest of the \(set.name) set for \(rest) stars")
+                    } else {
+                        pill("\(rest - store.stars) more", filled: false)
+                    }
+                }
+            }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(hex: 0xF5F7FD)))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(Theme.action, style: StrokeStyle(lineWidth: tried || wearing ? 2.5 : 0, dash: tried ? [6, 5] : [])))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(tried ? "" : "Tap to try the set on")
+    }
+
+    private func pill(_ title: String, filled: Bool) -> some View {
+        Text(title)
+            .font(Theme.font(14, .black, scales: false))
+            .foregroundStyle(filled ? .white : Theme.muted)
+            .padding(.horizontal, 16)
+            .frame(height: 36)
+            .background(Capsule().fill(filled ? Theme.action : Theme.periWash))
+            .frame(minHeight: 44)
+    }
+
+    private func trySet(_ set: OutfitSet) {
+        Haptics.tap()
+        if set.pieces.allSatisfy({ store.owns($0) }) { wearSet(set); return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            trying = nil
+            tryingSet = tryingSet == set ? nil : set
+        }
+        if tryingSet != nil {
+            bump()
+            react([(.surprised, .wide, false, 0.9), (.stand, .sparkle, false, 0.9)])
+            note = "The whole \(set.name.lowercased()) look. How's it?"
+        } else {
+            note = nil
+        }
+    }
+
+    private func wearSet(_ set: OutfitSet) {
+        Haptics.tap()
+        withAnimation(.easeOut(duration: 0.2)) {
+            tryingSet = nil
+            trying = nil
+            store.wear(set: set)
+        }
+        GojSounds.shared.play(.outfitOn)
+        bump()
+        if !celebrateSet() {
+            react([(.cheer(2), .happy, true, 1.3)])
+            note = set.line
+        }
+    }
+
+    private func buyRest(of set: OutfitSet) {
+        guard store.buyRest(of: set) else { return }
+        Haptics.success()
+        Chime.shared.play()
+        withAnimation(.easeOut(duration: 0.2)) {
+            tryingSet = nil
+            store.wear(set: set)
+        }
+        bump()
+        if !celebrateSet() {
+            confetti += 1
+            hearts += 1
+            react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
+            note = set.line
+        }
+    }
+
+    /// A whole set on for the first time: its bonus, confetti and a dance. Returns false if none.
+    @discardableResult
+    private func celebrateSet() -> Bool {
+        guard let done = store.finishSetIfWorn() else { return false }
+        Haptics.success()
+        confetti += 1
+        hearts += 1
+        react([(.dance, .happy, true, 1.6), (.streak, .sparkle, true, 1.6), (.proud, .half, true, 1.2)])
+        note = "\(done.name), complete. \(done.bonus) bonus stars."
+        return true
     }
 
     /// The first tile of every row: nothing in this place.
@@ -364,8 +543,10 @@ struct ClosetView: View {
             if store.isWearing(piece) {
                 GojSounds.shared.play(.outfitOn)
                 bump()
-                react([(.cheer(pets % 3), .happy, true, 1.3)])
-                note = "Looking cool."
+                if !celebrateSet() {
+                    react([(.cheer(pets % 3), .happy, true, 1.3)])
+                    note = "Looking cool."
+                }
             } else {
                 react([(.stand, .squint, false, 0.8)])
                 note = "Back to basics."
@@ -393,8 +574,10 @@ struct ClosetView: View {
         bump()
         confetti += 1
         hearts += 1
-        react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
-        note = "Ooh. Nice pick. Thank you."
+        if !celebrateSet() {
+            react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
+            note = "Ooh. Nice pick. Thank you."
+        }
     }
 
     /// A tap on Mei: happy eyes or a wink, and hearts.

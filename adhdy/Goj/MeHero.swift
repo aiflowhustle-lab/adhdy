@@ -199,7 +199,7 @@ struct MeClosetCard: View {
             HStack(spacing: 0) {
                 HStack(spacing: -10) {
                     // Four badges: what he owns first, then the next ones to get.
-                    ForEach(Array((store.ownedOutfits.reversed() + OutfitID.allCases.filter { !store.owns($0) }).prefix(4))) { outfit in
+                    ForEach(Array((store.ownedOutfits.reversed() + OutfitID.inShop.filter { !store.owns($0) }).prefix(4))) { outfit in
                         let owned = store.ownedOutfits.contains(outfit)
                         ZStack {
                             Circle().fill(owned ? Color.white : Color(hex: 0xEEF1FF))
@@ -213,7 +213,7 @@ struct MeClosetCard: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(store.ownedOutfits.count) of \(OutfitID.allCases.count)")
+                    Text("\(store.ownedOutfits.count) of \(OutfitID.inShop.count)")
                         .font(Theme.font(16, .black))
                         .foregroundStyle(Theme.ink)
                     Text("\(store.stars) \(store.stars == 1 ? "star" : "stars")")
@@ -239,7 +239,7 @@ struct MeClosetCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mei's closet, \(store.ownedOutfits.count) of \(OutfitID.allCases.count) outfits, \(store.stars) stars")
+        .accessibilityLabel("Mei's closet, \(store.ownedOutfits.count) of \(OutfitID.inShop.count) outfits, \(store.stars) stars")
     }
 }
 

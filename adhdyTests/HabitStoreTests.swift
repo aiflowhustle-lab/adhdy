@@ -90,6 +90,23 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(s.stars, s.starsPerTrip)
     }
 
+    // MARK: Outfit sets
+
+    func testAWholeSetGivesItsBonusOnce() {
+        let s = store(ticked: [], paws: 0)
+        for _ in 0..<12 { s.addPaws(25) }                 // 12 trips of stars
+        let snow = OutfitSet.all.first { $0.id == "snow" }!
+        let before = s.stars
+        XCTAssertTrue(s.buyRest(of: snow))
+        XCTAssertEqual(s.stars, before - snow.pieces.reduce(0) { $0 + $1.price })
+        s.wear(set: snow)
+        XCTAssertTrue(snow.pieces.allSatisfy(s.isWearing))
+        let after = s.stars
+        XCTAssertEqual(s.finishSetIfWorn()?.id, "snow")
+        XCTAssertEqual(s.stars, after + snow.bonus)
+        XCTAssertNil(s.finishSetIfWorn())                 // only once
+    }
+
     func testPawsOverATripCarryOn() {
         let s = store(ticked: [], paws: 20)
         s.addPaws(15)
