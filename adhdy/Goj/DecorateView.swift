@@ -138,12 +138,15 @@ struct DecorateView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(look.isEmpty ? "Mei's room, nothing up yet"
                                 : "Mei's room with " + look.map { $0.name.lowercased() }.joined(separator: ", "))
-            Text(note ?? (placeRaw == "room" ? "Tap anything to try it in the room." : "Shows when Mei's place is the room."))
-                .font(Theme.font(15, .heavy, scales: false))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .frame(minHeight: 22)
-                .padding(.horizontal, 24)
+            // No line under the room (owner, 2026-12-15), except the one that explains why Home won't show it.
+            if placeRaw != "room" {
+                Text("Shows when Mei's place is the room.")
+                    .font(Theme.font(15, .heavy, scales: false))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .frame(minHeight: 22)
+                    .padding(.horizontal, 24)
+            }
             buyBar
                 .frame(height: 58)
                 .padding(.bottom, 10)
@@ -344,7 +347,6 @@ struct DecorateView: View {
                     store.place(piece)
                 }
                 note = "Cosy."
-                GojSounds.shared.play(.outfitOn)
                 react([(.cheer(1), .happy, true, 1.3)])
             }
         } else if trying == piece {
@@ -364,7 +366,6 @@ struct DecorateView: View {
         let before = store.stars
         guard store.buy(piece) else { return }
         pay(from: before)
-        Chime.shared.play()
         withAnimation(.easeOut(duration: 0.2)) { trying = nil }
         bought = piece
         note = nil
@@ -380,7 +381,6 @@ struct DecorateView: View {
             withAnimation(.easeOut(duration: 0.2)) {
                 if !store.isPlaced(piece) { store.place(piece) }
             }
-            GojSounds.shared.play(.outfitOn)
             confetti += 1
             react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
             note = "Home sweet home."

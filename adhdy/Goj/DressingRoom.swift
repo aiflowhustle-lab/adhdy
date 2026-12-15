@@ -179,14 +179,8 @@ struct ClosetView: View {
                     .transition(.opacity)
                 }
             }
-            Text(note ?? "Tap anything to try it on.")
-                .font(Theme.font(15, .heavy, scales: false))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .id(note ?? "")
-                .transition(.opacity)
-                .frame(minHeight: 22)
-                .padding(.horizontal, 24)
+            // No line under Mei (owner, 2026-12-15): Mei's face says it.
+            Color.clear.frame(height: 4)
                 .accessibilityLabel("Mei says: \(note ?? "Tap anything to try it on.")")
             buyBar
                 .frame(height: 58)
@@ -453,7 +447,6 @@ struct ClosetView: View {
                 trying = nil
                 store.wear(set: set)
             }
-            GojSounds.shared.play(.outfitOn)
             showOff()
             if !celebrateSet() {
                 react([(.cheer(2), .happy, true, 1.3)])
@@ -468,7 +461,6 @@ struct ClosetView: View {
         pay(from: before)
         showOff()
         Haptics.success()
-        Chime.shared.play()
         withAnimation(.easeOut(duration: 0.2)) {
             tryingSet = nil
             store.wear(set: set)
@@ -650,7 +642,6 @@ struct ClosetView: View {
                         if trying?.slot == piece.slot { trying = nil }
                         store.wear(piece)
                     }
-                    GojSounds.shared.play(.outfitOn)
                     showOff()
                     if !celebrateSet() {
                         react([(.cheer(pets % 3), .happy, true, 1.3)])
@@ -685,7 +676,6 @@ struct ClosetView: View {
         let before = store.stars
         guard store.buy(piece) else { return }
         pay(from: before)
-        Chime.shared.play()
         // The piece comes off for a moment: the "New!" card shows it, then it flies back on.
         withAnimation(.easeOut(duration: 0.2)) { trying = nil }
         bought = piece
@@ -702,7 +692,6 @@ struct ClosetView: View {
             withAnimation(.easeOut(duration: 0.2)) {
                 if !store.isWearing(piece) { store.wear(piece) }
             }
-            GojSounds.shared.play(.outfitOn)
             showOff()
             confetti += 1
             hearts += 1
@@ -718,7 +707,6 @@ struct ClosetView: View {
         Haptics.tap()
         pets += 1
         hearts += 1
-        WheelSounds.shared.pet()
         react([(.stand, pets % 3 == 0 ? .wink : .happy, true, 1.2)])
         note = ["Hehe.", "That tickles.", "Okay, okay. Cute."][pets % 3]
     }
