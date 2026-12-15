@@ -452,6 +452,9 @@ struct HomeView: View {
             steps = [(.miss, 2.6)]; words = "You're back. Good to see you."
         } else if morning {
             steps = [(.yawn, 1.1), (.stretch, 1.2), (.wave, 1.3)]; words = "Morning. One thing."
+        } else if store.doneTodayCount == 0, !store.today.isEmpty {
+            let mood = MeiMood.of()
+            steps = [(.wave, 1.0), (mood.face, 1.8)]; words = mood.ask
         } else {
             steps = [(.wave, 1.6)]; words = "Hey. Good to see you."
         }
@@ -836,6 +839,8 @@ struct HomeView: View {
             after.append((.proud, 1.6))
         } else if store.streak > streakBefore {
             after = [(.streak, 2.0)]
+        } else if store.doneTodayCount == 1 {
+            after = [(MeiMood.of().thanksFace, 1.6)]     // the mood of the day, taken care of
         }
         // A big moment gets its own screen once the cheer is over: a finished trip first, then a
         // streak milestone, then the very first habit.

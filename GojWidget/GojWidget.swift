@@ -112,7 +112,7 @@ struct GojProvider: TimelineProvider {
 
 // MARK: - Look
 
-private enum Look {
+enum Look {
     static let peri = Color(red: 0x6C / 255, green: 0x8C / 255, blue: 0xF5 / 255)
     static let periLight = Color(red: 0x86 / 255, green: 0xA2 / 255, blue: 0xF8 / 255)
     static let green = Color(red: 0x2F / 255, green: 0xBF / 255, blue: 0x71 / 255)
@@ -360,5 +360,8 @@ struct GojWidget: Widget {
 @main
 struct GojWidgetBundle: WidgetBundle {
     init() { Look.registerFonts() }
-    var body: some Widget { GojWidget() }
+    var body: some Widget {
+        GojWidget()
+        FocusLiveActivity()
+    }
 }

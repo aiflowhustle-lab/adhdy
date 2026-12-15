@@ -805,7 +805,8 @@ enum BuildInfo {
 
     static var isTesting: Bool {
         #if DEBUG
-        return true
+        // Store screenshots: `-debug.noTestingTools YES` hides the testing tools in a debug build.
+        return !UserDefaults.standard.bool(forKey: "debug.noTestingTools")
         #else
         // TestFlight builds show the testing tools by themselves (owner asked five times for the
         // Quests reset arrow on their phone, 2026-12-09). App Store installs never do.

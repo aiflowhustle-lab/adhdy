@@ -15,6 +15,7 @@ struct DecorateView: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
     private let part = DayPart.now
+    @State private var shareFile: URL?
 
     /// What the room shows: what is up, with the piece being tried in its spot.
     private var look: [Decor] {
@@ -33,6 +34,9 @@ struct DecorateView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        // Made a moment after opening, so the screen slides in without waiting for the picture.
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareFile = RoomShareCard.file(store: store) } }
+        .onChange(of: store.roomDecor) { shareFile = RoomShareCard.file(store: store) }
     }
 
     private var topBar: some View {
@@ -51,6 +55,16 @@ struct DecorateView: View {
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            if let shareFile {
+                ShareLink(item: shareFile, preview: SharePreview("Mei's room", image: Image("SplashCat"))) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 16, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(.white.opacity(0.24)))
+                }
+                .accessibilityLabel("Share Mei's room")
+            }
             HStack(spacing: 5) {
                 GlossyIcon(name: "glossy-star", size: 20)
                 Text("\(store.stars)")

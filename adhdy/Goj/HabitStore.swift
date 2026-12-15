@@ -190,18 +190,21 @@ final class HabitStore: ObservableObject {
             // The very first day: a line made from the welcome's answers.
             if completions.isEmpty, Calendar.current.isDateInToday(startDate),
                let first = defaults.string(forKey: Self.firstDayLineKey) { return first }
-            if streak >= 3 { return "Day \(streak + 1) is waiting. One thing keeps it." }
             if hour < 5 { return "Quiet hours. One thing, or sleep." }   // not "Morning" at 1 am
+            // Mei's mood of the day (2026-12-15) asks for the first tick.
+            if hour >= 8 { return MeiMood.of().ask }
+            if streak >= 3 { return "Day \(streak + 1) is waiting. One thing keeps it." }
             if hour < 11 { return "Morning. One tiny thing first." }
             if hour >= 18 { return "Evening counts too. One thing." }
             return "No rush. One thing. You got this."
         }
         if hour >= 18 { return "Nice day. One more, or call it." }
-        return "Smooth. One more when you're ready."
+        return MeiMood.of().after
     }
 
     /// What Goj says right after a tick.
     func cheerLine() -> String {
+        if doneTodayCount == 1, !currentBatch.allSatisfy(\.isDoneToday) { return MeiMood.of().thanks }
         if allDoneToday { return "That's everything. So cool." }
         if currentBatch.allSatisfy(\.isDoneToday) { return "All three. Take a breather." }
         return ["Nice. That's one. Easy.", "Smooth. Keep it chill.", "Look at you. Cool.", "Yep. You did that."].randomElement()!
