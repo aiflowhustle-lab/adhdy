@@ -408,49 +408,57 @@ private struct WheelStack: View {
     }
 }
 
-/// The wheel's centre (owner, 2026-12-16, after a game wheel they sent; the idea only): a gold ring
-/// whose tip is the pointer, pale blue glass, and a gold coin with Mei's paw. It stands still while
-/// the slices turn under it.
+/// The wheel's centre (owner, 2026-12-16, after a game wheel they sent; the idea only; in our blue and
+/// white since the same day, it was gold first): a periwinkle ring whose tip is the pointer, a white
+/// middle and Mei's glossy blue paw. It stands still while the slices turn under it.
 private struct WheelHub: View {
     static let size: CGFloat = 130                  // the drawing's square, the ring in its middle
 
     var body: some View {
         ZStack {
             HubRing(radius: 44, tip: 12)
-                .fill(LinearGradient(colors: [Color(hex: 0xFFE07A), Color(hex: 0xFFC02E), Color(hex: 0xF39A12)],
+                .fill(LinearGradient(colors: [Color(hex: 0x8FA8FA), Color(hex: 0x6C8CF5), Color(hex: 0x4562DE)],
                                      startPoint: .top, endPoint: .bottom))
                 .overlay(HubRing(radius: 44, tip: 12)
-                    .stroke(Color(hex: 0xC97A0A), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round)))
-                .shadow(color: Color(hex: 0x6B3F00).opacity(0.32), radius: 5, x: 0, y: 4)
+                    .stroke(Color(hex: 0x2C409F), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round)))
+                .shadow(color: Color(hex: 0x1E2F80).opacity(0.32), radius: 5, x: 0, y: 4)
             // A light line just inside the ring's edge.
-            Circle().strokeBorder(.white.opacity(0.55), lineWidth: 1.6).frame(width: 83, height: 83)
+            Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1.6).frame(width: 83, height: 83)
 
-            // The glass, set into the ring.
+            // The white middle, set into the ring.
             Circle()
-                .fill(RadialGradient(colors: [Color(hex: 0xB9EDFF), Color(hex: 0x6CCBFA), Color(hex: 0x3FA6EE)],
-                                     center: UnitPoint(x: 0.5, y: 0.3), startRadius: 2, endRadius: 44))
+                .fill(LinearGradient(colors: [Color(hex: 0xE3EAFF), .white], startPoint: .top, endPoint: .bottom))
                 .frame(width: 70, height: 70)
-                .overlay(Circle().strokeBorder(Color(hex: 0xC97A0A), lineWidth: 1.8))
-                .overlay(Circle().inset(by: 4).trim(from: 0.56, to: 0.72)
-                    .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round)))
+                .overlay(Circle().strokeBorder(Color(hex: 0x3D5AD6), lineWidth: 1.6))
 
-            // The coin.
-            Circle()
-                .fill(LinearGradient(colors: [Color(hex: 0xFFDB6B), Color(hex: 0xF5A21B)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 48, height: 48)
-                .overlay(Circle().strokeBorder(Color(hex: 0xC97A0A), lineWidth: 1.4))
-                .shadow(color: Color(hex: 0x1E5F9E).opacity(0.4), radius: 2, x: 0, y: 2)
-            Circle()
-                .fill(LinearGradient(colors: [Color(hex: 0xC9740F), Color(hex: 0xE08E1C)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 38, height: 38)
-            PawShape()
-                .fill(Color(hex: 0xFFF6DF))
-                .frame(width: 28, height: 28)
-                .shadow(color: Color(hex: 0x7A4300).opacity(0.5), radius: 0, x: 0, y: 1.2)
+            GlossyPaw().frame(width: 50, height: 50)
         }
         .frame(width: Self.size, height: Self.size)
         .drawingGroup()
         .accessibilityHidden(true)
+    }
+}
+
+/// Mei's paw as in the streak film: five glossy blue beans, darker at their feet.
+private struct GlossyPaw: View {
+    var body: some View {
+        ZStack {
+            SoftPaw().stroke(Color(hex: 0x2C409F), style: StrokeStyle(lineWidth: 2.6, lineJoin: .round))
+            SoftPaw().fill(Color(hex: 0x3D5AD6))
+            SoftPaw()
+                .fill(LinearGradient(colors: [Color(hex: 0xA9BDFF), Color(hex: 0x7F9CFA), Color(hex: 0x5F7EEF)], startPoint: .top, endPoint: .bottom))
+                .offset(y: -1.2)
+                .mask(SoftPaw())
+            GeometryReader { box in
+                let s = box.size.width
+                ForEach(Array([(0.105, 0.415, 0.075), (0.325, 0.155, 0.08), (0.605, 0.155, 0.08), (0.835, 0.415, 0.075), (0.43, 0.575, 0.15)].enumerated()), id: \.offset) { _, g in
+                    Ellipse().fill(.white.opacity(0.85))
+                        .frame(width: s * g.2, height: s * 0.07)
+                        .rotationEffect(.degrees(-26))
+                        .position(x: s * g.0, y: s * g.1)
+                }
+            }
+        }
     }
 }
 

@@ -231,6 +231,31 @@ struct PawShape: Shape {
     }
 }
 
+/// A softer paw (from the streak film, 2026-12-16): a three-lobed pad and plump toes.
+struct SoftPaw: Shape {
+    func path(in rect: CGRect) -> Path {
+        let s = min(rect.width, rect.height), ox = rect.midX - s / 2, oy = rect.midY - s / 2
+        func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * s, y: oy + y * s) }
+        var p = Path()
+        p.move(to: q(0.50, 0.47))
+        p.addCurve(to: q(0.785, 0.77), control1: q(0.655, 0.47), control2: q(0.725, 0.615))
+        p.addCurve(to: q(0.635, 0.905), control1: q(0.86, 0.88), control2: q(0.75, 0.955))
+        p.addCurve(to: q(0.365, 0.905), control1: q(0.55, 0.87), control2: q(0.45, 0.87))
+        p.addCurve(to: q(0.215, 0.77), control1: q(0.25, 0.955), control2: q(0.14, 0.88))
+        p.addCurve(to: q(0.50, 0.47), control1: q(0.275, 0.615), control2: q(0.345, 0.47))
+        p.closeSubpath()
+        let toes: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+            (0.135, 0.475, 0.20, 0.27, -24), (0.36, 0.225, 0.215, 0.30, -7),
+            (0.64, 0.225, 0.215, 0.30, 7), (0.865, 0.475, 0.20, 0.27, 24)]
+        for t in toes {
+            let at = q(t.0, t.1)
+            p.addPath(Path(ellipseIn: CGRect(x: -t.2 * s / 2, y: -t.3 * s / 2, width: t.2 * s, height: t.3 * s)),
+                      transform: CGAffineTransform(translationX: at.x, y: at.y).rotated(by: t.4 * .pi / 180))
+        }
+        return p
+    }
+}
+
 /// A circle with soft round bumps around its edge.
 struct Scallop: Shape {
     var bumps: Int
