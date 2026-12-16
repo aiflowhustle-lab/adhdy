@@ -152,9 +152,8 @@ struct HomeView: View {
             case "first": moment = .firstHabit
             case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat", souvenir: Souvenir.all[0])
             case "gift": moment = .trip(level: 12, stars: 20, levelName: "Legend", souvenir: nil)
-            case "streak7": moment = .streak(7)
-            case "streak30": moment = .streak(30)
             case "hug": moment = .hug
+            case let name? where name.hasPrefix("streak"): moment = Int(name.dropFirst(6)).map { .streak($0) }   // streak7, streak30, any number
             default: break
             }
             #endif

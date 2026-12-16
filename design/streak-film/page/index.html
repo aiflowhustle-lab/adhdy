@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mei's 30 day streak animation</title>
-<meta name="claude:search" content="A video page that plays a 10 second streak celebration animation from a habit app. A white cartoon cat peeks over a grey number 29 on a cloud, pushes it off the edge with a paw, and a blue 30 drops in. Two buttons switch between this and the first version, where the cat bursts out of a paw. There is a Play again button.">
+<meta name="claude:search" content="A video page that plays a 10 second streak celebration animation from a habit app. A white cartoon cat peeks over a grey number 29 on a cloud, pushes it off the edge with a paw, and a blue 30 drops in. Three buttons show it for day 7 with an orange cat, day 30 with a white cat and day 100 with a black cat. There is a Play again button.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root { color-scheme: light; }
@@ -20,10 +20,11 @@
 </head>
 <body>
 <div class="looks" role="group" aria-label="Versions">
-  <button type="button" data-src="mei-push-2.mp4" aria-pressed="true">Mei's push</button>
-  <button type="button" data-src="mei-blue.mp4" aria-pressed="false">First version</button>
+  <button type="button" data-src="mei-day-7.mp4" aria-pressed="false">Day 7</button>
+  <button type="button" data-src="mei-day-30.mp4" aria-pressed="true">Day 30</button>
+  <button type="button" data-src="mei-day-100.mp4" aria-pressed="false">Day 100</button>
 </div>
-<video id="film" src="mei-push-2.mp4" poster="poster.jpg" playsinline muted autoplay controls preload="auto" aria-label="Mei's 30 day streak animation, 10 seconds, no sound"></video>
+<video id="film" src="mei-day-30.mp4" poster="poster.jpg" playsinline muted autoplay controls preload="auto" aria-label="Mei's streak celebration, about 9 seconds, no sound"></video>
 <button id="again" type="button">Play again</button>
 <script>
   const film = document.getElementById('film'), looks = [...document.querySelectorAll('.looks button')];

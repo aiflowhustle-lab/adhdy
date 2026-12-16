@@ -70,6 +70,8 @@ struct GojMomentView: View {
         Group {
             if case .trip(let level, let stars, let name, let souvenir) = moment {
                 TripRevealView(level: level, stars: stars, levelName: name, souvenir: souvenir, openGift: openGift, done: done)
+            } else if case .streak(let days) = moment, let card = moment.card {
+                StreakPushView(days: days, line: card.line, done: done)
             } else if let card = moment.card {
                 CardMomentView(card: card, celebrates: moment.celebrates, done: done)
             }
