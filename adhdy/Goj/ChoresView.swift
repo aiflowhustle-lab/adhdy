@@ -48,6 +48,8 @@ struct ChoresView: View {
     static let resetAsked = Notification.Name("goj.quests.resetAsked")
 
     @EnvironmentObject private var nav: GojNav
+    @EnvironmentObject private var store: HabitStore
+    @State private var open: WaitingQuest?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("goj.chores.mode") private var stored = Mode.wheel.rawValue
     // Letting go always settles with the same spring, whether or not the page changed.
@@ -71,7 +73,12 @@ struct ChoresView: View {
                     .allowsHitTesting(mode == .scratch)
                     .accessibilityHidden(mode != .scratch)
             }
-            .safeAreaInset(edge: .top, spacing: 0) { topRow }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    topRow
+                    statusRow
+                }
+            }
             .contentShape(Rectangle())
             // The scratch layer's own drag wins on the silver; anywhere else a sideways drag pages.
             .gesture(
@@ -88,6 +95,7 @@ struct ChoresView: View {
             )
         }
         .background(alignment: .top) { ChoreBackground() }
+        .fullScreenCover(item: $open) { quest in ChoreActionView(quest: quest) { open = nil } }
     }
 
     private func go(_ m: Mode) {
@@ -96,6 +104,61 @@ struct ChoresView: View {
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.86)) {
             stored = m.rawValue
         }
+    }
+
+    // MARK: Today's paid quests, and the ones waiting
+
+    private var statusRow: some View {
+        let paid = min(store.paidQuests(), HabitStore.paidQuestsPerDay), all = HabitStore.paidQuestsPerDay
+        let left = store.questPays()
+        return HStack(spacing: 8) {
+            HStack(spacing: 5) {
+                Text(left ? "Today's quests" : "All \(all) done. More is just for fun.")
+                if left {
+                    ForEach(0..<all, id: \.self) { i in
+                        SoftPaw().fill(i < paid ? Theme.paw : .white.opacity(0.4))
+                            .frame(width: 15, height: 15)
+                    }
+                }
+            }
+            .padding(.horizontal, 13)
+            .frame(height: 32)
+            .background(Capsule().fill(Theme.action.opacity(0.6)))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(left ? "\(paid) of \(all) quests that give paws done today" : "All \(all) done. More is just for fun.")
+
+            if !store.waitingQuests.isEmpty {
+                Menu {
+                    ForEach(store.waitingQuests.reversed()) { quest in
+                        Button(Chore.all[min(max(quest.chore, 0), Chore.all.count - 1)].sentence + (left ? " (+\(quest.prize) paws)" : "")) {
+                            Haptics.tap()
+                            open = quest
+                        }
+                    }
+                    Divider()
+                    Button("Clear the list", role: .destructive) { store.letQuestsGo() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("\(store.waitingQuests.count) waiting")
+                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .heavy))
+                    }
+                    .padding(.horizontal, 13)
+                    .frame(height: 32)
+                    .foregroundStyle(Theme.action)
+                    .background(Capsule().fill(.white))
+                    .contentShape(Rectangle().inset(by: -6))
+                }
+                .accessibilityLabel("\(store.waitingQuests.count) \(store.waitingQuests.count == 1 ? "quest" : "quests") waiting")
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+        }
+        .font(Theme.font(14, .heavy, scales: false))
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75), value: store.waitingQuests)
     }
 
     // MARK: Back to Home, and the dots
@@ -143,6 +206,7 @@ struct ChoresView: View {
                 if BuildInfo.isTesting {
                     Button {
                         NotificationCenter.default.post(name: ChoresView.resetAsked, object: mode.rawValue)
+                        store.resetPaidQuests()
                     } label: {
                         SVGShape(d: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                             .stroke(.white, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))

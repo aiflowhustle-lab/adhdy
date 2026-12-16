@@ -83,6 +83,8 @@ final class HabitStore: ObservableObject {
     @Published private(set) var wheelSpinsLeft: Int = HabitStore.wheelSpinsPerWindow
     @Published private(set) var wheelRefreshAt: Date? = nil
     @Published private(set) var choreLogs: [ChoreLog] = []
+    @Published private(set) var waitingQuests: [WaitingQuest] = []
+    private var lastWheelChore: Int?
     /// Lucky Paw cards: cards left in this window (its own counter), when they come back, and the card on the table.
     @Published private(set) var scratchCardsLeft: Int = HabitStore.scratchCardsPerWindow
     @Published private(set) var scratchRefreshAt: Date? = nil
@@ -903,8 +905,71 @@ final class HabitStore: ObservableObject {
         save()
     }
 
-    func logChore(_ name: String) {
-        choreLogs.append(ChoreLog(date: Date(), chore: name))
+    /// The slice the wheel lands on: never the last one again, and not one that is already waiting.
+    func pickWheelChore(count: Int) -> Int {
+        let pick = freshChore(count: count, not: lastWheelChore)
+        lastWheelChore = pick
+        save()
+        return pick
+    }
+
+    private func freshChore(count: Int, not last: Int?) -> Int {
+        let others = (0..<count).filter { $0 != last }
+        let free = others.filter { i in !waitingQuests.contains { $0.chore == i } }
+        return free.randomElement() ?? others.randomElement() ?? 0
+    }
+
+    // MARK: Quests and their paws (2026-12-16)
+
+    /// A wheel chore pays the same as a habit; a card pays its own prize.
+    static let wheelPrize = 5
+    /// Only the first few quests of a day pay, wheel and cards together. Without this, tapping through
+    /// cards earned more in half an hour than a whole day of habits.
+    static let paidQuestsPerDay = 3
+
+    func paidQuests(on day: Date = Date()) -> Int {
+        // The newest are last, so only this day's are looked at: the card asks every second.
+        let start = Calendar.current.startOfDay(for: day)
+        return choreLogs.reversed().prefix { $0.date >= start }
+            .filter { ($0.paws ?? 0) > 0 && Calendar.current.isDate($0.date, inSameDayAs: day) }.count
+    }
+
+    func questPays(on day: Date = Date()) -> Bool { paidQuests(on: day) < Self.paidQuestsPerDay }
+
+    /// Puts a quest on the waiting list as soon as it is won, so closing the screen, "Do It Later" or
+    /// the app being killed never loses it. The same chore twice waits once, with the better prize.
+    @discardableResult
+    func keepQuest(chore: Int, prize: Int) -> WaitingQuest {
+        var quest = WaitingQuest(chore: chore, prize: prize)
+        if let i = waitingQuests.firstIndex(where: { $0.chore == chore }) {
+            quest.prize = max(prize, waitingQuests[i].prize)
+            waitingQuests.remove(at: i)
+        }
+        waitingQuests.append(quest)
+        save()
+        return quest
+    }
+
+    /// Marks a waiting quest done and returns the paws it paid (0 once today's paid ones are used up).
+    @discardableResult
+    func finishQuest(_ quest: WaitingQuest, name: String, now: Date = Date()) -> Int {
+        guard let i = waitingQuests.firstIndex(where: { $0.id == quest.id }) else { return 0 }
+        let earned = questPays(on: now) ? waitingQuests[i].prize : 0
+        waitingQuests.remove(at: i)
+        choreLogs.append(ChoreLog(date: now, chore: name, paws: earned))
+        if earned > 0 { addPaws(earned) }
+        save()
+        return earned
+    }
+
+    func letQuestsGo() {
+        waitingQuests = []
+        save()
+    }
+
+    /// Testing helper, with the reset arrow: today's paid quests start again.
+    func resetPaidQuests() {
+        for i in choreLogs.indices where Calendar.current.isDateInToday(choreLogs[i].date) { choreLogs[i].paws = 0 }
         save()
     }
 
@@ -928,10 +993,7 @@ final class HabitStore: ObservableObject {
     func dealScratchCard(choreCount: Int, now: Date = Date()) -> Bool {
         refreshScratchIfNeeded(now: now)
         guard scratchCardsLeft > 0, choreCount > 0 else { return false }
-        var pick = Int.random(in: 0..<choreCount)
-        if choreCount > 1, let last = scratchCard?.chore {
-            while pick == last { pick = Int.random(in: 0..<choreCount) }
-        }
+        let pick = freshChore(count: choreCount, not: scratchCard?.chore)
         scratchCard = ScratchCard(chore: pick, bonus: Self.scratchBonuses.randomElement() ?? 10)
         scratchCardsLeft -= 1
         if scratchRefreshAt == nil { scratchRefreshAt = now.addingTimeInterval(Self.scratchRefreshSeconds) }
@@ -942,13 +1004,6 @@ final class HabitStore: ObservableObject {
     func revealScratchCard() {
         guard scratchCard != nil, scratchCard?.revealed == false else { return }
         scratchCard?.revealed = true
-        save()
-    }
-
-    /// A Lucky Paw chore was marked done: log it like the wheel does and add the card's bonus paws.
-    func finishScratchChore(_ name: String, bonus: Int) {
-        choreLogs.append(ChoreLog(date: Date(), chore: name))
-        addPaws(bonus)
         save()
     }
 
@@ -988,6 +1043,8 @@ final class HabitStore: ObservableObject {
         var wheelSpinsLeft: Int?
         var wheelRefreshAt: Date?
         var choreLogs: [ChoreLog]?
+        var waitingQuests: [WaitingQuest]?
+        var lastWheelChore: Int?
         var scratchCardsLeft: Int?
         var scratchRefreshAt: Date?
         var scratchCard: ScratchCard?
@@ -1011,6 +1068,7 @@ final class HabitStore: ObservableObject {
                             questClaims: questClaims, joinedEvents: joinedEvents, eventDays: eventDays,
                             eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: worn.first, worn: worn,
                             wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
+                            waitingQuests: waitingQuests, lastWheelChore: lastWheelChore,
                             scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard,
                             ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone,
                             pawsEver: pawsEver, dotsFound: dotsFound,
@@ -1120,6 +1178,8 @@ final class HabitStore: ObservableObject {
         wheelSpinsLeft = s.wheelSpinsLeft ?? Self.wheelSpinsPerWindow
         wheelRefreshAt = s.wheelRefreshAt
         choreLogs = s.choreLogs ?? []
+        waitingQuests = s.waitingQuests ?? []
+        lastWheelChore = s.lastWheelChore
         scratchCardsLeft = s.scratchCardsLeft ?? Self.scratchCardsPerWindow
         scratchRefreshAt = s.scratchRefreshAt
         scratchCard = s.scratchCard
@@ -1208,6 +1268,7 @@ final class HabitStore: ObservableObject {
         pawsEver = 0; dotsFound = 0; giftStars = 0; freshFind = nil
         focusSession = nil; focusLogs = []; parkedThoughts = []
         wheelSpinsLeft = Self.wheelSpinsPerWindow; wheelRefreshAt = nil; choreLogs = []
+        waitingQuests = []; lastWheelChore = nil
         scratchCardsLeft = Self.scratchCardsPerWindow; scratchRefreshAt = nil; scratchCard = nil
         moods = []; brainDump = []
         questClaims = [:]; joinedEvents = []; eventDays = [:]; eventsWon = []

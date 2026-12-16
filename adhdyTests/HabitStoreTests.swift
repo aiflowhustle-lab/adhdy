@@ -35,6 +35,60 @@ final class HabitStoreTests: XCTestCase {
         return HabitStore(defaults: defaults, live: false)
     }
 
+    // MARK: Quests and their paws
+
+    private func empty() -> HabitStore { store(ticked: []) }
+
+    func testOnlyThreeQuestsADayPay() {
+        let s = empty()
+        let paid = (0..<5).map { s.finishQuest(s.keepQuest(chore: $0, prize: 5), name: "q\($0)", now: now) }
+        XCTAssertEqual(paid, [5, 5, 5, 0, 0])
+        XCTAssertEqual(s.pawsEver, 15)
+        XCTAssertEqual(s.choreLogs.count, 5, "the ones for fun are still counted as done")
+        XCTAssertFalse(s.questPays(on: now))
+        XCTAssertEqual(s.finishQuest(s.keepQuest(chore: 6, prize: 20), name: "next day", now: day(17)), 20)
+    }
+
+    func testAQuestPaysOnlyOnce() {
+        let s = empty()
+        let q = s.keepQuest(chore: 2, prize: 10)
+        XCTAssertEqual(s.finishQuest(q, name: "q", now: now), 10)
+        XCTAssertEqual(s.finishQuest(q, name: "q", now: now), 0)
+        XCTAssertEqual(s.pawsEver, 10)
+        XCTAssertEqual(s.choreLogs.count, 1)
+    }
+
+    func testDoItLaterKeepsTheQuestAndItsPrize() {
+        let defaults = scratch()
+        let s = HabitStore(defaults: defaults, live: false)
+        s.keepQuest(chore: 4, prize: 20)
+        s.keepQuest(chore: 4, prize: 5)
+        let again = HabitStore(defaults: defaults, live: false)
+        XCTAssertEqual(again.waitingQuests, [WaitingQuest(chore: 4, prize: 20)])
+        XCTAssertEqual(again.finishQuest(again.waitingQuests[0], name: "q"), 20)
+        XCTAssertTrue(again.waitingQuests.isEmpty)
+    }
+
+    func testTheWheelNeverRepeatsOrGivesAWaitingChore() {
+        let s = empty()
+        s.keepQuest(chore: 3, prize: 5)
+        var last = -1
+        for _ in 0..<300 {
+            let pick = s.pickWheelChore(count: 10)
+            XCTAssertNotEqual(pick, last)
+            XCTAssertNotEqual(pick, 3)
+            last = pick
+        }
+        (0..<10).forEach { s.keepQuest(chore: $0, prize: 5) }
+        XCTAssertNotEqual(s.pickWheelChore(count: 10), last, "with all ten waiting it still does not repeat")
+    }
+
+    func testAQuestDoesNotCountForTheStreak() {
+        let s = empty()
+        s.finishQuest(s.keepQuest(chore: 0, prize: 5), name: "q")
+        XCTAssertEqual(s.streak, 0)
+    }
+
     // MARK: Big streak days
 
     /// A store with those ticks where a streak of `shown` days was celebrated on day `on`.

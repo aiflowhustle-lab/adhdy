@@ -40,6 +40,15 @@ struct FocusLog: Codable {
 struct ChoreLog: Codable {
     var date: Date
     var chore: String
+    var paws: Int?          // what it paid (nil in old saves, 0 = just for fun)
+}
+
+/// A quest someone got from the wheel or a card and has not done yet. It waits, with its prize,
+/// until it is done or let go.
+struct WaitingQuest: Codable, Equatable, Identifiable {
+    var chore: Int          // index into Chore.all
+    var prize: Int          // paws
+    var id: Int { chore }
 }
 
 /// The Lucky Paw card on the table: which chore is under the silver, its bonus paws, and

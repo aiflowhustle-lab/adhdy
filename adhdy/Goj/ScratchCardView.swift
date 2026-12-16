@@ -20,7 +20,7 @@ struct ScratchCardView: View {
     @State private var catPose: WheelCatPose = .idle
     @State private var revealing = false              // between the reveal and the action screen
     @State private var burstStart: Date?
-    @State private var action: Chore?
+    @State private var action: WaitingQuest?
     @State private var now = Date()
 
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -110,9 +110,8 @@ struct ScratchCardView: View {
             store.refreshScratchIfNeeded()
             renew()
         }
-        .fullScreenCover(item: $action) { chore in
-            ChoreActionView(chore: chore) { done in
-                if done { store.finishScratchChore(chore.sentence, bonus: card?.bonus ?? 0) }
+        .fullScreenCover(item: $action) { quest in
+            ChoreActionView(quest: quest) {
                 action = nil
                 // Back from the chore: the used card makes way for a new silver one.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { renew() }
@@ -171,6 +170,8 @@ struct ScratchCardView: View {
         .overlay { sparkleBurst }
     }
 
+    private var prizeWords: String { store.questPays() ? "+\(card?.bonus ?? 10) paws" : "Just for fun" }
+
     /// What's under the silver.
     private var prize: some View {
         VStack(spacing: 10) {
@@ -188,7 +189,7 @@ struct ScratchCardView: View {
                 .multilineTextAlignment(.center)
                 .lineSpacing(-2)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("+\(card?.bonus ?? 10) paws")
+            Text(prizeWords)
                 .font(Theme.font(14, .black, scales: false))
                 .foregroundStyle(Color(hex: 0x6B4F00))
                 .padding(.horizontal, 12)
@@ -198,7 +199,7 @@ struct ScratchCardView: View {
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("You got: \(chore.sentence). Plus \(card?.bonus ?? 10) paws")
+        .accessibilityLabel("You got: \(chore.sentence). \(prizeWords)")
         .accessibilityHidden(!revealed)           // no spoilers before the reveal
     }
 
@@ -301,7 +302,7 @@ struct ScratchCardView: View {
 
     private func reveal() {
         guard !revealed, card != nil else { return }
-        let picked = chore
+        let picked = chore.id, prize = card?.bonus ?? HabitStore.wheelPrize
         scratching = false
         revealing = true
         store.revealScratchCard()
@@ -320,7 +321,7 @@ struct ScratchCardView: View {
             catPose = .idle
             try? await Task.sleep(nanoseconds: 600_000_000)
             revealing = false
-            action = picked                     // the same "Time to take action!" screen
+            action = store.keepQuest(chore: picked, prize: prize)     // the same "Time to take action!" screen
         }
     }
 

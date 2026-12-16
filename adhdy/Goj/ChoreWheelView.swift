@@ -150,7 +150,7 @@ struct ChoreWheelView: View {
     @State private var spin: SpinMotion? = nil       // the spin in progress
     @State private var spinning = false
     @State private var index = 0
-    @State private var action: Chore? = nil
+    @State private var action: WaitingQuest? = nil
     @State private var now = Date()
     @State private var wheelImage: UIImage? = nil    // the slices, drawn once
     @State private var tickGate = TickGate()
@@ -243,11 +243,8 @@ struct ChoreWheelView: View {
             now = date
             store.refreshWheelIfNeeded(now: date)
         }
-        .fullScreenCover(item: $action) { chore in
-            ChoreActionView(chore: chore) { done in
-                if done { store.logChore(chore.sentence) }
-                action = nil
-            }
+        .fullScreenCover(item: $action) { quest in
+            ChoreActionView(quest: quest) { action = nil }
         }
     }
 
@@ -319,7 +316,7 @@ struct ChoreWheelView: View {
         Haptics.tap()
         Haptics.prepareSlice()
         tickGate = TickGate()
-        let pick = Int.random(in: 0..<chores.count)
+        let pick = store.pickWheelChore(count: chores.count)
         let cur = rotation
         let slice = 360.0 / Double(chores.count)
         let target = ((-Double(pick) * slice - cur).truncatingRemainder(dividingBy: 360) + 360)
@@ -353,7 +350,7 @@ struct ChoreWheelView: View {
             zoomed = false
             try? await Task.sleep(nanoseconds: 1_100_000_000)
             catPose = .idle
-            action = chores[pick]
+            action = store.keepQuest(chore: pick, prize: HabitStore.wheelPrize)
         }
     }
 }
@@ -532,14 +529,43 @@ private struct WheelSlices: View, Equatable {
 
 // MARK: - "Time to take action!"
 
-struct ChoreActionView: View {
-    let chore: Chore
-    /// true when marked done.
-    let onClose: (Bool) -> Void
+/// What a quest pays: a small gold pill, or a quiet line once today's paid quests are done.
+struct QuestPrize: View {
+    var pays: Bool
+    var words: String
 
+    var body: some View {
+        if pays {
+            Text(words)
+                .font(Theme.font(14, .black))
+                .foregroundStyle(Color(hex: 0x6B4F00))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color(hex: 0xFFF3C4)))
+        } else {
+            Text(words)
+                .font(Theme.font(14, .bold))
+                .foregroundStyle(WheelColors.caption)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct ChoreActionView: View {
+    /// Already on the waiting list: closing this screen any way but "Mark as Done" leaves it there.
+    let quest: WaitingQuest
+    let onClose: () -> Void
+
+    @EnvironmentObject private var store: HabitStore
     @State private var checked = false
+    @State private var earned = 0
+    @State private var buttonsEnd: CGFloat = 0        // the bottom of the buttons on the screen
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var chore: Chore { Chore.all[min(max(quest.chore, 0), Chore.all.count - 1)] }
+    private var pays: Bool { checked ? earned > 0 : store.questPays() }
+    private var prizeWords: String { pays ? "+\(checked ? earned : quest.prize) paws" : "Just for fun. Paws are back tomorrow." }
 
     var body: some View {
         GeometryReader { geo in
@@ -547,7 +573,7 @@ struct ChoreActionView: View {
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
                     HStack {
-                        Button { onClose(false) } label: {
+                        Button { onClose() } label: {
                             Image(systemName: "xmark")
                                 .font(.system(size: 20, weight: .bold))
                                 .foregroundStyle(WheelColors.ink)
@@ -571,11 +597,11 @@ struct ChoreActionView: View {
                         .rotationEffect(.degrees(shown || reduceMotion ? 0 : -14))
                         .offset(y: shown || reduceMotion ? 0 : 40)
                         .opacity(shown ? 1 : 0)
-                        .padding(.top, geo.size.height < 700 ? 32 : 52)
+                        .padding(.top, geo.size.height < 700 ? 20 : 52)
 
                     VStack(spacing: 16) {
                         Button(action: markDone) {
-                            Text(checked ? "Nice work!" : "Mark as Done")
+                            Text(checked ? (earned > 0 ? "Nice work! +\(earned) paws" : "Nice work!") : "Mark as Done")
                                 .font(Theme.font(20, .heavy, scales: false))
                                 .foregroundStyle(.white)
                                 .frame(width: 276, height: 60)
@@ -583,7 +609,7 @@ struct ChoreActionView: View {
                                 .shadow(color: .black.opacity(0.18), radius: 0, x: 0, y: 5)
                         }
                         .buttonStyle(PressScale())
-                        Button { onClose(false) } label: {
+                        Button { onClose() } label: {
                             Text("Do It Later")
                                 .font(Theme.font(20, .heavy, scales: false))
                                 .foregroundStyle(WheelColors.ink)
@@ -594,10 +620,17 @@ struct ChoreActionView: View {
                         .buttonStyle(PressScale())
                         .disabled(checked)
                     }
-                    .padding(.top, geo.size.height < 700 ? 60 : 88)
+                    .padding(.top, geo.size.height < 700 ? 34 : 70)
                     .offset(y: shown || reduceMotion ? 0 : 30)
                     .opacity(shown ? 1 : 0)
                     .animation((reduceMotion ? Animation.easeOut(duration: 0.25) : .easeOut(duration: 0.4)).delay(0.7), value: shown)
+                    .background {
+                        GeometryReader { box in
+                            Color.clear
+                                .onAppear { buttonsEnd = box.frame(in: .global).maxY }
+                                .onChange(of: box.frame(in: .global).maxY) { buttonsEnd = box.frame(in: .global).maxY }
+                        }
+                    }
                     Spacer(minLength: 0)
                 }
             }
@@ -634,11 +667,14 @@ struct ChoreActionView: View {
                 .frame(width: 32, height: 32)
                 .frame(width: 60, height: 60)
                 .background(Circle().fill(.white))
-            Text(chore.sentence)
-                .font(Theme.font(22, .heavy))
-                .foregroundStyle(WheelColors.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(chore.sentence)
+                    .font(Theme.font(22, .heavy))
+                    .foregroundStyle(WheelColors.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                QuestPrize(pays: pays, words: prizeWords)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             ZStack {
                 if checked {
                     Circle().fill(WheelColors.button)
@@ -668,7 +704,7 @@ struct ChoreActionView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(chore.sentence). \(checked ? "Done" : "Not done yet")")
+        .accessibilityLabel("\(chore.sentence). \(prizeWords) \(checked ? "Done" : "Not done yet")")
     }
 
     private func sparkle(_ size: CGFloat, delay: Double) -> some View {
@@ -686,24 +722,33 @@ struct ChoreActionView: View {
     private var catPeek: some View {
         // He runs to the very bottom of the screen, under the home indicator (owner, 2026-12-11):
         // on a coloured coat the picture's straight bottom edge showed as a cut above a white band.
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            PeekCat()
-                .frame(width: 330)
-                .offset(y: 6)
+        // On a small phone, or with a long chore, the cat is smaller and sits lower, so the ears never
+        // cover the buttons (2026-12-16).
+        GeometryReader { box in
+            let end = box.frame(in: .global).maxY
+            let width: CGFloat = end < 700 ? 240 : 330
+            let ears = end - width * 560 / 700
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                PeekCat()
+                    .frame(width: width)
+                    .offset(y: max(6, buttonsEnd + 14 - ears))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(edges: .bottom)
     }
 
     private func markDone() {
         guard !checked else { return }
+        // Saved at the tap, not when the screen closes a second later.
+        earned = store.finishQuest(quest, name: chore.sentence)
         withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { checked = true }
         Haptics.success()
         Chime.shared.play()
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
-            onClose(true)
+            onClose()
         }
     }
 }
