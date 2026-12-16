@@ -7,7 +7,6 @@ import UserNotifications
 /// sound of your pick plays (made in code, `FocusSound`: rain, café, typing, fire). When the time is up the habit ticks itself and the
 /// minutes are logged (`HabitStore.endFocus`, which also gives the hidden 10-minute bonus).
 /// Uses the store's `FocusSession`, so the timer survives the app going to the background.
-/// Until the desk pictures arrive (pack 24) Mei is Home's rig looking down at the work.
 struct SitWithMeiView: View {
     @EnvironmentObject private var store: HabitStore
     @Environment(\.dismiss) private var dismiss
@@ -27,6 +26,9 @@ struct SitWithMeiView: View {
     @State private var confirmEnd = false
     @State private var breakEnd: Date?          // a 5 minute break after a round (owner picked Pomodoro, 2026-12-15)
     @State private var lastMinutes = 10
+    @State private var glad = false             // Mei smiles for a moment
+    @State private var smileID = 0
+    @State private var hearts = 0
 
     private static let choices = [5, 10, 25]
     private var open: [Habit] { store.today.filter { !$0.isDoneToday } }
@@ -37,21 +39,19 @@ struct SitWithMeiView: View {
             LinearGradient(colors: [Color(hex: 0x5D6FD8), Theme.peri], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             VStack(spacing: 0) {
-                topRow
-                Spacer(minLength: 8)
-                if let breakEnd {
-                    breakView(until: breakEnd)
-                } else if let finished {
-                    doneView(finished)
-                } else if let session {
-                    runningView(session)
+                topRow.padding(.horizontal, 20)
+                if breakEnd != nil || finished != nil {
+                    Spacer(minLength: 8)
+                    Group {
+                        if let breakEnd { breakView(until: breakEnd) } else if let finished { doneView(finished) }
+                    }
+                    .padding(.horizontal, 20)
+                    Spacer(minLength: 8)
                 } else {
-                    setupView
+                    desk
                 }
-                Spacer(minLength: 8)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
+            .padding(.bottom, breakEnd != nil || finished != nil ? 20 : 0)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onAppear {
@@ -118,95 +118,184 @@ struct SitWithMeiView: View {
         .padding(.top, 8)
     }
 
-    // MARK: Setup
+    // MARK: The desk
 
-    private var setupView: some View {
-        VStack(spacing: 18) {
-            MeiAtWork(working: false)
-            VStack(spacing: 6) {
-                Text("Sit with Mei")
-                    .font(Theme.font(32, .black))
-                    .foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Pick one thing. Mei works too.")
-                    .font(Theme.font(16, .bold))
-                    .foregroundStyle(.white.opacity(0.9))
+    /// Mei's desk stands on a white panel that holds everything else. The panel takes the height it
+    /// needs and Mei gets what is left, so the X and the main button are always on screen
+    /// (owner, 2026-12-15: ten habits as chips had pushed both off it).
+    private var desk: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            MeiAtWork(working: session.map { !$0.isPaused } ?? false, glad: glad)
+                .frame(maxWidth: 280, maxHeight: session == nil ? 250 : 290)
+                .overlay(RisingHearts(trigger: hearts).offset(y: -50))
+                .contentShape(Rectangle())
+                .onTapGesture(perform: pet)
+                .accessibilityElement()
+                .accessibilityLabel("Pet Mei")
+                .accessibilityAddTraits(.isButton)
+                .padding(.bottom, -14)          // the panel covers the desk's cut edge
+            Group {
+                if let session { runningView(session) } else { setupView }
             }
-            VStack(alignment: .leading, spacing: 10) {
-                Text("What are you doing?")
-                    .font(Theme.font(15, .heavy))
-                    .foregroundStyle(Theme.ink)
-                FlowLayout(spacing: 8) {
-                    ForEach(open) { habit in
-                        chip(habit.title, picked: pickedID == habit.id) { pickedID = habit.id }
-                    }
-                    chip("Just focus", picked: pickedID == nil) { pickedID = nil }
-                }
-                Text("For how long?")
-                    .font(Theme.font(15, .heavy))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.top, 6)
-                HStack(spacing: 8) {
-                    ForEach(Self.choices, id: \.self) { m in
-                        chip("\(m) min", picked: minutes == m, wide: true) { minutes = m }
-                    }
-                }
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color.white))
-
-            Button(action: start) {
-                Text("Start together")
-                    .font(Theme.font(18, .heavy))
-                    .foregroundStyle(Theme.action)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(Capsule().fill(Color.white))
-            }
-            .buttonStyle(PressScale())
+            .padding(.top, 24)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity)
+            .background(
+                UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous)
+                    .fill(Color.white)
+                    .ignoresSafeArea(edges: .bottom)
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            .layoutPriority(1)
         }
     }
 
-    private func chip(_ title: String, picked: Bool, wide: Bool = false, action: @escaping () -> Void) -> some View {
-        Button {
+    private func pet() {
+        Haptics.purr()
+        hearts += 1
+        smile(for: 1.4)
+    }
+
+    /// Happy eyes for a moment: petted, or something was picked.
+    private func smile(for seconds: Double) {
+        glad = true
+        smileID += 1
+        let id = smileID
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { if id == smileID { glad = false } }
+    }
+
+    // MARK: Setup
+
+    private var setupView: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Sit with Mei")
+                    .font(Theme.font(28, .black))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Mei works next to you until time is up.")
+                    .font(Theme.font(15, .bold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 22)
+
+            label("What do you want to do?")
+            // One row to swipe, so ten habits take the same room as two.
+            ScrollViewReader { row in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(open) { habit in
+                            taskCard(habit.title, icon: habit.icon, tile: habit.tileHex, id: habit.id)
+                        }
+                        taskCard("Just focus", icon: "icon-clock", tile: 0xE4EBFF, id: nil)
+                    }
+                    .padding(.horizontal, 22)
+                }
+                .onAppear {
+                    // Opened from a habit card: bring that habit into view.
+                    if let id = startWith?.id { DispatchQueue.main.async { row.scrollTo(id, anchor: .center) } }
+                }
+            }
+
+            label("For how long?")
+            HStack(spacing: 10) {
+                ForEach(Self.choices, id: \.self) { m in timeCard(m) }
+            }
+            .padding(.horizontal, 22)
+
+            Button(action: start) {
+                Text("Start")
+                    .font(Theme.font(18, .black))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(Capsule().fill(Theme.action))
+            }
+            .buttonStyle(PressScale())
+            .padding(.horizontal, 22)
+            .padding(.top, 20)
+        }
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.font(16, .heavy))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 22)
+            .padding(.top, 18)
+            .padding(.bottom, 10)
+    }
+
+    private func taskCard(_ title: String, icon: String, tile: UInt32, id: UUID?) -> some View {
+        let on = pickedID == id
+        return Button {
             Haptics.tap()
-            action()
+            withAnimation(.easeInOut(duration: 0.18)) { pickedID = id }
+            smile(for: 0.8)
         } label: {
-            Text(title)
-                .font(Theme.font(15, .heavy))
-                .foregroundStyle(picked ? .white : Theme.ink)
-                .lineLimit(1)
-                .padding(.horizontal, 14)
-                .frame(maxWidth: wide ? .infinity : nil, minHeight: 40)
-                .background(Capsule().fill(picked ? Theme.action : Theme.periWash))
+            VStack(alignment: .leading, spacing: 8) {
+                Image(icon).resizable().scaledToFit().frame(width: 28, height: 28)
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(on ? .white : Color(hex: tile)))
+                Text(title)
+                    .font(Theme.font(14, .heavy))
+                    .foregroundStyle(on ? .white : Theme.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .topLeading)
+            }
+            .padding(11)
+            .frame(width: 108)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(on ? Theme.action : Theme.periWash))
         }
         .buttonStyle(PressScale())
-        .accessibilityAddTraits(picked ? .isSelected : [])
+        .id(id)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func timeCard(_ m: Int) -> some View {
+        let on = minutes == m
+        return Button {
+            Haptics.tap()
+            withAnimation(.easeInOut(duration: 0.18)) { minutes = m }
+            smile(for: 0.8)
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("\(m)").font(Theme.font(22, .black))
+                Text("min").font(Theme.font(14, .heavy))
+            }
+            .foregroundStyle(on ? .white : Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Theme.action : Theme.periWash))
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel("\(m) minutes")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // MARK: Running
 
     private func runningView(_ s: FocusSession) -> some View {
-        VStack(spacing: 22) {
-            MeiAtWork(working: !s.isPaused)
+        VStack(spacing: 20) {
             TimelineView(.periodic(from: .now, by: 1)) { line in
                 let left = s.remaining(at: line.date)
-                VStack(spacing: 10) {
+                VStack(spacing: 16) {
                     ZStack {
-                        Circle().stroke(Color.white.opacity(0.22), lineWidth: 12)
+                        Circle().stroke(Theme.periWash, lineWidth: 14)
                         Circle()
                             .trim(from: 0, to: s.total > 0 ? CGFloat(1 - left / s.total) : 0)
-                            .stroke(Color.white, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                            .stroke(Theme.action, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                             .animation(reduceMotion ? nil : .linear(duration: 1), value: left)
                         VStack(spacing: 2) {
                             Text(clock(left))
                                 .font(Theme.font(44, .black, scales: false))
                                 .monospacedDigit()
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.ink)
                             Text(s.task)
                                 .font(Theme.font(14, .bold))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .foregroundStyle(Theme.muted)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 24)
@@ -215,9 +304,9 @@ struct SitWithMeiView: View {
                     .frame(width: 210, height: 210)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(Int(ceil(left / 60))) minutes left. \(s.task)")
-                    Text(s.isPaused ? "Paused. Mei's waiting." : workLine(left: left, total: s.total))
-                        .font(Theme.font(16, .heavy))
-                        .foregroundStyle(.white)
+                    Text(s.isPaused ? "Paused. Take your time." : workLine(left: left, total: s.total))
+                        .font(Theme.font(17, .heavy))
+                        .foregroundStyle(Theme.ink)
                 }
                 .onChange(of: left <= 0) { _, over in if over && finished == nil { finish(early: false) } }
             }
@@ -230,8 +319,8 @@ struct SitWithMeiView: View {
                     Text(s.isPaused ? "Keep going" : "Pause")
                         .font(Theme.font(17, .heavy))
                         .foregroundStyle(Theme.action)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Capsule().fill(Color.white))
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(Capsule().fill(Theme.periWash))
                 }
                 .buttonStyle(PressScale())
                 // Done with the thing early: it still ticks (the X is for stopping without it).
@@ -242,12 +331,13 @@ struct SitWithMeiView: View {
                     Text("I'm done")
                         .font(Theme.font(17, .heavy))
                         .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Capsule().fill(Color.white.opacity(0.22)))
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(Capsule().fill(Theme.action))
                 }
                 .buttonStyle(PressScale())
             }
         }
+        .padding(.horizontal, 22)
         .onChange(of: phase) { _, now in
             // Back from the background with the time already up.
             if now == .active, let s = store.focusSession, !s.isPaused, s.remaining() <= 0, finished == nil {
@@ -260,8 +350,8 @@ struct SitWithMeiView: View {
         let done = total > 0 ? 1 - left / total : 0
         if done < 0.1 { return "Here we go. Just start." }
         if done < 0.5 { return "Mei's working too." }
-        if done < 0.85 { return "Halfway there. Easy." }
-        return "Almost. Stay with it."
+        if done < 0.85 { return "You're halfway there." }
+        return "Almost done. Keep going."
     }
 
     private func clock(_ t: TimeInterval) -> String {
@@ -451,6 +541,7 @@ struct SitWithMeiView: View {
 /// while paused): the paws rest and Mei looks at you. Reduce Motion: resting paws, still steam.
 struct MeiAtWork: View {
     var working: Bool
+    var glad = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -459,7 +550,7 @@ struct MeiAtWork: View {
             let fur = GojCoat.current.suffix
             let live = working && !reduceMotion
             let look = t.truncatingRemainder(dividingBy: 22)
-            let eyes: GojHomeRig.Eyes = !working ? .open
+            let eyes: GojHomeRig.Eyes = glad ? .happy : !working ? .open
                 : reduceMotion ? .down
                 : look < 0.2 ? .closed
                 : look > 19.5 ? .open
@@ -474,9 +565,8 @@ struct MeiAtWork: View {
                 Image(paws + fur).resizable().scaledToFit()
                 Image(steam).resizable().scaledToFit().opacity(0.9)
             }
-            .frame(width: 230, height: 244)
+            .aspectRatio(510.0 / 540, contentMode: .fit)
             .compositingGroup()
-            .shadow(color: Color.black.opacity(0.1), radius: 10, y: 8)
         }
         .accessibilityHidden(true)
     }

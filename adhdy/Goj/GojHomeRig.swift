@@ -106,7 +106,7 @@ struct GojHomeRig: View {
         let rise = Keyframes.value(min(1, u / 0.3), [(0, 0), (0.6, 1.1), (0.82, 0.97), (1, 1)])
         var left = "Down", right = "Arm"           // which arm pictures
         var armOverFace = false                    // the yawning paw covers his mouth
-        var bubble: Double?, moon: Double?, feet = false
+        var bubble: Double?, moon: Double?
         var calm = 1.0                             // 0 stills the tail and the arm's sway
         var leftTurn = 0.0, rightTurn = sway
         var tilt = 0.0, hop = 0.0, tall = 1.0      // the body: degrees, px up, height
@@ -160,7 +160,9 @@ struct GojHomeRig: View {
             tall = 1 + k * 0.014 * wave(u, 3.6)
             bubble = live ? 0.95 + 0.22 * wave(u, 3.6) : 1
         case .rest:
-            mouth = "W"; feet = true; calm = 0.5
+            // Mei's own feet: the two big "feet out" blocks looked wrong beside the other poses (owner, 2026-12-15).
+            mouth = "W"; calm = 0.5
+            tilt = k * 1.6 * wave(u, 4.2)          // nodding off
             tall = 1 + k * 0.01 * wave(u, 3.2)
             moon = k * 5 * wave(u, 2.8)
         case .surprised:
@@ -196,7 +198,6 @@ struct GojHomeRig: View {
                         .modifier(Lift(px: 34 + coin.bob))      // the chubby raised arm ends by his cheek (pack 22)
                 }
                 part("HomeRigBodyNoArm" + fur)
-                if feet { part("HomeRigFeetOut" + fur) }
                 if let moon { part("HomeRigMoon").rotationEffect(.degrees(moon), anchor: at(63, 80)) }
                 if !armOverFace && !noArms {
                     part("HomeRigArmL" + left + fur)

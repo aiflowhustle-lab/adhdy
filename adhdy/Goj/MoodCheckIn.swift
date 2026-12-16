@@ -335,32 +335,38 @@ struct MoodCheckInView: View {
                     .font(Theme.font(13, .bold))
                     .foregroundStyle(Theme.muted)
             }
-            FlowLayout(spacing: 8) {
-                ForEach(MoodWhy.choices(for: mood)) { w in
-                    let on = why == w
-                    Button {
-                        Haptics.tap()
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            why = on ? nil : w
-                            line = on ? mood.line : w.line
+            // One row to swipe, so the whole check-in fits on the screen without scrolling.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(MoodWhy.choices(for: mood)) { w in
+                        let on = why == w
+                        Button {
+                            Haptics.tap()
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                why = on ? nil : w
+                                line = on ? mood.line : w.line
+                            }
+                            store.checkIn(mood, why: why)
+                        } label: {
+                            Text(w.title)
+                                .font(Theme.font(15, .heavy))
+                                .foregroundStyle(on ? .white : Theme.ink)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 44)
+                                .background(Capsule().fill(on ? Theme.action : Theme.periWash))
                         }
-                        store.checkIn(mood, why: why)
-                    } label: {
-                        Text(w.title)
-                            .font(Theme.font(15, .heavy))
-                            .foregroundStyle(on ? .white : Theme.ink)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .background(Capsule().fill(on ? Theme.action : Theme.periWash))
+                        .buttonStyle(PressScale())
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
-                    .buttonStyle(PressScale())
-                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
+                .padding(.horizontal, 18)
             }
+            .padding(.horizontal, -18)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(.white))
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 
     /// One small thing that fits the mood. Nothing when there is nothing honest to offer.
