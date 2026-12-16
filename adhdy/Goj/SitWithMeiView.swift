@@ -3,8 +3,8 @@ import UserNotifications
 
 // MARK: - Sit with Mei (focus buddy, 2026-12-15)
 
-/// Body doubling: pick one thing and 5, 10 or 25 minutes, and Mei works beside you while a soft
-/// sound of your pick plays (made in code, `FocusSound`: rain, café, typing, fire). When the time is up the habit ticks itself and the
+/// Body doubling: pick one thing and 5, 10 or 25 minutes, and Mei works beside you. Silent: no sounds
+/// here, only haptics (owner, 2026-12-15). When the time is up the habit ticks itself and the
 /// minutes are logged (`HabitStore.endFocus`, which also gives the hidden 10-minute bonus).
 /// Uses the store's `FocusSession`, so the timer survives the app going to the background.
 struct SitWithMeiView: View {
@@ -12,7 +12,6 @@ struct SitWithMeiView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
-    @ObservedObject private var sound = FocusSound.shared
 
     /// The habit to start with (from a habit card's menu); nil = the first one not done.
     var startWith: Habit? = nil
@@ -62,7 +61,6 @@ struct SitWithMeiView: View {
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
-            sound.stop()
             if store.focusSession == nil { FocusActivity.end() }
         }
         .confirmationDialog("Stop now?", isPresented: $confirmEnd, titleVisibility: .visible) {
@@ -89,31 +87,6 @@ struct SitWithMeiView: View {
             }
             .accessibilityLabel(session != nil && finished == nil ? "Stop focusing" : "Close")
             Spacer()
-            Menu {
-                ForEach(FocusSound.Kind.allCases) { kind in
-                    Button {
-                        Haptics.tap()
-                        sound.toggle(kind)
-                    } label: {
-                        Label(sound.playing == kind ? "\(kind.title) (on)" : kind.title, systemImage: kind.symbol)
-                    }
-                }
-                if sound.playing != nil {
-                    Button("Sound off", systemImage: "speaker.slash.fill") { sound.stop() }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: sound.playing?.symbol ?? "speaker.wave.2.fill")
-                    Text(sound.playing?.title ?? "Sound").font(Theme.font(14, .heavy))
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 36)
-                .background(Capsule().fill(Color.white.opacity(sound.playing != nil ? 0.3 : 0.18)))
-                .frame(minHeight: 44)
-            }
-            .accessibilityLabel(sound.playing.map { "Sound: \($0.title)" } ?? "Sound off")
         }
         .padding(.top, 8)
     }
@@ -241,6 +214,7 @@ struct SitWithMeiView: View {
                     .font(Theme.font(14, .heavy))
                     .foregroundStyle(on ? .white : Theme.ink)
                     .lineLimit(2)
+                    .minimumScaleFactor(0.8)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, minHeight: 38, alignment: .topLeading)
             }
@@ -509,7 +483,6 @@ struct SitWithMeiView: View {
         }
         FocusActivity.end()
         Haptics.success()
-        Chime.shared.play()
         withAnimation(.spring(response: 0.5, dampingFraction: 0.75)) { finished = logged }
     }
 

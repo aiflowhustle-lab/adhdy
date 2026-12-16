@@ -292,3 +292,4 @@ Built with the art already in the app; the owner is making pack 24 in Claude (`d
   - **Mood check-in:** the reasons are one row to swipe too, so it fits an iPhone 17 without scrolling.
   - **Tired pose** (`.rest`, also the sleepy mood's thanks and past rest days): Mei keeps the normal feet and nods a little; the two big `HomeRigFeetOut` blocks are gone from the app (pictures stay in `design/`).
   - Screens: `design/mei-features/Sit-setup.png`, `Sit-desk-running.png`. Checked on an iPhone 17 with seven habits: setup, swiping the row, the timer, the tired pose, the check-in. Not checked: phones under 852 pt tall, large text, the break and finish screens (unchanged), VoiceOver.
+- **No sounds in Sit with Mei** (owner, 2026-12-15: "remove the sounds from this"): the Sound menu, `FocusSound.swift` (rain, café, typing, fire) and the finishing chime on that screen are gone; haptics stay. This replaces the "Focus sounds" bullet above. Don't bring them back unless asked.
