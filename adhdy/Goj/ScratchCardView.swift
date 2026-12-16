@@ -215,7 +215,7 @@ struct ScratchCardView: View {
             VStack(spacing: 10) {
                 ZStack {
                     Circle().fill(.white.opacity(0.55))
-                    PawShape().fill(Color(hex: 0x8E93A1)).padding(11)
+                    SoftPaw().fill(Color(hex: 0x8E93A1)).padding(11)
                 }
                 .frame(width: 64, height: 64)
                 Text("SCRATCH ME!")

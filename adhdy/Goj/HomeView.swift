@@ -241,7 +241,7 @@ struct HomeView: View {
     /// "N day streak" above the week strip.
     private var streakLabel: some View {
         HStack(spacing: 6) {
-            PawShape().fill(.white).frame(width: 15, height: 15)
+            SoftPaw().fill(.white).frame(width: 16, height: 16)
             Text(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
                 .font(Theme.font(14, .heavy, scales: false))
                 .foregroundStyle(.white)

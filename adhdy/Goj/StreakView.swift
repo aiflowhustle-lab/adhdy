@@ -197,39 +197,7 @@ struct StreakBadge: View {
     }
 }
 
-/// A cat paw: one big pad and four toe beans. `grow` widens every pad by that fraction of the size,
-/// so a grown white paw behind a plain one makes the white edge.
-struct PawShape: Shape {
-    var grow: CGFloat = 0
-
-    /// Centre x, centre y, width, height, tilt in degrees, all in a unit square.
-    static let pads: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
-        (0.50, 0.68, 0.52, 0.42, 0),      // main pad
-        (0.16, 0.40, 0.19, 0.24, -24),
-        (0.36, 0.20, 0.20, 0.25, -8),
-        (0.64, 0.20, 0.20, 0.25, 8),
-        (0.84, 0.40, 0.19, 0.24, 24),
-    ]
-
-    func path(in rect: CGRect) -> Path {
-        let side = min(rect.width, rect.height)
-        let ox = rect.midX - side / 2, oy = rect.midY - side / 2
-        var p = Path()
-        for (i, pad) in Self.pads.enumerated() {
-            let w = (pad.2 + grow * 2) * side, h = (pad.3 + grow * 2) * side
-            let r = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
-            let shape: Path = i == 0
-                ? Path(roundedRect: r, cornerRadius: min(w, h) * 0.46, style: .continuous)
-                : Path(ellipseIn: r)
-            let t = CGAffineTransform(translationX: ox + pad.0 * side, y: oy + pad.1 * side)
-                .rotated(by: pad.4 * .pi / 180)
-            p.addPath(shape, transform: t)
-        }
-        return p
-    }
-}
-
-/// A softer paw (from the streak film, 2026-12-16): a three-lobed pad and plump toes.
+/// The app's one cat paw (from the streak film, 2026-12-16): a three-lobed pad and plump toes.
 struct SoftPaw: Shape {
     func path(in rect: CGRect) -> Path {
         let s = min(rect.width, rect.height), ox = rect.midX - s / 2, oy = rect.midY - s / 2
