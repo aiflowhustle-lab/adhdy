@@ -440,13 +440,17 @@ private struct WheelHub: View {
 }
 
 /// Mei's paw as in the streak film: five glossy blue beans, darker at their feet.
-private struct GlossyPaw: View {
+struct GlossyPaw: View {
+    /// Deeper blue, for when something white sits on the pad.
+    var deep = false
+
     var body: some View {
         ZStack {
             SoftPaw().stroke(Color(hex: 0x2C409F), style: StrokeStyle(lineWidth: 2.6, lineJoin: .round))
             SoftPaw().fill(Color(hex: 0x3D5AD6))
             SoftPaw()
-                .fill(LinearGradient(colors: [Color(hex: 0xA9BDFF), Color(hex: 0x7F9CFA), Color(hex: 0x5F7EEF)], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: deep ? [Color(hex: 0x88A2FB), Color(hex: 0x5F7CEC), Color(hex: 0x4763DD)]
+                                                    : [Color(hex: 0xA9BDFF), Color(hex: 0x7F9CFA), Color(hex: 0x5F7EEF)], startPoint: .top, endPoint: .bottom))
                 .offset(y: -1.2)
                 .mask(SoftPaw())
             GeometryReader { box in

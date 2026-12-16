@@ -94,7 +94,7 @@ struct StreakView: View {
     // MARK: Hero: badge and number
 
     private var hero: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 20) {
             StreakBadge(size: 132)
                 .scaleEffect(popped ? 1 : 0.6)
                 .rotationEffect(.degrees(popped ? 0 : -20))
@@ -175,21 +175,19 @@ struct StreakView: View {
 
 // MARK: - Badge
 
-/// The streak badge: a white scalloped rosette with a blue centre and a white tick.
+/// The streak badge: the streak celebration's glossy paw with a white edge and a white tick on its pad.
 struct StreakBadge: View {
     var size: CGFloat
 
     var body: some View {
         ZStack {
-            PawShape(grow: 0.075)
-                .fill(.white)
+            PawEdge(width: size * 0.075)
                 .shadow(color: Theme.periShadow, radius: 10, y: 6)
-            PawShape()
-                .fill(LinearGradient(colors: [Color(hex: 0x6F8BF0), Theme.action], startPoint: .top, endPoint: .bottom))
+            GlossyPaw(deep: true)
             TickShape()
                 .stroke(.white, style: StrokeStyle(lineWidth: size * 0.07, lineCap: .round, lineJoin: .round))
                 .frame(width: size * 0.24, height: size * 0.17)
-                .offset(y: size * 0.17)
+                .offset(y: size * 0.235)
             Sparkle().fill(.white)
                 .frame(width: size * 0.15, height: size * 0.15)
                 .offset(x: size * 0.52, y: -size * 0.44)
@@ -253,6 +251,25 @@ struct SoftPaw: Shape {
                       transform: CGAffineTransform(translationX: at.x, y: at.y).rotated(by: t.4 * .pi / 180))
         }
         return p
+    }
+}
+
+/// The white edge behind a `SoftPaw`.
+struct PawEdge: View {
+    var width: CGFloat
+
+    var body: some View {
+        ZStack {
+            SoftPaw().stroke(.white, style: StrokeStyle(lineWidth: width * 2, lineJoin: .round))
+            SoftPaw().fill(.white)
+            // Closes the small gaps between the toes and the pad.
+            GeometryReader { box in
+                Ellipse().fill(.white)
+                    .frame(width: box.size.width * 0.5, height: box.size.height * 0.24)
+                    .position(x: box.size.width * 0.5, y: box.size.height * 0.45)
+            }
+        }
+        .compositingGroup()
     }
 }
 
@@ -453,10 +470,9 @@ struct WeekRow: View {
                     // In line: the big pad (centred 18% below the paw's middle) sits on the date.
                     let paw: CGFloat = inLine ? 44 : 60
                     Group {
-                        PawShape(grow: 0.07)
-                            .fill(.white)
+                        PawEdge(width: paw * 0.07)
                             .shadow(color: Theme.periShadow, radius: inLine ? 3 : 5, y: inLine ? 2 : 3)
-                        PawShape()
+                        SoftPaw()
                             .fill(kept(day) ? Theme.action : Theme.periWash)
                     }
                     .frame(width: paw, height: paw)
