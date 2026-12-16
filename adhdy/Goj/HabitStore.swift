@@ -60,13 +60,13 @@ struct Completion: Codable {
 
 final class HabitStore: ObservableObject {
     @Published private(set) var habits: [Habit] = []
-    @Published private(set) var completions: [Completion] = []
+    @Published private(set) var completions: [Completion] = [] { didSet { history = nil } }
     @Published private(set) var paws = 0              // points toward the current trip
     @Published private(set) var tripIndex = 0         // which adventure Goj is on
     @Published private(set) var giftsReady = 0        // finished trips not opened yet
 
     // Added for Focus, Brain tools, Quests and Progress
-    @Published private(set) var startDate = Date()    // first launch, so days before it aren't "missed"
+    @Published private(set) var startDate = Date() { didSet { history = nil } }   // first launch, so days before it aren't "missed"
     @Published private(set) var stars = 0             // spent in Goj's closet
     @Published private(set) var focusSession: FocusSession? = nil
     @Published private(set) var focusLogs: [FocusLog] = []
@@ -130,10 +130,18 @@ final class HabitStore: ObservableObject {
         }
         loading = false
         guard live else { return }
-        CloudBackup.start { [weak self] in self?.cloudArrived() }
         takeWidgetTicks()
-        publishWidget()
-        syncReminders()
+        // Nothing on screen needs iCloud, the widget or the reminders, so they wait until the app
+        // has opened (2026-12-15). With no save of our own, iCloud's copy matters: listen at once.
+        if isFresh { startCloud() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            self?.startCloud()
+            self?.updateOutside()
+        }
+        // Leaving the app: whatever is still waiting goes out now.
+        for name in [UIApplication.willResignActiveNotification, UIApplication.willTerminateNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.flush() }
+        }
         // Coming back to the front: take in what was ticked on the widget, clear the widget's ticks
         // if a new day began, and top up the next days' reminders.
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
@@ -359,13 +367,36 @@ final class HabitStore: ObservableObject {
         return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
     }
 
-    func wins(on day: Date) -> Int {
-        completions.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }.count
+    /// What the streak, the calendar and Me ask for, worked out once from all the ticks and kept until
+    /// a tick changes (2026-12-15). Before, every question read the whole history again for every
+    /// day, and Home froze for seconds after half a year of use.
+    private struct History {
+        let zone: TimeZone                  // a new time zone moves the midnights: count again
+        var wins: [Date: Int] = [:]         // start of day -> ticks
+        var streak: [Date: Int] = [:]       // start of "now"'s day -> answer
+        var longest: [Date: Int] = [:]
+    }
+    private var history: History?
+    private var outside: DispatchWorkItem?      // the widget and reminders update that is waiting
+
+    private func ready() {
+        let cal = Calendar.current
+        if let history, history.zone == cal.timeZone { return }
+        var h = History(zone: cal.timeZone)
+        var day: DateInterval?              // ticks come in order, so most share the last one's day
+        for c in completions {
+            if day == nil || c.date < day!.start || c.date >= day!.end { day = cal.dateInterval(of: .day, for: c.date) }
+            h.wins[day?.start ?? cal.startOfDay(for: c.date), default: 0] += 1
+        }
+        history = h
     }
 
-    private func didWin(on day: Date) -> Bool {
-        completions.contains { Calendar.current.isDate($0.date, inSameDayAs: day) }
+    func wins(on day: Date) -> Int {
+        ready()
+        return history?.wins[Calendar.current.startOfDay(for: day)] ?? 0
     }
+
+    private func didWin(on day: Date) -> Bool { wins(on: day) > 0 }
 
     var winsThisWeek: Int {
         guard let week = weekCalendar.dateInterval(of: .weekOfYear, for: Date()) else { return 0 }
@@ -407,6 +438,15 @@ final class HabitStore: ObservableObject {
     var streak: Int { streak(asOf: Date()) }
 
     func streak(asOf now: Date) -> Int {
+        ready()
+        let key = Calendar.current.startOfDay(for: now)
+        if let known = history?.streak[key] { return known }
+        let answer = countStreak(asOf: now)
+        history?.streak[key] = answer
+        return answer
+    }
+
+    private func countStreak(asOf now: Date) -> Int {
         let cal = Calendar.current
         var count = didWin(on: now) ? 1 : 0
         guard var day = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: now)) else { return count }
@@ -427,6 +467,15 @@ final class HabitStore: ObservableObject {
     var longestStreak: Int { longestStreak(asOf: Date()) }
 
     func longestStreak(asOf now: Date) -> Int {
+        ready()
+        let key = Calendar.current.startOfDay(for: now)
+        if let known = history?.longest[key] { return known }
+        let answer = countLongest(asOf: now)
+        history?.longest[key] = answer
+        return answer
+    }
+
+    private func countLongest(asOf now: Date) -> Int {
         let cal = Calendar.current
         var day = cal.startOfDay(for: startDate)
         let todayStart = cal.startOfDay(for: now)
@@ -893,14 +942,38 @@ final class HabitStore: ObservableObject {
                             wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
                             scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard,
                             ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone)
-        if let data = try? JSONEncoder().encode(snap) {
-            defaults.set(data, forKey: saveKey)
+        let defaults = self.defaults, key = saveKey, live = self.live
+        let write = {
+            guard let data = try? JSONEncoder().encode(snap) else { return }
+            defaults.set(data, forKey: key)
             if live { CloudBackup.push(data) }
         }
-        guard live else { return }
+        guard live else { return write() }
+        // Off the main thread, in order, so a tick never waits for the disk (2026-12-15).
+        Self.writer.async(execute: write)
+        outside?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.updateOutside() }
+        outside = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    private static let writer = DispatchQueue(label: "goj.save", qos: .userInitiated)
+
+    /// The widget and the reminders, once for a run of changes.
+    private func updateOutside() {
+        outside?.cancel()
+        outside = nil
         publishWidget()
         syncReminders()
     }
+
+    /// Everything still waiting is written before the app can be put to sleep.
+    private func flush() {
+        if outside != nil { updateOutside() }
+        Self.writer.sync {}
+    }
+
+    private func startCloud() { CloudBackup.start { [weak self] in self?.cloudArrived() } }
 
     // MARK: iCloud backup (2026-12-15)
 
@@ -910,6 +983,7 @@ final class HabitStore: ObservableObject {
     /// Loads the iCloud copy if it holds real progress. Returns true if it did.
     @discardableResult
     private func restoreFromCloud() -> Bool {
+        Self.writer.sync {}                 // an older save must not land on top of the restored one
         guard let data = CloudBackup.saved,
               let s = try? JSONDecoder().decode(Snapshot.self, from: data),
               !s.completions.isEmpty || s.paws > 0 || s.tripIndex > 0 else { return false }

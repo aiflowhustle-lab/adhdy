@@ -190,7 +190,7 @@ struct ChoreWheelView: View {
 
                     Spacer(minLength: 0)
                     // Only the result bar follows the spin, 30 times a second.
-                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: spin == nil)) { context in
+                    TimelineView(Beat(fps: 30, paused: spin == nil)) { context in
                         let live = sliceUnderPointer(spin?.angle(at: context.date) ?? rotation)
                         resultBar(spinning ? live : index)
                             .onChange(of: live) {
@@ -266,7 +266,7 @@ struct ChoreWheelView: View {
                 .offset(x: 134, y: 40)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Chore wheel with ten chores")
-            WheelCat(pose: catPose, away: zoomed, paused: action != nil)
+            WheelCat(pose: catPose, away: zoomed, paused: action != nil || page.presence < 0.01)
         }
         .frame(width: 390, height: 310, alignment: .topLeading)
         .scaleEffect(zoom ? 1.2 : 1, anchor: UnitPoint(x: 259.0 / 390, y: 165.0 / 310))
@@ -748,17 +748,19 @@ private struct SpinningWheel: UIViewRepresentable {
 private struct Twinkle: ViewModifier {
     let delay: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var on = false
+    @Environment(\.scenePhase) private var phase
 
+    // Read from the clock 15 times a second (2026-12-15): an endless animation redrew the whole
+    // screen at the display's full speed for a few slow sparkles.
     func body(content: Content) -> some View {
-        content
-            .scaleEffect(on ? 1.15 : 0.75)
-            .opacity(on ? 1 : 0.45)
-            .rotationEffect(.degrees(on ? 12 : 0))
-            .onAppear {
-                guard !reduceMotion else { on = true; return }
-                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true).delay(delay)) { on = true }
-            }
+        TimelineView(Beat(fps: 15, paused: reduceMotion || phase != .active)) { line in
+            let t = line.date.timeIntervalSinceReferenceDate - delay
+            let on = reduceMotion ? 1 : 0.5 - 0.5 * cos(t / 2.8 * 2 * .pi)
+            content
+                .scaleEffect(0.75 + 0.4 * on)
+                .opacity(0.45 + 0.55 * on)
+                .rotationEffect(.degrees(12 * on))
+        }
     }
 }
 

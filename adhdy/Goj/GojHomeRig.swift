@@ -48,6 +48,8 @@ struct GojHomeRig: View {
     var coat: GojCoat? = nil
     /// Draws no arms (and so no sunglasses): Sit with Mei puts its own typing paws on top (pack 24).
     var noArms = false
+    /// Home's slow breathing (2% taller every 4.8 s), drawn with the same frames as the rest of Mei.
+    var breathes = false
     /// A small frown in place of the act's own mouth (the Stressed and Sad moods).
     var frown = false
 
@@ -62,7 +64,7 @@ struct GojHomeRig: View {
     private var glad: Bool { happy || act.glad }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !live)) { timeline in
+        TimelineView(Beat(fps: 30, paused: !live)) { timeline in
             figure(at: timeline.date)
         }
         // The sway always starts from the resting picture, so coming back from another pose is smooth.
@@ -179,6 +181,7 @@ struct GojHomeRig: View {
             rightTurn = (1 - rise) * -55 - k * 6 * wave(u, 0.5)
             hop = k * 8 * abs(wave(u, 0.5)) * max(0, 1 - u / 1.5)
         }
+        if breathes { tall *= 1 + 0.01 * (1 - cos(t / 4.8 * 2 * .pi)) }
         let tailTurn = tail * calm
         if right == "Arm" { rightTurn *= calm }
 

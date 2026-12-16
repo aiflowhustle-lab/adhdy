@@ -1,10 +1,7 @@
 import SwiftUI
 
-/// Goj in Home's sky scene. Standing as usual he is `GojHomeRig`: his parts, so the tail sways, an ear
-/// flicks, the arm with the sunglasses swings and only his eyes change (owner's parts, 2026-12-09).
-/// Every other pose is one of sixteen whole pictures of the same size (design/goj-frames) on top of
-/// each other, shown by opacity, so a swap never flickers; the parts stacked are the idle picture to
-/// the pixel, so going from one to the other does not jump.
+/// Goj in Home's scene: always `GojHomeRig`, his parts, whatever he is doing (the whole `GojHome*`
+/// pictures left the app on 2026-12-15; copies in design/goj-frames).
 /// Idle: now and then he blinks, looks around or down at the list, flicks an ear or gets sleepy.
 /// Tap ("Pet Goj"): happy face, a hop and three floating hearts.
 /// `cheering` (a task was just ticked) shows the cheer face and holds the idle actions.
@@ -24,15 +21,6 @@ struct GojPet: View {
     /// the frames where his body stands as in the idle one; the rug lies under his feet all the time.
     var wearing: [OutfitID] = []
 
-    /// Frames whose body matches the idle frame, so a clothing layer sits right.
-    private static let wearable: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .lookDown, .ear, .happy,
-                                              .wink, .surprised, .wave, .point, .streak, .proud]
-    /// Faces drawn from his parts (GojHomeRig), not from a whole picture.
-    private static let rigged: Set<Face> = [.idle, .blink, .sleepy, .lookL, .lookR, .lookDown, .ear, .happy,
-                                            .cheer, .cheer2, .cheer3, .dance1, .dance2, .proud, .streak,
-                                            .wave, .wink,
-                                            .yawn, .stretch, .sleep, .rest, .surprised, .point, .miss]
-    private static let pictures = Face.allCases.filter { !rigged.contains($0) }
     private var worn: [OutfitID] {
         #if DEBUG
         if let forced = UserDefaults.standard.string(forKey: "debug.gojWear") {
@@ -49,18 +37,18 @@ struct GojPet: View {
              point = "Point", proud = "Proud", rest = "Rest", sleep = "Sleep", streak = "Streak",
              stretch = "Stretch", surprised = "Surprised", wave = "Wave", wink = "Wink", yawn = "Yawn",
              lookDown = "LookDown"          // parts only: there is no whole picture of it
-        var asset: String { "GojHome" + rawValue }
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.stageCovered) private var covered
 
     @State private var face: Face = .idle
     @State private var faceTask: Task<Void, Never>?
     @State private var onScreen = false
     @State private var petStart: Date?       // drives the hop and the hearts
 
-    private var active: Bool { onScreen && scenePhase == .active }
+    private var active: Bool { onScreen && scenePhase == .active && !covered }
     @State private var woke = false          // tapped or cheered awake tonight
     @State private var nudged = false
     @State private var idleTicks = 0
@@ -166,20 +154,7 @@ struct GojPet: View {
             // On the rig his clothes are part of the figure, so they tilt and hop with him.
             GojHomeRig(eyes: rigEyes, act: rigAct, wear: worn.filter { $0.slot != .floor }.map(\.layer),
                        happy: shown == .happy || shown == .wink, earTwitch: earFlicks,
-                       moving: active && Self.rigged.contains(shown))
-                .opacity(Self.rigged.contains(shown) ? 1 : 0)
-            ForEach(Self.pictures, id: \.self) { f in
-                Image(f.asset)
-                    .resizable()
-                    .scaledToFit()
-                    .opacity(f == shown ? 1 : 0)
-            }
-            ForEach(worn.filter { $0.slot != .floor }) { outfit in
-                Image(outfit.layer)
-                    .resizable()
-                    .scaledToFit()
-                    .opacity(Self.wearable.contains(shown) && !Self.rigged.contains(shown) ? 1 : 0)
-            }
+                       moving: active, breathes: true)
         }
         .compositingGroup()       // one figure: Home's shadow falls behind him, not from part to part
     }

@@ -29,8 +29,16 @@ struct HomeView: View {
     /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
 
+    /// Another screen is over Home, or the page is scrolled past the scene: everything that moves
+    /// there stops until it can be seen again.
+    @State private var covered = false
+    @State private var scenePassed = false
+    private var coverUp: Bool {
+        showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
+            || showJar || showMood || showFocus || recap != nil || moment != nil
+    }
+
     // Goj and the celebration
-    @State private var breathing = false
     @State private var cheering = false
     @State private var bounce = false
     @State private var cheer: String?
@@ -89,6 +97,17 @@ struct HomeView: View {
         .onPreferenceChange(HomeScroll.self) { y in
             let moved = y < 40          // the content starts at the safe area's top (47 to 62 pt)
             if moved != scrolledHome { scrolledHome = moved }
+            let passed = y < -560
+            if passed != scenePassed { scenePassed = passed }
+        }
+        .environment(\.stageCovered, covered || scenePassed)
+        .task(id: coverUp) {
+            // Stops once the other screen has slid over, starts again as soon as it begins to leave.
+            if coverUp {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                guard !Task.isCancelled else { return }
+            }
+            covered = coverUp
         }
         .background(HomeBackground(top: place.top(dayPart)).ignoresSafeArea())
         // The picture runs up under the clock, so the cover only comes in once the page is scrolled.
@@ -146,8 +165,6 @@ struct HomeView: View {
             default: break
             }
             #endif
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { breathing = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             greet()
@@ -346,8 +363,8 @@ struct HomeView: View {
             let floorY = 186 * sy - 4                    // feet clear the level bar tucked under the scene
             ZStack(alignment: .topLeading) {
                 // A soft light behind Goj and a pale floor under his feet.
-                // The glow, clouds and stars drawn in code left when the painted places came
-                // (`SkyDrift` is kept below); the picture behind the page has its own sky.
+                // The glow, clouds and stars drawn in code left when the painted places came;
+                // the picture behind the page has its own sky.
 
                 Ellipse()
                     .fill(Color.white.opacity(0.18))
@@ -388,7 +405,6 @@ struct HomeView: View {
                        nudge: isToday && store.currentBatch.contains { !$0.isDoneToday },
                        wearing: store.worn)
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
-                    .scaleEffect(x: 1, y: breathing && !cheering ? 1.02 : 1, anchor: .bottom)
                     .offset(y: bounce ? -18 : 0)
                     .frame(width: Self.gojSize.width, height: Self.gojSize.height)
                     .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
@@ -1366,8 +1382,9 @@ private struct RoomLayers: View {
     var scale: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
-    @State private var lanternTap = Date.distantPast
-    @State private var jarTap = Date.distantPast
+    @Environment(\.stageCovered) private var covered
+    @State private var lanternTap: Date?        // nil once the swing has died out
+    @State private var jarTap: Date?
     @EnvironmentObject private var store: HabitStore
 
     private var name: String { "GojRoom" + part.rawValue.capitalized }
@@ -1378,19 +1395,25 @@ private struct RoomLayers: View {
             Image(name + "Base").resizable()
                 .accessibilityHidden(true)
             RoomDecorLayer(pieces: store.roomDecor, part: part, k: k)
-            if reduceMotion {
-                TimelineView(.everyMinute) { line in moving(line.date, still: true) }
-            } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: phase != .active)) { line in
-                    moving(line.date, still: false)
-                }
+            // Each piece is redrawn only as often as it moves (2026-12-15): the clouds creep, the
+            // clock changes once a minute, the jar only moves after a tap.
+            TimelineView(Beat(fps: 10, paused: resting)) { line in clouds(line.date) }
+            piece("Window", x: 60, y: 1232, w: 312, h: 327)
+            TimelineView(.everyMinute) { line in clockHands(line.date) }
+            TimelineView(Beat(fps: lanternTap == nil ? 15 : 30, paused: resting)) { line in
+                lantern(line.date)
             }
+            TimelineView(Beat(fps: 30, paused: resting || jarTap == nil)) { line in jar(line.date) }
             tapArea(x: 603, y: 1334, label: "Swing the lantern") {
-                lanternTap = Date()
+                let now = Date()
+                lanternTap = now
                 Haptics.purr()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if lanternTap == now { lanternTap = nil } }
             }
             tapArea(x: 1078, y: 1505, label: "Open Mei's jar") {
-                jarTap = Date()
+                let now = Date()
+                jarTap = now
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if jarTap == now { jarTap = nil } }
                 // The jar rocks, then opens (2026-12-15: it holds the brain dump now).
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                     NotificationCenter.default.post(name: .openMeiJar, object: nil)
@@ -1406,34 +1429,39 @@ private struct RoomLayers: View {
             .offset(x: x * k, y: y * k)
     }
 
-    @ViewBuilder
-    private func moving(_ now: Date, still: Bool) -> some View {
+    private var resting: Bool { reduceMotion || phase != .active || covered }
+
+    /// The 672 px band slides right once every 100 s, with a second copy behind it, seen through the
+    /// round glass: a 224 px circle whose top left is at (103, 1296).
+    private func clouds(_ now: Date) -> some View {
         let t = now.timeIntervalSinceReferenceDate
-
-        // Clouds: the 672 px band slides right once every 100 s, with a second copy behind it.
-        let slide = still ? 0 : CGFloat((t / 100).truncatingRemainder(dividingBy: 1)) * 672
-        ZStack(alignment: .topLeading) {
-            piece("Clouds", x: slide, y: 1296, w: 672, h: 224)
-            piece("Clouds", x: slide - 672, y: 1296, w: 672, h: 224)
+        let slide = reduceMotion ? 0 : CGFloat((t / 100).truncatingRemainder(dividingBy: 1)) * 672
+        return ZStack(alignment: .topLeading) {
+            ForEach([slide, slide - 672], id: \.self) { x in
+                Image(name + "Clouds").resizable().frame(width: 672 * k, height: 224 * k).offset(x: (x - 103) * k)
+            }
         }
-        .mask(alignment: .topLeading) {
-            Circle().frame(width: 224 * k, height: 224 * k).offset(x: (215 - 112) * k, y: (1408 - 112) * k)
-        }
-        piece("Window", x: 60, y: 1232, w: 312, h: 327)
+        .frame(width: 224 * k, height: 224 * k, alignment: .topLeading)
+        .clipShape(Circle())
+        .offset(x: 103 * k, y: 1296 * k)
+    }
 
-        clockHands(now)
-
-        // The lantern hangs from (603, 1280): a small sway all the time, a damped swing after a tap.
-        let sinceLantern = now.timeIntervalSince(lanternTap)
+    /// The lantern hangs from (603, 1280): a small sway all the time, a damped swing after a tap.
+    private func lantern(_ now: Date) -> some View {
+        let t = now.timeIntervalSinceReferenceDate
+        let still = reduceMotion
+        let sinceLantern = lanternTap.map { max(0, now.timeIntervalSince($0)) } ?? 6
         let kick = sinceLantern < 6 ? 11 * exp(-0.9 * sinceLantern) * sin(sinceLantern * 2 * .pi / 1.5) : 0
         let sway = still ? 0 : 1.4 * sin(t * 2 * .pi / 4.6) + kick
-        piece("Lantern", x: 528, y: 1252, w: 150, h: 165)
+        return piece("Lantern", x: 528, y: 1252, w: 150, h: 165)
             .rotationEffect(.degrees(sway), anchor: UnitPoint(x: 603.0 / 1206, y: 1280.0 / 2400))
+    }
 
-        // The jar rocks on its base after a tap.
-        let sinceJar = now.timeIntervalSince(jarTap)
-        let rock = !still && sinceJar < 2 ? 9 * exp(-2.4 * sinceJar) * sin(sinceJar * 2 * .pi / 0.32) : 0
-        piece("Jar", x: 1042, y: 1456, w: 72, h: 99)
+    /// The jar rocks on its base after a tap.
+    private func jar(_ now: Date) -> some View {
+        let sinceJar = jarTap.map { max(0, now.timeIntervalSince($0)) } ?? 2
+        let rock = !reduceMotion && sinceJar < 2 ? 9 * exp(-2.4 * sinceJar) * sin(sinceJar * 2 * .pi / 0.32) : 0
+        return piece("Jar", x: 1042, y: 1456, w: 72, h: 99)
             .rotationEffect(.degrees(rock), anchor: UnitPoint(x: 1078.0 / 1206, y: 1552.0 / 2400))
     }
 
@@ -1442,7 +1470,7 @@ private struct RoomLayers: View {
         let c = Calendar.current.dateComponents([.hour, .minute], from: now)
         let minute = Double(c.minute ?? 0), hour = Double((c.hour ?? 0) % 12) + minute / 60
         return Canvas { ctx, _ in
-            let centre = CGPoint(x: 900 * k, y: 1640 * k)
+            let centre = CGPoint(x: 30 * k, y: 30 * k)
             for (turn, length) in [(minute / 60, 20.0), (hour / 12, 16.0)] {
                 let a = turn * 2 * .pi
                 var hand = Path()
@@ -1452,7 +1480,8 @@ private struct RoomLayers: View {
                            style: StrokeStyle(lineWidth: 4 * k, lineCap: .round))
             }
         }
-        .frame(width: 1206 * k, height: 2400 * k)
+        .frame(width: 60 * k, height: 60 * k)            // just the clock's face, not the whole room
+        .offset(x: 870 * k, y: 1610 * k)
         .allowsHitTesting(false)
     }
 
@@ -1477,43 +1506,63 @@ private struct RoomLife: View {
     var night: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
+    @Environment(\.stageCovered) private var covered
+
+    /// The part of the picture that the light and the dust reach; only this much is redrawn.
+    private static let lit = CGRect(x: 75, y: 358, width: 252, height: 258)
 
     /// The lantern's centre and the rug's line, in points of the 402 pt wide picture.
     private static let lantern = CGPoint(x: 201, y: 444)
     private static let rugY: CGFloat = 618
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || phase != .active)) { line in
-            Canvas { ctx, _ in
-                let t = line.date.timeIntervalSinceReferenceDate
-                let c = CGPoint(x: Self.lantern.x * scale, y: Self.lantern.y * scale)
-
+        // Plain round shapes, moved by the system (2026-12-15). As one drawing (`Canvas`) the same
+        // light was repainted 20 times a second and cost a third of Home's work at rest.
+        TimelineView(Beat(fps: 15, paused: reduceMotion || phase != .active || covered)) { line in
+            let t = line.date.timeIntervalSinceReferenceDate
+            let c = CGPoint(x: (Self.lantern.x - Self.lit.minX) * scale, y: (Self.lantern.y - Self.lit.minY) * scale)
+            ZStack {
                 // Glow: one slow breath every 5 s.
                 let breath = 0.5 + 0.5 * sin(t * 2 * .pi / 5)
-                let r = (night ? 74 : 56) * scale * (1 + 0.1 * breath)
-                let strength = (night ? 0.2 : 0.12) + 0.1 * breath
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                         with: .radialGradient(Gradient(colors: [Color(hex: 0xFFF3C4, opacity: strength), Color(hex: 0xFFF3C4, opacity: 0)]),
-                                               center: c, startRadius: 0, endRadius: r))
+                let r = (night ? 74 : 56) * scale
+                let most = (night ? 0.2 : 0.12) + 0.1
+                Circle()
+                    .fill(RadialGradient(colors: [Color(hex: 0xFFF3C4, opacity: most), Color(hex: 0xFFF3C4, opacity: 0)],
+                                         center: .center, startRadius: 0, endRadius: r))
+                    .frame(width: r * 2, height: r * 2)
+                    .scaleEffect(1 + 0.1 * breath)
+                    .opacity((most - 0.1 + 0.1 * breath) / most)
+                    .position(c)
 
                 // Dust in the light: each speck rises slowly, sways, and fades in and out.
-                for i in 0..<9 {
+                ForEach(0..<9, id: \.self) { i in
                     let k = Double(i)
                     let life = 9 + k.truncatingRemainder(dividingBy: 4) * 2
                     let u = ((t + k * 3.7) / life).truncatingRemainder(dividingBy: 1)
                     let depth = 0.25 + 0.7 * (1 - u)                      // 1 = at the rug, 0 = at the lantern
                     let spread = (0.5 - ((k * 0.37).truncatingRemainder(dividingBy: 1))) * 2
-                    let x = c.x + spread * 120 * depth * scale + sin(t * 0.6 + k) * 5 * scale
-                    let y = c.y + (Self.rugY - Self.lantern.y) * depth * scale
-                    let fade = sin(u * .pi)
                     let size = (1.6 + k.truncatingRemainder(dividingBy: 3) * 0.7) * scale
-                    ctx.fill(Path(ellipseIn: CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size)),
-                             with: .color(.white.opacity((night ? 0.75 : 0.55) * fade)))
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: size, height: size)
+                        .opacity((night ? 0.75 : 0.55) * sin(u * .pi))
+                        .position(x: c.x + spread * 120 * depth * scale + sin(t * 0.6 + k) * 5 * scale,
+                                  y: c.y + (Self.rugY - Self.lantern.y) * depth * scale)
                 }
             }
         }
-        .frame(width: 402 * scale, height: 800 * scale, alignment: .topLeading)
+        .frame(width: Self.lit.width * scale, height: Self.lit.height * scale)
+        .offset(x: Self.lit.minX * scale, y: Self.lit.minY * scale)
         .allowsHitTesting(false)
+    }
+}
+
+/// True while Home's scene can't be seen (another screen is over it, or it is scrolled away).
+private struct StageCoveredKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var stageCovered: Bool {
+        get { self[StageCoveredKey.self] }
+        set { self[StageCoveredKey.self] = newValue }
     }
 }
 
@@ -1552,99 +1601,6 @@ private struct StatusBarCover: View {
 }
 
 // MARK: - Scene pieces
-
-/// Clouds, 4-point sparkles and small dots, drifting slowly (still with Reduce Motion).
-private struct SkyDrift: View {
-    var width: CGFloat
-    var scaleX: CGFloat
-    var scaleY: CGFloat = 1
-    var animate: Bool
-    var part: DayPart = .day
-
-    // Night: small stars across the scene (x, y, radius) and a crescent moon at the top right.
-    private let stars: [(CGFloat, CGFloat, CGFloat)] = [
-        (30, 20, 1.6), (66, 60, 1.2), (104, 8, 1.8), (150, 40, 1.2), (196, -6, 1.5), (232, 34, 1.1),
-        (270, 6, 1.7), (312, 44, 1.2), (350, 86, 1.5), (16, 130, 1.3), (372, 30, 1.2), (92, 96, 1.1),
-    ]
-
-    // x, y (scene points, mockup layout), width, opacity
-    private let clouds: [(CGFloat, CGFloat, CGFloat, Double)] = [
-        (-20, 46, 70, 0.8), (48, 78, 150, 0.85), (220, 28, 110, 0.8),
-        (262, 66, 130, 0.75), (300, 102, 90, 0.7), (120, 110, 70, 0.6),
-    ]
-    // x, y (top-left), size, opacity, paler blue
-    private let sparkles: [(CGFloat, CGFloat, CGFloat, Double, Bool)] = [
-        (78, 10, 24, 0.9, false), (276, -8, 22, 0.8, false), (330, 132, 14, 0.7, false), (40, 162, 12, 0.6, true),
-    ]
-    // x, y (top-left), radius, opacity
-    private let dots: [(CGFloat, CGFloat, CGFloat, Double)] = [
-        (130, -8, 4, 0.9), (240, -28, 3.5, 0.8), (360, 2, 3, 0.7), (18, 102, 3, 0.7), (290, 50, 4, 0.8),
-    ]
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate)) { tl in
-            let t = animate ? tl.date.timeIntervalSinceReferenceDate : 0
-            ZStack(alignment: .topLeading) {
-                if part == .morning {
-                    // A soft warm light from the top left.
-                    EllipticalGradient(colors: [Color(hex: 0xFFE9A8).opacity(0.38), Color(hex: 0xFFE9A8).opacity(0)],
-                                       center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-                        .frame(width: 220 * scaleX, height: 220 * scaleX)
-                        .position(x: 40 * scaleX, y: 20 * scaleY)
-                }
-                if part == .night {
-                    ForEach(stars.indices, id: \.self) { i in
-                        let s = stars[i]
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: s.2 * 2, height: s.2 * 2)
-                            .opacity(0.55 + 0.4 * sin(t * 0.9 + Double(i) * 1.9))
-                            .position(x: s.0 * scaleX, y: s.1 * scaleY)
-                    }
-                    // Crescent moon: a pale disc with a bite taken out.
-                    Circle()
-                        .fill(Color(hex: 0xFFF3C4))
-                        .frame(width: 30, height: 30)
-                        .mask(
-                            Rectangle().overlay(alignment: .center) {
-                                Circle().frame(width: 28, height: 28).offset(x: 9, y: -5).blendMode(.destinationOut)
-                            }
-                            .compositingGroup()
-                        )
-                        .shadow(color: Color(hex: 0xFFF3C4).opacity(0.6), radius: 8)
-                        .position(x: 332 * scaleX, y: 22 * scaleY)
-                }
-                ForEach(clouds.indices, id: \.self) { i in
-                    let c = clouds[i]
-                    Capsule()
-                        .fill(Color.white.opacity((part == .night ? 0.16 : 0.32) * c.3))
-                        .frame(width: c.2 * scaleX, height: 30 * max(scaleY, 0.7))
-                        .blur(radius: 1.5)
-                        .position(x: (c.0 + c.2 / 2) * scaleX + CGFloat(sin(t / 7 + Double(i))) * 6, y: (c.1 + 15) * scaleY)
-                }
-                ForEach(sparkles.indices, id: \.self) { i in
-                    let s = sparkles[i]
-                    Sparkle()
-                        .fill(Color.white.opacity(s.4 ? 0.55 : 0.8))
-                        .frame(width: s.2, height: s.2)
-                        .opacity(s.3 * (0.75 + 0.25 * sin(t * 1.3 + Double(i) * 2)))
-                        .position(x: (s.0 + s.2 / 2) * scaleX,
-                                  y: (s.1 + s.2 / 2) * scaleY + CGFloat(sin(t / 1.8 + Double(i) * 1.7)) * 4)
-                }
-                ForEach(dots.indices, id: \.self) { i in
-                    let d = dots[i]
-                    Circle()
-                        .fill(Color.white.opacity(0.6 * d.3))
-                        .frame(width: d.2 * 2, height: d.2 * 2)
-                        .position(x: (d.0 + d.2) * scaleX, y: (d.1 + d.2) * scaleY + CGFloat(sin(t / 2.3 + Double(i) * 1.1)) * 3)
-                }
-            }
-            .frame(width: width, alignment: .topLeading)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
 
 /// A soft 4-point star.
 struct Sparkle: Shape {

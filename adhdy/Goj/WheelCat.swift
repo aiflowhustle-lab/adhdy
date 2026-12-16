@@ -37,7 +37,6 @@ struct WheelCat: View {
     enum Face: String, CaseIterable {
         case stand = "Stand", blink = "Blink", lookW = "LookW", lookU = "LookU", ear = "Ear",
              shy = "Shy", shy2 = "Shy2", reach = "Reach", push = "Push", cheer = "Cheer", wow = "Wow"
-        var asset: String { "SpinCat" + rawValue }
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -78,7 +77,7 @@ struct WheelCat: View {
         ZStack(alignment: .topLeading) {
             Button(action: pet) {
                 // Sway, wiggle, hop and hearts need frames; with Reduce Motion nothing moves.
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active || reduceMotion || away)) { tl in
+                TimelineView(Beat(fps: 30, paused: !active || reduceMotion || away)) { tl in
                     let m = motion(at: tl.date)
                     ZStack(alignment: .topLeading) {
                         frames

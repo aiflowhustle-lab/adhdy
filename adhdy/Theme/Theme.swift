@@ -74,9 +74,12 @@ enum Theme {
     /// Falls back to the rounded system font if a face is missing.
     /// Scales with Dynamic Type. Pass `scales: false` where the size already comes from `@ScaledMetric`
     /// or the layout can't grow (tab bar labels).
+    private static var ready: Set<String> = []
+
     static func font(_ size: CGFloat, _ weight: Font.Weight = .bold, scales: Bool = true) -> Font {
         let name = nunitoName(weight)
-        if UIFont(name: name, size: size) != nil {
+        if ready.contains(name) || UIFont(name: name, size: size) != nil {
+            ready.insert(name)          // asked hundreds of times per screen: look each face up once
             return scales ? .custom(name, size: size, relativeTo: textStyle(for: size)) : .custom(name, fixedSize: size)
         }
         let scaled = scales ? UIFontMetrics(forTextStyle: uiTextStyle(for: size)).scaledValue(for: size) : size
@@ -126,7 +129,7 @@ enum Theme {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
         // Caveat (owner's pick for handwritten lines, 2026-12-11; OFL licence beside the files).
-        for face in ["Caveat-SemiBold", "Caveat-Bold"] {
+        for face in ["Caveat-Bold"] {
             guard UIFont(name: face, size: 12) == nil,
                   let url = Bundle.main.url(forResource: face, withExtension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)

@@ -245,4 +245,48 @@ final class HabitStoreTests: XCTestCase {
             XCTAssertNil(moodStore(hard, firsts: [0, 0, 0, 0, 0]).moodPattern, "never about hard days")
         }
     }
+
+    // MARK: Speed (2026-12-15: Home froze for seconds after half a year of ticks)
+
+    /// Two years of use, five ticks a day with a gap now and then.
+    private func longSave() -> (store: HabitStore, ticks: [Completion], start: Date) {
+        let start = cal.date(byAdding: .day, value: -730, to: now)!
+        let id = UUID()
+        var ticks: [Completion] = []
+        for d in 0..<730 where d % 9 != 0 && d % 100 != 3 {
+            let day = cal.date(byAdding: .day, value: d, to: start)!
+            for k in 0..<5 { ticks.append(Completion(habitID: id, date: day.addingTimeInterval(Double(k) * 600))) }
+        }
+        let defaults = scratch()
+        let snap = HabitStore.Snapshot(habits: [], completions: ticks, paws: 0, tripIndex: 0, giftsReady: 0, startDate: start)
+        defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        return (HabitStore(defaults: defaults, live: false), ticks, start)
+    }
+
+    func testTwoYearsOfTicksAnswerAtOnce() {
+        let s = longSave().store
+        let from = Date()
+        for _ in 0..<50 { _ = s.streak(asOf: now); _ = s.longestStreak(asOf: now) }
+        XCTAssertLessThan(Date().timeIntervalSince(from), 0.5, "the streak must not read the whole history again each time")
+    }
+
+    func testTheKeptDayCountsMatchTheTicks() {
+        let (s, ticks, start) = longSave()
+        for d in stride(from: 0, through: 730, by: 13) {
+            let day = cal.date(byAdding: .day, value: d, to: start)!
+            XCTAssertEqual(s.wins(on: day), ticks.filter { cal.isDate($0.date, inSameDayAs: day) }.count)
+        }
+    }
+
+    func testTickingChangesTheStreakAtOnce() {
+        let s = HabitStore(defaults: scratch(), live: false)
+        XCTAssertEqual(s.streak, 0)
+        let habit = s.today[0]
+        s.toggle(habit)
+        XCTAssertEqual(s.streak, 1)
+        XCTAssertEqual(s.wins(on: Date()), 1)
+        s.toggle(s.habits.first { $0.id == habit.id }!)
+        XCTAssertEqual(s.streak, 0)
+        XCTAssertEqual(s.longestStreak, 0)
+    }
 }

@@ -77,7 +77,7 @@ struct MoodProps: View {
     var mood: MeiMood
     var met: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var float = false
+    @Environment(\.stageCovered) private var covered
 
     private var layers: [(name: String, dx: CGFloat, floats: Bool)] {
         switch (mood, met) {
@@ -96,17 +96,23 @@ struct MoodProps: View {
         GeometryReader { g in
             ZStack {
                 ForEach(layers, id: \.name) { l in
-                    Image(l.name).resizable().scaledToFit()
-                        .offset(x: l.dx * g.size.width, y: l.floats && float ? -5 : 0)
+                    Group {
+                        if l.floats {
+                            TimelineView(Beat(fps: 15, paused: reduceMotion || covered)) { line in
+                                let t = line.date.timeIntervalSinceReferenceDate
+                                Image(l.name).resizable().scaledToFit()
+                                    .offset(y: reduceMotion ? 0 : -2.5 * (1 - cos(t / 3.2 * 2 * .pi)))
+                            }
+                        } else {
+                            Image(l.name).resizable().scaledToFit()
+                        }
+                    }
+                        .offset(x: l.dx * g.size.width)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { float = true }
-        }
     }
 }

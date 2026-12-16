@@ -145,7 +145,7 @@ struct ScratchCardView: View {
                 .compositingGroup()            // fades as one picture, so the prize never shows through the silver
                 .rotationEffect(.degrees(2))
                 .offset(x: 148, y: 6)
-            WheelCat(pose: catPose, away: false, paused: action != nil,
+            WheelCat(pose: catPose, away: false, paused: action != nil || page.presence < 0.01,
                      line: catLine, watching: scratching,
                      catWidth: 150, catOrigin: CGPoint(x: 4, y: 166),
                      bubbleOrigin: CGPoint(x: 10, y: 112), bubbleSize: 16, stageHeight: 330)

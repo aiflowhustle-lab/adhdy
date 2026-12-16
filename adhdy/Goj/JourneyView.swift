@@ -38,7 +38,6 @@ struct JourneyView: View {
         [CGPoint(x: 527, y: 1602), CGPoint(x: 692, y: 1579), CGPoint(x: 839, y: 1487), CGPoint(x: 950, y: 1366)],
         [CGPoint(x: 563, y: 1088), CGPoint(x: 422, y: 1015), CGPoint(x: 330, y: 891), CGPoint(x: 375, y: 748)],
     ]
-    @State private var drift = false                        // flips once; the repeating animations run on it
 
     // Trips finished, postcards in hand, paws into the trip he is on.
     private var state: (trips: Int, cards: Int, paws: Int) {
@@ -217,7 +216,6 @@ struct JourneyView: View {
             Color.clear.frame(width: 1, height: min(height, here.y + 330)).id("goj").allowsHitTesting(false)
         }
         .frame(width: width, height: height, alignment: .topLeading)
-        .onAppear { if !reduceMotion { drift = true } }
     }
 
     /// A place's sticker, its island standing on the clearing, floating a little.
@@ -226,8 +224,8 @@ struct JourneyView: View {
             .resizable()
             .frame(width: size, height: size)
             .opacity(dim ? 0.75 : 1)
-            .offset(y: -size * 0.1 + (drift ? -2 : 2))
-            .animation(.easeInOut(duration: 2.2 + Double(i % 3) * 0.4).repeatForever(autoreverses: true), value: drift)
+            .offset(y: -size * 0.1)
+            .modifier(Sway(period: 4.4 + Double(i % 3) * 0.8, lift: 2))
             .frame(width: 66, height: 66)           // the touch area and the name's anchor: the circle
     }
 
@@ -276,8 +274,7 @@ struct JourneyView: View {
                             Image("JourneyFlag")
                                 .resizable()
                                 .frame(width: 40, height: 48)
-                                .rotationEffect(.degrees(drift ? 5 : -3), anchor: .bottomLeading)
-                                .animation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true), value: drift)
+                                .modifier(Sway(period: 3.6, turn: 4, lean: 1))
                                 .offset(x: 16, y: -30)
                         }
                     }
@@ -308,3 +305,22 @@ struct JourneyView: View {
     }
 }
 
+/// A slow float or wave read from the clock 15 times a second (2026-12-15), in place of endless
+/// animations at the display's full speed. Still with Reduce Motion or in the background.
+private struct Sway: ViewModifier {
+    var period: Double
+    var lift: CGFloat = 0           // points up and down
+    var turn: Double = 0            // degrees either way, around the bottom left
+    var lean: Double = 0            // degrees it rests at
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        TimelineView(Beat(fps: 15, paused: reduceMotion || phase != .active)) { line in
+            let s = reduceMotion ? 1 : cos(line.date.timeIntervalSinceReferenceDate / period * 2 * .pi)
+            content
+                .rotationEffect(.degrees(lean - turn * s), anchor: .bottomLeading)
+                .offset(y: lift * s)
+        }
+    }
+}

@@ -45,7 +45,7 @@ struct GojRig: View {
                 if reduceMotion {
                     RigFigure(frame: RigFrame(pose: pose, t: 0, a: 100, u: isOpen ? 100 : nil, still: true, glasses: glassesUp), s: s)
                 } else {
-                    TimelineView(.animation) { context in
+                    TimelineView(.animation(minimumInterval: 1.0 / 60)) { context in
                         let t = context.date.timeIntervalSince(start)
                         let u = openedAt.map { max(0, context.date.timeIntervalSince($0)) }
                         RigFigure(frame: RigFrame(pose: pose, t: t, a: max(0, t - delay), u: u, still: false, glasses: glassesUp), s: s)
