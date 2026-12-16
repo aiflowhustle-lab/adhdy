@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mei's 30 day streak animation</title>
-<meta name="claude:search" content="A video page that plays a 10 second streak celebration animation from a habit app. A white cartoon cat bursts out of a paw, lands on the number 30 and gets round sunglasses, on a periwinkle background. Three buttons switch between colour versions: blue with gold, all blue, all gold. There is a Play again button.">
+<meta name="claude:search" content="A video page that plays a 10 second streak celebration animation from a habit app. In the paw trail version a white cartoon cat hops along leaving blue paw prints that together draw a big 30, stamps the last one and pulls down round sunglasses. Two buttons switch between the paw trail and the first version, where the cat bursts out of a paw. There is a Play again button.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root { color-scheme: light; }
@@ -19,12 +19,11 @@
 </style>
 </head>
 <body>
-<div class="looks" role="group" aria-label="Colours">
-  <button type="button" data-src="mei-blue-gold.mp4" aria-pressed="true">Blue + gold</button>
-  <button type="button" data-src="mei-blue.mp4" aria-pressed="false">All blue</button>
-  <button type="button" data-src="mei-streak.mp4" aria-pressed="false">All gold</button>
+<div class="looks" role="group" aria-label="Versions">
+  <button type="button" data-src="mei-trail.mp4" aria-pressed="true">Paw trail</button>
+  <button type="button" data-src="mei-blue.mp4" aria-pressed="false">First version</button>
 </div>
-<video id="film" src="mei-blue-gold.mp4" poster="poster.jpg" playsinline muted autoplay controls preload="auto" aria-label="Mei's 30 day streak animation, 10 seconds, no sound"></video>
+<video id="film" src="mei-trail.mp4" poster="poster.jpg" playsinline muted autoplay controls preload="auto" aria-label="Mei's 30 day streak animation, 11 seconds, no sound"></video>
 <button id="again" type="button">Play again</button>
 <script>
   const film = document.getElementById('film'), looks = [...document.querySelectorAll('.looks button')];
