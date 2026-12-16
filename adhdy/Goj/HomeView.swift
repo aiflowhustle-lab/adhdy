@@ -148,6 +148,7 @@ struct HomeView: View {
             offerRecap()
             tellWaitingFind()
             showWaitingStreak()
+            reopenFocus()
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
@@ -439,10 +440,18 @@ struct HomeView: View {
     private func offerRecap() {
         guard store.recapDue != nil else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            guard isToday, moment == nil, recap == nil, !showStreak, shortcut == nil, !cheering,
+            guard isToday, !coverUp, shortcut == nil, !cheering,
                   let due = store.recapDue else { return }
             store.markRecapSeen(due)
             recap = due
+        }
+    }
+
+    /// The app was closed while Sit with Mei was running: back to the timer, or nobody could find it.
+    private func reopenFocus() {
+        guard store.focusSession != nil, !coverUp else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {      // after the opening screen has gone
+            if store.focusSession != nil, !coverUp, shortcut == nil { showFocus = true }
         }
     }
 
@@ -469,7 +478,7 @@ struct HomeView: View {
         let words: String
         if away >= 7 {
             // A week or more away: the hug gets its own screen.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { if isToday, moment == nil { moment = .hug } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { if isToday, moment == nil, !coverUp { moment = .hug } }
             return
         } else if away >= 2 {
             steps = [(.miss, 2.6)]; words = "You're back. Good to see you."

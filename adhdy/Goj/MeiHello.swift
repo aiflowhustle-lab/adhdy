@@ -33,6 +33,7 @@ enum MeiHello {
         var pawsLeft = 0                // to that place
         var findIsClose = false         // one habit reaches the next dot on the road
         var streak = 0
+        var weekendsOff = false         // only weekday habits: nothing to ask for on a weekend
     }
 
     struct Message: Equatable {
@@ -83,7 +84,8 @@ enum MeiHello {
         for offset in [0, 1, 2, 3, 7] {
             guard let day = cal.date(byAdding: .day, value: offset, to: today),
                   let fire = cal.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day),
-                  fire > now, !(offset == 0 && facts.tickedToday) else { continue }
+                  fire > now, !(offset == 0 && facts.tickedToday),
+                  !(facts.weekendsOff && cal.isDateInWeekend(day)) else { continue }
             let pick: (String, String)
             if offset == 3 {
                 pick = ("away3", "No pressure. I'm here when you want me.")
@@ -164,6 +166,7 @@ extension HabitStore {
             nextPlace: onRoad ? Souvenir.all[tripIndex].place : nil,
             pawsLeft: pawsPerTrip - paws,
             findIsClose: onRoad && dotsFound < Trip.dots && (dotsFound + 1) * step - paws <= pawsPerHabit,
-            streak: streak)
+            streak: streak,
+            weekendsOff: weekendsOff.last.map { $0.to == nil } ?? false)
     }
 }

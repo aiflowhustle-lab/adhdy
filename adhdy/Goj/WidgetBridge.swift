@@ -38,7 +38,9 @@ extension HabitStore {
             worn: (worn.filter { $0.slot == .floor } + worn.filter { $0.slot != .floor }).map(\.layer),
             coat: GojCoat.current.suffix
         )
-        guard let data = try? JSONEncoder().encode(snap), data != shared.data(forKey: GojWidgetSnapshot.key) else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys      // the same state always gives the same bytes
+        guard let data = try? encoder.encode(snap), data != shared.data(forKey: GojWidgetSnapshot.key) else { return }
         shared.set(data, forKey: GojWidgetSnapshot.key)
         WidgetCenter.shared.reloadAllTimelines()
     }

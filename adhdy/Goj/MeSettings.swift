@@ -18,7 +18,7 @@ enum GojPrefs {
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey,
         "goj.profileName", GojCoat.key, MeiPronoun.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
-        "goj.lastOpenDay", "goj.moment.firstHabit", MeiHello.oldNudgeKey, MeiHello.recentKey, HabitStore.recapSeenKey,
+        "goj.lastOpenDay", "goj.moment.firstHabit", HomePlace.key, "goj.focus.sound", MeiHello.oldNudgeKey, MeiHello.recentKey, HabitStore.recapSeenKey,
     ]
 }
 
@@ -162,7 +162,7 @@ struct MeSettingsCard: View {
                     Button("Erase everything", role: .destructive) { startOver() }
                     Button("Keep my progress", role: .cancel) {}
                 } message: {
-                    Text("This erases your habits, paws, streak, outfits and moods from this phone. It can't be undone.")
+                    Text("This erases your habits, paws, streak, outfits and moods, and the copy in your iCloud. It can't be undone.")
                 }
                 if let previewOnboarding {
                     Button {

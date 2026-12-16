@@ -299,7 +299,7 @@ struct AddHabitView: View {
                 .lineLimit(1...2)
                 .focused($titleFocused)
                 .submitLabel(.done)
-                .onChange(of: title) { new in
+                .onChange(of: title) { _, new in
                     if new.contains("\n") { title = new.replacingOccurrences(of: "\n", with: ""); titleFocused = false }
                 }
                 .frame(minHeight: 44)

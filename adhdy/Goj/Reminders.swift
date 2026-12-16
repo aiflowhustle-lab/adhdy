@@ -94,7 +94,8 @@ enum GojReminders {
                 }
                 center.removePendingNotificationRequests(withIdentifiers: old)
                 guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
-                requests.forEach { center.add($0) }
+                // Past iOS's limit it would drop some by itself: send the soonest (Mei's own come first).
+                requests.prefix(60).forEach { center.add($0) }
                 #if DEBUG
                 if UserDefaults.standard.bool(forKey: "debug.logReminders") {
                     NSLog("GOJREMIND %d waiting: %@", requests.count,

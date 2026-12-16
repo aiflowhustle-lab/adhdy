@@ -113,7 +113,7 @@ struct MeiJarView: View {
                 .submitLabel(.done)
                 .onSubmit(drop)
             HStack {
-                Text("Stays on this phone.")
+                Text("Only you can see this.")
                     .font(Theme.font(12, .semibold))
                     .foregroundStyle(Theme.muted)
                 Spacer()

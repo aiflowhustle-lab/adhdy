@@ -123,6 +123,10 @@ final class HabitStore: ObservableObject {
     }
 
     static let saveKey = "goj.habits.v1"
+    /// The last save that could not be read in full, kept as it was.
+    static let unreadableKey = "goj.habits.unreadable"
+    /// When "Start over" was last used: an older life in iCloud must not come back.
+    static let startedOverKey = "goj.startedOverAt"
     private var saveKey: String { Self.saveKey }
     private var loading = false
     /// Where the progress is saved: the app's own defaults, or a scratch suite in tests.
@@ -141,6 +145,7 @@ final class HabitStore: ObservableObject {
         loading = false
         guard live else { return }
         takeWidgetTicks()
+        settleFocus()
         noticeLostStreak()
         // Nothing on screen needs iCloud, the widget or the reminders, so they wait until the app
         // has opened (2026-12-15). With no save of our own, iCloud's copy matters: listen at once.
@@ -203,6 +208,7 @@ final class HabitStore: ObservableObject {
 
     /// What Goj says when nothing is happening. Chill and cool.
     var idleLine: String {
+        if today.isEmpty, isWeekendOff(Date()) { return "Nothing to do today. Enjoy your weekend." }
         if today.isEmpty { return "Add one tiny thing. I'll be here." }
         if allDoneToday { return "All done for today. Time to rest." }
         if currentBatch.allSatisfy(\.isDoneToday) { return "All three done. Take a break." }
@@ -300,6 +306,9 @@ final class HabitStore: ObservableObject {
             if cal.isDateInToday(at) {
                 guard !habits[i].isDoneToday else { continue }
                 habits[i].doneOn = at
+            } else if habits[i].repeatRule == .once {
+                guard habits[i].doneOn == nil else { continue }
+                habits[i].doneOn = at              // a one-time habit stays done on later days too
             } else if completions.contains(where: { $0.habitID == id && cal.isDate($0.date, inSameDayAs: at) }) {
                 continue
             }
@@ -439,6 +448,35 @@ final class HabitStore: ObservableObject {
         return completions.filter { week.contains($0.date) }.count
     }
 
+    // MARK: Weekends off
+
+    /// When every repeating habit is "Weekdays", Saturday and Sunday have nothing to tick, so they can't
+    /// be missed: they are rest days and leave the weekly one alone (2026-12-16; before, such a
+    /// streak broke every weekend). Kept as spans, so adding a daily habit later does not change
+    /// the weekends that were free.
+    private(set) var weekendsOff: [DaySpan] = []
+
+    func isWeekendOff(_ day: Date) -> Bool {
+        guard !weekendsOff.isEmpty, Calendar.current.isDateInWeekend(day) else { return false }
+        return weekendsOff.contains { $0.holds(day) }
+    }
+
+    /// Opens or closes the span when the habits change. `start` is for an old save without spans.
+    private func noteWeekends(from start: Date? = nil) {
+        let repeating = habits.filter { $0.repeatRule != .once }
+        let off = !repeating.isEmpty && repeating.allSatisfy { $0.repeatRule == .weekdays }
+        let open = weekendsOff.last.map { $0.to == nil } ?? false
+        guard off != open else { return }
+        let today = Calendar.current.startOfDay(for: Date())
+        if off {
+            weekendsOff.append(DaySpan(from: start ?? today))
+        } else {
+            weekendsOff[weekendsOff.count - 1].to = today
+            weekendsOff.removeAll { span in span.to.map { $0 <= span.from } ?? false }
+        }
+        history = nil
+    }
+
     // MARK: Streak (one missed day a week counts as a rest day)
 
     /// The rest day of the week that holds `day`: the first missed day of that week
@@ -450,7 +488,7 @@ final class HabitStore: ObservableObject {
         let todayStart = cal.startOfDay(for: now)
         var d = week.start
         while d < week.end && d < todayStart {
-            if d >= first && !didWin(on: d) { return d }
+            if d >= first && !didWin(on: d) && !isWeekendOff(d) { return d }
             guard let next = cal.date(byAdding: .day, value: 1, to: d) else { break }
             d = next
         }
@@ -464,6 +502,7 @@ final class HabitStore: ObservableObject {
         if d == todayStart { return .today(wins(on: d)) }
         if d > todayStart || d < cal.startOfDay(for: startDate) { return .future }
         if didWin(on: d) { return .done }
+        if isWeekendOff(d) { return .rest }
         if let rest = restDay(inWeekOf: d, asOf: now), cal.isDate(rest, inSameDayAs: d) { return .rest }
         return .missed
     }
@@ -595,18 +634,39 @@ final class HabitStore: ObservableObject {
         save()
     }
 
-    /// Ends the session and logs the minutes spent. Returns the minutes logged.
+    /// Ends the session and logs the minutes spent; `done` also ticks its habit. Both land on the day
+    /// the time was up, even if the app is opened later. Returns the minutes and the habit ticked.
     @discardableResult
-    func endFocus() -> Int {
-        guard let s = focusSession else { return 0 }
-        let minutes = Int((s.elapsed() / 60).rounded())
+    func endFocus(done: Bool = false, now: Date = Date()) -> (minutes: Int, ticked: String?) {
+        guard let s = focusSession else { return (0, nil) }
+        let end = s.isPaused ? now : min(now, s.endDate)
+        let minutes = Int((s.elapsed(at: now) / 60).rounded())
         focusSession = nil
         if minutes > 0 {
-            focusLogs.append(FocusLog(date: Date(), minutes: minutes))
+            focusLogs.append(FocusLog(date: end, minutes: minutes))
             checkQuests()
         }
+        var ticked: String?
+        if done, let habit = habits.first(where: { $0.id == s.habitID }), !isDone(habit, on: end) {
+            applyTicks([(habit.id, end)])
+            ticked = habit.title
+        }
         save()
-        return minutes
+        return (minutes, ticked)
+    }
+
+    /// The app was closed during Sit with Mei: a round whose time is up counts and ticks its habit, one
+    /// left on pause for hours ends with its minutes, and one still running is opened by Home.
+    func settleFocus(now: Date = Date()) {
+        if let s = focusSession {
+            if s.isPaused {
+                if now.timeIntervalSince(s.startedAt) > 6 * 3600 { endFocus(now: now) }
+            } else if s.isFinished(at: now) {
+                endFocus(done: true, now: now)
+            }
+        }
+        // Its timer (or a break's) must not stay behind on the Lock Screen.
+        if live, focusSession == nil { FocusActivity.end() }
     }
 
     func focusMinutes(on day: Date) -> Int {
@@ -1060,10 +1120,13 @@ final class HabitStore: ObservableObject {
         var streakShown: Int?
         var streakShownOn: Date?
         var giftStars: Int?
+        var weekendsOff: [DaySpan]?
     }
 
-    private func save() {
+    /// `replacing` is "Start over": the only fresh save allowed on top of real progress in iCloud.
+    private func save(replacing: Bool = false) {
         guard !loading else { return }
+        noteWeekends()
         let snap = Snapshot(habits: habits, completions: completions, paws: paws, tripIndex: tripIndex,
                             giftsReady: giftsReady, startDate: startDate, stars: stars,
                             focusSession: focusSession, focusLogs: focusLogs, parkedThoughts: parkedThoughts,
@@ -1075,12 +1138,18 @@ final class HabitStore: ObservableObject {
                             scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard,
                             ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone,
                             pawsEver: pawsEver, dotsFound: dotsFound,
-                            streakShown: streakShown, streakShownOn: streakShownOn, giftStars: giftStars)
+                            streakShown: streakShown, streakShownOn: streakShownOn, giftStars: giftStars,
+                            weekendsOff: weekendsOff)
         let defaults = self.defaults, key = saveKey, live = self.live
+        let young = isYoung, fresh = isFresh, total = pawsEver, start = startDate
         let write = {
             guard let data = try? JSONEncoder().encode(snap) else { return }
             defaults.set(data, forKey: key)
-            if live { CloudBackup.push(data) }
+            guard live else { return }
+            // In a phone's first days, an older life in iCloud is waiting to be taken in, not replaced.
+            if young, !replacing, let old = CloudBackup.saved.flatMap({ Snapshot.read($0)?.save }),
+               old.hasProgress, fresh || Self.belongs(old, ahead: total, since: start, defaults: defaults) { return }
+            CloudBackup.push(data)
         }
         guard live else { return write() }
         // Off the main thread, in order, so a tick never waits for the disk (2026-12-15).
@@ -1119,31 +1188,66 @@ final class HabitStore: ObservableObject {
     private func restoreFromCloud() -> Bool {
         Self.writer.sync {}                 // an older save must not land on top of the restored one
         guard let data = CloudBackup.saved,
-              let s = try? JSONDecoder().decode(Snapshot.self, from: data),
-              !s.completions.isEmpty || s.paws > 0 || s.tripIndex > 0 else { return false }
-        defaults.set(data, forKey: saveKey)
-        let was = loading
-        loading = true
-        _ = load()
-        loading = was
+              takeIn(data) else { return false }
         CloudBackup.restorePrefs()
         // Their Goj is back: no need for the welcome again.
         defaults.set(true, forKey: "adhdy.didOnboard")
         return true
     }
 
-    /// iCloud's copy came down after launch (a new phone's first minutes): take it only if
-    /// nothing has happened here yet, so it never replaces progress made on this phone.
+    /// This phone's progress is at most a week old.
+    private var isYoung: Bool { Date().timeIntervalSince(startDate) < 7 * 86_400 }
+
+    /// Whether a copy is the same person's longer life: it began at least a day earlier, has more paws,
+    /// and is not from before "Start over".
+    private static func belongs(_ s: Snapshot, ahead total: Int, since start: Date, defaults: UserDefaults) -> Bool {
+        guard let first = s.firstDay else { return false }
+        if let erased = defaults.object(forKey: startedOverKey) as? Date, first < erased { return false }
+        return s.totalPaws > total && first < start.addingTimeInterval(-86_400)
+    }
+
+    /// Loads a copy if it holds real progress that this phone does not have. Ticks and paws from this
+    /// phone's first days are added to it, so nobody loses the day they just had.
+    @discardableResult
+    func takeIn(_ data: Data) -> Bool {
+        guard let s = Snapshot.read(data)?.save, s.hasProgress else { return false }
+        let fresh = isFresh
+        if let erased = defaults.object(forKey: Self.startedOverKey) as? Date, let first = s.firstDay, first < erased { return false }
+        guard fresh || (isYoung && Self.belongs(s, ahead: pawsEver, since: startDate, defaults: defaults)) else { return false }
+        let ownTicks = completions, ownPaws = pawsEver, ownHabits = habits
+        let ownOutfits = ownedOutfits, ownDecor = ownedDecor
+        defaults.set(data, forKey: saveKey)
+        let was = loading
+        loading = true
+        _ = load()
+        loading = was
+        guard !fresh else { return true }
+        completions = (completions + ownTicks).sorted { $0.date < $1.date }
+        for done in ownHabits where done.doneOn != nil {
+            if let i = habits.firstIndex(where: { $0.title == done.title }) { habits[i].doneOn = done.doneOn }
+        }
+        ownedOutfits += ownOutfits.filter { !ownedOutfits.contains($0) }
+        ownedDecor += ownDecor.filter { !ownedDecor.contains($0) }
+        addPaws(ownPaws)
+        save()
+        return true
+    }
+
+    /// iCloud's copy came down after launch (a new phone's first minutes, or days without a
+    /// connection). `takeIn` decides, so it never replaces more than it brings.
     private func cloudArrived() {
-        guard isFresh, restoreFromCloud() else { return }
+        guard restoreFromCloud() else { return }
         objectWillChange.send()
         publishWidget()
         syncReminders()
     }
 
     private func load() -> Bool {
-        guard let data = defaults.data(forKey: saveKey),
-              let s = try? JSONDecoder().decode(Snapshot.self, from: data) else { return false }
+        guard let data = defaults.data(forKey: saveKey) else { return false }
+        let found = Snapshot.read(data)
+        // Something in it could not be read: keep it as it is, next to the part that could.
+        if found?.whole != true { defaults.set(data, forKey: Self.unreadableKey) }
+        guard let s = found?.save else { return false }
         habits = s.habits
         completions = s.completions
         paws = s.paws
@@ -1189,6 +1293,8 @@ final class HabitStore: ObservableObject {
         ownedDecor = s.ownedDecor ?? []
         placedDecor = s.placedDecor ?? []
         setsDone = s.setsDone ?? []
+        weekendsOff = s.weekendsOff ?? []
+        if s.weekendsOff == nil { noteWeekends(from: Calendar.current.startOfDay(for: startDate)) }
         // A save from before this was kept: its big days up to now have been celebrated.
         streakShown = s.streakShown ?? streak(asOf: Date())
         streakShownOn = s.streakShownOn
@@ -1265,7 +1371,15 @@ final class HabitStore: ObservableObject {
     /// "Start over" on Me: forgets everything saved and begins again like a fresh install.
     func eraseEverything() {
         defaults.removeObject(forKey: saveKey)
+        defaults.removeObject(forKey: Self.unreadableKey)
+        defaults.removeObject(forKey: Self.firstDayLineKey)
+        defaults.set(Date(), forKey: Self.startedOverKey)
+        if live {
+            UserDefaults(suiteName: GojWidgetSnapshot.group)?.removeObject(forKey: GojWidgetSnapshot.ticksKey)
+            FocusActivity.end()
+        }
         loading = true
+        weekendsOff = []
         completions = []; paws = 0; tripIndex = 0; giftsReady = 0; stars = 0
         streakShown = 0; streakShownOn = nil
         pawsEver = 0; dotsFound = 0; giftStars = 0; freshFind = nil
@@ -1277,10 +1391,10 @@ final class HabitStore: ObservableObject {
         questClaims = [:]; joinedEvents = []; eventDays = [:]; eventsWon = []
         ownedOutfits = []; worn = []
         ownedDecor = []; placedDecor = []; setsDone = []
-        seedStarterContent()
+        seedStarterContent(replacing: true)
     }
 
-    private func seedStarterContent() {
+    private func seedStarterContent(replacing: Bool = false) {
         startDate = Date()
         habits = [
             Habit(title: "Drink a glass of water", duration: "1 min", icon: "icon-water", tileHex: 0xDDF2FD, time: .morning),
@@ -1295,6 +1409,6 @@ final class HabitStore: ObservableObject {
         windDown = Self.starterWindDown
         paws = 0
         loading = false
-        save()
+        save(replacing: replacing)
     }
 }

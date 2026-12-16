@@ -35,6 +35,145 @@ final class HabitStoreTests: XCTestCase {
         return HabitStore(defaults: defaults, live: false)
     }
 
+    // MARK: Nothing gets lost (2026-12-16)
+
+    private func json(_ s: HabitStore.Snapshot) -> [String: Any] {
+        try! JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as! [String: Any]
+    }
+    private func bytes(_ o: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: o) }
+
+    private func life(from start: Date, ticks: [Date], paws: Int = 10, trip: Int = 3, ever: Int = 160) -> HabitStore.Snapshot {
+        let h = Habit(title: "Water")
+        return .init(habits: [h], completions: ticks.map { Completion(habitID: h.id, date: $0) }, paws: paws,
+                     tripIndex: trip, giftsReady: 0, startDate: start, stars: 40, ownedOutfits: [.beanie], pawsEver: ever)
+    }
+
+    func testOneUnknownWordDoesNotLoseTheSave() {
+        var raw = json(life(from: day(1), ticks: [day(14), day(15)]))
+        raw["ownedOutfits"] = ["beanie", "spaceHelmet"]
+        raw["worn"] = ["spaceHelmet"]
+        var habits = raw["habits"] as! [[String: Any]]
+        habits[0]["time"] = "Midnight"
+        raw["habits"] = habits
+        let defaults = scratch()
+        defaults.set(bytes(raw), forKey: HabitStore.saveKey)
+        let s = HabitStore(defaults: defaults, live: false)
+        XCTAssertEqual(s.completions.count, 2)
+        XCTAssertEqual(s.paws, 10)
+        XCTAssertEqual(s.tripIndex, 3)
+        XCTAssertEqual(s.ownedOutfits, [.beanie])
+        XCTAssertTrue(s.worn.isEmpty)
+        XCTAssertEqual(s.habits.map(\.title), ["Water"])
+        XCTAssertEqual(defaults.data(forKey: HabitStore.unreadableKey), bytes(raw), "the save is kept as it was")
+    }
+
+    func testABrokenSaveIsKeptAside() {
+        let defaults = scratch(), broken = Data("{\"habits\": [".utf8)
+        defaults.set(broken, forKey: HabitStore.saveKey)
+        let s = HabitStore(defaults: defaults, live: false)
+        XCTAssertFalse(s.habits.isEmpty)
+        XCTAssertEqual(defaults.data(forKey: HabitStore.unreadableKey), broken)
+    }
+
+    func testANewPhoneWithOneTickStillGetsTheOldLife() throws {
+        let s = HabitStore(defaults: scratch(), live: false)
+        _ = s.toggle(s.today[0])
+        let month = cal.date(byAdding: .day, value: -30, to: Date())!
+        let yesterday = cal.date(byAdding: .day, value: -1, to: Date())!
+        let old = life(from: month, ticks: [yesterday])
+        XCTAssertTrue(s.takeIn(try JSONEncoder().encode(old)))
+        XCTAssertEqual(s.tripIndex, 3)
+        XCTAssertEqual(s.pawsEver, 165, "the new phone's tick counts too")
+        XCTAssertEqual(s.streak, 2)
+        XCTAssertFalse(s.takeIn(try JSONEncoder().encode(old)), "only once")
+    }
+
+    func testAShorterLifeNeverReplacesThisOne() throws {
+        let s = store(ticked: [14, 15], paws: 20)
+        XCTAssertFalse(s.takeIn(try JSONEncoder().encode(life(from: day(10), ticks: [day(10)], paws: 5, trip: 0, ever: 5))))
+        XCTAssertFalse(s.takeIn(try JSONEncoder().encode(life(from: day(1, month: 11), ticks: [], paws: 0, trip: 0, ever: 0))))
+        XCTAssertEqual(s.completions.count, 2)
+    }
+
+    func testStartOverStaysStartedOver() throws {
+        let s = store(ticked: [14, 15], paws: 15)
+        s.eraseEverything()
+        XCTAssertFalse(s.takeIn(try JSONEncoder().encode(life(from: day(1), ticks: [day(14)]))))
+        XCTAssertTrue(s.isFresh)
+    }
+
+    // MARK: Weekday habits
+
+    private func weekdayStore(_ rule: RepeatRule, ticked days: [Int]) -> HabitStore {
+        let defaults = scratch()
+        let h = Habit(title: "Standup", repeatRule: rule)
+        let snap = HabitStore.Snapshot(habits: [h], completions: days.map { Completion(habitID: h.id, date: day($0)) },
+                                       paws: 0, tripIndex: 0, giftsReady: 0, startDate: day(1, hour: 8))
+        defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        return HabitStore(defaults: defaults, live: false)
+    }
+
+    // 1 December 2026 is a Tuesday: 5, 6, 12 and 13 are weekends.
+    private let weekdays = [1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16]
+
+    func testFreeWeekendsKeepAWeekdayStreak() {
+        let s = weekdayStore(.weekdays, ticked: weekdays)
+        XCTAssertEqual(s.streak(asOf: now), 12)
+        XCTAssertEqual(s.longestStreak(asOf: now), 12)
+        XCTAssertEqual(s.status(of: day(12), asOf: now), .rest)
+        XCTAssertEqual(weekdayStore(.daily, ticked: weekdays).streak(asOf: now), 3, "a daily habit can be missed on a weekend")
+    }
+
+    func testAFreeWeekendLeavesTheRestDay() {
+        XCTAssertEqual(weekdayStore(.weekdays, ticked: weekdays.filter { $0 != 9 }).streak(asOf: now), 11)
+        XCTAssertEqual(weekdayStore(.weekdays, ticked: weekdays.filter { $0 != 9 && $0 != 10 }).streak(asOf: now), 4)
+    }
+
+    func testAddingADailyHabitKeepsThePastWeekends() {
+        let s = weekdayStore(.weekdays, ticked: weekdays)
+        s.add(Habit(title: "Water"))
+        XCTAssertNotNil(s.weekendsOff.last?.to)
+        // The span closes today, so only weekends before the real today stay free.
+        if cal.startOfDay(for: Date()) > day(13) { XCTAssertEqual(s.streak(asOf: now), 12) }
+    }
+
+    func testNoMessageOnAFreeWeekend() {
+        let plan = MeiHello.plan(now: day(17, hour: 7), minutes: 9 * 60, facts: .init(weekendsOff: true))
+        XCTAssertEqual(plan.map { cal.component(.day, from: $0.day) }, [17, 18, 24])
+    }
+
+    // MARK: Sit with Mei after the app was closed
+
+    func testATimerThatRanOutWhileClosedCounts() {
+        let s = HabitStore(defaults: scratch(), live: false), h = s.today[0]
+        s.startFocus(task: h.title, habitID: h.id, minutes: 10)
+        s.settleFocus()
+        XCTAssertNotNil(s.focusSession, "still running: Home opens it again")
+        s.settleFocus(now: Date().addingTimeInterval(601))
+        XCTAssertNil(s.focusSession)
+        XCTAssertEqual(s.completions.map(\.habitID), [h.id])
+        XCTAssertEqual(s.focusLogs.map(\.minutes), [10])
+    }
+
+    func testAForgottenPauseEndsWithoutATick() {
+        let s = HabitStore(defaults: scratch(), live: false), h = s.today[0]
+        s.startFocus(task: h.title, habitID: h.id, minutes: 10)
+        s.pauseFocus()
+        s.settleFocus(now: Date().addingTimeInterval(3600))
+        XCTAssertNotNil(s.focusSession)
+        s.settleFocus(now: Date().addingTimeInterval(7 * 3600))
+        XCTAssertNil(s.focusSession)
+        XCTAssertTrue(s.completions.isEmpty)
+    }
+
+    func testAOneTimeHabitTickedYesterdayOnTheWidgetStaysDone() {
+        let s = HabitStore(defaults: scratch(), live: false)
+        let h = Habit(title: "Call the bank", repeatRule: .once)
+        s.add(h)
+        s.applyTicks([(h.id, cal.date(byAdding: .day, value: -1, to: Date())!)])
+        XCTAssertFalse(s.today.contains { $0.id == h.id })
+    }
+
     // MARK: Quests and their paws
 
     private func empty() -> HabitStore { store(ticked: []) }

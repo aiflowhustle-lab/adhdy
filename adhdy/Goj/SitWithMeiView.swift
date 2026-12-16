@@ -286,7 +286,7 @@ struct SitWithMeiView: View {
                         .font(Theme.font(17, .heavy))
                         .foregroundStyle(Theme.ink)
                 }
-                .onChange(of: left <= 0) { _, over in if over && finished == nil { finish(early: false) } }
+                .onChange(of: left <= 0, initial: true) { _, over in if over && finished == nil { finish(early: false) } }
             }
             HStack(spacing: 12) {
                 Button {
@@ -479,12 +479,8 @@ struct SitWithMeiView: View {
     /// Ends the session. Time up or "I'm done" ticks its habit; stopping with the X logs the minutes only.
     private func finish(early: Bool) {
         cancelEndNote()
-        let habitID = store.focusSession?.habitID
-        let logged = store.endFocus()
-        if !early, let id = habitID, let habit = store.today.first(where: { $0.id == id }), !habit.isDoneToday {
-            _ = store.toggle(habit)
-            tickedTitle = habit.title
-        }
+        let (logged, ticked) = store.endFocus(done: !early)
+        tickedTitle = ticked
         FocusActivity.end()
         Haptics.success()
         withAnimation(.spring(response: 0.5, dampingFraction: 0.75)) { finished = logged }

@@ -194,7 +194,7 @@ struct YourNameScreen: View {
                 .background(ChunkyCard(fill: .white, edge: GojoColor.line, radius: 20))
                 .padding(.horizontal, 24)
                 .padding(.top, Phone.small ? 6 : 14)
-            Text("Stays on this phone. You can change it later.")
+            Text("Only you can see it. You can change it later.")
                 .font(Theme.font(13, .semibold, scales: false))
                 .foregroundStyle(GojoColor.inkSoft)
                 .padding(.top, Phone.small ? 8 : 12)
