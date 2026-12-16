@@ -145,6 +145,60 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(again.giftStars, 0)
     }
 
+    // MARK: Mei's message
+
+    private func offsets(_ plan: [MeiHello.Message]) -> [Int] {
+        plan.map { cal.dateComponents([.day], from: cal.startOfDay(for: now), to: $0.day).day! }
+    }
+
+    func testTheMessageSkipsATickedDayAndGoesQuietWhenAway() {
+        let evening = 19 * 60
+        XCTAssertEqual(offsets(MeiHello.plan(now: now, minutes: evening, facts: .init())), [0, 1, 2, 3, 7])
+        XCTAssertEqual(offsets(MeiHello.plan(now: now, minutes: evening, facts: .init(tickedToday: true))), [1, 2, 3, 7])
+        XCTAssertEqual(offsets(MeiHello.plan(now: now, minutes: 9 * 60, facts: .init())), [1, 2, 3, 7], "9:00 is over at noon")
+    }
+
+    func testTheWordsDoNotRepeatWithinFiveDays() {
+        let facts = MeiHello.Facts(nextPlace: "Snow Peak", pawsLeft: 60, streak: 4)
+        for minutes in [9 * 60, 14 * 60, 19 * 60] {
+            var recent: [Int: String] = [:], kinds: [String] = []
+            for d in 1...28 {                             // opened every day before the message, nothing ticked yet
+                let first = MeiHello.plan(now: day(d, hour: 7), minutes: minutes, facts: facts, recent: recent)[0]
+                recent[MeiHello.stamp(first.day)] = first.kind
+                XCTAssertFalse(kinds.suffix(5).contains(first.kind), "\(first.kind) again on day \(d)")
+                kinds.append(first.kind)
+            }
+            XCTAssertTrue(kinds.contains("road") && kinds.contains("streak"))
+        }
+    }
+
+    func testTheMessageOnlySaysWhatIsTrue() {
+        func bodies(_ f: MeiHello.Facts) -> [String] {
+            (1...28).flatMap { MeiHello.plan(now: day($0, hour: 7), minutes: 19 * 60, facts: f).map(\.body) }
+        }
+        let done = bodies(.init(nextPlace: nil, pawsLeft: 40, streak: 1))
+        XCTAssertFalse(done.contains { $0.contains("paw") || $0.contains("gift") || $0.contains("days.") })
+        XCTAssertTrue(bodies(.init(nextPlace: "Snow Peak", pawsLeft: 10)).contains("Only 10 paws to Snow Peak. We're almost there."))
+        // Two days without a tick: the streak may be gone, so it is not mentioned.
+        for d in 1...28 {
+            let plan = MeiHello.plan(now: day(d, hour: 7), minutes: 19 * 60, facts: .init(tickedToday: true, streak: 9))
+            XCTAssertFalse(plan.dropFirst().contains { $0.kind == "streak" })
+        }
+    }
+
+    func testTheOldEveningNudgeBecomesAnEveningMessage() {
+        let d = scratch()
+        d.set(true, forKey: MeiHello.oldNudgeKey)
+        MeiHello.moveOldNudge(d)
+        XCTAssertTrue(d.bool(forKey: GojPrefs.reminderOnKey))
+        XCTAssertEqual(d.integer(forKey: GojPrefs.reminderMinutesKey), 20 * 60)
+        let both = scratch()
+        both.set(true, forKey: MeiHello.oldNudgeKey); both.set(true, forKey: GojPrefs.reminderOnKey)
+        both.set(8 * 60, forKey: GojPrefs.reminderMinutesKey)
+        MeiHello.moveOldNudge(both)
+        XCTAssertEqual(both.integer(forKey: GojPrefs.reminderMinutesKey), 8 * 60, "their own time wins")
+    }
+
     // MARK: Outfit sets
 
     func testAWholeSetGivesItsBonusOnce() {

@@ -2,6 +2,7 @@ import SwiftUI
 import WidgetKit
 import CoreText
 import AppIntents
+import UserNotifications
 
 // The widgets: Goj, the streak and today's three habits, on the Home Screen (small, medium) and the
 // Lock Screen. A habit can be ticked on the medium one. The app writes `GojWidgetSnapshot` into the
@@ -78,6 +79,11 @@ struct TickHabitIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         GojWidgetSnapshot.tick(habitID)
+        // Something is ticked now, so today's message from Mei and this habit's own reminder are not
+        // needed any more (the same ids as in the app's `GojReminders`).
+        let stamp = Int(Calendar.current.startOfDay(for: Date()).timeIntervalSinceReferenceDate)
+        UNUserNotificationCenter.current()
+            .removePendingNotificationRequests(withIdentifiers: ["goj.hello.\(stamp)", "goj.habit.\(habitID).\(stamp)"])
         return .result()
     }
 }

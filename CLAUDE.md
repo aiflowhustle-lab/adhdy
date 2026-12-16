@@ -320,3 +320,13 @@ A daily user finished all ten places in about ten days. `RoadFinds.swift` holds 
 - **Old saves** (no `pawsEver`): places reached stay, and the paws are scaled so Mei keeps the same spot (20 of 25 becomes 80 of 100). Stars are not changed.
 - Also fixed: the next idle line and the next trip's numbers flashed for a frame on a tick; `tick` now holds them until the celebration.
 - Screen: `design/goj-journey/Journey-finds.png`. 29 tests pass. Checked on an iPhone 17 Pro Max: an old save opening, a find from a tick and from a mood check-in, finishing trips 4 and 10, the dots tapped, the map with all ten done, Me. Not checked: small phones, VoiceOver, Reduce Motion, a find from the widget, a focus round or a scratch card, a real phone.
+
+## Mei's one message a day (owner: "yes" to three of seven ideas, 2026-12-16)
+`MeiHello.swift` (what is said and when), `Reminders.swift` (schedules it beside the habits' own reminders). It replaces the daily reminder (same sentence every day, even when all was done) and the evening nudge; older lines about those two are out of date.
+- **When:** at the picked time, only if nothing is ticked that day. Not opened: the next two days as usual, one line on day 3, one on day 7, then nothing. Rebuilt after every save and when the app comes to the front. `MeiHello.plan` is pure and tested.
+- **Words:** first person (the title is "Mei"), everyday words. One day about the journey (gift waiting, paws to the next place, a find close by, the streak), the next about the small thing itself; no kind of line twice within five days (`goj.hello.recent`). Only what is sure to be true on that day, never guilt, never a habit's name (the Lock Screen is seen by others).
+- **Welcome:** `HelloTimeScreen` ("When should Mei say hi?", 9:00, 14:00 or 19:00, "No thanks"), after "Mei's got you" (step 19 for `-debug.obStep`; celebrate is 20, ready 21). The system's question comes only after a time is picked; the welcome goes on whatever the answer.
+- **Settings:** one row, "Message from Mei", with its time. If the phone has Mei's notifications off, the row says so. Someone who had only the evening nudge keeps a message at 8 pm (`moveOldNudge`).
+- **Widget:** ticking there takes back today's message and that habit's reminder.
+- Left out on purpose: Mei's picture, "In 30 minutes". For after launch: a "Done" button on the notification.
+- Screen: `design/onboarding/When-should-Mei-say-hi.png`. 33 tests pass. Checked on an iPhone 17 Pro Max: the welcome screen, picking a time, the system's question answered "Don't Allow", Settings saying so. Not checked: a message really arriving (I don't accept system permission questions), the widget's part, small phones, large text, VoiceOver.

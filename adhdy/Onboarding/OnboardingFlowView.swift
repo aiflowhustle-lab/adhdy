@@ -24,6 +24,7 @@ enum JourneyStep {
     case relateSlot
     case relateCard(RelateStatement)
     case hereForYou
+    case hello
     case celebrate(title: String, big: String?)
     case ready
 
@@ -146,6 +147,7 @@ struct OnboardingFlowView: View {
         ]),
         .relateSlot,
         .hereForYou,
+        .hello,
         .celebrate(title: "This is a great start. Well done!", big: nil),
         .ready
     ]
@@ -281,6 +283,8 @@ struct OnboardingFlowView: View {
             .id(statement.id)
         case .hereForYou:
             HereForYouScreen(relate: relatePicked, onNext: next)
+        case .hello:
+            HelloTimeScreen(onNext: next)
         case let .celebrate(title, big):
             CelebrateScreen(title: title, big: big, onNext: next)
         case .ready:

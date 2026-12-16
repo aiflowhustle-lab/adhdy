@@ -18,48 +18,8 @@ enum GojPrefs {
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey,
         "goj.profileName", GojCoat.key, MeiPronoun.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
-        "goj.lastOpenDay", "goj.moment.firstHabit", GojReminders.nudgeOnKey, HabitStore.recapSeenKey,
+        "goj.lastOpenDay", "goj.moment.firstHabit", MeiHello.oldNudgeKey, MeiHello.recentKey, HabitStore.recapSeenKey,
     ]
-}
-
-// MARK: - Daily reminder
-
-/// One gentle local notification a day, only if the person turns it on.
-enum DailyReminder {
-    private static let id = "goj.daily"
-
-    static let lines = [
-        "No rush. One tiny thing today?",
-        "Mei saved you a spot. One small thing.",
-        "Tiny step time. You got this.",
-    ]
-
-    /// Asks for permission if needed, then schedules. Calls back with false when notifications are not allowed.
-    static func turnOn(minutes: Int, done: @escaping (Bool) -> Void) {
-        let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-            if granted { schedule(minutes: minutes) }
-            DispatchQueue.main.async { done(granted) }
-        }
-    }
-
-    static func schedule(minutes: Int) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [id])
-        let content = UNMutableNotificationContent()
-        content.title = "Mei"
-        content.body = lines.randomElement() ?? lines[0]
-        content.sound = .default
-        var when = DateComponents()
-        when.hour = minutes / 60
-        when.minute = minutes % 60
-        let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: true)
-        center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
-    }
-
-    static func turnOff() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
-    }
 }
 
 // MARK: - Settings card
@@ -78,7 +38,7 @@ struct MeSettingsCard: View {
     @AppStorage(GojPrefs.reminderOnKey) private var reminderOn = false
     @AppStorage(GojPrefs.reminderMinutesKey) private var reminderMinutes = 9 * 60
     @AppStorage("adhdy.didOnboard") private var didOnboard = true
-    @AppStorage(GojReminders.nudgeOnKey) private var nudgeOn = false
+    @Environment(\.scenePhase) private var phase
     @State private var blocked = false
     @State private var confirmErase = false
 
@@ -90,7 +50,7 @@ struct MeSettingsCard: View {
             set: { date in
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
                 reminderMinutes = (parts.hour ?? 9) * 60 + (parts.minute ?? 0)
-                if reminderOn { DailyReminder.schedule(minutes: reminderMinutes) }
+                if reminderOn { store.syncReminders(force: true) }
             }
         )
     }
@@ -99,8 +59,8 @@ struct MeSettingsCard: View {
         VStack(alignment: .leading, spacing: 0) {
             MeSectionTitle(text: title)
             VStack(spacing: 0) {
-                MeRow(icon: "glossy-bell", title: "Daily reminder", note: "One gentle nudge. Never guilt.") {
-                    Toggle("Daily reminder", isOn: Binding(get: { reminderOn }, set: setReminder))
+                MeRow(icon: "glossy-bell", title: "Message from Mei", note: "Once a day, only if nothing is ticked yet.") {
+                    Toggle("Message from Mei", isOn: Binding(get: { reminderOn }, set: setReminder))
                         .labelsHidden()
                         .tint(Theme.action)
                 }
@@ -108,11 +68,11 @@ struct MeSettingsCard: View {
                 .accessibilityElement(children: .combine)
                 if reminderOn {
                     HStack {
-                        Text("Remind me at")
+                        Text("Mei says hi at")
                             .font(Theme.font(16, .bold))
                             .foregroundStyle(Theme.muted)
                         Spacer(minLength: 8)
-                        DatePicker("Reminder time", selection: reminderTime, displayedComponents: .hourAndMinute)
+                        DatePicker("Time of the message", selection: reminderTime, displayedComponents: .hourAndMinute)
                             .labelsHidden()
                             .tint(Theme.action)
                     }
@@ -131,13 +91,6 @@ struct MeSettingsCard: View {
                     }
                     .padding(.leading, 46)
                 }
-                MeRow(icon: "glossy-moon", title: "Evening nudge", note: "At 8 pm, only if nothing is ticked yet.") {
-                    Toggle("Evening nudge", isOn: Binding(get: { nudgeOn }, set: setNudge))
-                        .labelsHidden()
-                        .tint(Theme.action)
-                }
-                .padding(.vertical, 6)
-                .accessibilityElement(children: .combine)
                 MeRow(icon: "glossy-globe", title: "Mei's place") {
                     Picker("Mei's place", selection: $place) {
                         ForEach(HomePlace.allCases) { Text($0.title).tag($0.rawValue) }
@@ -230,37 +183,24 @@ struct MeSettingsCard: View {
         }
         .animation(.easeInOut(duration: 0.2), value: reminderOn)
         .animation(.easeInOut(duration: 0.2), value: blocked)
+        .task(id: phase) {
+            // On here but switched off in the phone's Settings: say so instead of staying silent.
+            guard phase == .active else { return }
+            let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            blocked = reminderOn && status == .denied
+        }
     }
 
     private func setReminder(_ on: Bool) {
         blocked = false
         guard on else {
-            reminderOn = false
-            DailyReminder.turnOff()
+            MeiHello.turnOff(store: store)
             return
         }
-        DailyReminder.turnOn(minutes: reminderMinutes) { granted in
-            reminderOn = granted
-            blocked = !granted
-        }
-    }
-
-    private func setNudge(_ on: Bool) {
-        blocked = false
-        guard on else {
-            nudgeOn = false
-            store.syncReminders(force: true)
-            return
-        }
-        GojReminders.askPermission { granted in
-            nudgeOn = granted
-            blocked = !granted
-            store.syncReminders(force: true)
-        }
+        MeiHello.turnOn(minutes: reminderMinutes, store: store) { blocked = !$0 }
     }
 
     private func startOver() {
-        DailyReminder.turnOff()
         let defaults = UserDefaults.standard
         GojPrefs.allKeys.forEach { defaults.removeObject(forKey: $0) }
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("adhdy.answer.") {

@@ -1,0 +1,130 @@
+import SwiftUI
+
+/// "When should Mei say hi?" (owner, 2026-12-16). The only place the welcome asks about
+/// notifications: what they look like, when they come, and an easy way to say no. The system's own
+/// question comes only after a time is picked.
+struct HelloTimeScreen: View {
+    var onNext: () -> Void
+    @EnvironmentObject private var store: HabitStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var picked: MeiHello.Time?
+    @State private var asking = false
+    @State private var shown = false
+    @State private var tap = 0
+
+    private var sample: String {
+        switch picked {
+        case .morning: return "Good morning. One small thing to start?"
+        case .evening: return "There's still time for one small thing."
+        default: return "No rush. One small thing today?"
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    VStack(spacing: 8) {
+                        Text("When should Mei say hi?")
+                            .font(Theme.font(27, .black, scales: false))
+                            .foregroundStyle(GojoColor.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("One message a day, only if nothing is ticked yet.")
+                            .font(Theme.font(16, .semibold, scales: false))
+                            .foregroundStyle(GojoColor.inkSoft)
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    GojHomeRig(act: picked == nil ? .wave : .cheer(0), autoBlink: true)
+                        .frame(width: 126, height: 133)
+                        .scaleEffect(tap % 2 == 0 ? 1 : 1.04)
+                        .padding(.top, 14)
+                        .accessibilityHidden(true)
+
+                    banner
+                        .padding(.top, -10)         // the message hangs on Mei's feet
+                        .padding(.bottom, 20)
+
+                    VStack(spacing: 10) {
+                        ForEach(MeiHello.Time.allCases) { time in
+                            let on = picked == time
+                            Button {
+                                Haptics.tap()
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.6)) {
+                                    picked = time
+                                    tap += 1
+                                }
+                            } label: {
+                                AnswerCard(option: .init(id: time.id, emoji: time.icon, title: time.title, subtitle: time.clock),
+                                           on: on, minHeight: 70)
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 60)
+                .padding(.bottom, 12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+
+            PrimaryButton(title: "Say hi to me", systemImage: nil, isEnabled: picked != nil && !asking) {
+                guard let picked else { return }
+                asking = true
+                // Whatever the person tells the system, the welcome goes on.
+                MeiHello.turnOn(minutes: picked.minutes, store: store) { _ in onNext() }
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 6)
+            Button {
+                Haptics.tap()
+                onNext()
+            } label: {
+                Text("No thanks")
+                    .font(Theme.font(16, .heavy, scales: false))
+                    .foregroundStyle(GojoColor.inkSoft)
+                    .frame(minWidth: 120, minHeight: 44)
+            }
+            .disabled(asking)
+            .padding(.bottom, 8)
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.7).delay(0.35)) { shown = true }
+        }
+    }
+
+    /// What a message looks like on the Lock Screen, with words for the picked time.
+    private var banner: some View {
+        HStack(spacing: 12) {
+            Image("SplashCat")
+                .resizable().scaledToFit()
+                .padding(4)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.peri))
+            VStack(alignment: .leading, spacing: 1) {
+                HStack {
+                    Text("Mei").font(Theme.font(15, .heavy, scales: false)).foregroundStyle(GojoColor.ink)
+                    Spacer(minLength: 0)
+                    Text(picked?.clock ?? "now")
+                        .font(Theme.font(12, .semibold, scales: false))
+                        .foregroundStyle(GojoColor.inkSoft)
+                }
+                Text(sample)
+                    .font(Theme.font(14, .semibold, scales: false))
+                    .foregroundStyle(GojoColor.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .id(sample)
+                    .transition(.opacity)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(GojoColor.option))
+        .scaleEffect(shown ? 1 : 0.8)
+        .opacity(shown ? 1 : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Example message from Mei: \(sample)")
+    }
+}
