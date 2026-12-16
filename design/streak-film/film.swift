@@ -628,7 +628,7 @@ var sd = g; sd.translateBy(x: 201, y: foot + 1 - u); sd.scaleBy(x: 1, y: 0.085) 
 
 struct FilmView: View {
     var t: Double
-    var body: some View { Canvas(opaque: true, rendersAsynchronously: false) { g, _ in if trailOn { Trail().draw(g, t) } else { Film().draw(&g, t) } }.frame(width: 402, height: 874) }
+    var body: some View { Canvas(opaque: true, rendersAsynchronously: false) { g, _ in if pushOn { Push().draw(g, t) } else if trailOn { Trail().draw(g, t) } else { Film().draw(&g, t) } }.frame(width: 402, height: 874) }
 }
 
 // MARK: rendering
@@ -660,8 +660,10 @@ let S = 3.0, PW = 1206, PH = 2622, N4 = PW*PH*4
         vDSP_vfixru8(acc, 1, ctx.data!.assumingMemoryBound(to: UInt8.self), 1, vDSP_Length(N4))
     }
 }
+let pushOn = ProcessInfo.processInfo.environment["FILM"] == "push"
 let trailOn = ProcessInfo.processInfo.environment["FILM"] == "trail"
 func samples(_ t: Double) -> Int {
+    if pushOn { return Push.samples(t) }
     if trailOn { return Trail.samples(t) }
     if t >= 2.58 && t <= 3.0 || t >= 3.64 && t <= 3.8 { return 18 }
     for (a, b) in [(0.0, 0.4), (1.1, 2.0), (2.45, 3.1), (3.44, 4.05), (4.3, 4.95), (6.3, 7.5)] where t >= a && t <= b { return 8 }
