@@ -43,6 +43,7 @@ struct HomeView: View {
     @State private var cheer: String?
     @State private var confetti = 0
     @State private var shownPaws: Int?           // holds the old number until the "+5" lands
+    @State private var shownTrip: Int?           // and the old trip, when that tick finished it
     @State private var flyers: [Flyer] = []
     @State private var buttonFrames: [UUID: CGRect] = [:]
     @State private var counterFrame: CGRect = .zero
@@ -144,6 +145,7 @@ struct HomeView: View {
         .onAppear {
             greet()
             offerRecap()
+            tellWaitingFind()
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
@@ -160,12 +162,14 @@ struct HomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             greet()
             offerRecap()
+            tellWaitingFind()
             withAnimation(.easeInOut(duration: 0.6)) { dayPart = .now }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             day = cal.startOfDay(for: Date())     // midnight: back to the new today
         }
         .onChange(of: store.currentBatch.map(\.id)) { showMore = false }
+        .onChange(of: coverUp) { if !coverUp { tellWaitingFind() } }
     }
 
     // MARK: Top: status card, scene
@@ -252,9 +256,11 @@ struct HomeView: View {
     /// Goj's level, under his feet (owner, 2026-12-08): a slim frosted bar with "Lv.N", the paws
     /// toward the next trip and the gift button at its end.
     private var levelBar: some View {
-        let level = store.tripIndex + 1
+        let trip = shownTrip ?? store.tripIndex
+        let level = trip + 1
+        let cost = Trip.cost(trip)
         let value = shownPaws ?? store.paws
-        let fraction = store.pawsPerTrip > 0 ? min(1, CGFloat(value) / CGFloat(store.pawsPerTrip)) : 0
+        let fraction = min(1, CGFloat(value) / CGFloat(cost))
         return HStack(spacing: 8) {
           // The bar opens Goj's journey: the same paws, as a walk on the map.
           Button {
@@ -277,7 +283,7 @@ struct HomeView: View {
                 }
                 .frame(height: 14)
                 HStack(spacing: 3) {
-                    Text("\(value)/\(store.pawsPerTrip)")
+                    Text("\(value)/\(cost)")
                         .font(Theme.font(14, .heavy, scales: false))
                         .foregroundStyle(.white)
                         .monospacedDigit()
@@ -303,7 +309,7 @@ struct HomeView: View {
           }
           .buttonStyle(PressScale())
           .accessibilityElement(children: .ignore)
-          .accessibilityLabel("Level \(level). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
+          .accessibilityLabel("Level \(store.tripIndex + 1). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
           .accessibilityHint("Opens Mei's journey")
 
             Button {
@@ -422,7 +428,7 @@ struct HomeView: View {
     /// open arms after two or more days away. At night he is asleep instead. Never guilt.
     /// Goj coming back from the trip that just finished (or whose gift is still waiting).
     private func tripMoment() -> GojMoment {
-        .trip(level: store.tripIndex + 1, stars: store.giftsReady * store.starsPerTrip,
+        .trip(level: store.tripIndex + 1, stars: store.giftStars,
               levelName: MeFacts(store: store).levelName,
               souvenir: (1...Souvenir.all.count).contains(store.tripIndex) ? Souvenir.all[store.tripIndex - 1] : nil)
     }
@@ -845,11 +851,19 @@ struct HomeView: View {
     private func tick(_ habit: Habit) {
         let wasDone = habit.isDoneToday
         let before = store.paws
-        let totalBefore = store.tripIndex * store.pawsPerTrip + store.paws
+        let tripBefore = store.tripIndex
+        let totalBefore = store.pawsEver
         let streakBefore = store.streak
         let left = store.currentBatch.filter { !$0.isDoneToday }
         let finishesSet = left.count == 1 && left[0].id == habit.id
         var finishedTrip = false
+        if !wasDone {
+            // The bar and Mei's words hold still until the celebration changes them; without this the
+            // new trip's numbers and the next idle line flash for a frame.
+            shownPaws = before
+            shownTrip = tripBefore
+            if cheer == nil { cheer = line }
+        }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
             finishedTrip = store.toggle(habit)
         }
@@ -881,15 +895,16 @@ struct HomeView: View {
         }
         if big == .firstHabit || store.completions.count > 1 { sawFirstHabit = true }
         // What this tick really earned: 5 for the habit, more when it also finished a daily bonus.
-        let earned = store.tripIndex * store.pawsPerTrip + store.paws - totalBefore
-        celebrate(from: habit.id, pawsBefore: before, earned: max(earned, store.pawsPerHabit),
+        let earned = store.pawsEver - totalBefore
+        celebrate(from: habit.id, pawsBefore: before, tripBefore: tripBefore, earned: max(earned, store.pawsPerHabit),
                   bigger: finishedTrip, then: after, big: big)
     }
 
-    private func celebrate(from id: UUID, pawsBefore: Int, earned: Int, bigger: Bool,
+    private func celebrate(from id: UUID, pawsBefore: Int, tripBefore: Int, earned: Int, bigger: Bool,
                            then after: [(GojPet.Face, Double)] = [], big: GojMoment? = nil) {
         celebrationID += 1
         let cid = celebrationID
+        let find = store.takeFind()
 
         Haptics.success()
         Chime.shared.play()
@@ -912,6 +927,7 @@ struct HomeView: View {
         // "+5" floats from the check button up to the level bar, then the number counts up.
         let flight = reduceMotion ? 0.0 : 0.8
         shownPaws = pawsBefore
+        shownTrip = tripBefore
         if let from = buttonFrames[id], counterFrame != .zero {
             let f = Flyer(from: CGPoint(x: from.midX, y: from.midY),
                           to: CGPoint(x: counterFrame.midX, y: counterFrame.midY), amount: earned)
@@ -927,17 +943,44 @@ struct HomeView: View {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + flight + 0.05) {
             guard cid == celebrationID else { return }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
             guard cid == celebrationID else { return }
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { cheering = false }
-            if !after.isEmpty { play(after) }
+            // A dot on the road was reached: Mei tells what was there, once the cheer is over.
+            if let find { tell(find) }
+            let acts = (find == nil ? [] : [(GojPet.Face.surprised, 0.9)]) + after
+            if !acts.isEmpty { play(acts) }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+        // A find gets time to be read before the line goes back or a big moment opens.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (find == nil ? 4.0 : 5.2)) {
             guard cid == celebrationID else { return }
             withAnimation(.easeInOut) { cheer = nil }
             if let big { moment = big }
+        }
+    }
+
+    private func tell(_ find: RoadFind) {
+        Haptics.tap()
+        withAnimation(.easeInOut(duration: 0.25)) { cheer = find.line }
+        UIAccessibility.post(notification: .announcement, argument: find.line)
+    }
+
+    /// A find reached away from Home (a mood check-in, a focus round, a Lucky Paw card, the widget)
+    /// is told a moment after Home can be seen again.
+    private func tellWaitingFind() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            guard store.freshFind != nil, !coverUp, !cheering, cheer == nil, isToday,
+                  let find = store.takeFind() else { return }
+            celebrationID += 1
+            let cid = celebrationID
+            tell(find)
+            play([(.surprised, 1.2)])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
+                guard cid == celebrationID else { return }
+                withAnimation(.easeInOut) { cheer = nil }
+            }
         }
     }
 

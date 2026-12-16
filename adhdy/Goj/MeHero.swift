@@ -18,7 +18,7 @@ struct MeFacts {
         let d = cal.dateComponents([.day], from: cal.startOfDay(for: store.startDate), to: cal.startOfDay(for: Date())).day ?? 0
         return max(1, d + 1)
     }
-    var pawsEarned: Int { store.tripIndex * store.pawsPerTrip + store.paws }
+    var pawsEarned: Int { store.pawsEver }
     var bestTime: String? {
         let cal = Calendar.current
         let since = cal.date(byAdding: .day, value: -30, to: Date()) ?? Date()

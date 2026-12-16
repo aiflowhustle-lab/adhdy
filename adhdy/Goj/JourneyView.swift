@@ -12,6 +12,7 @@ struct JourneyView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var postcard: Souvenir?
+    @State private var openFind: RoadFind?      // the find whose name shows under its dot
     @State private var arrived = false          // Goj walks the last stretch when the screen opens
 
     /// The calm map drawn by Claude (owner, 2026-12-09, `design/goj-journey/wander/`, numbers in its
@@ -25,7 +26,7 @@ struct JourneyView: View {
     ]
 
     /// The four small dots painted between each two clearings (from `map.txt`), bottom to top:
-    /// a habit's 5 paws move Goj one dot.
+    /// a trip is five equal steps (`Trip`), and every dot Mei stepped on is a find to tap.
     private static let dots: [[CGPoint]] = [
         [CGPoint(x: 847, y: 5673), CGPoint(x: 972, y: 5615), CGPoint(x: 1076, y: 5522), CGPoint(x: 1111, y: 5390)],
         [CGPoint(x: 655, y: 5194), CGPoint(x: 483, y: 5150), CGPoint(x: 311, y: 5092), CGPoint(x: 169, y: 4997)],
@@ -50,6 +51,22 @@ struct JourneyView: View {
         return (store.tripIndex, store.souvenirs.count, store.paws)
     }
 
+    /// Paws the trip Mei is on takes.
+    private var cost: Int { Trip.cost(state.trips) }
+    /// Dots found in the current trip (they stay found when a tick is taken back).
+    private var found: Int {
+        state.trips == store.tripIndex ? store.dotsFound : Trip.dotsPassed(paws: state.paws, trip: state.trips)
+    }
+    private var finds: [RoadFind] {
+        (0..<min(state.trips + 1, count)).flatMap { t in
+            (0..<(t < state.trips ? Trip.dots : found)).map { RoadFind(trip: t, dot: $0) }
+        }
+    }
+
+    private func show(_ find: RoadFind?) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.7)) { openFind = find }
+    }
+
     private var count: Int { Souvenir.all.count }
     private var done: Bool { state.trips >= count }
 
@@ -71,6 +88,10 @@ struct JourneyView: View {
                         }
                         guard !reduceMotion else { arrived = true; return }
                         withAnimation(.easeInOut(duration: 1.1).delay(0.35)) { arrived = true }
+                        // The newest find of this trip shows its name as Mei gets there.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            if openFind == nil, found > 0, !done { show(RoadFind(trip: state.trips, dot: found - 1)) }
+                        }
                     }
                 }
             }
@@ -122,7 +143,7 @@ struct JourneyView: View {
 
     private var headline: String {
         if done { return "All ten places. What a traveller." }
-        let left = max(0, store.pawsPerTrip - state.paws)
+        let left = max(0, cost - state.paws)
         let place = Souvenir.all[state.trips].place
         if state.paws == 0 { return "Next stop: \(place)" }
         return left == 1 ? "1 paw to \(place)" : "\(left) paws to \(place)"
@@ -152,7 +173,7 @@ struct JourneyView: View {
         let k = scale(width)
         let height = Self.mapSize.height * k
         let trips = min(state.trips, count)
-        let walked = done ? 0 : CGFloat(state.paws) / CGFloat(max(1, store.pawsPerTrip))
+        let walked = done ? 0 : CGFloat(state.paws) / CGFloat(cost)
         // Goj starts one stride back and walks up to where he is.
         let shown = arrived ? walked : max(0, walked - 0.22)
         let here = done ? point(count, width: width) : spot(from: trips, at: shown, width: width)
@@ -187,15 +208,24 @@ struct JourneyView: View {
                 }
                 .accessibilityHidden(true)
 
-            // The dots he has stepped on in this stretch turn gold.
-            if !done {
-                ForEach(0..<min(4, state.paws / 5), id: \.self) { n in
+            // Every dot Mei has stepped on is gold, and a tap tells what was found there.
+            ForEach(finds) { find in
+                let on = openFind == find
+                Button {
+                    Haptics.tap()
+                    show(on ? nil : find)
+                } label: {
                     Circle()
                         .fill(Theme.paw)
-                        .frame(width: 9, height: 9)
-                        .position(x: Self.dots[trips][n].x * k, y: Self.dots[trips][n].y * k)
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                        .frame(width: 14, height: 14)
+                        .scaleEffect(on ? 1.35 : 1)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
-                .accessibilityHidden(true)
+                .buttonStyle(PressScale())
+                .accessibilityLabel("Mei found \(find.thing)")
+                .position(x: Self.dots[find.trip][find.dot].x * k, y: Self.dots[find.trip][find.dot].y * k)
             }
 
             home.position(point(0, width: width))
@@ -210,12 +240,33 @@ struct JourneyView: View {
                 .position(x: here.x + (!done && shown == 0 ? (here.x < width / 2 ? 46 : -46) : 0), y: here.y - (done ? 96 : 26))      // at the end he stands above the last place
                 .allowsHitTesting(false)
                 .accessibilityLabel(done ? "Mei has been to all ten places"
-                                         : "Mei is \(state.paws) of \(store.pawsPerTrip) paws along the way to \(Souvenir.all[trips].place)")
+                                         : "Mei is \(state.paws) of \(cost) paws along the way to \(Souvenir.all[trips].place)")
+            if let find = openFind { findLabel(find, width: width) }
+
             // What the screen scrolls to. (`position` would make it as big as the whole map.)
             // Its bottom edge is 330 pt under Goj, so scrolling that edge to the screen's bottom centres him.
             Color.clear.frame(width: 1, height: min(height, here.y + 330)).id("goj").allowsHitTesting(false)
         }
         .frame(width: width, height: height, alignment: .topLeading)
+    }
+
+    /// What was found, on a white pill under its dot (Mei stands above it), kept inside the screen.
+    private func findLabel(_ find: RoadFind, width: CGFloat) -> some View {
+        let k = scale(width), p = Self.dots[find.trip][find.dot]
+        return Text(find.thing.prefix(1).uppercased() + find.thing.dropFirst())
+            .font(Theme.font(14, .heavy, scales: false))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 13)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(.white))
+            .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.25), radius: 6, x: 0, y: 3)
+            .id(find.id)
+            .transition(.scale(scale: 0.6, anchor: .top).combined(with: .opacity))
+            .position(x: min(max(p.x * k, 112), width - 112), y: p.y * k + 30)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)          // the dot's own label says it
     }
 
     /// A place's sticker, its island standing on the clearing, floating a little.

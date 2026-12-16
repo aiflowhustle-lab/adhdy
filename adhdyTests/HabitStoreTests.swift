@@ -87,7 +87,62 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(s.paws, 0)
         XCTAssertEqual(s.tripIndex, 1)
         XCTAssertEqual(s.giftsReady, 1)
-        XCTAssertEqual(s.stars, s.starsPerTrip)
+        XCTAssertEqual(s.stars, 20, "the save stood on the fourth dot already")
+        XCTAssertEqual(s.giftStars, 20)
+    }
+
+    func testTheTenPlacesLastAboutSixWeeks() {
+        XCTAssertEqual(Trip.costs.count, Souvenir.all.count)
+        XCTAssertEqual(RoadFind.things.map(\.count), Array(repeating: Trip.dots, count: Souvenir.all.count))
+        XCTAssertEqual(Trip.costs, Trip.costs.sorted(), "a trip is never shorter than the one before")
+        XCTAssertTrue(Trip.costs.allSatisfy { $0 % 25 == 0 })
+        let s = store(ticked: [])
+        var days = 0
+        while s.tripIndex < 10 { s.addPaws(5); s.addPaws(5); s.addPaws(15); s.addPaws(5); days += 1 }   // three habits, the bonus, a mood
+        XCTAssertTrue((38...45).contains(days), "\(days) days")
+        XCTAssertEqual(s.pawsEver, days * 30)
+    }
+
+    func testEveryDotIsFoundOnceEvenAfterUnticking() {
+        let s = store(ticked: [])
+        let h = Habit(title: "Water")
+        s.add(h)
+        s.addPaws(5)                                       // trip 1, dot 1
+        XCTAssertEqual(s.takeFind(), RoadFind(trip: 0, dot: 0))
+        XCTAssertNil(s.takeFind(), "told once")
+        s.addPaws(20 + 25)                                 // over the first place, halfway into the second trip
+        XCTAssertEqual(s.tripIndex, 1)
+        XCTAssertEqual(s.paws, 25)
+        XCTAssertEqual(s.dotsFound, 2)
+        XCTAssertEqual(s.giftStars, 20 + 3, "the three dots jumped over are in the gift")
+        XCTAssertEqual(s.stars, 1 + 23 + 2 * 2)
+        s.toggle(h)                                        // 5 for the habit, 10 for the whole day: dot 4
+        XCTAssertEqual(s.paws, 40)
+        XCTAssertEqual(s.dotsFound, 4)
+        let stars = s.stars
+        s.toggle(s.habits[0]); s.toggle(s.habits[0]); s.toggle(s.habits[0]); s.toggle(s.habits[0])
+        XCTAssertEqual(s.stars, stars, "un-ticking and ticking again gives no second find")
+        XCTAssertEqual(s.dotsFound, 4)
+    }
+
+    func testAnOldSaveKeepsItsPlacesAndItsSpotOnTheRoad() {
+        let d = scratch()
+        let snap = HabitStore.Snapshot(habits: [], completions: [], paws: 20, tripIndex: 3, giftsReady: 1, startDate: day(1), stars: 44)
+        d.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        let s = HabitStore(defaults: d, live: false)
+        XCTAssertEqual(s.tripIndex, 3)
+        XCTAssertEqual(s.souvenirs.count, 2)
+        XCTAssertEqual(s.paws, 80, "20 of 25 is 80 of 100")
+        XCTAssertEqual(s.pawsEver, 95)
+        XCTAssertEqual(s.stars, 44, "opening the new version gives and takes nothing")
+        XCTAssertEqual(s.giftStars, 20)
+        XCTAssertEqual(s.dotsFound, 4)
+        s.addPaws(5)                                       // saved by the next change, not converted twice
+        s.openGifts()
+        let again = HabitStore(defaults: d, live: false)
+        XCTAssertEqual(again.paws, 85)
+        XCTAssertEqual(again.pawsEver, 100)
+        XCTAssertEqual(again.giftStars, 0)
     }
 
     // MARK: Outfit sets

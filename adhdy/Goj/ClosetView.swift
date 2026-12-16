@@ -173,7 +173,7 @@ struct SouvenirShelfView: View {
                 }
                 .padding(.bottom, 6)
             }
-            Text("Mei goes on a trip every \(store.pawsPerTrip) paws. \(MeiPronoun.subject) sends a postcard and brings a souvenir back.")
+            Text("Your paws take Mei to the next place. The first trips are short. Longer trips bring more stars.")
                 .font(Theme.font(13, .semibold))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

@@ -64,6 +64,14 @@ final class HabitStore: ObservableObject {
     @Published private(set) var paws = 0              // points toward the current trip
     @Published private(set) var tripIndex = 0         // which adventure Goj is on
     @Published private(set) var giftsReady = 0        // finished trips not opened yet
+    /// Stars inside the gifts not opened yet (already counted in `stars`; the trip screen shows them).
+    @Published private(set) var giftStars = 0
+    /// Every paw ever earned. Trips have different lengths, so it can't be worked out from them.
+    @Published private(set) var pawsEver = 0
+    /// Dots of the current trip already found. Un-ticking never takes a find back or gives it twice.
+    @Published private(set) var dotsFound = 0
+    /// The newest find Home has not told yet.
+    @Published private(set) var freshFind: RoadFind?
 
     // Added for Focus, Brain tools, Quests and Progress
     @Published private(set) var startDate = Date() { didSet { history = nil } }   // first launch, so days before it aren't "missed"
@@ -97,8 +105,8 @@ final class HabitStore: ObservableObject {
     @Published private(set) var setsDone: [String] = []
 
     let pawsPerHabit = 5
-    let pawsPerTrip = 25
-    let starsPerTrip = 20
+    /// Paws the current trip takes (`Trip.costs`: short at first, longer later).
+    var pawsPerTrip: Int { Trip.cost(tripIndex) }
     let batchSize = 3                                 // habits shown at once
     let trips = Souvenir.all.map(\.place)
 
@@ -263,7 +271,9 @@ final class HabitStore: ObservableObject {
             if let j = completions.lastIndex(where: { $0.habitID == habit.id && Calendar.current.isDateInToday($0.date) }) {
                 completions.remove(at: j)
             }
-            paws = max(0, paws - pawsPerHabit)
+            let back = min(paws, pawsPerHabit)
+            paws -= back
+            pawsEver -= back
         } else {
             habits[i].doneOn = Date()
             completions.append(Completion(habitID: habit.id, date: Date()))
@@ -328,20 +338,41 @@ final class HabitStore: ObservableObject {
 
     func openGifts() {
         giftsReady = 0
+        giftStars = 0
         save()
+    }
+
+    /// Home has told the newest find.
+    func takeFind() -> RoadFind? {
+        defer { if freshFind != nil { freshFind = nil } }
+        return freshFind
     }
 
     /// Adds paws. Returns true if that finished a trip (which also gives stars).
     @discardableResult
     func addPaws(_ amount: Int) -> Bool {
         paws += amount
+        pawsEver += amount
         var finished = false
         while paws >= pawsPerTrip {
+            // Dots jumped over on the way in: their stars go into the gift.
+            let jumped = max(0, (tripIndex < Trip.costs.count ? Trip.dots : 0) - dotsFound)
+            let gift = Trip.stars(tripIndex) + jumped * (pawsPerTrip / 25)
             paws -= pawsPerTrip
             tripIndex += 1
+            dotsFound = 0
             giftsReady += 1
-            stars += starsPerTrip
+            giftStars += gift
+            stars += gift
+            freshFind = nil
             finished = true
+        }
+        let reached = Trip.dotsPassed(paws: paws, trip: tripIndex)
+        while dotsFound < reached {
+            let find = RoadFind(trip: tripIndex, dot: dotsFound)
+            stars += find.stars
+            freshFind = find
+            dotsFound += 1
         }
         return finished
     }
@@ -611,12 +642,12 @@ final class HabitStore: ObservableObject {
     /// (the day's first check-in gives a bonus; later ones give none).
     @discardableResult
     func checkIn(_ mood: Mood, why: MoodWhy? = nil) -> Int {
-        let before = tripIndex * pawsPerTrip + paws
+        let before = pawsEver
         moods.removeAll { Calendar.current.isDateInToday($0.date) }
         moods.append(MoodEntry(date: Date(), mood: mood, why: why?.rawValue))
         checkQuests()
         save()
-        return tripIndex * pawsPerTrip + paws - before
+        return pawsEver - before
     }
 
     // MARK: Lists
@@ -929,6 +960,10 @@ final class HabitStore: ObservableObject {
         var ownedDecor: [String]?
         var placedDecor: [String]?
         var setsDone: [String]?
+        // Longer trips (2026-12-16). A save without `pawsEver` is from when every trip was 25 paws.
+        var pawsEver: Int?
+        var dotsFound: Int?
+        var giftStars: Int?
     }
 
     private func save() {
@@ -941,7 +976,8 @@ final class HabitStore: ObservableObject {
                             eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: worn.first, worn: worn,
                             wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
                             scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard,
-                            ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone)
+                            ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone,
+                            pawsEver: pawsEver, dotsFound: dotsFound, giftStars: giftStars)
         let defaults = self.defaults, key = saveKey, live = self.live
         let write = {
             guard let data = try? JSONEncoder().encode(snap) else { return }
@@ -1017,7 +1053,20 @@ final class HabitStore: ObservableObject {
         giftsReady = s.giftsReady
         // Old saves have no start date: use the first tick, or today.
         startDate = s.startDate ?? s.completions.map(\.date).min() ?? Date()
-        stars = s.stars ?? s.tripIndex * starsPerTrip
+        stars = s.stars ?? s.tripIndex * 20
+        freshFind = nil
+        if let ever = s.pawsEver {
+            pawsEver = ever
+            dotsFound = s.dotsFound ?? Trip.dotsPassed(paws: paws, trip: tripIndex)
+            giftStars = s.giftStars ?? 0
+        } else {
+            // From when every trip took 25 paws and gave 20 stars: every place reached stays reached,
+            // and Mei keeps the same spot on the road (20 of 25 becomes 80 of 100).
+            pawsEver = s.tripIndex * 25 + s.paws
+            paws = s.paws * pawsPerTrip / 25
+            dotsFound = Trip.dotsPassed(paws: paws, trip: tripIndex)
+            giftStars = s.giftsReady * 20
+        }
         focusSession = s.focusSession
         focusLogs = s.focusLogs ?? []
         parkedThoughts = s.parkedThoughts ?? []
@@ -1115,6 +1164,7 @@ final class HabitStore: ObservableObject {
         defaults.removeObject(forKey: saveKey)
         loading = true
         completions = []; paws = 0; tripIndex = 0; giftsReady = 0; stars = 0
+        pawsEver = 0; dotsFound = 0; giftStars = 0; freshFind = nil
         focusSession = nil; focusLogs = []; parkedThoughts = []
         wheelSpinsLeft = Self.wheelSpinsPerWindow; wheelRefreshAt = nil; choreLogs = []
         scratchCardsLeft = Self.scratchCardsPerWindow; scratchRefreshAt = nil; scratchCard = nil
