@@ -132,11 +132,18 @@ final class GojSounds {
     static let shared = GojSounds()
     enum Sound: String, CaseIterable {
         case moment, giftOpen = "gift_open", outfitOn = "outfit_on"
+        // The streak celebration (StreakPush.swift; owner asked for light sounds there, 2026-12-16).
+        case peep = "streak_peep", nudge = "streak_nudge", fall = "streak_fall", streakLand = "streak_land", shades = "streak_shades"
         var volume: Float {
             switch self {
             case .moment: return 0.3
             case .giftOpen: return 0.22
             case .outfitOn: return 0.2
+            case .peep: return 0.12
+            case .nudge: return 0.2
+            case .fall: return 0.12
+            case .streakLand: return 0.28
+            case .shades: return 0.12
             }
         }
     }

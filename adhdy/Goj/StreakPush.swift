@@ -84,18 +84,19 @@ struct StreakPushView: View {
         guard !still else {
             buttonIn = true
             Haptics.success()
-            GojSounds.shared.play(.moment)
+            GojSounds.shared.play(.streakLand)
             return
         }
         typealias S = StreakScene
         let beats: [(Double, () -> Void)] = [
-            (S.ears, { Haptics.slice() }),
-            (S.n1, { Haptics.slice() }),
-            (S.n2, { Haptics.slice() }),
+            (S.ears, { Haptics.slice(); GojSounds.shared.play(.peep) }),
+            (S.n1, { Haptics.slice(); GojSounds.shared.play(.nudge) }),
+            (S.n2, { Haptics.slice(); GojSounds.shared.play(.nudge) }),
             (S.shove + 0.1, { Haptics.tap() }),
-            (S.land, { Haptics.success(); GojSounds.shared.play(.moment) }),
+            (S.tip, { GojSounds.shared.play(.fall) }),
+            (S.land, { Haptics.success(); GojSounds.shared.play(.streakLand) }),
             (S.land + 0.5, { Haptics.slice() }),
-            (S.shades, { Haptics.tap() }),
+            (S.shades, { Haptics.tap(); GojSounds.shared.play(.shades) }),
             (S.button, { withAnimation(.spring(response: 0.5, dampingFraction: 0.65)) { buttonIn = true } }),
             (S.land + 4, { settled = true }),
         ]
@@ -144,9 +145,9 @@ private func star(_ c: CGPoint, _ r: Double, _ turn: Double = 0) -> Path {
 /// One instant of the celebration, drawn for a page 402 pt wide and scaled to the screen.
 struct StreakScene {
     // The beats, in seconds.
-    static let ears = 0.55, look = 1.15, side = 1.90
-    static let n1 = 2.46, n2 = 2.94, shove = 3.48, tip = 3.74, back = 4.16, land = 4.64
-    static let hug = land + 0.80, shades = land + 1.45, button = land + 1.75, peek = land + 2.5
+    static let ears = 0.30, look = 0.70, side = 1.15
+    static let n1 = 1.58, n2 = 2.02, shove = 2.42, tip = 2.66, back = 2.98, land = 3.40
+    static let hug = land + 0.70, shades = land + 1.20, button = land + 1.35, peek = land + 2.1
     /// A quiet moment near the end: what Reduce Motion shows.
     static let restful = land + 5
 
@@ -374,7 +375,7 @@ struct StreakScene {
         }
         // "day streak", letter by letter.
         for (n, letter) in Self.label.enumerated() {
-            let a = l - 0.62 - Double(n) * 0.028, s = spring(a, 13, 8)
+            let a = l - 0.50 - Double(n) * 0.025, s = spring(a, 13, 8)
             guard a > 0 else { break }
             var c = g
             c.opacity = min(1, a * 9)
@@ -438,15 +439,15 @@ struct StreakScene {
         }
 
         // The paw goes out, touches, and each time Mei checks whether you are watching.
-        var out = easeInOut(part(t, Self.side + 0.34, Self.n1)) * 0.8
+        var out = easeInOut(part(t, Self.side + 0.20, Self.n1)) * 0.8
         for n in [Self.n1, Self.n2] {
             out += 0.35 * sin(part(t - n, -0.06, 0.30) * .pi)
             turn += 3.5 * sin(part(t - n, -0.1, 0.36) * .pi)
         }
-        if t > Self.side + 0.40 { eyes = "RigEyesDown" }
-        if t > Self.n1 + 0.18 { eyes = "RigEyesOpen" }
-        if t > Self.n2 - 0.1 { eyes = "RigEyesDown" }
-        if t > Self.n2 + 0.2 { eyes = "RigEyesHalf"; mouth = "RigMouthSmile" }
+        if t > Self.side + 0.28 { eyes = "RigEyesDown" }
+        if t > Self.n1 + 0.14 { eyes = "RigEyesOpen" }
+        if t > Self.n2 - 0.08 { eyes = "RigEyesDown" }
+        if t > Self.n2 + 0.17 { eyes = "RigEyesHalf"; mouth = "RigMouthSmile" }
         if t > Self.shove - 0.06 {
             let p = sin(part(t, Self.shove - 0.04, Self.tip + 0.3) * .pi)
             eyes = "RigEyesHalf"
@@ -455,7 +456,7 @@ struct StreakScene {
             wag = 9
         }
         if t > Self.tip + 0.12 { eyes = "RigEyesDown" }                                 // watches it go
-        if t > Self.tip + 0.36 { eyes = "RigEyesHappy"; mouth = "RigMouthSmile" }       // very pleased
+        if t > Self.tip + 0.30 { eyes = "RigEyesHappy"; mouth = "RigMouthSmile" }       // very pleased
         out *= 1 - easeInOut(part(t, Self.back - 0.1, Self.back + 0.13))
 
         // The new one lands on the ears; Mei jumps up onto the cloud.
@@ -474,7 +475,7 @@ struct StreakScene {
             sx += 0.14 * w - 0.06 * air
             cheer = easeOut(part(l, 0.13, 0.26)) * (1 - easeInOut(part(t, Self.hug - 0.12, Self.hug + 0.14)))
             if l > 0.46 { eyes = "RigEyesHappy" }
-            if t > Self.hug + 0.35 { eyes = "RigEyesOpen"; mouth = "RigMouthSmile"; wag = 3.4 }
+            if t > Self.hug + 0.22 { eyes = "RigEyesOpen"; mouth = "RigMouthSmile"; wag = 3.4 }
             let calm = part(t, Self.hug + 0.3, Self.hug + 0.8)
             sy += 0.010 * sin(t * 2.3) * calm
             turn += 1.2 * sin(t * 1.7) * calm

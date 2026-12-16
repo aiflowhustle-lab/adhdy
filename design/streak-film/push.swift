@@ -2,12 +2,12 @@ import SwiftUI
 
 /// The third streak film: Mei pushes yesterday's number off the table, as a cat does, and today's drops in.
 struct Push {
-    static let length = 8.8
+    static let length = 7.6
     let W = 402.0, H = 874.0, k = 0.3185, ledge = 490.0, edge = 361.0         // the cloud's top, and its right end
     // beats, in seconds
-    static let ears = 0.55, look1 = 1.15, side = 1.90, n1 = 2.46, n2 = 2.94, shove = 3.48, tip = 3.74, back = 4.16, land = 4.64
+    static let ears = 0.30, look1 = 0.70, side = 1.15, n1 = 1.58, n2 = 2.02, shove = 2.42, tip = 2.66, back = 2.98, land = 3.40
     static let ears0 = 324.0, hover = 246.0       // the ears' height, and the foot of the number above them
-    static let hug = land + 0.80, shades = land + 1.45, button = land + 1.75, peek = land + 2.5
+    static let hug = land + 0.70, shades = land + 1.20, button = land + 1.35, peek = land + 2.1
     static func samples(_ t: Double) -> Int {
         for (a, b) in [(ears - 0.05, ears + 0.3), (look1, look1 + 0.3), (side, side + 0.5), (n1, n1 + 0.2), (n2, n2 + 0.2), (back, back + 0.4), (shades - 0.2, shades + 0.2)] where t >= a && t <= b { return 8 }
         return t >= shove && t < back || t > land - 0.3 && t < land + 0.5 ? 14 : 3
@@ -138,9 +138,9 @@ struct Push {
                 c.draw(r, at: P((Double(n) - 0.5)*54.5, -38.5))
             }
         }
-        let d = t - Self.land - 0.62; guard d > 0 else { return }
+        let d = t - Self.land - 0.50; guard d > 0 else { return }
         for (n, ch) in Array("day streak").enumerated() {
-            let q = d - Double(n)*0.028, s = spring(q, 13, 8); guard q > 0 else { continue }
+            let q = d - Double(n)*0.025, s = spring(q, 13, 8); guard q > 0 else { continue }
             var c = g; c.opacity = min(1, q*9); c.translateBy(x: Film.labelX[n] + 201, y: y + 25 + 12*(1 - s)); c.scaleBy(x: 0.7 + 0.3*s, y: 0.7 + 0.3*s)
             c.draw(Text(String(ch)).font(.custom("Nunito-ExtraBold", fixedSize: 21)).foregroundColor(.white), at: .zero, anchor: .leading)
         }
@@ -174,15 +174,15 @@ struct Push {
         let walk = pr(t, Self.side, Self.side + 0.42), home = pr(t, Self.back, Self.back + 0.38)
         for q in [walk, home] where q > 0 && q < 1 { lift += 5*abs(sin(q*3 * .pi)); rot += (q == walk ? -5 : -4)*sin(q * .pi) }
         // the paw goes out, touches, and each time Mei checks whether you are watching
-        var out = eio(pr(t, Self.side + 0.36, Self.n1))*0.8
+        var out = eio(pr(t, Self.side + 0.20, Self.n1))*0.8
         for n in [Self.n1, Self.n2] { let a = t - n; out += 0.35*sin(pr(a, -0.06, 0.34) * .pi); rot += 3.5*sin(pr(a, -0.1, 0.4) * .pi) }
-        if t > Self.side + 0.42 { eyes = "RigEyesDown" }
-        if t > Self.n1 + 0.18 { eyes = "RigEyesOpen" }
-        if t > Self.n2 - 0.1 { eyes = "RigEyesDown" }
-        if t > Self.n2 + 0.2 { eyes = "RigEyesHalf"; mouth = "RigMouthSmile" }
+        if t > Self.side + 0.28 { eyes = "RigEyesDown" }
+        if t > Self.n1 + 0.14 { eyes = "RigEyesOpen" }
+        if t > Self.n2 - 0.08 { eyes = "RigEyesDown" }
+        if t > Self.n2 + 0.17 { eyes = "RigEyesHalf"; mouth = "RigMouthSmile" }
         if t > Self.shove - 0.06 { eyes = "RigEyesHalf"; let p = sin(pr(t, Self.shove - 0.04, Self.tip + 0.3) * .pi); rot += 9*p; out += 0.5*p; wag = 9 }
         if t > Self.tip + 0.12 { eyes = "RigEyesDown" }                        // watches it go
-        if t > Self.tip + 0.36 { eyes = "RigEyesHappy"; mouth = "RigMouthSmile" }   // very pleased
+        if t > Self.tip + 0.30 { eyes = "RigEyesHappy"; mouth = "RigMouthSmile" }   // very pleased
         out *= 1 - eio(pr(t, Self.back - 0.1, Self.back + 0.15))
         // the new one lands in front
         let rest = 0.0; var cheer = 0.0
@@ -194,7 +194,7 @@ struct Push {
             sy += 0.10*air - 0.18*w; sx += 0.14*w - 0.06*air
             cheer = eo(pr(l, 0.13, 0.26))*(1 - eio(pr(t, Self.hug - 0.12, Self.hug + 0.14)))
             if l > 0.46 { eyes = "RigEyesHappy" }
-            if t > Self.hug + 0.35 { eyes = "RigEyesOpen"; mouth = "RigMouthSmile"; wag = 3.4 }
+            if t > Self.hug + 0.22 { eyes = "RigEyesOpen"; mouth = "RigMouthSmile"; wag = 3.4 }
             let calm = pr(t, Self.hug + 0.3, Self.hug + 0.8); sy += 0.010*sin(t*2.3)*calm; rot += 1.2*sin(t*1.7)*calm
         }
         let on = sh < -0.16 ? 0 : sh < 0 ? ei(pr(sh, -0.16, 0)) : 1

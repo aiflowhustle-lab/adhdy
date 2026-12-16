@@ -4,6 +4,13 @@ Writes into adhdy/Goj/Sounds/. Run from the repo root: python3 design/sounds/mak
 moment.wav     a big moment screen opens: four soft notes going up (C5 E5 G5 C6)
 gift_open.wav  the gift opens: three small high notes, like a sparkle
 outfit_on.wav  Goj puts something on: one soft rising "pop"
+
+The streak celebration (StreakPush.swift):
+streak_peep.wav    Mei comes up behind the number: a tiny rising pop
+streak_nudge.wav   the paw touches the number: a soft low "tup"
+streak_fall.wav    the number drops off the cloud: one quiet note sliding down
+streak_land.wav    the new number lands on the ears: a soft bump, then four quick notes going up
+streak_shades.wav  the sunglasses come down: two tiny high notes
 """
 import math, struct, wave
 
@@ -43,3 +50,11 @@ write("moment.wav", mix([(0.00, note(C5, 0.50), 1.0), (0.10, note(E5, 0.50), 0.9
 write("gift_open.wav", mix([(0.00, note(G6, 0.22, overtone=0.05), 0.8), (0.07, note(C7, 0.24, overtone=0.05), 0.6),
                             (0.15, note(E6, 0.45, overtone=0.05), 0.9)], 0.62))
 write("outfit_on.wav", mix([(0.00, note(440.0, 0.16, glide=1.5, attack=0.008), 1.0)], 0.18))
+
+write("streak_peep.wav", mix([(0.00, note(520.0, 0.13, glide=1.45, attack=0.010, overtone=0.05), 1.0)], 0.15))
+write("streak_nudge.wav", mix([(0.00, note(330.0, 0.11, glide=0.72, attack=0.006, overtone=0.08), 1.0)], 0.13))
+write("streak_fall.wav", mix([(0.00, note(740.0, 0.62, glide=0.34, attack=0.030, overtone=0.04), 1.0)], 0.64))
+write("streak_land.wav", mix([(0.00, note(190.0, 0.20, glide=0.60, attack=0.006, overtone=0.10), 1.0),
+                              (0.10, note(C5, 0.40), 0.55), (0.17, note(E5, 0.42), 0.55),
+                              (0.24, note(G5, 0.48), 0.55), (0.32, note(C6, 0.75), 0.60)], 1.10))
+write("streak_shades.wav", mix([(0.00, note(E6, 0.20, overtone=0.04), 0.7), (0.07, note(C7, 0.36, overtone=0.03), 0.6)], 0.45))

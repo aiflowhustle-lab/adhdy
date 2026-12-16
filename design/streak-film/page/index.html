@@ -20,19 +20,19 @@
 </head>
 <body>
 <div class="looks" role="group" aria-label="Versions">
-  <button type="button" data-src="mei-day-7.mp4" aria-pressed="false">Day 7</button>
-  <button type="button" data-src="mei-day-30.mp4" aria-pressed="true">Day 30</button>
-  <button type="button" data-src="mei-day-100.mp4" aria-pressed="false">Day 100</button>
+  <button type="button" data-src="mei-day-7-s.mp4" aria-pressed="false">Day 7</button>
+  <button type="button" data-src="mei-day-30-s.mp4" aria-pressed="true">Day 30</button>
+  <button type="button" data-src="mei-day-100-s.mp4" aria-pressed="false">Day 100</button>
 </div>
-<video id="film" src="mei-day-30.mp4" poster="poster.jpg" playsinline muted autoplay controls preload="auto" aria-label="Mei's streak celebration, about 9 seconds, no sound"></video>
-<button id="again" type="button">Play again</button>
+<video id="film" src="mei-day-30-s.mp4" poster="poster.jpg" playsinline muted autoplay controls preload="auto" aria-label="Mei's streak celebration, about 8 seconds, with light sounds"></video>
+<button id="again" type="button">Play with sound</button>
 <script>
   const film = document.getElementById('film'), looks = [...document.querySelectorAll('.looks button')];
   const play = () => film.play().catch(() => {});
-  document.getElementById('again').addEventListener('click', () => { film.currentTime = 0; play(); });
+  document.getElementById('again').addEventListener('click', () => { film.muted = false; film.currentTime = 0; play(); });
   looks.forEach(b => b.addEventListener('click', () => {
     looks.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
-    film.removeAttribute('poster'); film.src = b.dataset.src; play();
+    film.removeAttribute('poster'); film.src = b.dataset.src; film.muted = false; play();
   }));
 </script>
 </body>
