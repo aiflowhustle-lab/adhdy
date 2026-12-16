@@ -6,7 +6,8 @@ struct Push {
     let W = 402.0, H = 874.0, k = 0.3185, ledge = 490.0, edge = 361.0         // the cloud's top, and its right end
     // beats, in seconds
     static let ears = 0.55, look1 = 1.15, side = 1.95, n1 = 2.62, n2 = 3.22, shove = 4.0, tip = 4.42, back = 5.0, land = 5.52
-    static let hug = land + 0.62, shades = land + 1.45, button = land + 1.75, peek = land + 2.5
+    static let ears0 = 324.0, hover = 246.0       // the ears' height, and the foot of the number above them
+    static let hug = land + 0.80, shades = land + 1.45, button = land + 1.75, peek = land + 2.5
     static func samples(_ t: Double) -> Int {
         for (a, b) in [(ears - 0.05, ears + 0.3), (look1, look1 + 0.3), (side, side + 0.5), (n1, n1 + 0.2), (n2, n2 + 0.2), (back, back + 0.4), (shades - 0.2, shades + 0.2)] where t >= a && t <= b { return 8 }
         return t >= shove && t < back || t > land - 0.3 && t < land + 0.5 ? 14 : 3
@@ -36,17 +37,20 @@ struct Push {
         page(g, t)
         var s = g; s.translateBy(x: pan(t), y: dip(t))
         let paws = t > Self.side + 0.12
-        mei(s, t, front: false, paws: !paws)
+        let onTop = t > Self.land + 0.28                                        // the jump brings Mei from behind the cloud onto it
+        if !onTop { mei(s, t, front: false, paws: !paws) }
         table(s, t)
+        if onTop { shadow(s, 201, 0.9*eio(pr(t, Self.land + 0.36, Self.land + 0.52))); mei(s, t, front: false, paws: false) }
         numbers(s, t)
         if paws { mei(s, t, front: true, paws: true) }
-        sparks(s, t)
+        today(g, t)
+        sparks(g, t)
         button(g, t)
     }
 
     // MARK: page: pale sky, then our blue spreads from where the number lands
     func page(_ g: GraphicsContext, _ t: Double) {
-        let all = Path(CGRect(x: -20, y: -20, width: W + 40, height: H + 40)), b = t - Self.land, c = P(201, ledge - 10), px = pan(t)*0.35
+        let all = Path(CGRect(x: -20, y: -20, width: W + 40, height: H + 40)), b = t - Self.land, c = P(201, Self.ears0), px = pan(t)*0.35
         g.fill(all, with: .linearGradient(Gradient(colors: [hx(0xCDDBFF), hx(0xE9EFFF)]), startPoint: .zero, endPoint: P(0, H)))
         clouds(g, t, px, 0.72)
         guard b > 0 else { return }
@@ -54,11 +58,12 @@ struct Push {
         let r = 760*eo((b - 0.1)/0.6); guard r > 0 else { return }
         var i = g; i.clip(to: r >= 759 ? all : circ(c, r))
         i.fill(all, with: .linearGradient(Gradient(stops: [.init(color: hx(0x86A2F8), location: 0), .init(color: hx(0x6C8CF5), location: 0.5), .init(color: hx(0x5F7EEF), location: 1)]), startPoint: .zero, endPoint: P(0, H)))
-        i.fill(circ(P(201, 380), 300), with: .radialGradient(Gradient(colors: [.white.opacity(0.32), .white.opacity(0)]), center: P(201, 380), startRadius: 0, endRadius: 300))
+        i.fill(circ(P(201, 330), 300), with: .radialGradient(Gradient(colors: [.white.opacity(0.32), .white.opacity(0)]), center: P(201, 330), startRadius: 0, endRadius: 300))
         clouds(i, t, px, 0.17)
         for n in 0..<30 {
             let s = eo(pr(b, 0.35 + 0.9*rnd(n, 3), 0.85 + 0.9*rnd(n, 3))); guard s > 0 else { continue }
             let tw = 0.55 + 0.45*sin(t*(1.6 + 1.6*rnd(n, 4)) + Double(n)*1.9), y = n < 22 ? 24 + 290*rnd(n, 2) : 620 + 220*rnd(n, 2), at = P(12 + 378*rnd(n, 1), y)
+            if abs(at.x - 201) < 88, at.y > 150, at.y < 300 { continue }       // none behind the number
             if n % 3 == 0 { i.fill(star(at, (6 + 7*rnd(n, 5))*s*(0.7 + 0.3*tw)), with: .color(.white.opacity(0.85*tw*s))) }
             else { i.fill(circ(at, 1.2 + 1.3*rnd(n, 5)), with: .color(.white.opacity(0.75*tw*s))) }
         }
@@ -80,12 +85,6 @@ struct Push {
         g.fill(shape(ledge + 8), with: .color(hx(0xA9BCFF, 0.75)))
         if w > 0 { g.fill(shape(ledge + 8), with: .color(hx(0x3D5AD6, 0.45*w))) }
         g.fill(shape(ledge), with: .linearGradient(Gradient(colors: [.white, .white, hx(0xE6EDFF)]), startPoint: P(0, ledge), endPoint: P(0, ledge + 104)))
-        let d = t - Self.land - 0.55; guard d > 0 else { return }
-        for (n, ch) in Array("day streak").enumerated() {
-            let q = d - Double(n)*0.028, s = spring(q, 13, 8); guard q > 0 else { continue }
-            var c = g; c.opacity = min(1, q*9); c.translateBy(x: Film.labelX[n] + 201, y: ledge + 45 + 14*(1 - s)); c.scaleBy(x: 0.7 + 0.3*s, y: 0.7 + 0.3*s)
-            c.draw(Text(String(ch)).font(.custom("Nunito-ExtraBold", fixedSize: 21)).foregroundColor(hx(0x3D5AD6)), at: .zero, anchor: .leading)
-        }
     }
 
     // MARK: the numbers
@@ -118,29 +117,41 @@ struct Push {
             }
             digits(c, ["2", "9"], hx(0xC3CDE8), hx(0xA9B6DA), hx(0x8795C4), depth: 4)
         }
-        let l = t - Self.land
-        guard t > Self.land - 0.30 else { return }
-        let p = pr(t, Self.land - 0.30, Self.land), w = l > 0 ? exp(-8*l)*cos(22*max(0, l - 0.04))*(1 - exp(-42*l)) : 0
-        shadow(g, 201, p*p)
-        var c = g; c.translateBy(x: 201, y: foot - 620*(1 - p*p)); c.scaleBy(x: 1 + 0.17*w - (l < 0 ? 0.05 : 0), y: 1 - 0.24*w + (l < 0 ? 0.10 : 0))
-        digits(c, ["3", "0"], hx(0x8FA8FA), hx(0x4B69E4), hx(0x2C409F), depth: 5)
-        // light runs over it
-        let q = pr(t, Self.land + 0.7, Self.land + 1.3)
+    }
+    /// Today's number: it drops onto Mei's ears, bounces up and stays above.
+    func today(_ g: GraphicsContext, _ t: Double) {
+        let l = t - Self.land; guard l > -0.30 else { return }
+        let p = pr(t, Self.land - 0.30, Self.land), up = l > 0.09 ? spring(l - 0.09, 9.5, 5.5) : 0
+        let y = l < 0 ? Self.ears0 - 440*(1 - p*p) : mix(Self.ears0 + 38*sin(pr(l, 0, 0.16) * .pi), Self.hover, up) + 3.5*sin((l - 1)*1.9)*pr(l, 0.8, 1.6)
+        let w = l > 0 ? exp(-7*l)*cos(21*l) : 0, glow = eo(pr(l, 0.25, 0.7))
+        if glow > 0 { g.fill(circ(P(201, y - 34), 120), with: .radialGradient(Gradient(colors: [.white.opacity(0.30*glow), .white.opacity(0)]), center: P(201, y - 34), startRadius: 20, endRadius: 120)) }
+        var c = g; c.translateBy(x: 201, y: y); c.rotate(by: .degrees(l > 0 ? 7*exp(-3.2*l)*sin(9*l) : 0)); c.scaleBy(x: 1 + 0.18*w - (l < 0 ? 0.05 : 0), y: 1 - 0.24*w + (l < 0 ? 0.10 : 0))
+        let white = pr(l, 0.08, 0.24)                                          // blue on the pale page, white on the blue one
+        if white < 1 { digits(c, ["3", "0"], hx(0x8FA8FA), hx(0x4B69E4), hx(0x2C409F), depth: 5) }
+        if white > 0 { var b = c; b.opacity = white; digits(b, ["3", "0"], .white, hx(0xD5E0FF), hx(0x3D5AD6), depth: 5) }
+        let q = pr(t, Self.land + 0.9, Self.land + 1.5)                        // light runs over it
         if q > 0, q < 1 {
             let x = mix(-100, 100, eio(q))
             for (n, d) in ["3", "0"].enumerated() {
                 var r = c.resolve(Text(d).font(.custom("Nunito-Black", fixedSize: 94)))
-                r.shading = .linearGradient(Gradient(stops: [.init(color: .white.opacity(0), location: 0.3), .init(color: .white.opacity(0.85), location: 0.5), .init(color: .white.opacity(0), location: 0.7)]), startPoint: P(x - 45, -55), endPoint: P(x + 45, -15))
+                r.shading = .linearGradient(Gradient(stops: [.init(color: hx(0x9FB4FF, 0), location: 0.3), .init(color: hx(0x9FB4FF, 0.75), location: 0.5), .init(color: hx(0x9FB4FF, 0), location: 0.7)]), startPoint: P(x - 45, -55), endPoint: P(x + 45, -15))
                 c.draw(r, at: P((Double(n) - 0.5)*54.5, -38.5))
             }
         }
+        let d = t - Self.land - 0.62; guard d > 0 else { return }
+        for (n, ch) in Array("day streak").enumerated() {
+            let q = d - Double(n)*0.028, s = spring(q, 13, 8); guard q > 0 else { continue }
+            var c = g; c.opacity = min(1, q*9); c.translateBy(x: Film.labelX[n] + 201, y: y + 25 + 12*(1 - s)); c.scaleBy(x: 0.7 + 0.3*s, y: 0.7 + 0.3*s)
+            c.draw(Text(String(ch)).font(.custom("Nunito-ExtraBold", fixedSize: 21)).foregroundColor(.white), at: .zero, anchor: .leading)
+        }
     }
+
     /// A small splash where the number lands: paws, stars and puffs, white and pale blue.
     func sparks(_ g: GraphicsContext, _ t: Double) {
         let b = t - Self.land; guard b > 0, b < 2.6 else { return }
         for n in 0..<30 {
             let left = n % 2 == 0, a = (left ? Double.pi : 0) + (left ? 1 : -1)*(0.12 + 1.15*rnd(n, 41)), v = 620*(0.4 + 0.6*rnd(n, 42)), e = (1 - exp(-3.4*b))/3.4, life = 1.5 + rnd(n, 43)
-            let x = 201 + (left ? -50 : 50) + cos(a)*v*e, y = ledge - 8 + sin(a)*v*e + 70*b*b*0.6
+            let x = 201 + (left ? -50 : 50) + cos(a)*v*e, y = Self.ears0 - 20 + sin(a)*v*e + 70*b*b*0.6
             var c = g; c.opacity = min(1, b*20)*(1 - pr(b, life - 0.5, life)); guard c.opacity > 0 else { continue }
             c.translateBy(x: x, y: y); c.rotate(by: .degrees(Double(n*53) + (rnd(n, 44) - 0.5)*260*b))
             let z = 7 + 6*rnd(n, 45), col = n % 3 == 0 ? hx(0xCBD8FF) : Color.white
@@ -174,26 +185,27 @@ struct Push {
         if t > Self.tip + 0.42 { eyes = "RigEyesHappy"; mouth = "RigMouthSmile" }   // very pleased
         out *= 1 - eio(pr(t, Self.back - 0.1, Self.back + 0.15))
         // the new one lands in front
-        var rest = 0.0, cheer = 0.0
+        let rest = 0.0; var cheer = 0.0
         if l > -0.02 {
-            eyes = "RigEyesWow"; mouth = "RigMouthOpen"; wag = 11
-            lift += 34*sin(pr(l, 0.02, 0.40) * .pi)
-            let w = l > 0.40 ? exp(-9*(l - 0.40))*cos(22*max(0, l - 0.44))*(1 - exp(-42*(l - 0.40))) : 0; sy += 0.10*sin(pr(l, 0, 0.3) * .pi) - 0.16*w; sx += 0.12*w - 0.06*sin(pr(l, 0, 0.3) * .pi)
-            cheer = eo(pr(l, 0, 0.12))*(1 - eio(pr(t, Self.hug - 0.12, Self.hug + 0.14)))
-            rest = eio(pr(t, Self.hug - 0.12, Self.hug + 0.14))
-            if l > 0.40 { eyes = "RigEyesHappy" }
+            eyes = l < 0.16 ? "RigEyesClosed" : "RigEyesWow"; mouth = l < 0.16 ? "RigMouthSmall" : "RigMouthOpen"; wag = 11
+            let bonk = sin(pr(l, -0.01, 0.17) * .pi); sy -= 0.24*bonk; sx += 0.17*bonk          // the number lands on the ears
+            lift += 40*sin(pr(l, 0.14, 0.50) * .pi)
+            let a = l - 0.50, w = a > 0 ? exp(-9*a)*cos(22*max(0, a - 0.04))*(1 - exp(-42*a)) : 0, air = sin(pr(l, 0.14, 0.42) * .pi)
+            sy += 0.10*air - 0.18*w; sx += 0.14*w - 0.06*air
+            cheer = eo(pr(l, 0.13, 0.26))*(1 - eio(pr(t, Self.hug - 0.12, Self.hug + 0.14)))
+            if l > 0.46 { eyes = "RigEyesHappy" }
             if t > Self.hug + 0.35 { eyes = "RigEyesOpen"; mouth = "RigMouthSmile"; wag = 3.4 }
             let calm = pr(t, Self.hug + 0.3, Self.hug + 0.8); sy += 0.010*sin(t*2.3)*calm; rot += 1.2*sin(t*1.7)*calm
         }
         let on = sh < -0.16 ? 0 : sh < 0 ? ei(pr(sh, -0.16, 0)) : 1
         let pk = eio(pr(t, Self.peek, Self.peek + 0.3))*(1 - eio(pr(t, Self.peek + 1.0, Self.peek + 1.22)))
         if sh > 0 { let w = exp(-10*sh)*sin(26*sh); sy -= 0.07*w; sx += 0.05*w }
-        rot += 3.5*pk; lift += 12*pk; sy += 0.05*pk
+        rot += 3.5*pk; 
         let reach = eio(pr(sh, -0.42, -0.18))*(1 - eio(pr(sh, 0.04, 0.34))), push = sin(pr(t, Self.peek + 0.92, Self.peek + 1.5) * .pi)
 
         var g = g0
-        if !front { g.clip(to: Path(CGRect(x: -60, y: -40, width: W + 220, height: ledge + 58))) }
-        g.translateBy(x: meiX(t), y: ledge + 12 + 186*(1 - up) - lift); g.rotate(by: .degrees(rot)); g.scaleBy(x: k*sx, y: k*sy); g.translateBy(x: -258, y: -667)
+        if !front, l < 0.28 { g.clip(to: Path(CGRect(x: -60, y: -40, width: W + 220, height: ledge + 58))) }
+        g.translateBy(x: meiX(t), y: ledge + (l > 0.28 ? 15 : 12) + 186*(1 - up) - lift); g.rotate(by: .degrees(rot)); g.scaleBy(x: k*sx, y: k*sy); g.translateBy(x: -258, y: -667)
         func part(_ n: String, dx: Double = 0, dy: Double = 0, rot: Double = 0, at p: CGPoint = .zero) {
             guard let q = parts[n] else { fatalError(n) }
             var c = g; c.translateBy(x: p.x + dx, y: p.y + dy); c.rotate(by: .degrees(rot)); c.translateBy(x: -p.x, y: -p.y); c.draw(q.img, in: q.box)
