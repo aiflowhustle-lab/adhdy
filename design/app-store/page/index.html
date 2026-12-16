@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mei: App Store screens</title>
+<meta name="claude:search" content="A tap-through gallery of eight iPhone screenshots from a habit app with a white cartoon cat: home, streak, focus timer, mood check-in, quest wheel, journey map, closet and room. Swipe, use Back and Next, pick a name, or tap buttons inside the pictures to move between screens, like a clickable prototype. Each has a short caption. Pale blue page with large phone pictures.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; height: 100dvh; min-height: 480px; display: flex; flex-direction: column; background: #dfe6ff; color: #142b4d;
+         font: 700 16px/1.3 ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif; }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 3px solid #142b4d; outline-offset: 2px; }
+  .tabs { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 12px 14px 8px; scrollbar-width: none; }
+  .tabs::before, .tabs::after { content: ""; margin: auto; }
+  .tabs button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; background: #fff; }
+  .tabs button[aria-current="true"], .next { background: #3d5ad6; color: #fff; }
+  .deck { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar, .deck::-webkit-scrollbar { display: none; }
+  .slide { flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 14px 12px; container-type: size; }
+  h2 { flex: none; margin: 0; min-height: 28px; font-size: 20px; font-weight: 800; line-height: 28px; text-align: center; text-wrap: balance; }
+  .shot { position: relative; flex: none; width: min(100%, 402px, calc((100cqh - 82px) * .4602)); aspect-ratio: 804 / 1747; }
+  .shot img { display: block; width: 100%; height: 100%; border-radius: 9% / 4.14%; box-shadow: 0 10px 26px rgba(47, 71, 181, .22); }
+  .spot { position: absolute; padding: 0; background: transparent; border-radius: 14px; }
+  .spot:hover { background: rgba(255, 255, 255, .22); }
+  .foot { flex: none; display: flex; justify-content: center; align-items: center; gap: 14px; padding: 4px 14px 14px; }
+  .foot button { min-width: 104px; min-height: 48px; border-radius: 24px; }
+  .back { background: #fff; }
+  .foot button:disabled { opacity: .4; cursor: default; }
+  #count { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>Mei: App Store screens</h1>
+<nav class="tabs" aria-label="Screens"><button type="button" data-go="home">Home</button><button type="button" data-go="streak">Streak</button><button type="button" data-go="sit">Sit with Mei</button><button type="button" data-go="mood">Mood</button><button type="button" data-go="quests">Quests</button><button type="button" data-go="journey">Journey</button><button type="button" data-go="closet">Closet</button><button type="button" data-go="room">Room</button></nav>
+<main class="deck" id="deck" tabindex="-1"><section class="slide" id="home" aria-label="Home"><h2>Three tiny things. That's the whole list.</h2><div class="shot"><img src="home.jpg" width="804" height="1747" alt="Home: Mei in a beanie and scarf in the room, with three habits for today"><button type="button" class="spot" data-go="streak" aria-label="Open the streak" style="left:2.35%;top:6.50%;width:34.71%;height:5.95%"></button><button type="button" class="spot" data-go="journey" aria-label="Open the journey" style="left:11.18%;top:44.93%;width:65.29%;height:5.95%"></button><button type="button" class="spot" data-go="closet" aria-label="Open the closet" style="left:76.47%;top:44.93%;width:13.53%;height:5.95%"></button><button type="button" class="spot" data-go="mood" aria-label="Open the mood check-in" style="left:60.59%;top:54.67%;width:14.12%;height:6.22%"></button><button type="button" class="spot" data-go="quests" aria-label="Open Quests" style="left:34.71%;top:89.58%;width:30.59%;height:8.39%"></button></div></section><section class="slide" id="streak" aria-label="Streak"><h2>Miss a day. Your streak stays.</h2><div class="shot"><img src="streak.jpg" width="804" height="1747" alt="The streak screen: 13 day streak and a month calendar"><button type="button" class="spot" data-go="home" aria-label="Back to Home" style="left:2.35%;top:6.36%;width:14.12%;height:6.50%"></button></div></section><section class="slide" id="sit" aria-label="Sit with Mei"><h2>Hard to start? Mei sits with you.</h2><div class="shot"><img src="sit.jpg" width="804" height="1747" alt="Sit with Mei: Mei at a desk, habits to pick and a time"><button type="button" class="spot" data-go="home" aria-label="Back to Home" style="left:2.35%;top:6.36%;width:14.12%;height:6.50%"></button></div></section><section class="slide" id="mood" aria-label="Mood"><h2>Six faces for how today feels.</h2><div class="shot"><img src="mood.jpg" width="804" height="1747" alt="The mood check-in with six faces"><button type="button" class="spot" data-go="home" aria-label="Back to Home" style="left:2.35%;top:6.36%;width:14.12%;height:6.50%"></button></div></section><section class="slide" id="quests" aria-label="Quests"><h2>Can't pick? Let Mei spin for you.</h2><div class="shot"><img src="quests.jpg" width="804" height="1747" alt="The Quest Wheel with Mei beside it"><button type="button" class="spot" data-go="home" aria-label="Back to Home" style="left:2.35%;top:5.55%;width:14.12%;height:6.50%"></button></div></section><section class="slide" id="journey" aria-label="Journey"><h2>Every tick moves Mei along.</h2><div class="shot"><img src="journey.jpg" width="804" height="1747" alt="The journey map with Mei near Moon Beach"><button type="button" class="spot" data-go="home" aria-label="Back to Home" style="left:2.35%;top:8.66%;width:14.12%;height:6.50%"></button></div></section><section class="slide" id="closet" aria-label="Closet"><h2>Dress Mei with stars you earn.</h2><div class="shot"><img src="closet.jpg" width="804" height="1747" alt="Mei's closet with hats to try on"><button type="button" class="spot" data-go="home" aria-label="Back to Home" style="left:2.35%;top:6.36%;width:14.12%;height:6.50%"></button><button type="button" class="spot" data-go="room" aria-label="Open Mei's room" style="left:2.35%;top:44.93%;width:25.29%;height:6.22%"></button></div></section><section class="slide" id="room" aria-label="Room"><h2>Make the room yours.</h2><div class="shot"><img src="room.jpg" width="804" height="1747" alt="Mei's room with pieces to put up"><button type="button" class="spot" data-go="home" aria-label="Back to Home" style="left:2.35%;top:6.36%;width:14.12%;height:6.50%"></button></div></section></main>
+<div class="foot"><button type="button" class="back" id="back">Back</button><span id="count" aria-live="polite">1 of 8</span><button type="button" class="next" id="next">Next</button></div>
+<script>
+  const deck = document.getElementById('deck'), slides = [...deck.children], tabs = [...document.querySelectorAll('.tabs button')];
+  const back = document.getElementById('back'), next = document.getElementById('next'), count = document.getElementById('count');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let now = -1, aim = null, timer = 0;
+  function show(i) {
+    if (i === now) return;
+    now = i;
+    tabs.forEach((t, n) => t.setAttribute('aria-current', n === i));
+    const bar = tabs[i].parentElement;
+    bar.scrollTo({ left: tabs[i].offsetLeft - (bar.clientWidth - tabs[i].offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+    slides.forEach((s, n) => s.inert = n !== i);
+    back.disabled = i === 0; next.disabled = i === slides.length - 1;
+    count.textContent = (i + 1) + ' of ' + slides.length;
+  }
+  function go(i, jump) {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    aim = i;                                   // a tap wins over the places passed on the way
+    clearTimeout(timer); timer = setTimeout(() => { deck.scrollTo({ left: aim * deck.clientWidth }); aim = null; }, 600);
+    show(i);
+    deck.scrollTo({ left: i * deck.clientWidth, behavior: jump || calm.matches ? 'auto' : 'smooth' });
+  }
+  deck.addEventListener('scroll', () => { if (aim === null) show(Math.round(deck.scrollLeft / deck.clientWidth)); }, { passive: true });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-go]');
+    if (b) go(slides.findIndex(s => s.id === b.dataset.go), true);
+  });
+  back.addEventListener('click', () => go(now - 1));
+  next.addEventListener('click', () => go(now + 1));
+  addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(now - 1); if (e.key === 'ArrowRight') go(now + 1); });
+  deck.addEventListener('pointerdown', e => { if (!e.target.closest('[data-go]')) { clearTimeout(timer); aim = null; } });
+  let w = deck.clientWidth;
+  addEventListener('resize', () => { if (deck.clientWidth !== w) { w = deck.clientWidth; go(now, true); } });
+  show(0);
+</script>
+</body>
+</html>
