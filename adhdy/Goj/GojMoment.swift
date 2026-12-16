@@ -14,8 +14,10 @@ enum GojMoment: Identifiable, Equatable {
     case streak(Int)
     case hug
 
-    /// The streak days that get a screen.
-    static let streakDays = [3, 7, 14, 30, 50, 100]
+    /// The streak days that get a screen: 3, 7, 14, 30, 50, 100, then every 50 days and every full year.
+    static func isStreakDay(_ n: Int) -> Bool {
+        [3, 7, 14, 30, 50].contains(n) || (n >= 100 && n % 50 == 0) || (n > 0 && n % 365 == 0)
+    }
 
     var id: String {
         switch self {
@@ -47,7 +49,9 @@ enum GojMoment: Identifiable, Equatable {
             case ..<30: line = "Two weeks. It's a habit now."
             case ..<50: line = "A month of showing up. So cool."
             case ..<100: line = "Fifty days. Quietly legendary."
-            default: line = "A hundred days. Mei is speechless."
+            case ..<150: line = "A hundred days. Mei is speechless."
+            case 365: line = "One whole year. Mei is so proud of you."
+            default: line = "\(n) days. Mei is so proud of you."
             }
             return Card(pose: .cheer(coin: n >= 30), count: n, title: "day streak", line: line, button: "Nice")
         case .hug:

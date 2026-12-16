@@ -35,6 +35,80 @@ final class HabitStoreTests: XCTestCase {
         return HabitStore(defaults: defaults, live: false)
     }
 
+    // MARK: Big streak days
+
+    /// A store with those ticks where a streak of `shown` days was celebrated on day `on`.
+    private func store(ticked days: [Int], shown: Int, on: Int? = nil) -> HabitStore {
+        let defaults = scratch()
+        let id = UUID()
+        var snap = HabitStore.Snapshot(habits: [], completions: days.map { Completion(habitID: id, date: day($0)) },
+                                       paws: 0, tripIndex: 0, giftsReady: 0, startDate: day(1, hour: 8))
+        snap.streakShown = shown
+        snap.streakShownOn = on.map { day($0) }
+        defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        return HabitStore(defaults: defaults, live: false)
+    }
+
+    func testWhichStreakDaysAreBig() {
+        XCTAssertEqual((0...400).filter(GojMoment.isStreakDay), [3, 7, 14, 30, 50, 100, 150, 200, 250, 300, 350, 365, 400])
+    }
+
+    func testABigStreakDayIsCelebratedOnce() {
+        let s = store(ticked: Array(10...16), shown: 3)
+        XCTAssertEqual(s.owedStreak(asOf: now), 7)
+        s.streakWasShown(7, on: now)
+        XCTAssertNil(s.owedStreak(asOf: now))
+    }
+
+    func testAnOrdinaryDayOwesNothing() {
+        XCTAssertNil(store(ticked: Array(9...16), shown: 7).owedStreak(asOf: now))
+    }
+
+    func testWidgetTicksOweTheCelebration() {
+        let defaults = scratch()
+        let days = (0..<3).map { cal.date(byAdding: .day, value: -$0, to: Date())! }
+        let habits = HabitStore(defaults: scratch(), live: false).habits, id = habits[0].id
+        defaults.set(try! JSONEncoder().encode(HabitStore.Snapshot(habits: habits, completions: [], paws: 0, tripIndex: 0, giftsReady: 0,
+                                                                  startDate: days[2])), forKey: HabitStore.saveKey)
+        let s = HabitStore(defaults: defaults, live: false)
+        s.applyTicks(days.map { (id, $0) })
+        XCTAssertEqual(s.owedStreak(), 3)
+        s.noticeLostStreak()
+        XCTAssertEqual(s.owedStreak(), 3)
+        XCTAssertEqual(HabitStore(defaults: defaults, live: false).owedStreak(), 3, "still waiting after the app was closed")
+    }
+
+    /// Reached on the widget, the app opened a day late: the real number is shown, not the missed one.
+    func testAPassedBigDayIsShownWithTodaysNumber() {
+        XCTAssertEqual(store(ticked: Array(9...16), shown: 3).owedStreak(asOf: now), 8)
+    }
+
+    func testUntickingAndTickingAgainDoesNotCelebrateTwice() {
+        let before = store(ticked: Array(10...15), shown: 7, on: 16)      // 7 was shown today, then un-ticked
+        before.noticeLostStreak(asOf: now)
+        XCTAssertEqual(before.streakShown, 7)
+    }
+
+    func testARebuiltStreakIsCelebratedAgain() {
+        let s = store(ticked: [1, 2, 3, 4, 5, 6, 7, 14, 15], shown: 7, on: 7)
+        s.noticeLostStreak(asOf: now)
+        XCTAssertEqual(s.streakShown, 2)
+        XCTAssertNil(s.owedStreak(asOf: now))
+        let again = store(ticked: [14, 15, 16], shown: 2, on: 7)
+        XCTAssertEqual(again.owedStreak(asOf: now), 3)
+    }
+
+    func testAnOldSaveDoesNotCelebrateItsPastAgain() {
+        let defaults = scratch()
+        let id = UUID()
+        let ticks = (0..<14).map { Completion(habitID: id, date: cal.date(byAdding: .day, value: -$0, to: Date())!) }
+        defaults.set(try! JSONEncoder().encode(HabitStore.Snapshot(habits: [], completions: ticks, paws: 0, tripIndex: 0, giftsReady: 0,
+                                                                  startDate: ticks.last!.date)), forKey: HabitStore.saveKey)
+        let s = HabitStore(defaults: defaults, live: false)
+        XCTAssertEqual(s.streak, 14)
+        XCTAssertNil(s.owedStreak())
+    }
+
     // MARK: Streak
 
     func testStreakCountsEveryDayInARow() {

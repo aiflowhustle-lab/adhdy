@@ -139,6 +139,7 @@ final class HabitStore: ObservableObject {
         loading = false
         guard live else { return }
         takeWidgetTicks()
+        noticeLostStreak()
         // Nothing on screen needs iCloud, the widget or the reminders, so they wait until the app
         // has opened (2026-12-15). With no save of our own, iCloud's copy matters: listen at once.
         if isFresh { startCloud() }
@@ -154,6 +155,7 @@ final class HabitStore: ObservableObject {
         // if a new day began, and top up the next days' reminders.
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.takeWidgetTicks()
+            self?.noticeLostStreak()
             self?.publishWidget()
             self?.syncReminders()
         }
@@ -265,6 +267,7 @@ final class HabitStore: ObservableObject {
     @discardableResult
     func toggle(_ habit: Habit) -> Bool {
         guard let i = habits.firstIndex(where: { $0.id == habit.id }) else { return false }
+        noticeLostStreak()
         var finishedTrip = false
         if habits[i].isDoneToday {
             habits[i].doneOn = nil
@@ -492,6 +495,37 @@ final class HabitStore: ObservableObject {
             day = prev
         }
         return count
+    }
+
+    // MARK: Big streak days
+
+    /// The streak already celebrated (or the one this save started with), and the day it was shown.
+    /// Kept here and not on Home, because a streak also grows from the widget and from Sit with Mei.
+    private(set) var streakShown = 0
+    private(set) var streakShownOn: Date?
+
+    /// The streak to celebrate, if it reached a big day that was not shown yet.
+    func owedStreak(asOf now: Date = Date()) -> Int? {
+        let days = streak(asOf: now)
+        guard days > streakShown, (streakShown + 1...days).contains(where: GojMoment.isStreakDay) else { return nil }
+        return days
+    }
+
+    func streakWasShown(_ days: Int, on now: Date = Date()) {
+        streakShown = max(streakShown, days)
+        streakShownOn = now
+        save()
+    }
+
+    /// A streak that was lost can be celebrated again when it is rebuilt. Not on the day of the
+    /// celebration itself: un-ticking and ticking again must not play it twice.
+    /// Call it only once the widget's ticks are in, or a streak kept from the widget looks lost.
+    func noticeLostStreak(asOf now: Date = Date()) {
+        if let on = streakShownOn, Calendar.current.isDate(on, inSameDayAs: now) { return }
+        let days = streak(asOf: now)
+        guard days < streakShown else { return }
+        streakShown = days
+        save()
     }
 
     /// The longest run of days ever, counted the same way as `streak` (rest days keep a run going).
@@ -963,6 +997,8 @@ final class HabitStore: ObservableObject {
         // Longer trips (2026-12-16). A save without `pawsEver` is from when every trip was 25 paws.
         var pawsEver: Int?
         var dotsFound: Int?
+        var streakShown: Int?
+        var streakShownOn: Date?
         var giftStars: Int?
     }
 
@@ -977,7 +1013,8 @@ final class HabitStore: ObservableObject {
                             wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
                             scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard,
                             ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone,
-                            pawsEver: pawsEver, dotsFound: dotsFound, giftStars: giftStars)
+                            pawsEver: pawsEver, dotsFound: dotsFound,
+                            streakShown: streakShown, streakShownOn: streakShownOn, giftStars: giftStars)
         let defaults = self.defaults, key = saveKey, live = self.live
         let write = {
             guard let data = try? JSONEncoder().encode(snap) else { return }
@@ -1089,6 +1126,9 @@ final class HabitStore: ObservableObject {
         ownedDecor = s.ownedDecor ?? []
         placedDecor = s.placedDecor ?? []
         setsDone = s.setsDone ?? []
+        // A save from before this was kept: its big days up to now have been celebrated.
+        streakShown = s.streakShown ?? streak(asOf: Date())
+        streakShownOn = s.streakShownOn
         return true
     }
 
@@ -1164,6 +1204,7 @@ final class HabitStore: ObservableObject {
         defaults.removeObject(forKey: saveKey)
         loading = true
         completions = []; paws = 0; tripIndex = 0; giftsReady = 0; stars = 0
+        streakShown = 0; streakShownOn = nil
         pawsEver = 0; dotsFound = 0; giftStars = 0; freshFind = nil
         focusSession = nil; focusLogs = []; parkedThoughts = []
         wheelSpinsLeft = Self.wheelSpinsPerWindow; wheelRefreshAt = nil; choreLogs = []

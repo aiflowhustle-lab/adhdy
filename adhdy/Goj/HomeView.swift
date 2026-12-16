@@ -141,11 +141,13 @@ struct HomeView: View {
                 moment = nil
                 if case .streak(let days) = m, days >= 7 { askForRating() }
             })
+            .onAppear { if case .streak(let days) = m { store.streakWasShown(days) } }
         }
         .onAppear {
             greet()
             offerRecap()
             tellWaitingFind()
+            showWaitingStreak()
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
@@ -162,13 +164,14 @@ struct HomeView: View {
             greet()
             offerRecap()
             tellWaitingFind()
+            showWaitingStreak()
             withAnimation(.easeInOut(duration: 0.6)) { dayPart = .now }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             day = cal.startOfDay(for: Date())     // midnight: back to the new today
         }
         .onChange(of: store.currentBatch.map(\.id)) { showMore = false }
-        .onChange(of: coverUp) { if !coverUp { tellWaitingFind() } }
+        .onChange(of: coverUp) { if !coverUp { tellWaitingFind(); showWaitingStreak() } }
     }
 
     // MARK: Top: status card, scene
@@ -887,8 +890,8 @@ struct HomeView: View {
         var big: GojMoment?
         if finishedTrip {
             big = tripMoment()
-        } else if store.streak > streakBefore, GojMoment.streakDays.contains(store.streak) {
-            big = .streak(store.streak)
+        } else if let days = store.owedStreak() {       // with a trip on the same tick it comes after the trip
+            big = .streak(days)
         } else if !sawFirstHabit, store.tripIndex == 0, store.completions.count == 1 {
             big = .firstHabit
         }
@@ -980,6 +983,16 @@ struct HomeView: View {
                 guard cid == celebrationID else { return }
                 withAnimation(.easeInOut) { cheer = nil }
             }
+        }
+    }
+
+    /// A big streak day reached away from Home (the widget, Sit with Mei) or on the same tick as a
+    /// trip gets its screen once Home is free: after the find, the greeting and any other screen.
+    private func showWaitingStreak(after wait: Double = 1.2) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            guard let days = store.owedStreak(), isToday, !coverUp, shortcut == nil else { return }
+            guard !cheering, cheer == nil, store.freshFind == nil else { return showWaitingStreak(after: 1.5) }
+            moment = .streak(days)
         }
     }
 
