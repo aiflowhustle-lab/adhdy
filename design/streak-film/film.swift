@@ -42,17 +42,19 @@ func loadParts(_ dir: String) {
 }
 
 // MARK: shapes
-func paw(_ c: CGPoint, _ s: Double) -> Path {
+func paw(_ c: CGPoint, _ s: Double, only: Int? = nil) -> Path {
     func q(_ x: Double, _ y: Double) -> CGPoint { P(c.x + (x - 0.5)*s, c.y + (y - 0.51)*s) }
     var p = Path()
     p.move(to: q(0.50, 0.47))
-    p.addCurve(to: q(0.785, 0.77), control1: q(0.63, 0.47), control2: q(0.69, 0.63))
+    p.addCurve(to: q(0.785, 0.77), control1: q(0.655, 0.47), control2: q(0.725, 0.615))
     p.addCurve(to: q(0.635, 0.905), control1: q(0.86, 0.88), control2: q(0.75, 0.955))
     p.addCurve(to: q(0.365, 0.905), control1: q(0.55, 0.87), control2: q(0.45, 0.87))
     p.addCurve(to: q(0.215, 0.77), control1: q(0.25, 0.955), control2: q(0.14, 0.88))
-    p.addCurve(to: q(0.50, 0.47), control1: q(0.31, 0.63), control2: q(0.37, 0.47))
+    p.addCurve(to: q(0.50, 0.47), control1: q(0.275, 0.615), control2: q(0.345, 0.47))
     p.closeSubpath()
-    for t in [(0.135, 0.475, 0.20, 0.27, -24.0), (0.36, 0.225, 0.215, 0.30, -7), (0.64, 0.225, 0.215, 0.30, 7), (0.865, 0.475, 0.20, 0.27, 24)] {
+    if only == 0 { return p }
+    if only != nil { p = Path() }
+    for (n, t) in [(0.135, 0.475, 0.20, 0.27, -24.0), (0.36, 0.225, 0.215, 0.30, -7), (0.64, 0.225, 0.215, 0.30, 7), (0.865, 0.475, 0.20, 0.27, 24)].enumerated() where only == nil || only == n + 1 {
         p.addPath(Path(ellipseIn: CGRect(x: -t.2*s/2, y: -t.3*s/2, width: t.2*s, height: t.3*s)),
                   transform: CGAffineTransform(translationX: q(t.0, t.1).x, y: q(t.0, t.1).y).rotated(by: t.4 * .pi/180))
     }
@@ -154,20 +156,20 @@ struct Film {
     }
 
     // MARK: the coin (all drawn, so it is sharp at any size)
+    static let big = 2.3                                          // the paw's size for a "radius" of 1
     func coinFace(_ g: GraphicsContext, _ r: Double, gold: Bool) {
-        let o = P(0, 0)
-        func two(_ a: UInt32, _ b: UInt32, _ rr: Double) -> GraphicsContext.Shading { .linearGradient(Gradient(colors: [hx(a), hx(b)]), startPoint: P(-rr*0.5, -rr), endPoint: P(rr*0.5, rr)) }
-        g.fill(circ(o, r), with: .color(gold ? ink : hx(0xA3A9B8)))
-        g.fill(circ(o, r*0.955), with: gold ? two(0xFFE998, 0xF0A021, r) : two(0xEDEFF5, 0xC4C9D6, r))
-        g.fill(circ(o, r*0.80), with: gold ? two(0xE9961A, 0xFFD86A, r) : two(0xB7BDCC, 0xE3E6EE, r))
-        g.fill(circ(o, r*0.765), with: gold ? .radialGradient(Gradient(colors: [hx(0xFFDE76), hx(0xF9B42F)]), center: P(-r*0.2, -r*0.3), startRadius: 0, endRadius: r*1.1)
-                                            : .radialGradient(Gradient(colors: [hx(0xDDE0E9), hx(0xCBD0DC)]), center: P(-r*0.2, -r*0.3), startRadius: 0, endRadius: r*1.1))
-        g.fill(paw(P(0, r*0.035), r*0.90), with: .color(gold ? hx(0xC97A0A) : hx(0xAEB4C3)))
-        g.fill(paw(P(0, 0), r*0.90), with: .linearGradient(Gradient(colors: gold ? [.white, hx(0xFFF3D2)] : [hx(0xFBFCFE), hx(0xECEEF4)]), startPoint: P(0, -r*0.45), endPoint: P(0, r*0.45)))
-        var arc = Path(); arc.addArc(center: o, radius: r*0.872, startAngle: .degrees(198), endAngle: .degrees(250), clockwise: false)
-        g.stroke(arc, with: .color(.white.opacity(gold ? 0.95 : 0.8)), style: StrokeStyle(lineWidth: r*0.065, lineCap: .round))
-        var dot = Path(); dot.addArc(center: o, radius: r*0.872, startAngle: .degrees(262), endAngle: .degrees(265), clockwise: false)
-        g.stroke(dot, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: r*0.065, lineCap: .round))
+        let z = r * Film.big, whole = paw(.zero, z)
+        g.stroke(whole, with: .color(gold ? ink : hx(0xA3A9B8)), style: StrokeStyle(lineWidth: max(1.5, r*0.105), lineJoin: .round))
+        g.fill(whole, with: .color(gold ? hx(0xE8920F) : hx(0xB4BAC9)))
+        for n in 0...4 {                                          // each bean: lit from above, darker at its foot
+            let b = paw(.zero, z, only: n), box = b.boundingRect
+            var c = g; c.clip(to: b)
+            c.fill(b.applying(CGAffineTransform(translationX: 0, y: -r*0.055)), with: .linearGradient(Gradient(colors: gold ? [hx(0xFFE88C), hx(0xFFC93E), hx(0xFBB02A)] : [hx(0xF1F3F8), hx(0xDCE0E9), hx(0xCDD2DE)]),
+                   startPoint: P(box.midX, box.minY), endPoint: P(box.midX, box.maxY)))
+            let hw = box.width * (n == 0 ? 0.30 : 0.36), hh = box.height * (n == 0 ? 0.17 : 0.24)
+            c.translateBy(x: box.midX - box.width * (n == 0 ? 0.13 : 0.14), y: box.minY + box.height * (n == 0 ? 0.24 : 0.26)); c.rotate(by: .degrees(n == 0 ? -24 : -28))
+            c.fill(Path(ellipseIn: CGRect(x: -hw/2, y: -hh/2, width: hw, height: hh)), with: .color(.white.opacity(gold ? 0.85 : 0.7)))
+        }
     }
     /// `spin` turns it round its upright axis; `fill` is how far the gold has risen.
     func coin(_ g0: GraphicsContext, _ c: CGPoint, _ r: Double, spin: Double = 0, rot: Double = 0, sx: Double = 1, sy: Double = 1, fill: Double = 1, wave: Double = 0) {
@@ -175,12 +177,14 @@ struct Film {
         g.translateBy(x: c.x, y: c.y); g.rotate(by: .degrees(rot)); g.scaleBy(x: sx, y: sy)
         let cs = cos(spin), th = sin(spin) * r * 0.20, w = max(0.035, abs(cs))
         if abs(th) > 0.4 {                                       // the coin's edge
-            for q in stride(from: 1.0, through: 0, by: -0.125) {
-                var e = g; e.translateBy(x: -th * q, y: 0); e.scaleBy(x: w, y: 1)
-                e.fill(circ(.zero, r), with: .color(q == 1 ? ink : fill > 0.5 ? hx(0xC97A0A) : hx(0x9BA2B2)))
+            let solid = paw(.zero, r * Film.big)
+            for layer in 0...1 {
+                for q in stride(from: 1.0, through: 0, by: -0.125) {
+                    var e = g; e.translateBy(x: -th * q, y: 0); e.scaleBy(x: w, y: 1)
+                    if layer == 0 { e.stroke(solid, with: .color(fill > 0.5 ? ink : hx(0x9BA2B2)), style: StrokeStyle(lineWidth: r*0.105, lineJoin: .round)) }
+                    else { e.fill(solid, with: .color(fill > 0.5 ? hx(0xD07F0C) : hx(0xA9B0C0))) }
+                }
             }
-            var e = g; e.translateBy(x: -th*0.5, y: 0); e.scaleBy(x: w, y: 1)
-            e.stroke(circ(.zero, r*0.97), with: .color(fill > 0.5 ? hx(0xFFD15C, 0.8) : hx(0xDDE0E8, 0.8)), lineWidth: r*0.03)
         }
         g.scaleBy(x: w, y: 1)
         if fill < 1 { coinFace(g, r, gold: false) }
@@ -191,7 +195,7 @@ struct Film {
                 for n in 0...30 { let x = -r*1.1 + Double(n)/30*r*2.2; p.addLine(to: P(x, y + sin(x/r*4.5 + wave) * r*0.07)) }
                 p.addLine(to: P(r*1.1, r*1.2)); p.closeSubpath()
                 var c2 = g; c2.clip(to: p); coinFace(c2, r, gold: true)
-                var l = g; l.clip(to: circ(.zero, r)); l.stroke(p, with: .color(.white.opacity(0.9)), lineWidth: r*0.05)
+                var l = g; l.clip(to: paw(.zero, r * Film.big)); l.stroke(p, with: .color(.white.opacity(0.9)), lineWidth: r*0.05)
             } else { coinFace(g, r, gold: true) }
         }
     }
@@ -251,11 +255,6 @@ struct Film {
                 var l = Path(); l.move(to: P(x + cos(a)*d0, yy + sin(a)*d0)); l.addLine(to: P(x + cos(a)*(d0 + len), yy + sin(a)*(d0 + len)))
                 g.stroke(l, with: .color((n % 3 == 0 ? hx(0x86A2F8) : hx(0xFFC02E)).opacity(al)), style: StrokeStyle(lineWidth: 2.2 + 2.6*rnd(n, 8), lineCap: .round))
             }
-            // rings closing in
-            for n in 0..<3 {
-                let c = pr(q, 0.08 + Double(n)*0.2, 0.46 + Double(n)*0.2)
-                if c > 0, c < 1 { g.stroke(circ(P(x, yy), mix(170, 46, eio(c))), with: .color(hx(0xFFC02E, 0.75*sin(c * .pi))), lineWidth: mix(1, 5, c)) }
-            }
         }
         // sparks left behind on the way up
         if t > jump {
@@ -270,7 +269,7 @@ struct Film {
         // cracks with light coming through
         if q > 0.12 {
             let p = pr(t, charge + 0.12, burst - 0.04)
-            var c = g; c.translateBy(x: x, y: yy); c.rotate(by: .degrees(rot))
+            var c = g; c.translateBy(x: x, y: yy); c.rotate(by: .degrees(rot)); c.translateBy(x: 0, y: r*0.40)     // the pad's middle
             for (n, line) in Self.cracks.enumerated() {
                 let go = cl(p*1.5 - Double(n % 4)*0.14)
                 guard go > 0 else { continue }
@@ -280,12 +279,13 @@ struct Film {
                     var b = Path(); b.move(to: P(cos(a)*r*0.3, sin(a)*r*0.3)); b.addLine(to: P(cos(a-0.10)*L, sin(a-0.10)*L)); b.addLine(to: P(cos(a+0.10)*L, sin(a+0.10)*L)); b.closeSubpath()
                     c.fill(b, with: .radialGradient(Gradient(colors: [hx(0xFFFFFF, 0.95*f), hx(0xFFE07A, 0)]), center: .zero, startRadius: r*0.3, endRadius: L))
                 }
+                var k = c; k.clip(to: paw(P(0, -r*0.40), r * Film.big))
                 var l = Path(); l.move(to: .zero)
-                for i in 1...5 { l.addLine(to: P(line[i].x*r*0.97, line[i].y*r*0.97)) }
+                for i in 1...5 { l.addLine(to: P(line[i].x*r*1.35, line[i].y*r*1.35)) }
                 let cut = l.trimmedPath(from: 0, to: go)
-                c.stroke(cut, with: .color(hx(0xFFF2B8, 0.6)), style: StrokeStyle(lineWidth: r*0.14*go, lineCap: .round, lineJoin: .round))
-                c.stroke(cut, with: .color(hx(0x8A4B00)), style: StrokeStyle(lineWidth: r*0.065, lineCap: .round, lineJoin: .miter))
-                c.stroke(cut, with: .color(.white), style: StrokeStyle(lineWidth: r*0.04*go, lineCap: .round, lineJoin: .miter))
+                k.stroke(cut, with: .color(hx(0xFFF2B8, 0.6)), style: StrokeStyle(lineWidth: r*0.14*go, lineCap: .round, lineJoin: .round))
+                k.stroke(cut, with: .color(hx(0x8A4B00)), style: StrokeStyle(lineWidth: r*0.065, lineCap: .round, lineJoin: .miter))
+                k.stroke(cut, with: .color(.white), style: StrokeStyle(lineWidth: r*0.04*go, lineCap: .round, lineJoin: .miter))
             }
             let core = eio(p)
             c.fill(circ(.zero, r*0.95*core), with: .radialGradient(Gradient(colors: [.white.opacity(core), .white.opacity(0)]), center: .zero, startRadius: 0, endRadius: r*0.95*core + 0.1))
@@ -488,20 +488,25 @@ var sd = g; sd.translateBy(x: 201, y: foot + 1 - u); sd.scaleBy(x: 1, y: 0.085) 
     func shards(_ g: GraphicsContext, _ b: Double) {
         guard b < 1.5 else { return }
         for n in 0..<7 {
-            let a1 = Film.cracks[n], a2 = Film.cracks[(n + 1) % 7]
-            let m = (atan2(a1[5].y, a1[5].x) + atan2(a2[5].y, a2[5].x) + (n == 6 || atan2(a2[5].y, a2[5].x) < atan2(a1[5].y, a1[5].x) ? 2 * .pi : 0)) / 2
-            let far = (190 + 90*rnd(n, 21)) * (1 - exp(-5*b)), size = coinR * (0.95 + 0.25*rnd(n, 22))
+            let size = coinR * 1.12, z = size * Film.big
+            var piece = paw(.zero, z, only: n < 4 ? n + 1 : 0)
+            if n >= 4 {                                            // a jagged third of the pad
+                let o = P(0, z*0.24), a0 = -.pi/2 + Double(n - 4) * 2 * .pi/3, a1 = a0 + 2 * .pi/3
+                func ray(_ a: Double) -> [CGPoint] { (1...4).map { i in let d = z*0.16*Double(i), j = a + (i % 2 == 0 ? 0.16 : -0.16); return P(o.x + cos(j)*d, o.y + sin(j)*d) } }
+                var w = Path(); w.move(to: o)
+                for q in ray(a0) { w.addLine(to: q) }
+                w.addLine(to: P(o.x + cos((a0 + a1)/2)*z, o.y + sin((a0 + a1)/2)*z))
+                for q in ray(a1).reversed() { w.addLine(to: q) }
+                w.closeSubpath(); piece = piece.intersection(w)
+            }
+            let mid = P(piece.boundingRect.midX, piece.boundingRect.midY), m = atan2(mid.y, mid.x)
+            let far = (180 + 90*rnd(n, 21)) * (1 - exp(-5*b))
             var c = g; c.opacity = 1 - pr(b, 1.0, 1.5)
-            c.translateBy(x: 201 + cos(m)*far, y: 318 + sin(m)*far*1.1 + 190*b*b)
-            c.rotate(by: .degrees((rnd(n, 23) - 0.5) * 620 * b)); c.scaleBy(x: cos(b*(3 + 4*rnd(n, 24))), y: 1)
-            c.translateBy(x: -cos(m)*size*0.6, y: -sin(m)*size*0.6)
-            var p = Path(); p.move(to: .zero)
-            for i in 1...5 { p.addLine(to: P(a1[i].x*size, a1[i].y*size)) }
-            p.addArc(center: .zero, radius: size, startAngle: .radians(atan2(a1[5].y, a1[5].x)), endAngle: .radians(atan2(a2[5].y, a2[5].x)), clockwise: false)
-            for i in stride(from: 4, through: 1, by: -1) { p.addLine(to: P(a2[i].x*size, a2[i].y*size)) }
-            p.closeSubpath()
-            var f = c; f.clip(to: p); coinFace(f, size, gold: true)
-            c.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: 3.2, lineJoin: .round))
+            c.translateBy(x: 201 + mid.x + cos(m)*far, y: 318 + mid.y + sin(m)*far*1.1 + 190*b*b)
+            c.rotate(by: .degrees((rnd(n, 23) - 0.5) * 620 * b)); c.scaleBy(x: cos(b*(2 + 3*rnd(n, 24))), y: 1)
+            c.translateBy(x: -mid.x, y: -mid.y)
+            c.stroke(piece, with: .color(ink), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
+            var f = c; f.clip(to: piece); coinFace(f, size, gold: true)
         }
     }
     func confetti(_ g: GraphicsContext, _ t: Double, front: Bool) {
@@ -562,18 +567,17 @@ var sd = g; sd.translateBy(x: 201, y: foot + 1 - u); sd.scaleBy(x: 1, y: 0.085) 
             let bump = n < 3 && tap > 0 ? wob(tap, 24, 9) : 0
             g.draw(Text(["M","T","W","T","F","S","S"][n]).font(.custom("Nunito-ExtraBold", fixedSize: 12)).foregroundColor(n == 2 ? (done ? hx(0xFFE07A) : .white) : .white.opacity(0.85)), at: P(x, 580 + 8*(1 - p)))
             if n < 2 || (n == 2 && done) {
-                if n == 2 { g.fill(circ(P(x, slotY), 29), with: .radialGradient(Gradient(colors: [hx(0xFFE07A, 0.85), hx(0xFFE07A, 0)]), center: P(x, slotY), startRadius: 8, endRadius: 27 + 2*sin(t*3))) }
+                if n == 2 { g.fill(circ(P(x, slotY), 29), with: .radialGradient(Gradient(colors: [hx(0xFFE07A, 0.55), hx(0xFFE07A, 0)]), center: P(x, slotY), startRadius: 8, endRadius: 27 + 2*sin(t*3))) }
                 coin(g, P(x, slotY + 5*bump), (n == 2 ? 17.5 : 16) * max(0.01, p), spin: n < 2 ? (1 - eo(q/0.5)) * 2 * .pi : 0, sx: 1 + 0.26*bump, sy: 1 - 0.26*bump)
             } else {
-                g.fill(circ(P(x, slotY), 15.5*p), with: .color(hx(0x3D5AD6, n == 2 ? 0.55 : 0.32)))
-                if n == 2 { g.stroke(circ(P(x, slotY), 15.5*p + 1.2*sin(t*6)), with: .color(.white), style: StrokeStyle(lineWidth: 2)) }
+                g.fill(paw(P(x, slotY), 15.5*Film.big*p), with: .color(hx(0x3D5AD6, n == 2 ? 0.55 : 0.32)))
+                if n == 2 { g.stroke(paw(P(x, slotY), (15.5*p + 0.8*sin(t*6))*Film.big), with: .color(.white), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round)) }
             }
         }
         // ring and sparks on today
         let d = t - today
         if d > 0, d < 0.7 {
             let p = eo(d/0.7), c = P(slotX(2), slotY)
-            g.stroke(circ(c, 17 + 28*p), with: .color(.white.opacity(1 - p)), lineWidth: 6*(1 - p) + 0.3)
             for n in 0..<10 {
                 let a = Double(n)/10 * 2 * .pi + 0.2, r0 = 21 + 25*p
                 var l = Path(); l.move(to: P(c.x + cos(a)*r0, c.y + sin(a)*r0)); l.addLine(to: P(c.x + cos(a)*(r0 + 11*(1-p)), c.y + sin(a)*(r0 + 11*(1-p))))
