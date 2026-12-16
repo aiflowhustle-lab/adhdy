@@ -257,11 +257,15 @@ struct SitWithMeiView: View {
                 VStack(spacing: 16) {
                     ZStack {
                         Circle().stroke(Theme.periWash, lineWidth: 14)
-                        Circle()
-                            .trim(from: 0, to: s.total > 0 ? CGFloat(1 - left / s.total) : 0)
-                            .stroke(Theme.action, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                            .animation(reduceMotion ? nil : .linear(duration: 1), value: left)
+                        // Ten small steps a second (a tenth of a point each) look like a glide. A
+                        // one-second animation started again every second kept the whole screen
+                        // drawing at full rate for the 25 minutes.
+                        TimelineView(Beat(fps: reduceMotion ? 1 : 10, paused: s.isPaused || phase != .active)) { tick in
+                            Circle()
+                                .trim(from: 0, to: s.total > 0 ? CGFloat(1 - s.remaining(at: tick.date) / s.total) : 0)
+                                .stroke(Theme.action, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
                         VStack(spacing: 2) {
                             Text(clock(left))
                                 .font(Theme.font(44, .black, scales: false))
@@ -518,7 +522,7 @@ struct MeiAtWork: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { line in
+        TimelineView(Beat(fps: 10, paused: reduceMotion)) { line in
             let t = line.date.timeIntervalSinceReferenceDate
             let fur = GojCoat.current.suffix
             let live = working && !reduceMotion

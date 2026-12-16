@@ -132,8 +132,11 @@ struct DecorateView: View {
             .aspectRatio(1206.0 / 980, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("room")) } action: { roomFrame = $0 }
+            // The shadow belongs to a still shape behind the card: on the card itself it was blurred
+            // again for every frame Mei moved in it.
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.peri)
+                .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8))
             .overlay { ConfettiBurst(trigger: confetti).allowsHitTesting(false) }
-            .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
             .padding(.horizontal, 18)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(look.isEmpty ? "Mei's room, nothing up yet"

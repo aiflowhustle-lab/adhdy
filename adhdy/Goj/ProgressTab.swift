@@ -24,6 +24,10 @@ struct ProgressTab: View {
     }
     @State private var showOnboarding = false
     @State private var scrolled = false
+    @State private var meiPassed = false        // the profile card, where Mei stands, is scrolled away
+    private var coverUp: Bool {
+        showMood || showCloset || showRoom || showStreak || showJourney || showGoals || showWeek || showOnboarding
+    }
     @EnvironmentObject private var nav: GojNav
     @AppStorage("goj.profileName") private var name = ""
 
@@ -142,7 +146,10 @@ struct ProgressTab: View {
         .onPreferenceChange(MeScrollKey.self) { y in
             let now = y < 8
             if now != scrolled { withAnimation(.easeOut(duration: 0.18)) { scrolled = now } }
+            let passed = y < -150
+            if passed != meiPassed { meiPassed = passed }
         }
+        .stageStops(covered: coverUp, passed: meiPassed)
         .background(MeSky())
         .overlay(alignment: .top) { MeStickyHeader(shown: scrolled) }
         .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }

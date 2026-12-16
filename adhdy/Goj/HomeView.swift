@@ -31,7 +31,6 @@ struct HomeView: View {
 
     /// Another screen is over Home, or the page is scrolled past the scene: everything that moves
     /// there stops until it can be seen again.
-    @State private var covered = false
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
@@ -100,15 +99,7 @@ struct HomeView: View {
             let passed = y < -560
             if passed != scenePassed { scenePassed = passed }
         }
-        .environment(\.stageCovered, covered || scenePassed)
-        .task(id: coverUp) {
-            // Stops once the other screen has slid over, starts again as soon as it begins to leave.
-            if coverUp {
-                try? await Task.sleep(nanoseconds: 700_000_000)
-                guard !Task.isCancelled else { return }
-            }
-            covered = coverUp
-        }
+        .stageStops(covered: coverUp, passed: scenePassed)
         .background(HomeBackground(top: place.top(dayPart)).ignoresSafeArea())
         // The picture runs up under the clock, so the cover only comes in once the page is scrolled.
         .overlay(alignment: .top) {
@@ -1554,15 +1545,6 @@ private struct RoomLife: View {
         .frame(width: Self.lit.width * scale, height: Self.lit.height * scale)
         .offset(x: Self.lit.minX * scale, y: Self.lit.minY * scale)
         .allowsHitTesting(false)
-    }
-}
-
-/// True while Home's scene can't be seen (another screen is over it, or it is scrolled away).
-private struct StageCoveredKey: EnvironmentKey { static let defaultValue = false }
-extension EnvironmentValues {
-    var stageCovered: Bool {
-        get { self[StageCoveredKey.self] }
-        set { self[StageCoveredKey.self] = newValue }
     }
 }
 

@@ -54,13 +54,14 @@ struct GojHomeRig: View {
     var frown = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.stageCovered) private var covered
     @State private var start = Date()
     @State private var earAt: Date?
     @State private var happyAt: Date?       // when the happy wag began
     @State private var calmAt: Date?        // when it ended
     @State private var actAt: Date?         // when the act began
 
-    private var live: Bool { moving && !reduceMotion }
+    private var live: Bool { moving && !reduceMotion && !covered }
     private var glad: Bool { happy || act.glad }
 
     var body: some View {
@@ -69,6 +70,7 @@ struct GojHomeRig: View {
         }
         // The sway always starts from the resting picture, so coming back from another pose is smooth.
         .onChange(of: moving) { _, on in if on { start = Date() } }
+        .onChange(of: covered) { _, hidden in if !hidden { start = Date() } }
         .onChange(of: earTwitch) { _, _ in earAt = Date() }
         .onChange(of: glad) { _, on in
             if on { happyAt = Date(); calmAt = nil } else { calmAt = Date() }

@@ -113,7 +113,7 @@ private struct Floating: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { tl in
+        TimelineView(Beat(fps: 30, paused: reduceMotion)) { tl in
             let t = reduceMotion ? 0 : tl.date.timeIntervalSinceReferenceDate
             let a = t / (3.1 + 0.37 * seed) * 2 * .pi + seed * 1.9
             let b = t / (4.3 + 0.29 * seed) * 2 * .pi + seed * 0.8

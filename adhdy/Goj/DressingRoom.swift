@@ -68,6 +68,7 @@ struct ClosetView: View {
         }
         .coordinateSpace(.named("closet"))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .stageStops(covered: showRoom)
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
     }
 
