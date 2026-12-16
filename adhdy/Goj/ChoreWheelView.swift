@@ -39,7 +39,6 @@ enum WheelColors {
     static let caption = Color(hex: 0x6E6E78)
     static let badgeOuter = Color(hex: 0x3D5AD6)
     static let badgeInner = Color(hex: 0x5873E3)
-    static let pointer = Color(hex: 0xF0609F)
     static let resultBand = Color(hex: 0xE8EDFE)
     static let resultIcon = Color(hex: 0x3D5AD6)
     static let card = Color.white
@@ -377,7 +376,10 @@ private struct WheelStack: View {
             }
             .frame(width: 380, height: 380)
             .shadow(color: Color(red: 70 / 255, green: 110 / 255, blue: 240 / 255).opacity(0.35), radius: 12, x: 0, y: 10)
+            // Room for the shadow: without it the drawing's edge cut it off in a straight line.
+            .padding(40)
             .drawingGroup()
+            .padding(-40)
 
             // White rim with a thin grey line inside it.
             Circle().fill(.white)
@@ -399,23 +401,78 @@ private struct WheelStack: View {
             .frame(width: 310, height: 310)
             .offset(x: 35, y: 35)
 
-            SVGShape(d: "M20 4 C 24 12, 34 26, 34 32 L 6 32 C 6 26, 16 12, 20 2 Z",
-                     viewBox: CGRect(x: 0, y: 0, width: 40, height: 40))
-                .fill(WheelColors.pointer)
-                .overlay(
-                    SVGShape(d: "M20 4 C 24 12, 34 26, 34 32 L 6 32 C 6 26, 16 12, 20 2 Z",
-                             viewBox: CGRect(x: 0, y: 0, width: 40, height: 40))
-                        .stroke(.white, style: StrokeStyle(lineWidth: 3 * 28 / 40, lineJoin: .round))
-                )
-                .frame(width: 28, height: 28)
-                .offset(x: 176, y: 132)
-
-            Circle().fill(.white)
-                .frame(width: 88, height: 88)
-                .shadow(color: .black.opacity(0.18), radius: 7, x: 0, y: 4)
-                .offset(x: 146, y: 146)
+            WheelHub()
+                .offset(x: 190 - WheelHub.size / 2, y: 190 - WheelHub.size / 2)
         }
         .frame(width: 380, height: 380, alignment: .topLeading)
+    }
+}
+
+/// The wheel's centre (owner, 2026-12-16, after a game wheel they sent; the idea only): a gold ring
+/// whose tip is the pointer, pale blue glass, and a gold coin with Mei's paw. It stands still while
+/// the slices turn under it.
+private struct WheelHub: View {
+    static let size: CGFloat = 130                  // the drawing's square, the ring in its middle
+
+    var body: some View {
+        ZStack {
+            HubRing(radius: 44, tip: 12)
+                .fill(LinearGradient(colors: [Color(hex: 0xFFE07A), Color(hex: 0xFFC02E), Color(hex: 0xF39A12)],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay(HubRing(radius: 44, tip: 12)
+                    .stroke(Color(hex: 0xC97A0A), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round)))
+                .shadow(color: Color(hex: 0x6B3F00).opacity(0.32), radius: 5, x: 0, y: 4)
+            // A light line just inside the ring's edge.
+            Circle().strokeBorder(.white.opacity(0.55), lineWidth: 1.6).frame(width: 83, height: 83)
+
+            // The glass, set into the ring.
+            Circle()
+                .fill(RadialGradient(colors: [Color(hex: 0xB9EDFF), Color(hex: 0x6CCBFA), Color(hex: 0x3FA6EE)],
+                                     center: UnitPoint(x: 0.5, y: 0.3), startRadius: 2, endRadius: 44))
+                .frame(width: 70, height: 70)
+                .overlay(Circle().strokeBorder(Color(hex: 0xC97A0A), lineWidth: 1.8))
+                .overlay(Circle().inset(by: 4).trim(from: 0.56, to: 0.72)
+                    .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round)))
+
+            // The coin.
+            Circle()
+                .fill(LinearGradient(colors: [Color(hex: 0xFFDB6B), Color(hex: 0xF5A21B)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 48, height: 48)
+                .overlay(Circle().strokeBorder(Color(hex: 0xC97A0A), lineWidth: 1.4))
+                .shadow(color: Color(hex: 0x1E5F9E).opacity(0.4), radius: 2, x: 0, y: 2)
+            Circle()
+                .fill(LinearGradient(colors: [Color(hex: 0xC9740F), Color(hex: 0xE08E1C)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 38, height: 38)
+            PawShape()
+                .fill(Color(hex: 0xFFF6DF))
+                .frame(width: 28, height: 28)
+                .shadow(color: Color(hex: 0x7A4300).opacity(0.5), radius: 0, x: 0, y: 1.2)
+        }
+        .frame(width: Self.size, height: Self.size)
+        .drawingGroup()
+        .accessibilityHidden(true)
+    }
+}
+
+/// A circle with a tip at the top that grows out of it in two soft curves.
+private struct HubRing: Shape {
+    var radius: CGFloat
+    var tip: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        func at(_ degrees: Double) -> CGPoint {     // degrees from straight up
+            let a = degrees * .pi / 180
+            return CGPoint(x: c.x + radius * sin(a), y: c.y - radius * cos(a))
+        }
+        let top = CGPoint(x: c.x, y: c.y - radius - tip)
+        var p = Path()
+        p.move(to: top)
+        p.addQuadCurve(to: at(27), control: CGPoint(x: c.x + 5, y: c.y - radius - 1))
+        p.addArc(center: c, radius: radius, startAngle: .degrees(-63), endAngle: .degrees(-117), clockwise: false)
+        p.addQuadCurve(to: top, control: CGPoint(x: c.x - 5, y: c.y - radius - 1))
+        p.closeSubpath()
+        return p
     }
 }
 
@@ -444,10 +501,10 @@ private struct WheelSlices: View, Equatable {
                 c.stroke(wedge, with: .color(.white), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
 
                 var t = c
-                t.translateBy(x: 170, y: 47)
+                t.translateBy(x: 170, y: 44.5)          // the names end before the hub's tip
                 t.rotate(by: .degrees(-90))
                 t.draw(Text(chore.label)
-                        .font(Theme.font(11.5, .heavy, scales: false))
+                        .font(Theme.font(10.8, .heavy, scales: false))
                         .foregroundColor(Color(hex: 0x1D1D1F)),
                        at: .zero, anchor: .trailing)
 
