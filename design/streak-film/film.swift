@@ -43,12 +43,18 @@ func loadParts(_ dir: String) {
 
 // MARK: shapes
 func paw(_ c: CGPoint, _ s: Double) -> Path {
-    let pads: [(Double,Double,Double,Double,Double)] = [(0.50,0.68,0.52,0.42,0),(0.16,0.40,0.19,0.24,-24),(0.36,0.20,0.20,0.25,-8),(0.64,0.20,0.20,0.25,8),(0.84,0.40,0.19,0.24,24)]
+    func q(_ x: Double, _ y: Double) -> CGPoint { P(c.x + (x - 0.5)*s, c.y + (y - 0.51)*s) }
     var p = Path()
-    for (i,q) in pads.enumerated() {
-        let r = CGRect(x: -q.2*s/2, y: -q.3*s/2, width: q.2*s, height: q.3*s)
-        let sh = i == 0 ? Path(roundedRect: r, cornerRadius: min(r.width,r.height)*0.46, style: .continuous) : Path(ellipseIn: r)
-        p.addPath(sh, transform: CGAffineTransform(translationX: c.x + (q.0-0.5)*s, y: c.y + (q.1-0.47)*s).rotated(by: q.4 * .pi/180))
+    p.move(to: q(0.50, 0.47))
+    p.addCurve(to: q(0.785, 0.77), control1: q(0.63, 0.47), control2: q(0.69, 0.63))
+    p.addCurve(to: q(0.635, 0.905), control1: q(0.86, 0.88), control2: q(0.75, 0.955))
+    p.addCurve(to: q(0.365, 0.905), control1: q(0.55, 0.87), control2: q(0.45, 0.87))
+    p.addCurve(to: q(0.215, 0.77), control1: q(0.25, 0.955), control2: q(0.14, 0.88))
+    p.addCurve(to: q(0.50, 0.47), control1: q(0.31, 0.63), control2: q(0.37, 0.47))
+    p.closeSubpath()
+    for t in [(0.135, 0.475, 0.20, 0.27, -24.0), (0.36, 0.225, 0.215, 0.30, -7), (0.64, 0.225, 0.215, 0.30, 7), (0.865, 0.475, 0.20, 0.27, 24)] {
+        p.addPath(Path(ellipseIn: CGRect(x: -t.2*s/2, y: -t.3*s/2, width: t.2*s, height: t.3*s)),
+                  transform: CGAffineTransform(translationX: q(t.0, t.1).x, y: q(t.0, t.1).y).rotated(by: t.4 * .pi/180))
     }
     return p
 }
@@ -72,14 +78,15 @@ struct Film {
     let gold = 1.12, jump = 1.22, charge = 1.86, burst = 2.62, fall = 3.46, land = 3.72
     let shades = 4.78, label = 5.0, rise = 5.35, week = 5.62, hop = 6.35, today = 7.22, button = 7.75, peek = 8.75
     static let length = 10.6
-    let k = 0.455                                    // pt per rig pixel
+    let k = 0.3185                                   // pt per rig pixel
     let ink = hx(0x141414)
+    let foot = 500.0, digits = 542.0, rest = 446.0, coinR = 54.0   // Mei's floor, the number's middle, the coin on it
 
     // --- where things are
     func coinY(_ t: Double) -> Double {
-        if t < jump { return mix(-110, 425, RigBounce(t / 0.62)) }
+        if t < jump { return mix(-110, rest, RigBounce(t / 0.62)) }
         let up = eo(pr(t, jump, charge))
-        return mix(425, 318, up) + 4 * sin((t - charge) * 5) * pr(t, charge, charge + 0.2)
+        return mix(rest, 318, up) + 4 * sin((t - charge) * 5) * pr(t, charge, charge + 0.2)
     }
     func RigBounce(_ x: Double) -> Double {
         let x = cl(x), n = 7.5625, d = 2.75
@@ -88,7 +95,7 @@ struct Film {
         if x < 2.5/d { let y = x - 2.25/d; return n*y*y + 0.9375 }
         let y = x - 2.625/d; return n*y*y + 0.984375
     }
-    func up(_ t: Double) -> Double { 95 * (t < rise ? 0 : spring(t - rise, 6.5, 6)) }
+    func up(_ t: Double) -> Double { 90 * (t < rise ? 0 : spring(t - rise, 6.5, 6)) }
 
     func draw(_ g0: inout GraphicsContext, _ t: Double) {
         var g = g0
@@ -120,7 +127,7 @@ struct Film {
         i.clip(to: r >= 719 ? full : circ(c, r))
         i.fill(full, with: .linearGradient(Gradient(stops: [.init(color: hx(0x86A2F8), location: 0), .init(color: hx(0x6C8CF5), location: 0.45), .init(color: hx(0x5874E6), location: 1)]),
                                            startPoint: P(0, 0), endPoint: P(0, H)))
-        let u = up(t), mid = P(201, 345 - u)
+        let u = up(t), mid = P(201, 345 - u*0.3)
         // turning rays
         let show = eo(pr(t, burst + 0.1, burst + 0.8))
         for n in 0..<14 {
@@ -151,17 +158,12 @@ struct Film {
         let o = P(0, 0)
         func two(_ a: UInt32, _ b: UInt32, _ rr: Double) -> GraphicsContext.Shading { .linearGradient(Gradient(colors: [hx(a), hx(b)]), startPoint: P(-rr*0.5, -rr), endPoint: P(rr*0.5, rr)) }
         g.fill(circ(o, r), with: .color(gold ? ink : hx(0xA3A9B8)))
-        g.fill(circ(o, r*0.945), with: gold ? two(0xFFE998, 0xF0A021, r) : two(0xEDEFF5, 0xC4C9D6, r))
+        g.fill(circ(o, r*0.955), with: gold ? two(0xFFE998, 0xF0A021, r) : two(0xEDEFF5, 0xC4C9D6, r))
         g.fill(circ(o, r*0.80), with: gold ? two(0xE9961A, 0xFFD86A, r) : two(0xB7BDCC, 0xE3E6EE, r))
         g.fill(circ(o, r*0.765), with: gold ? .radialGradient(Gradient(colors: [hx(0xFFDE76), hx(0xF9B42F)]), center: P(-r*0.2, -r*0.3), startRadius: 0, endRadius: r*1.1)
                                             : .radialGradient(Gradient(colors: [hx(0xDDE0E9), hx(0xCBD0DC)]), center: P(-r*0.2, -r*0.3), startRadius: 0, endRadius: r*1.1))
-        g.fill(paw(P(0, r*0.045), r*0.92), with: .color(gold ? hx(0xC97A0A) : hx(0xAEB4C3)))
-        g.fill(paw(P(0, 0), r*0.92), with: .color(gold ? hx(0xFFFDF4) : hx(0xF4F5F9)))
-        // small studs round the rim
-        for n in 0..<24 {
-            let a = Double(n)/24 * 2 * .pi
-            g.fill(circ(P(cos(a)*r*0.872, sin(a)*r*0.872), r*0.022), with: .color(gold ? hx(0xC97A0A, 0.7) : hx(0x9EA5B5, 0.6)))
-        }
+        g.fill(paw(P(0, r*0.035), r*0.90), with: .color(gold ? hx(0xC97A0A) : hx(0xAEB4C3)))
+        g.fill(paw(P(0, 0), r*0.90), with: .linearGradient(Gradient(colors: gold ? [.white, hx(0xFFF3D2)] : [hx(0xFBFCFE), hx(0xECEEF4)]), startPoint: P(0, -r*0.45), endPoint: P(0, r*0.45)))
         var arc = Path(); arc.addArc(center: o, radius: r*0.872, startAngle: .degrees(198), endAngle: .degrees(250), clockwise: false)
         g.stroke(arc, with: .color(.white.opacity(gold ? 0.95 : 0.8)), style: StrokeStyle(lineWidth: r*0.065, lineCap: .round))
         var dot = Path(); dot.addArc(center: o, radius: r*0.872, startAngle: .degrees(262), endAngle: .degrees(265), clockwise: false)
@@ -209,19 +211,22 @@ struct Film {
         if na > 0 {
             let s = 0.6 + 0.4 * spring(t - 0.30, 15, 8)
             let press = -0.13 * wob(t - 0.235, 24, 9) - 0.16 * pr(t, jump - 0.14, jump - 0.02) * (t < jump ? 1 : 0) + (t >= jump ? 0.12 * wob(t - jump, 26, 8) : 0)
-            number(g, t, centre: 553, scale: s, squash: 1 + press, alpha: na, lit: 0)
+            number(g, t, centre: digits, scale: s, squash: 1 + press, alpha: na, lit: 0)
         }
         // shadow on the number's top
-        let near = cl(1 - (425 - y) / 260) * (t < jump ? 1 : 1 - pr(t, jump, jump + 0.25))
-        if near > 0 { g.fill(Path(ellipseIn: CGRect(x: 201 - 52*near, y: 494, width: 104*near, height: 11)), with: .radialGradient(Gradient(colors: [hx(0x3B4A7A, 0.28*near), hx(0x3B4A7A, 0)]), center: P(201, 499), startRadius: 0, endRadius: 52)) }
+        let near = cl(1 - (rest - y) / 260) * (t < jump ? 1 : 1 - pr(t, jump, jump + 0.25))
+        if near > 0 {
+            var sd = g; sd.translateBy(x: 201, y: 501); sd.scaleBy(x: 1, y: 0.1)
+            sd.fill(circ(.zero, 42*near), with: .radialGradient(Gradient(colors: [hx(0x3B4A7A, 0.3*near), hx(0x3B4A7A, 0)]), center: .zero, startRadius: 0, endRadius: 42*near))
+        }
 
         let q = t - charge
-        var r = 74.0, sx = 1.0, sy = 1.0, rot = 0.0, spin = 0.0, fill = 0.0, x = 201.0, yy = y
+        var r = coinR, sx = 1.0, sy = 1.0, rot = 0.0, spin = 0.0, fill = 0.0, x = 201.0, yy = y
         // landing squashes, then a sleepy rock left and right
         let hit = wob(t - 0.225, 26, 8); sy -= 0.16*hit; sx += 0.12*hit
         rot += 9 * sin(pr(t, 0.62, 1.04) * 2 * .pi) * sin(pr(t, 0.62, 1.04) * .pi)
         let duck = sin(pr(t, jump - 0.20, jump + 0.06) * .pi)
-        sy -= 0.30 * duck; sx += 0.22 * duck; yy += 20 * duck * (t < jump ? 1 : 0.4)
+        sy -= 0.30 * duck; sx += 0.22 * duck; yy += 15 * duck * (t < jump ? 1 : 0.4)
         fill = eio(pr(t, gold - 0.12, gold + 0.22))
         if t > jump {
             let j = pr(t, jump, charge)
@@ -249,7 +254,7 @@ struct Film {
             // rings closing in
             for n in 0..<3 {
                 let c = pr(q, 0.08 + Double(n)*0.2, 0.46 + Double(n)*0.2)
-                if c > 0, c < 1 { g.stroke(circ(P(x, yy), mix(190, 60, eio(c))), with: .color(hx(0xFFC02E, 0.75*sin(c * .pi))), lineWidth: mix(1, 5, c)) }
+                if c > 0, c < 1 { g.stroke(circ(P(x, yy), mix(170, 46, eio(c))), with: .color(hx(0xFFC02E, 0.75*sin(c * .pi))), lineWidth: mix(1, 5, c)) }
             }
         }
         // sparks left behind on the way up
@@ -291,15 +296,15 @@ struct Film {
     func feet(_ t: Double) -> Double {
         if t < fall {
             let b = t - burst
-            return mix(412, 418, 0) - 26 * spring(b, 7, 5) + 5 * sin(b * 3.4)
+            return 402.0 - 26 * spring(b, 7, 5) + 5 * sin(b * 3.4)
         }
-        let top = 412 - 26 * spring(fall - burst, 7, 5) + 5 * sin((fall - burst) * 3.4)
+        let top = 402 - 26 * spring(fall - burst, 7, 5) + 5 * sin((fall - burst) * 3.4)
         // a little lift, then down hard
-        if t < land { let p = pr(t, fall, land); return top - 26 * sin(min(1, p*1.6) * .pi) * (p < 0.625 ? 1 : 0) + (494 - top) * pow(p, 3.2) }
-        var y = 494.0
+        if t < land { let p = pr(t, fall, land); return top - 26 * sin(min(1, p*1.6) * .pi) * (p < 0.625 ? 1 : 0) + (foot - top) * pow(p, 3.2) }
+        var y = foot
         let h = t - (today + 0.02)                                // a happy hop when today is filled
-        if h > 0, h < 0.36 { y -= 30 * sin(h/0.36 * .pi) }
-        let h2 = h - 0.36; if h2 > 0, h2 < 0.24 { y -= 11 * sin(h2/0.24 * .pi) }
+        if h > 0, h < 0.36 { y -= 24 * sin(h/0.36 * .pi) }
+        let h2 = h - 0.36; if h2 > 0, h2 < 0.24 { y -= 9 * sin(h2/0.24 * .pi) }
         return y
     }
     func late(_ g: GraphicsContext, _ t: Double) {
@@ -318,17 +323,17 @@ struct Film {
             var sq = 1.0
             if l > 0 { sq -= 0.26 * exp(-9*l) * cos(24*max(0, l - 0.04)) * (1 - exp(-42*l)) }
             let hopLand = t - (today + 0.38); sq -= 0.07 * (hopLand > 0 ? exp(-10*hopLand) * sin(26*hopLand) : 0)
-            number(g, t, centre: 553 - u, scale: 1, squash: sq, alpha: na, lit: 1)
+            number(g, t, centre: digits - u, scale: 1, squash: sq, alpha: na, lit: 1)
         }
         // dust to both sides as Mei lands
         if l > 0, l < 0.7 {
             for n in 0..<14 {
                 let s = n % 2 == 0 ? 1.0 : -1.0, a = rnd(n, 2), p = eo(l/0.7)
-                let c = P(201 + s*(52 + (40 + 92*a)*p), 494 - (6 + 34*rnd(n, 3))*p)
-                g.fill(circ(c, (5 + 11*rnd(n, 4)) * (0.4 + 0.6*p) * (1 - ei(l/0.7))), with: .color(.white.opacity(0.9*(1 - l/0.7))))
+                let c = P(201 + s*(38 + (34 + 74*a)*p), foot - (5 + 26*rnd(n, 3))*p)
+                g.fill(circ(c, (4 + 8*rnd(n, 4)) * (0.4 + 0.6*p) * (1 - ei(l/0.7))), with: .color(.white.opacity(0.9*(1 - l/0.7))))
             }
             let p = eo(l/0.5)
-            g.stroke(Path(ellipseIn: CGRect(x: 201 - 70 - 150*p, y: 494 - 10 - 22*p, width: 140 + 300*p, height: 20 + 44*p)), with: .color(.white.opacity(0.8*(1-p))), lineWidth: 7*(1-p) + 0.4)
+            g.stroke(Path(ellipseIn: CGRect(x: 201 - 50 - 125*p, y: foot - 7 - 17*p, width: 100 + 250*p, height: 14 + 34*p)), with: .color(.white.opacity(0.8*(1-p))), lineWidth: 5*(1-p) + 0.4)
         }
         mei(g, t, u)
         confetti(g, t, front: true)
@@ -340,8 +345,8 @@ struct Film {
                 let q = d - Double(n)*0.028, s = spring(q, 13, 8)
                 guard q > 0 else { continue }
                 var c = g; c.opacity = min(1, q*9)
-                c.translateBy(x: Film.labelX[n] + 201, y: 630 - u + 24*(1 - s)); c.scaleBy(x: 0.7 + 0.3*s, y: 0.7 + 0.3*s)
-                c.draw(Text(String(ch)).font(.custom("Nunito-Black", fixedSize: 31)).foregroundColor(.white), at: .zero, anchor: .leading)
+                c.translateBy(x: Film.labelX[n] + 201, y: digits + 59 - u + 18*(1 - s)); c.scaleBy(x: 0.7 + 0.3*s, y: 0.7 + 0.3*s)
+                c.draw(Text(String(ch)).font(.custom("Nunito-ExtraBold", fixedSize: 21)).foregroundColor(.white), at: .zero, anchor: .leading)
             }
         }
         weekRow(g, t)
@@ -355,8 +360,9 @@ struct Film {
         let y = feet(t) - u
         // shadow on the digits
         if l > -0.1 {
-            let hgt = cl((494 - u - y)/60)
-            g.fill(Path(ellipseIn: CGRect(x: 201 - 74, y: 494 - u - 6, width: 148, height: 13)), with: .radialGradient(Gradient(colors: [hx(0x24389A, 0.45*(1 - hgt*0.7)), hx(0x24389A, 0)]), center: P(201, 494 - u), startRadius: 0, endRadius: 74))
+            let hgt = cl((foot - u - y)/60)
+var sd = g; sd.translateBy(x: 201, y: foot + 1 - u); sd.scaleBy(x: 1, y: 0.085)     // soft on every side
+            sd.fill(circ(.zero, 56), with: .radialGradient(Gradient(colors: [hx(0x24389A, 0.42*(1 - hgt*0.7)), hx(0x24389A, 0)]), center: .zero, startRadius: 12, endRadius: 56))
         }
         let grow = mix(0.25, 1.16, spring(b, 12, 7)), s = mix(grow, 1, eio(pr(t, fall, land)))
         var sx = 1.0, sy = 1.0, rot = 0.0
@@ -399,7 +405,10 @@ struct Film {
         if sh > 0 { mouth = "RigMouthSmile" }
         if h > 0, h < 1.1 { mouth = "RigMouthOpen" }
         if pk > 0.5, t > peek + 0.52, t < peek + 0.86 { eyes = "EyesWink" }
-        part(eyes); part(mouth)
+        if sh < 0 || pk > 0 {
+            let keep = g.opacity; g.opacity = sh < 0 ? 1 : cl(pk*2.5); part(eyes); g.opacity = keep
+        }
+        part(mouth)
 
         // sunglasses: they fall turning, land with a bounce, and catch the light
         let away = t - (shades - 0.46)
@@ -440,7 +449,7 @@ struct Film {
 
     func number(_ g0: GraphicsContext, _ t: Double, centre: Double, scale: Double, squash: Double, alpha: Double, lit: Double) {
         var g = g0
-        let size = 138.0, slot = 80.0, base = centre + 49          // the digits' foot
+        let size = 94.0, slot = 54.5, base = centre + 33.5          // the digits' foot
         g.translateBy(x: 201, y: base); g.scaleBy(x: scale * (2 - squash), y: scale * squash); g.translateBy(x: -201, y: -base)
         g.opacity = alpha
         let l = t - land
@@ -452,7 +461,7 @@ struct Film {
                 let at = P(x, centre + off)
                 if lit == 0 { g.draw(Text(s).font(f).foregroundColor(hx(0xD3D8E6)), at: at); return }
                 if !gold { g.draw(Text(s).font(f).foregroundColor(hx(0xC9D5FF)), at: at); return }
-                for q in stride(from: 8.0, through: 1, by: -1) { g.draw(Text(s).font(f).foregroundColor(hx(q > 7 ? 0x2F47B5 : 0x3D5AD6)), at: P(at.x, at.y + q)) }
+                for q in stride(from: 5.0, through: 1, by: -1) { g.draw(Text(s).font(f).foregroundColor(hx(q > 4 ? 0x2F47B5 : 0x3D5AD6)), at: P(at.x, at.y + q)) }
                 var r = g.resolve(Text(s).font(f))
                 r.shading = .linearGradient(Gradient(stops: [.init(color: .white, location: 0.28), .init(color: hx(0xFFF3C9), location: 0.5), .init(color: hx(0xFFCB45), location: 0.78)]), startPoint: P(at.x, at.y - size/2), endPoint: P(at.x, at.y + size/2))
                 g.draw(r, at: at)
@@ -460,14 +469,14 @@ struct Film {
             if p <= 0 { digit(pair.0, 0, gold: false, g); continue }
             if l > 1.1 { digit(pair.1, 0, gold: true, g); continue }
             // the old digit drops out below as the new one comes down, inside its own window
-            var c = g; c.clip(to: Path(CGRect(x: x - slot*0.62, y: centre - 60, width: slot*1.24, height: 118)))
-            digit(pair.0, 122*p, gold: false, c); digit(pair.1, 122*(p - 1), gold: true, c)
+            var c = g; c.clip(to: Path(CGRect(x: x - slot*0.62, y: centre - 41, width: slot*1.24, height: 81)))
+            digit(pair.0, 84*p, gold: false, c); digit(pair.1, 84*(p - 1), gold: true, c)
         }
         // light running over the new number
         let sh = pr(t, land + 0.75, land + 1.35)
         if lit > 0, sh > 0, sh < 1 {
             for (n, s) in ["3", "0"].enumerated() {
-                let at = P(201 + (Double(n) - 0.5)*slot, centre), x = mix(80, 330, eio(sh))
+                let at = P(201 + (Double(n) - 0.5)*slot, centre), x = mix(110, 292, eio(sh))
                 var r = g.resolve(Text(s).font(.custom("Nunito-Black", fixedSize: size)))
                 r.shading = .linearGradient(Gradient(stops: [.init(color: .white.opacity(0), location: 0.35), .init(color: .white, location: 0.5), .init(color: .white.opacity(0), location: 0.65)]), startPoint: P(x - 60, at.y - 20), endPoint: P(x + 60, at.y + 20))
                 g.draw(r, at: at)
@@ -481,7 +490,7 @@ struct Film {
         for n in 0..<7 {
             let a1 = Film.cracks[n], a2 = Film.cracks[(n + 1) % 7]
             let m = (atan2(a1[5].y, a1[5].x) + atan2(a2[5].y, a2[5].x) + (n == 6 || atan2(a2[5].y, a2[5].x) < atan2(a1[5].y, a1[5].x) ? 2 * .pi : 0)) / 2
-            let far = (190 + 90*rnd(n, 21)) * (1 - exp(-5*b)), size = 72 * (0.95 + 0.25*rnd(n, 22))
+            let far = (190 + 90*rnd(n, 21)) * (1 - exp(-5*b)), size = coinR * (0.95 + 0.25*rnd(n, 22))
             var c = g; c.opacity = 1 - pr(b, 1.0, 1.5)
             c.translateBy(x: 201 + cos(m)*far, y: 318 + sin(m)*far*1.1 + 190*b*b)
             c.rotate(by: .degrees((rnd(n, 23) - 0.5) * 620 * b)); c.scaleBy(x: cos(b*(3 + 4*rnd(n, 24))), y: 1)
@@ -525,26 +534,25 @@ struct Film {
             }
         }
         burstOf(t - burst, P(201, 318), 72, 1650, 0, upward: false)
-        burstOf(t - land - 0.08, P(201, 500), 26, 1350, 200, upward: true)
-        burstOf(t - today, P(153, 630), 18, 760, 400, upward: true)
+        burstOf(t - land - 0.08, P(201, foot), 24, 1250, 200, upward: true)
     }
 
     // MARK: the week
     func slotX(_ n: Int) -> Double { 57 + Double(n) * 48 }
-    let slotY = 634.0
+    let slotY = 617.0
     func weekRow(_ g0: GraphicsContext, _ t: Double) {
         let w = t - week
         guard w > 0 else { return }
         var g = g0
         let s = spring(w, 10, 8)
         g.opacity = min(1, w*6); g.translateBy(x: 0, y: 40*(1 - s))
-        let card = Path(roundedRect: CGRect(x: 18, y: 574, width: 366, height: 100), cornerRadius: 30, style: .continuous)
-        g.fill(card, with: .linearGradient(Gradient(colors: [.white.opacity(0.26), .white.opacity(0.15)]), startPoint: P(0, 574), endPoint: P(0, 674)))
-        g.stroke(card, with: .linearGradient(Gradient(colors: [.white.opacity(0.55), .white.opacity(0.12)]), startPoint: P(0, 574), endPoint: P(0, 674)), lineWidth: 1.2)
+        let card = Path(roundedRect: CGRect(x: 22, y: 560, width: 358, height: 90), cornerRadius: 28, style: .continuous)
+        g.fill(card, with: .linearGradient(Gradient(colors: [.white.opacity(0.26), .white.opacity(0.15)]), startPoint: P(0, 560), endPoint: P(0, 650)))
+        g.stroke(card, with: .linearGradient(Gradient(colors: [.white.opacity(0.55), .white.opacity(0.12)]), startPoint: P(0, 560), endPoint: P(0, 650)), lineWidth: 1.2)
         let done = t >= today
         // the coin's three hops: Monday, Tuesday, today
         let legs: [(Double, Double, CGPoint, CGPoint, Double)] = [
-            (hop, hop + 0.36, P(118, 290), P(slotX(0), slotY), 150),
+            (hop, hop + 0.36, P(144, 322), P(slotX(0), slotY), 120),
             (hop + 0.36, hop + 0.60, P(slotX(0), slotY), P(slotX(1), slotY), 44),
             (hop + 0.60, today, P(slotX(1), slotY), P(slotX(2), slotY), 66)]
         for n in 0..<7 {
@@ -552,22 +560,22 @@ struct Film {
             guard q > 0 else { continue }
             let x = slotX(n), tap = n < 2 ? t - legs[n].1 : t - today
             let bump = n < 3 && tap > 0 ? wob(tap, 24, 9) : 0
-            g.draw(Text(["M","T","W","T","F","S","S"][n]).font(.custom("Nunito-Black", fixedSize: 14)).foregroundColor(n == 2 ? (done ? hx(0xFFE07A) : .white) : .white.opacity(0.85)), at: P(x, 593 + 8*(1 - p)))
+            g.draw(Text(["M","T","W","T","F","S","S"][n]).font(.custom("Nunito-ExtraBold", fixedSize: 12)).foregroundColor(n == 2 ? (done ? hx(0xFFE07A) : .white) : .white.opacity(0.85)), at: P(x, 580 + 8*(1 - p)))
             if n < 2 || (n == 2 && done) {
-                if n == 2 { g.fill(circ(P(x, slotY), 34), with: .radialGradient(Gradient(colors: [hx(0xFFE07A, 0.85), hx(0xFFE07A, 0)]), center: P(x, slotY), startRadius: 10, endRadius: 34 + 3*sin(t*3))) }
-                coin(g, P(x, slotY + 5*bump), (n == 2 ? 20.5 : 18.5) * max(0.01, p), spin: n < 2 ? (1 - eo(q/0.5)) * 2 * .pi : 0, sx: 1 + 0.26*bump, sy: 1 - 0.26*bump)
+                if n == 2 { g.fill(circ(P(x, slotY), 29), with: .radialGradient(Gradient(colors: [hx(0xFFE07A, 0.85), hx(0xFFE07A, 0)]), center: P(x, slotY), startRadius: 8, endRadius: 27 + 2*sin(t*3))) }
+                coin(g, P(x, slotY + 5*bump), (n == 2 ? 17.5 : 16) * max(0.01, p), spin: n < 2 ? (1 - eo(q/0.5)) * 2 * .pi : 0, sx: 1 + 0.26*bump, sy: 1 - 0.26*bump)
             } else {
-                g.fill(circ(P(x, slotY), 18*p), with: .color(hx(0x3D5AD6, n == 2 ? 0.55 : 0.32)))
-                if n == 2 { g.stroke(circ(P(x, slotY), 18*p + 1.5*sin(t*6)), with: .color(.white), style: StrokeStyle(lineWidth: 2.4)) }
+                g.fill(circ(P(x, slotY), 15.5*p), with: .color(hx(0x3D5AD6, n == 2 ? 0.55 : 0.32)))
+                if n == 2 { g.stroke(circ(P(x, slotY), 15.5*p + 1.2*sin(t*6)), with: .color(.white), style: StrokeStyle(lineWidth: 2)) }
             }
         }
         // ring and sparks on today
         let d = t - today
         if d > 0, d < 0.7 {
             let p = eo(d/0.7), c = P(slotX(2), slotY)
-            g.stroke(circ(c, 20 + 34*p), with: .color(.white.opacity(1 - p)), lineWidth: 6*(1 - p) + 0.3)
+            g.stroke(circ(c, 17 + 28*p), with: .color(.white.opacity(1 - p)), lineWidth: 6*(1 - p) + 0.3)
             for n in 0..<10 {
-                let a = Double(n)/10 * 2 * .pi + 0.2, r0 = 24 + 30*p
+                let a = Double(n)/10 * 2 * .pi + 0.2, r0 = 21 + 25*p
                 var l = Path(); l.move(to: P(c.x + cos(a)*r0, c.y + sin(a)*r0)); l.addLine(to: P(c.x + cos(a)*(r0 + 11*(1-p)), c.y + sin(a)*(r0 + 11*(1-p))))
                 g.stroke(l, with: .color(hx(0xFFE07A, 1 - p*p)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
             }
@@ -581,7 +589,7 @@ struct Film {
                 let bx = mix(leg.2.x, leg.3.x, b), by = mix(leg.2.y, leg.3.y, n == 0 ? b*b : b) - leg.4*4*b*(1 - b)
                 g.fill(star(P(bx, by), 9 - Double(m)*1.3, t*5), with: .color(hx(m % 2 == 0 ? 0xFFFFFF : 0xFFE07A, 1 - Double(m)*0.15)))
             }
-            coin(g, P(x, y), 20.5 * min(1, 0.3 + p*6 + Double(n)), spin: (n == 0 ? 4 : 2) * .pi * p)
+            coin(g, P(x, y), 17 * min(1, 0.3 + p*6 + Double(n)), spin: (n == 0 ? 4 : 2) * .pi * p)
         }
     }
     func cta(_ g0: GraphicsContext, _ t: Double) {
@@ -589,12 +597,12 @@ struct Film {
         guard b > 0 else { return }
         var g = g0
         let s = spring(b, 11, 8)
-        g.opacity = min(1, b*7); g.translateBy(x: 201, y: 763 + 70*(1 - s)); g.scaleBy(x: 0.9 + 0.1*s, y: 0.9 + 0.1*s)
-        let r = CGRect(x: -165, y: -30, width: 330, height: 60)
-        g.fill(Path(roundedRect: r.offsetBy(dx: 0, dy: 5), cornerRadius: 24, style: .continuous), with: .color(hx(0x3F59C9)))
-        let face = Path(roundedRect: r, cornerRadius: 24, style: .continuous)
+        g.opacity = min(1, b*7); g.translateBy(x: 201, y: 764 + 60*(1 - s)); g.scaleBy(x: 0.9 + 0.1*s, y: 0.9 + 0.1*s)
+        let r = CGRect(x: -150, y: -26, width: 300, height: 52)
+        g.fill(Path(roundedRect: r.offsetBy(dx: 0, dy: 4), cornerRadius: 22, style: .continuous), with: .color(hx(0x3F59C9)))
+        let face = Path(roundedRect: r, cornerRadius: 22, style: .continuous)
         g.fill(face, with: .linearGradient(Gradient(colors: [.white, hx(0xF0F4FF)]), startPoint: P(0, -30), endPoint: P(0, 30)))
-        g.draw(Text("Keep it going").font(.custom("Nunito-Black", fixedSize: 21)).foregroundColor(hx(0x3D5AD6)), at: P(0, 0))
+        g.draw(Text("Keep it going").font(.custom("Nunito-ExtraBold", fixedSize: 17)).foregroundColor(hx(0x3D5AD6)), at: P(0, 0))
         let q = pr(t, button + 0.65, button + 1.25)
         if q > 0, q < 1 {
             var c = g; c.clip(to: face); let x = mix(-230, 230, eio(q)); var p = Path()
@@ -647,10 +655,10 @@ func samples(_ t: Double) -> Int {
 @main struct Main {
     @MainActor static func main() {
         let a = CommandLine.arguments, dir = "/private/tmp/claude-501/s/661972197876/scratchpad/sk/"
-        for f in ["Black", "Heavy"] where f == "Black" { CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: "/Users/MAC/adhdy/adhdy/Theme/Fonts/Nunito-\(f).ttf") as CFURL, .process, nil) }
+        for f in ["Black", "ExtraBold"] { CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: "/Users/MAC/adhdy/adhdy/Theme/Fonts/Nunito-\(f).ttf") as CFURL, .process, nil) }
         loadParts(dir + "art")
         // letter places for "day streak"
-        let font = CTFontCreateWithName("Nunito-Black" as CFString, 31, nil), word = "day streak"
+        let font = CTFontCreateWithName("Nunito-ExtraBold" as CFString, 21, nil), word = "day streak"
         func width(_ s: String) -> Double { Double(CTLineGetTypographicBounds(CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [.init(kCTFontAttributeName as String): font])), nil, nil, nil)) }
         let full = width(word); Film.labelX = (0..<word.count).map { width(String(word.prefix($0))) - full/2 }
         let sh = Shooter()
