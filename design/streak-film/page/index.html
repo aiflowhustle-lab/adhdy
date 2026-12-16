@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mei's 30 day streak animation</title>
+<meta name="claude:search" content="A video page that plays a 10 second streak celebration animation from a habit app. A white cartoon cat bursts out of a gold paw coin, lands on the number 30 and gets round sunglasses, on a periwinkle background. It plays by itself, with controls and a Play again button.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px;
+         background: #dfe6ff; color: #142b4d; font: 700 17px/1.3 ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif; }
+  video { display: block; height: min(calc(100vh - 110px), 874px); height: min(calc(100dvh - 110px), 874px); max-width: 100%; aspect-ratio: 1206 / 2622; border-radius: 32px; background: #6c8cf5; cursor: pointer; box-shadow: 0 18px 40px rgba(47, 71, 181, .25); }
+  button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 24px; background: #3d5ad6; color: #fff; font: inherit; cursor: pointer; }
+  button:focus-visible, video:focus-visible { outline: 3px solid #142b4d; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<video id="film" src="mei-streak.mp4" poster="poster.jpg" playsinline muted autoplay controls preload="auto" aria-label="Mei's 30 day streak animation, 10 seconds, no sound"></video>
+<button id="again" type="button">Play again</button>
+<script>
+  const film = document.getElementById('film');
+  document.getElementById('again').addEventListener('click', () => { film.currentTime = 0; film.play().catch(() => {}); });
+</script>
+</body>
+</html>

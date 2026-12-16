@@ -8,3 +8,4 @@ design/videos/
 # Art zips from the owner stay on the Mac, out of git (2026-12-15)
 *.zip
 design/streak-film/*.mp4
+design/streak-film/page/*.mp4
