@@ -27,7 +27,7 @@ struct ScratchCardView: View {
     private let chores = Chore.all
 
     private var card: ScratchCard? { store.scratchCard }
-    private var chore: Chore { chores[min(max(card?.chore ?? 0, 0), chores.count - 1)] }
+    private var chore: Chore { Chore.at(card?.chore ?? 0) }
     private var revealed: Bool { card?.revealed ?? false }
     private var cardsLeft: Int { store.scratchCardsLeft }
 
@@ -65,7 +65,7 @@ struct ScratchCardView: View {
                 Spacer(minLength: 0)
                 ChoreResultBar(icon: revealed ? chore.icon : Self.questionIcon,
                                text: revealed ? chore.label : "What will it be?",
-                               label: revealed ? "Your chore: \(chore.label)" : "What will it be?")
+                               label: revealed ? "Your quest: \(chore.label)" : "What will it be?")
                     .padding(.top, 10)
                     .opacity(page.chrome)
 
@@ -259,7 +259,7 @@ struct ScratchCardView: View {
         )
         .allowsHitTesting(!revealed)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Scratch card. Rub it to reveal your chore, or use the Reveal it for me button")
+        .accessibilityLabel("Scratch card. Rub it to reveal your quest, or use the Reveal it for me button")
         .accessibilityHidden(revealed)
     }
 

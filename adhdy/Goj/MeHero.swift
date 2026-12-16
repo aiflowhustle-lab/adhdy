@@ -35,7 +35,9 @@ struct MeFacts {
         return store.completions.filter { $0.date >= start }.count
     }
     var questsFound: Int {
-        Chore.all.filter { chore in store.choreLogs.contains { $0.chore == chore.sentence } }.count
+        Set(store.choreLogs.map(\.chore)).reduce(into: Set<Int>()) { found, name in
+            if let i = Chore.index(named: name) { found.insert(i) }
+        }.count
     }
 }
 

@@ -357,5 +357,12 @@ Before: a wheel chore gave nothing, cards had no daily limit (36 paws every half
 - **On screen:** a row under the Quests dots (`ChoresView.statusRow`): "Today's quests" with three paws that turn gold, then "All 3 done. More is just for fun.", and a white "N waiting" menu. The action screen shows the prize and "Nice work! +5 paws".
 - **Small phones:** the action screen's cat covered both buttons on an iPhone SE; it is now measured against the buttons (`buttonsEnd`) and sits under them, smaller under 700 pt.
 - **Reset arrow kept** (testing builds): it also starts today's three paid quests again.
-- Offered, not decided: more chores that are not all cleaning, and a smaller one than "Clean the appliances"; a reward for doing all ten.
-- 46 tests pass. Screens: `design/chore-wheel/Quests-today-and-waiting.png`, `Quest-small-phone.png`. Checked on an iPhone 17 Pro Max: a spin, later, done from the list, a card on a finished day; on an iPhone SE: both states of the row, the menu, the action screen. Not checked: large text, VoiceOver, the reset arrow tapped, a real phone.
+- 46 tests pass. Screens: `design/chore-wheel/Quests-today-and-waiting.png`, `Quest-small-phone.png`. Checked on an iPhone 17 Pro Max: a spin, later, done from the list, a card on a finished day; on an iPhone SE: both states of the row, the menu, the action screen. Not checked: large text, VoiceOver, a real phone.
+
+## 30 quests and the Quest Wheel (owner approved the list, 2026-12-16)
+`adhdy/Goj/QuestList.swift` holds `Chore` now (old name kept): 30 quests of about two minutes, in five groups (home 12, body 5, calm 5, people 4, phone 4), each with its own line icon (SVG path, 24 x 24). Older lines about ten chores or "Fun Chore Wheel" are out of date; the title is "Quest Wheel".
+- **Saved places:** waiting quests and the card store a quest's place in `Chore.all`. Only add at the end; change a quest in its own place. Four were swapped for smaller ones (`oldNames` maps the old sentences, so old logs still count on Me's "N of 30").
+- **Daily mix:** `Chore.wheel(on:)` gives two quests from every group, other ones the next day, every quest within a month; neighbours on the wheel are from different groups, whose colours they carry. A new day swaps the wheel when nothing is spinning (`newMixIfNeeded`). Cards can give any of the 30.
+- **No repeats:** quests done today are skipped too, besides the last one and the waiting ones.
+- Names on the wheel: 11 letters at most (tested), or they run under the middle.
+- 49 tests pass. Screens: `design/chore-wheel/Quest-wheel-30.png`, `Quest-icons.png`. Checked on an iPhone 17 Pro Max: the wheel at rest, a spin landing on the quest that opens; on an iPhone SE: a card and the quest screen with the longest sentence, Do It Later, the reset arrow. Not checked: the mix changing at midnight on screen (tested in code only), large text, VoiceOver, a real phone.

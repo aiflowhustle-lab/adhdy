@@ -905,18 +905,21 @@ final class HabitStore: ObservableObject {
         save()
     }
 
-    /// The slice the wheel lands on: never the last one again, and not one that is already waiting.
-    func pickWheelChore(count: Int) -> Int {
-        let pick = freshChore(count: count, not: lastWheelChore)
+    /// The quest the wheel lands on: never the last one again, and not one that is waiting or done today.
+    func pickWheelChore(from ids: [Int]) -> Int {
+        let pick = freshChore(from: ids, not: lastWheelChore)
         lastWheelChore = pick
         save()
         return pick
     }
 
-    private func freshChore(count: Int, not last: Int?) -> Int {
-        let others = (0..<count).filter { $0 != last }
-        let free = others.filter { i in !waitingQuests.contains { $0.chore == i } }
-        return free.randomElement() ?? others.randomElement() ?? 0
+    private func freshChore(from ids: [Int], not last: Int?) -> Int {
+        let today = Calendar.current.startOfDay(for: Date())
+        let done = Set(choreLogs.reversed().prefix { $0.date >= today }.compactMap { Chore.index(named: $0.chore) })
+        let others = ids.filter { $0 != last }
+        let notWaiting = others.filter { i in !waitingQuests.contains { $0.chore == i } }
+        let free = notWaiting.filter { !done.contains($0) }
+        return free.randomElement() ?? notWaiting.randomElement() ?? others.randomElement() ?? 0
     }
 
     // MARK: Quests and their paws (2026-12-16)
@@ -993,7 +996,7 @@ final class HabitStore: ObservableObject {
     func dealScratchCard(choreCount: Int, now: Date = Date()) -> Bool {
         refreshScratchIfNeeded(now: now)
         guard scratchCardsLeft > 0, choreCount > 0 else { return false }
-        let pick = freshChore(count: choreCount, not: scratchCard?.chore)
+        let pick = freshChore(from: Array(0..<choreCount), not: scratchCard?.chore)
         scratchCard = ScratchCard(chore: pick, bonus: Self.scratchBonuses.randomElement() ?? 10)
         scratchCardsLeft -= 1
         if scratchRefreshAt == nil { scratchRefreshAt = now.addingTimeInterval(Self.scratchRefreshSeconds) }

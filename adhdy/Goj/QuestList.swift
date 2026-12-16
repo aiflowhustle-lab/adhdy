@@ -1,0 +1,111 @@
+import SwiftUI
+
+/// The 30 quests (owner's list, 2026-12-16): small enough for two minutes, and almost anyone can do
+/// them without buying anything. `Chore` is the old name from when all of them were chores.
+/// A quest's place in `all` is saved (waiting quests, the card on the table): only add at the end,
+/// and change a quest in its own place.
+struct Chore: Identifiable {
+    enum Group: CaseIterable {
+        case home, body, phone, people, calm        // the order around the wheel
+
+        var fill: Color {
+            switch self {
+            case .home: return Color(hex: 0xE3F6EC)
+            case .body: return Color(hex: 0xFDE6D6)
+            case .phone: return Color(hex: 0xDCF4FB)
+            case .people: return Color(hex: 0xFBE4F3)
+            case .calm: return Color(hex: 0xFFF3C4)
+            }
+        }
+        var ink: Color {
+            switch self {
+            case .home: return Color(hex: 0x2F8A5B)
+            case .body: return Color(hex: 0xB0562A)
+            case .phone: return Color(hex: 0x2A7FA0)
+            case .people: return Color(hex: 0xB33F86)
+            case .calm: return Color(hex: 0x9A7410)
+            }
+        }
+
+        /// The group's quests, two neighbours for each day's wheel, so a pair is never twice the same kind of thing.
+        fileprivate var turns: [Int] {
+            switch self {
+            case .home: return [0, 29, 7, 3, 9, 28, 1, 6, 5, 2, 8, 4]
+            case .body: return [10, 11, 12, 13, 14]
+            case .calm: return [15, 16, 17, 18, 19]
+            case .people: return [20, 21, 22, 23]
+            case .phone: return [24, 25, 26, 27]
+            }
+        }
+    }
+
+    let id: Int
+    let group: Group
+    let label: String       // on the wheel: 11 letters at most
+    let sentence: String    // on the action card
+    let icon: String        // SVG path, 24x24 line icon
+
+    var fill: Color { group.fill }
+    var ink: Color { group.ink }
+
+    private static let rows: [(Group, String, String, String)] = [
+        (.home, "Small Sweep", "Sweep one small spot", "M17 2l-6 10M5 12h10l2 9H3z"),
+        (.home, "Remotes", "Organize the remotes",
+         "M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 7h.01M10 12h.01M14 12h.01M10 16h.01M14 16h.01"),
+        (.home, "Door Knobs", "Wipe the door knobs", "M6 21V3h12v18M3 21h18M14 12h.01"),
+        (.home, "Put Away", "Put items back where they go", "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"),
+        (.home, "Kettle Wipe", "Wipe down the kettle", "M5 20h14M6 20l1-10h10l1 10M9 10V8a3 3 0 0 1 6 0v2M17 13l3-2"),
+        (.home, "Bookshelf", "Arrange the bookshelf", "M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0 0 4h12"),
+        (.home, "Sink Wipe", "Wipe the bathroom sink", "M3 13h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM9 13V6.5a3 3 0 0 1 6 0V8"),
+        (.home, "Phone Wipe", "Wipe your phone", "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"),
+        (.home, "Fridge Tidy", "Throw out one old thing from the fridge", "M6 2h12v20H6zM6 9h12M9.5 5v1.5M9.5 12v3"),
+        (.home, "One Counter", "Wipe one counter", "M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"),
+        (.body, "Drink Water", "Drink a glass of water", "M6 4h12l-1.6 16H7.6zM6.9 11c2-1.4 3.4 1.2 5.1 0s3.1-1.4 5.1 0"),
+        (.body, "Big Stretch", "Stretch your arms up high",
+         "M12 8a2.2 2.2 0 1 0 0-4.4A2.2 2.2 0 0 0 12 8zM4.5 4l5 7h5l5-7M9.5 11v5l-2 5.5M14.5 11v5l2 5.5M9.5 16h5"),
+        (.body, "Short Walk", "Walk around the room once", "M3 7v9h18v-2c0-2-3-2.5-5-3.5L11 6.5c-1 2-4 2-8 .5zM3 20h18M13 12l1.5-2M10 10.5l1.5-2"),
+        (.body, "Shoulders", "Roll your shoulders ten times", "M4 12a8 8 0 0 1 14-5.3M18 2.7v4h-4M20 12a8 8 0 0 1-14 5.3M6 21.3v-4h4"),
+        (.body, "Wash Face", "Wash your face", "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM9 14a3 3 0 0 0 3 3"),
+        (.calm, "Breathe", "Take five slow breaths", "M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"),
+        (.calm, "Window Time", "Look out of a window for a minute", "M5 3h14v18H5zM12 3v18M5 12h14"),
+        (.calm, "One Song", "Listen to one song you love",
+         "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"),
+        (.calm, "Fresh Air", "Step outside for a minute",
+         "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"),
+        (.calm, "Good Thing", "Write down one good thing", "M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4"),
+        (.people, "Text Hello", "Text a friend hello", "M4 5h16v11h-9l-5 4v-4H4zM8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"),
+        (.people, "One Reply", "Reply to one message", "M10 5l-6 6 6 6M4 11h10a6 6 0 0 1 6 6v2"),
+        (.people, "Say Thanks", "Say thank you to someone", "M12 20C5 15.5 3 12 3 8.8A4.8 4.8 0 0 1 12 6.5A4.8 4.8 0 0 1 21 8.8C21 12 19 15.5 12 20z"),
+        (.people, "Send Photo", "Send someone a photo", "M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9h.01"),
+        (.phone, "Old Photos", "Delete five old photos", "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"),
+        (.phone, "Close Tabs", "Close the tabs you don't need", "M3 4h18v16H3zM3 8.5h18M10 12l4 4M14 12l-4 4"),
+        (.phone, "Charge Up", "Put your phone on the charger", "M13 2L5 13h6l-1 9 9-12h-6z"),
+        (.phone, "Tomorrow", "Look at tomorrow's plan", "M4 6h16v15H4zM4 10.5h16M8 3v4M16 3v4M9 15.5l2 2 4-4"),
+        (.home, "Toss Three", "Throw away three things", "M4 9l2 12h12l2-12M12 2.5V15M8.5 11.5L12 15l3.5-3.5"),
+        (.home, "One Cup", "Put one cup in the sink", "M5 8h11v8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2.5 2.5 0 0 1 0 5h-2M8.5 3v2M12.5 3v2"),
+    ]
+
+    static let all: [Chore] = rows.enumerated().map { i, q in
+        Chore(id: i, group: q.0, label: q.1, sentence: q.2, icon: q.3)
+    }
+
+    static func at(_ index: Int) -> Chore { all[min(max(index, 0), all.count - 1)] }
+
+    /// The four quests changed on 2026-12-16, under the words old logs still have.
+    static let oldNames = ["Sweep the room": 0, "Clean the shower caddy": 6, "Organize the spice rack": 8, "Clean the appliances": 9]
+
+    static func index(named name: String) -> Int? { all.firstIndex { $0.sentence == name } ?? oldNames[name] }
+
+    /// The wheel's ten for a day: two from every group, others the next day, never all cleaning.
+    /// Neighbours on the wheel are always from different groups, so their colours differ.
+    static func wheel(on date: Date = Date(), calendar: Calendar = .current) -> [Chore] {
+        let midnight = calendar.startOfDay(for: date)
+        let day = Int((midnight.timeIntervalSinceReferenceDate + Double(calendar.timeZone.secondsFromGMT(for: midnight))) / 86_400)
+        return (0..<2).flatMap { half in
+            Group.allCases.map { g in
+                let n = g.turns.count
+                return all[g.turns[(((day * 2 + half) % n) + n) % n]]
+            }
+        }
+    }
+}

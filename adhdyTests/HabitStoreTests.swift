@@ -74,13 +74,41 @@ final class HabitStoreTests: XCTestCase {
         s.keepQuest(chore: 3, prize: 5)
         var last = -1
         for _ in 0..<300 {
-            let pick = s.pickWheelChore(count: 10)
+            let pick = s.pickWheelChore(from: Array(0..<10))
             XCTAssertNotEqual(pick, last)
             XCTAssertNotEqual(pick, 3)
             last = pick
         }
         (0..<10).forEach { s.keepQuest(chore: $0, prize: 5) }
-        XCTAssertNotEqual(s.pickWheelChore(count: 10), last, "with all ten waiting it still does not repeat")
+        XCTAssertNotEqual(s.pickWheelChore(from: Array(0..<10)), last, "with all ten waiting it still does not repeat")
+    }
+
+    func testTheWheelSkipsWhatWasDoneToday() {
+        let s = empty()
+        for i in 0..<8 { s.finishQuest(s.keepQuest(chore: i, prize: 5), name: Chore.all[i].sentence) }
+        for _ in 0..<50 { XCTAssertGreaterThanOrEqual(s.pickWheelChore(from: Array(0..<10)), 8) }
+    }
+
+    func testTheQuestList() {
+        XCTAssertEqual(Chore.all.count, 30)
+        XCTAssertEqual(Set(Chore.all.map(\.sentence)).count, 30)
+        XCTAssertTrue(Chore.all.allSatisfy { $0.label.count <= 11 }, "longer names run into the wheel's middle")
+        XCTAssertEqual(Chore.index(named: "Clean the appliances"), 9, "old logs still count on Me")
+    }
+
+    func testEveryDaysWheelIsAMix() {
+        var seen = Set<Int>(), before = Set<Int>()
+        for d in 0..<30 {
+            let wheel = Chore.wheel(on: cal.date(byAdding: .day, value: d, to: now)!)
+            let ids = Set(wheel.map(\.id))
+            XCTAssertEqual(ids.count, 10)
+            for g in Chore.Group.allCases { XCTAssertEqual(wheel.filter { $0.group == g }.count, 2) }
+            for i in 0..<10 { XCTAssertNotEqual(wheel[i].group, wheel[(i + 1) % 10].group) }
+            XCTAssertLessThanOrEqual(ids.intersection(before).count, 2, "the next day brings other quests")
+            seen.formUnion(ids); before = ids
+        }
+        XCTAssertEqual(seen.count, 30, "every quest gets its turn within a month")
+        XCTAssertEqual(Chore.wheel(on: day(16, hour: 0)).map(\.id), Chore.wheel(on: day(16, hour: 23)).map(\.id))
     }
 
     func testAQuestDoesNotCountForTheStreak() {

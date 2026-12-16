@@ -123,7 +123,7 @@ struct GojTabBar: View {
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(tab == .wheel ? "Chore wheel" : tab.rawValue)
+        .accessibilityLabel(tab == .wheel ? "Quests" : tab.rawValue)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }

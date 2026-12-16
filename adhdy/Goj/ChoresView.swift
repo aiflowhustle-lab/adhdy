@@ -130,7 +130,7 @@ struct ChoresView: View {
             if !store.waitingQuests.isEmpty {
                 Menu {
                     ForEach(store.waitingQuests.reversed()) { quest in
-                        Button(Chore.all[min(max(quest.chore, 0), Chore.all.count - 1)].sentence + (left ? " (+\(quest.prize) paws)" : "")) {
+                        Button(Chore.at(quest.chore).sentence + (left ? " (+\(quest.prize) paws)" : "")) {
                             Haptics.tap()
                             open = quest
                         }
@@ -179,8 +179,8 @@ struct ChoresView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(mode == .wheel ? "Chore Wheel, page 1 of 2" : "Lucky Paw card, page 2 of 2")
-            .accessibilityHint(mode == .wheel ? "Opens the Lucky Paw card" : "Opens the Chore Wheel")
+            .accessibilityLabel(mode == .wheel ? "Quest Wheel, page 1 of 2" : "Lucky Paw card, page 2 of 2")
+            .accessibilityHint(mode == .wheel ? "Opens the Lucky Paw card" : "Opens the Quest Wheel")
 
             HStack {
                 Button {

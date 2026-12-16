@@ -5,32 +5,6 @@ import SwiftUI
 // Action.dc.html, 2026-12-07). Spin for a small chore, then do it now or later.
 // 3 spins per window; the window's 30-minute countdown starts at its first spin.
 
-struct Chore: Identifiable {
-    let id: Int
-    let label: String       // on the wheel
-    let sentence: String    // on the action card
-    let fill: Color
-    let ink: Color
-    let icon: String        // SVG path, 24x24 line icon
-
-    static let all: [Chore] = [
-        ("Room Sweep", "Sweep the room", 0xEEF8DF, 0x5B8A2A, "M17 2l-6 10M5 12h10l2 9H3z"),
-        ("Remotes", "Organize the remotes", 0xDCF4FB, 0x2A7FA0,
-         "M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 7h.01M10 12h.01M14 12h.01M10 16h.01M14 16h.01"),
-        ("Door Knobs", "Wipe the door knobs", 0xE9ECFF, 0x4C5BC4, "M6 21V3h12v18M3 21h18M14 12h.01"),
-        ("Put Away", "Put items back where they go", 0xE3F6EC, 0x2F8A5B, "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"),
-        ("Kettle Wipe", "Wipe down the kettle", 0xEFE8FF, 0x7451C4, "M5 20h14M6 20l1-10h10l1 10M9 10V8a3 3 0 0 1 6 0v2M17 13l3-2"),
-        ("Bookshelf", "Arrange the bookshelf", 0xFFF3C4, 0x9A7410, "M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0 0 4h12"),
-        ("Caddy Clean", "Clean the shower caddy", 0xDCF3FB, 0x2A7FA0, "M4 9h16l-2 12H6zM7 9a5 5 0 0 1 10 0"),
-        ("Phone Wipe", "Wipe your phone", 0xFDE6D6, 0xB0562A,
-         "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"),
-        ("Spice Rack", "Organize the spice rack", 0xFBE4F3, 0xB33F86, "M8 2h8v4H8zM7 6h10v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM10 12h4"),
-        ("Appliances", "Clean the appliances", 0xFFF5CF, 0x9A7410, "M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"),
-    ].enumerated().map { i, c in
-        Chore(id: i, label: c.0, sentence: c.1, fill: Color(hex: c.2), ink: Color(hex: c.3), icon: c.4)
-    }
-}
-
 /// Colours from the Chore Wheel design (owner's pick; outside the app's usual sky-blue family).
 enum WheelColors {
     static let ink = Color(hex: 0x1A1A1A)
@@ -159,7 +133,8 @@ struct ChoreWheelView: View {
     @Environment(\.displayScale) private var displayScale
 
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    private let chores = Chore.all
+    @State private var chores = Chore.wheel()         // today's ten
+    @State private var mixDay = Calendar.current.startOfDay(for: Date())
 
     /// Where this game sits in the Quests pager (ChoresView). Alone it is simply in place.
     var page = ChorePage()
@@ -170,7 +145,7 @@ struct ChoreWheelView: View {
             let stage = ChorePage.stageScale(in: geo.size)
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    BigTitle(lines: ["Fun Chore", "Wheel"])
+                    BigTitle(lines: ["Quest", "Wheel"])
                         .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
@@ -228,11 +203,8 @@ struct ChoreWheelView: View {
             store.refreshWheelIfNeeded()
             WheelSounds.shared.warmUp()
             Haptics.prepareSlice()
-            if wheelImage == nil {
-                let renderer = ImageRenderer(content: WheelSlices(chores: chores).frame(width: 310, height: 310))
-                renderer.scale = displayScale
-                wheelImage = renderer.uiImage
-            }
+            newMixIfNeeded(Date())
+            if wheelImage == nil { drawWheel() }
         }
         .onReceive(NotificationCenter.default.publisher(for: ChoresView.resetAsked)) { note in
             guard BuildInfo.isTesting, note.object as? String == ChoresView.Mode.wheel.rawValue, !busy else { return }
@@ -242,10 +214,27 @@ struct ChoreWheelView: View {
         .onReceive(tick) { date in
             now = date
             store.refreshWheelIfNeeded(now: date)
+            newMixIfNeeded(date)
         }
         .fullScreenCover(item: $action) { quest in
             ChoreActionView(quest: quest) { action = nil }
         }
+    }
+
+    /// A new day: ten other quests. Never in the middle of a spin.
+    private func newMixIfNeeded(_ date: Date) {
+        guard !busy, action == nil, !Calendar.current.isDate(date, inSameDayAs: mixDay) else { return }
+        mixDay = Calendar.current.startOfDay(for: date)
+        chores = Chore.wheel(on: date)
+        rotation = 0
+        index = 0
+        drawWheel()
+    }
+
+    private func drawWheel() {
+        let renderer = ImageRenderer(content: WheelSlices(chores: chores).frame(width: 310, height: 310))
+        renderer.scale = displayScale
+        wheelImage = renderer.uiImage
     }
 
     /// The cat on the left with its paw on the rim, the wheel on the right, centred as a pair
@@ -261,7 +250,7 @@ struct ChoreWheelView: View {
                 .frame(width: 380 * 0.66, height: 380 * 0.66, alignment: .topLeading)
                 .offset(x: 134, y: 40)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Chore wheel with ten chores")
+                .accessibilityLabel("Quest wheel with ten quests")
             WheelCat(pose: catPose, away: zoomed, paused: action != nil || page.presence < 0.01)
         }
         .frame(width: 390, height: 310, alignment: .topLeading)
@@ -282,7 +271,7 @@ struct ChoreWheelView: View {
     private func resultBar(_ shown: Int) -> some View {
         let chore = chores[shown]
         return ChoreResultBar(icon: chore.icon, text: chore.label,
-                              label: spinning ? "Spinning" : "Current chore: \(chore.label)")
+                              label: spinning ? "Spinning" : "Current quest: \(chore.label)")
     }
 
     private var spinsLeft: Int { store.wheelSpinsLeft }
@@ -316,7 +305,8 @@ struct ChoreWheelView: View {
         Haptics.tap()
         Haptics.prepareSlice()
         tickGate = TickGate()
-        let pick = store.pickWheelChore(count: chores.count)
+        let quest = store.pickWheelChore(from: chores.map(\.id))
+        let pick = chores.firstIndex { $0.id == quest } ?? 0
         let cur = rotation
         let slice = 360.0 / Double(chores.count)
         let target = ((-Double(pick) * slice - cur).truncatingRemainder(dividingBy: 360) + 360)
@@ -350,7 +340,7 @@ struct ChoreWheelView: View {
             zoomed = false
             try? await Task.sleep(nanoseconds: 1_100_000_000)
             catPose = .idle
-            action = store.keepQuest(chore: pick, prize: HabitStore.wheelPrize)
+            action = store.keepQuest(chore: chores[pick].id, prize: HabitStore.wheelPrize)
         }
     }
 }
@@ -563,7 +553,7 @@ struct ChoreActionView: View {
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var chore: Chore { Chore.all[min(max(quest.chore, 0), Chore.all.count - 1)] }
+    private var chore: Chore { Chore.at(quest.chore) }
     private var pays: Bool { checked ? earned > 0 : store.questPays() }
     private var prizeWords: String { pays ? "+\(checked ? earned : quest.prize) paws" : "Just for fun. Paws are back tomorrow." }
 
