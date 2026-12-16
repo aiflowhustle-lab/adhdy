@@ -86,6 +86,8 @@ struct GojColourScreen: View {
                 }
             }
             .frame(height: 430)
+            .scaleEffect(Phone.small ? 0.8 : 1)
+            .frame(height: Phone.small ? 344 : 430)
             .onAppear { dealt = true }
             Spacer(minLength: 0)
             // She or he (owner, 2026-12-15).
@@ -99,9 +101,9 @@ struct GojColourScreen: View {
             .padding(.bottom, 14)
             PrimaryButton(title: "That's my Mei", isEnabled: pronounPicked, action: onNext)
                 .padding(.horizontal, 24)
-                .padding(.bottom, 28)
+                .padding(.bottom, Phone.small ? 16 : 28)
         }
-        .padding(.top, 64)
+        .padding(.top, Phone.small ? 16 : 64)
     }
 }
 
@@ -164,14 +166,16 @@ struct YourNameScreen: View {
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
+                .lineLimit(Phone.small ? 1 : nil)           // a small phone has the keyboard up and little room
+                .minimumScaleFactor(0.75)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 18)
+                .padding(.horizontal, Phone.small ? 16 : 22)
+                .padding(.vertical, Phone.small ? 11 : 18)
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(GojoColor.option))
                 .padding(.horizontal, 24)
             GojHomeRig(act: .wave, autoBlink: true)
-                .frame(width: 132, height: 140)
+                .frame(width: Phone.small ? 56 : 132, height: Phone.small ? 60 : 140)
                 .padding(.top, 10)
                 .accessibilityHidden(true)
             TextField("Your name", text: $name)
@@ -189,24 +193,24 @@ struct YourNameScreen: View {
                 .padding(.horizontal, 18)
                 .background(ChunkyCard(fill: .white, edge: GojoColor.line, radius: 20))
                 .padding(.horizontal, 24)
-                .padding(.top, 14)
+                .padding(.top, Phone.small ? 6 : 14)
             Text("Stays on this phone. You can change it later.")
                 .font(Theme.font(13, .semibold, scales: false))
                 .foregroundStyle(GojoColor.inkSoft)
-                .padding(.top, 12)
+                .padding(.top, Phone.small ? 8 : 12)
             PrimaryButton(title: "Next", isEnabled: !clean.isEmpty) { typing = false; onNext() }
                 .padding(.horizontal, 24)
-                .padding(.top, 18)
+                .padding(.top, Phone.small ? 8 : 18)
             Button { name = ""; typing = false; onNext() } label: {
                 Text("Skip")
                     .font(Theme.font(16, .heavy, scales: false))
                     .foregroundStyle(GojoColor.inkSoft)
                     .frame(minWidth: 88, minHeight: 44)
             }
-            .padding(.top, 4)
+            .padding(.top, Phone.small ? 0 : 4)
             Spacer(minLength: 0)
         }
-        .padding(.top, 64)
+        .padding(.top, Phone.small ? 46 : 64)
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { typing = true } }
     }
 }

@@ -154,8 +154,8 @@ struct MoodCheckInView: View {
                             .accessibilityAddTraits(.isHeader)
                             .id("top")
                             .zIndex(1)          // over the glow behind Mei
-                        mei.padding(.top, picked ? 6 : 34)
-                        faces.padding(.top, picked ? 14 : 20)
+                        mei.padding(.top, picked ? 6 : Phone.small ? 14 : 34)
+                        faces.padding(.top, picked || Phone.small ? 14 : 20)
                         if picked, let mood {
                             VStack(spacing: 14) {
                                 whyCard(mood)
@@ -236,7 +236,7 @@ struct MoodCheckInView: View {
                            eyes: hugging || petted ? .happy : mood?.eyes ?? look,
                            happy: hugging || petted || mood == .sparky,
                            frown: !hugging && !petted && mood?.frown == true)
-                    .frame(width: picked ? 144 : 220, height: picked ? 152 : 233)
+                    .frame(width: picked ? 144 : Phone.small ? 140 : 220, height: picked ? 152 : Phone.small ? 148 : 233)
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                     .offset(y: hop ? -14 : 0)
                     .onTapGesture(perform: pet)

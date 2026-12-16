@@ -7,9 +7,9 @@ private let quizHeaderHeight: CGFloat = 58
 /// Where the quiz's bubble and Goj sit (owner, 2026-12-09: Goj 30% smaller and lower, the question
 /// in a speech bubble above him, no section label).
 enum QuizLayout {
-    static let bubbleHeight: CGFloat = 96
+    static let bubbleHeight: CGFloat = Phone.small ? 80 : 96
     static let tail: CGFloat = 12
-    static let catSize = CGSize(width: 126, height: 129)
+    static let catSize = Phone.small ? CGSize(width: 94, height: 96) : CGSize(width: 126, height: 129)
     /// The gap in the top bar between the back row and Goj: he starts 4 pt under the bubble's tail.
     static let catDrop: CGFloat = 58 + 14 + bubbleHeight + tail + 4 - 44 - 12
 }
@@ -180,7 +180,7 @@ struct QuestionScreen: View {
                             Haptics.tap()
                             onPick(option.id)
                         } label: {
-                            AnswerCard(option: option, on: on)
+                            AnswerCard(option: option, on: on, minHeight: Phone.small ? 62 : 78)
                         }
                         .buttonStyle(PressableStyle())
                         .accessibilityAddTraits(on ? .isSelected : [])

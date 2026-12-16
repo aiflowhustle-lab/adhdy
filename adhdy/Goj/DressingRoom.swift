@@ -121,7 +121,7 @@ struct ClosetView: View {
                     .offset(y: -6)
                 Button(action: pet) {
                     GojDressed(wearing: look, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy)
-                        .frame(width: 189, height: 200)      // 20% smaller than the first 236 x 250 (owner, 2026-12-10)
+                        .frame(width: Phone.small ? 151 : 189, height: Phone.small ? 160 : 200)      // 20% smaller than the first 236 x 250 (owner, 2026-12-10)
                         .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
                         .scaleEffect(pop ? 1.05 : 1, anchor: .bottom)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("closet")) } action: { meiFrame = $0 }
@@ -276,7 +276,7 @@ struct ClosetView: View {
                 }
             }
         }
-        .frame(height: 356)
+        .frame(height: Phone.small ? 318 : 356)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0,
                                    bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous)

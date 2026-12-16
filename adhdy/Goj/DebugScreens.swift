@@ -1,0 +1,49 @@
+#if DEBUG
+import SwiftUI
+
+/// Debug builds only: `-debug.open closet` opens one screen by itself, to check it on a small phone
+/// or with large text without tapping there. Names are the cases below.
+struct DebugScreen: View {
+    static var asked: String? { UserDefaults.standard.string(forKey: "debug.open") }
+
+    let name: String
+    @EnvironmentObject private var store: HabitStore
+    @StateObject private var nav = GojNav()
+    @State private var text = "Sam"
+
+    /// `-debug.end YES` opens it scrolled to its end.
+    private var atEnd: Bool { UserDefaults.standard.bool(forKey: "debug.end") }
+
+    var body: some View {
+        Group {
+            if atEnd { screen.defaultScrollAnchor(.bottom) } else { screen }
+        }
+            .environmentObject(nav)
+            .environmentObject(store)
+    }
+
+    @ViewBuilder private var screen: some View {
+        switch name {
+        case "me": MeView()
+        case "quests": ChoresView()
+        case "quest": ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5)) {}
+        case "streak": StreakView()
+        case "journey": JourneyView()
+        case "closet": ClosetView()
+        case "room": DecorateView()
+        case "settings": SettingsView()
+        case "jar": MeiJarView()
+        case "sit": SitWithMeiView()
+        case "mood": MoodCheckInView(go: { _ in })
+        case "goals": AllGoalsView()
+        case "add": AddHabitView()
+        case "edit": if let h = store.today.first { AddHabitView(editing: h) }
+        case "week": WeekRecapView(recap: store.weekSoFar, soFar: true)
+        case "travels": SouvenirShelfView()
+        case "postcard": PostcardView(souvenir: Souvenir.all[0])
+        case "name": Color.gray.sheet(isPresented: .constant(true)) { NameSheet(name: $text) }
+        default: GojRootView()
+        }
+    }
+}
+#endif

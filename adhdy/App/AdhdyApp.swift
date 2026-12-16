@@ -24,7 +24,11 @@ struct RootView: View {
 
     var body: some View {
         if didOnboard {
+            #if DEBUG
+            if let name = DebugScreen.asked { DebugScreen(name: name) } else { GojRootView() }
+            #else
             GojRootView()
+            #endif
         } else {
             OnboardingFlowView {
                 // Home starts with habits picked from the welcome's answers (2026-12-15).

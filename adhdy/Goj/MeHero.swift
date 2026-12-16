@@ -113,6 +113,7 @@ struct MeProfileCard: View {
                             .font(Theme.font(14, .heavy))
                             .foregroundStyle(Theme.muted)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                 }
                 Spacer(minLength: 4)
@@ -201,7 +202,7 @@ struct MeClosetCard: View {
             HStack(spacing: 0) {
                 HStack(spacing: -10) {
                     // Four badges: what he owns first, then the next ones to get.
-                    ForEach(Array((store.ownedOutfits.reversed() + OutfitID.inShop.filter { !store.owns($0) }).prefix(4))) { outfit in
+                    ForEach(Array((store.ownedOutfits.reversed() + OutfitID.inShop.filter { !store.owns($0) }).prefix(Phone.small ? 3 : 4))) { outfit in
                         let owned = store.ownedOutfits.contains(outfit)
                         ZStack {
                             Circle().fill(owned ? Color.white : Color(hex: 0xEEF1FF))
@@ -222,6 +223,8 @@ struct MeClosetCard: View {
                         .font(Theme.font(13, .heavy))
                         .foregroundStyle(Theme.muted)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .padding(.leading, 12)
                 Spacer(minLength: 6)
                 SVGShape(d: "M5 12h14M13 6l6 6-6 6", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
@@ -307,8 +310,22 @@ struct MeRow<Trailing: View>: View {
     var title: String
     var note: String? = nil
     @ViewBuilder var trailing: () -> Trailing
+    /// A wide control goes under its title at the big text sizes, so the title never breaks inside a word.
+    var wide = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        if wide && typeSize > .xLarge {
+            VStack(alignment: .leading, spacing: 8) {
+                row { EmptyView() }
+                trailing().padding(.leading, 46)
+            }
+        } else {
+            row(trailing)
+        }
+    }
+
+    private func row<End: View>(@ViewBuilder _ end: () -> End) -> some View {
         HStack(spacing: 16) {
             GlossyIcon(name: icon, size: 30)
             VStack(alignment: .leading, spacing: 2) {
@@ -324,7 +341,7 @@ struct MeRow<Trailing: View>: View {
                 }
             }
             Spacer(minLength: 8)
-            trailing()
+            end()
         }
         .frame(minHeight: 62)
     }

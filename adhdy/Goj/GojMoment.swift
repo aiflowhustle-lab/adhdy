@@ -310,7 +310,7 @@ private struct TripRevealView: View {
     var body: some View {
         GeometryReader { geo in
             // Everything is sized for a 740 pt tall page and shrinks together on a smaller phone.
-            let k = min(1, max(0.7, geo.size.height / 740))
+            let k = Phone.small ? 0.68 : min(1, max(0.7, geo.size.height / 740))
             ZStack {
                 momentBackground
                 VStack(spacing: 0) {
@@ -318,6 +318,7 @@ private struct TripRevealView: View {
                     if let souvenir {
                         PostcardCard(souvenir: souvenir)
                             .frame(width: 208 * k)
+                            .fixedSize(horizontal: false, vertical: true)     // or a small phone squeezes the picture
                             .shadow(color: Color(hex: 0x1E2F7A).opacity(0.22), radius: 16, x: 0, y: 9)
                             .rotationEffect(.degrees(cardIn ? (sway ? -2.5 : -5.5) : 16))
                             .offset(x: cardIn ? -34 * k : 260, y: cardIn ? 0 : -260)
@@ -374,6 +375,7 @@ private struct TripRevealView: View {
                 .font(Theme.font(17, .bold))
                 .foregroundStyle(.white.opacity(0.92))
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .id(opened ? "after" : "before")
                 .transition(.opacity)
         }

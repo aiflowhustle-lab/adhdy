@@ -352,7 +352,7 @@ struct HomeView: View {
     static let sceneHeight: CGFloat = 172
     /// The room's upper wall (high shelf, skylight) or high sky above the streak label, so Goj stands
     /// near the middle of the screen and two habits show (owner's own pulled-down screenshot).
-    static let roomAir: CGFloat = 146
+    static let roomAir: CGFloat = Phone.small ? 98 : 146     // a small phone needs the room for habits
 
     private var scene: some View {
         GeometryReader { geo in

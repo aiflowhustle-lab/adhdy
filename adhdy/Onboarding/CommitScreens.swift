@@ -12,7 +12,10 @@ struct PlanReadyScreen: View {
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
-            JoClipboard(writeTrigger: 1, width: 200)
+            // The whole Mei in the picked colour; the clipboard picture ends at the waist (2026-12-16).
+            GojHomeRig(act: .cheer(0), autoBlink: true)
+                .frame(width: 190, height: 201)
+                .accessibilityHidden(true)
             Text("Your plan is ready!")
                 .font(GojoFont.display(30))
                 .foregroundStyle(GojoColor.ink)

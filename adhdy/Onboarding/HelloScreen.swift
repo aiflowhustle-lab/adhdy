@@ -37,14 +37,14 @@ struct HelloTimeScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                     GojHomeRig(act: picked == nil ? .wave : .cheer(0), autoBlink: true)
-                        .frame(width: 126, height: 133)
+                        .frame(width: Phone.small ? 84 : 126, height: Phone.small ? 89 : 133)
                         .scaleEffect(tap % 2 == 0 ? 1 : 1.04)
                         .padding(.top, 14)
                         .accessibilityHidden(true)
 
                     banner
                         .padding(.top, -10)         // the message hangs on Mei's feet
-                        .padding(.bottom, 20)
+                        .padding(.bottom, Phone.small ? 12 : 20)
 
                     VStack(spacing: 10) {
                         ForEach(MeiHello.Time.allCases) { time in
@@ -57,7 +57,7 @@ struct HelloTimeScreen: View {
                                 }
                             } label: {
                                 AnswerCard(option: .init(id: time.id, emoji: time.icon, title: time.title, subtitle: time.clock),
-                                           on: on, minHeight: 70)
+                                           on: on, minHeight: Phone.small ? 60 : 70)
                             }
                             .buttonStyle(PressableStyle())
                             .accessibilityAddTraits(on ? .isSelected : [])
@@ -65,7 +65,7 @@ struct HelloTimeScreen: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .padding(.top, 60)
+                .padding(.top, Phone.small ? 44 : 60)
                 .padding(.bottom, 12)
             }
             .scrollBounceBehavior(.basedOnSize)

@@ -581,6 +581,7 @@ struct ChoreActionView: View {
                         .accessibilityAddTraits(.isHeader)
 
                     card
+                        .dynamicTypeSize(...(geo.size.height < 700 ? DynamicTypeSize.large : .xxLarge))     // the buttons must stay on the screen
                         .frame(width: cardWidth)
                         // Pops in: drops from a bigger tilt and settles at -2°.
                         .scaleEffect(shown || reduceMotion ? 1 : 0.4)

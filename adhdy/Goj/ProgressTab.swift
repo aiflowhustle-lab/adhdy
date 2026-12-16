@@ -250,6 +250,8 @@ struct NameSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("What should Mei call you?")
                 .font(Theme.font(24, .heavy))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             TextField("Your name", text: $draft)

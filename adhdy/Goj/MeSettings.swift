@@ -91,14 +91,14 @@ struct MeSettingsCard: View {
                     }
                     .padding(.leading, 46)
                 }
-                MeRow(icon: "glossy-globe", title: "Mei's place") {
+                MeRow(icon: "glossy-globe", title: "Mei's place", trailing: {
                     Picker("Mei's place", selection: $place) {
                         ForEach(HomePlace.allCases) { Text($0.title).tag($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .frame(width: 150)
-                }
+                }, wide: true)
                 .accessibilityElement(children: .combine)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Mei's colour")

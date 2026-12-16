@@ -8,6 +8,12 @@ import SwiftUI
 // MARK: - Navigation between tabs
 
 /// Lets one tab open another, e.g. Home's "Can't pick?" opening Quests.
+/// The smallest iPhones this app runs on (SE, 667 pt tall; every other one is 812 or more).
+/// Screens made for a tall phone give Mei and the air around Mei less room there (2026-12-16).
+enum Phone {
+    static let small = UIScreen.main.bounds.height < 700
+}
+
 final class GojNav: ObservableObject {
     @Published var tab: AppTab = .home
     @Published var previousTab: AppTab = .home

@@ -252,7 +252,7 @@ Rebuilt after the owner sent another habit app's add screen ("can you get inspir
 - **Settings**: "Your data stays here" now names the iCloud copy; a new "Self-care, not medicine" row says Goj is not a medical treatment.
 - **Rating**: Apple's rating card once, 1.2 s after a streak moment of 7 days or more closes (`goj.rating.asked`).
 - **Clean-up**: deleted the unreachable Focus, Breathe, rain sound, week strip, Me's old cards, `QuizGoj`, the welcome's wake, how-it-works, chart, benefits, ADHD-friendly, want, promise, momentum and starter-task screens (about 2,000 lines; all in git history). `AppTab.focus` and `HomeShortcut.breathe` are gone. The 45 art zips are no longer tracked (`*.zip` in `.gitignore`; the files stay on the Mac; old commits still hold them).
-- **Store pack**: listing texts, App Privacy answers ("Data Not Collected"), privacy policy and review notes in the Claude Doc "Goj: App Store listing and privacy policy"; six 1320 x 2868 screenshots in `design/app-store/screens/` (sample save, test build: retake the Quests one without the reset arrow).
+- **Store pack**: listing texts, App Privacy answers ("Data Not Collected"), privacy policy and review notes in the Claude Doc "Goj: App Store listing and privacy policy"; eight 1320 x 2868 screenshots in `design/app-store/screens/` (retaken 2026-12-16, see "Small phones and large text").
 
 ## Update 1.1: Mei's jar and Sit with Mei (owner: "yes lets make all that", 2026-12-15)
 Built with the art already in the app; the owner is making pack 24 in Claude (`design/art-brief/pack24/PROMPT.md`, zip `design/mei-pack24-for-claude.zip`: a focus desk with typing paws in five coats, and twelve room decor pieces). Screens: `design/mei-features/`.
@@ -366,3 +366,14 @@ Before: a wheel chore gave nothing, cards had no daily limit (36 paws every half
 - **No repeats:** quests done today are skipped too, besides the last one and the waiting ones.
 - Names on the wheel: 11 letters at most (tested), or they run under the middle.
 - 49 tests pass. Screens: `design/chore-wheel/Quest-wheel-30.png`, `Quest-icons.png`. Checked on an iPhone 17 Pro Max: the wheel at rest, a spin landing on the quest that opens; on an iPhone SE: a card and the quest screen with the longest sentence, Do It Later, the reset arrow. Not checked: the mix changing at midnight on screen (tested in code only), large text, VoiceOver, a real phone.
+
+## Small phones and large text, new store pictures (owner: "yes", 2026-12-16)
+Every main screen and the welcome looked at on an iPhone SE (375 x 667) and the app's screens with accessibility-large text; 14 places changed. The big phone looks as before.
+- **`Phone.small`** (`GojComponents.swift`): true only under 700 pt of height, the SE class. Use it for a smaller Mei or tighter padding when something falls off the screen; don't use it for taste.
+- **What changed on small phones:** Home has less air above (`roomAir` 98), the closet's Mei and panel, the mood check-in, the trip screen, "Pick your Mei", the name screen (bubble on one line, so Next and Skip stay above the keyboard), the quiz (four answers fit), "When should Mei say hi?".
+- **With large text:** the quest screen's card is capped so its X and buttons stay; "Mei's place" in Settings puts its control under the title (`MeRow(wide:)`); Me's closet card, level name and the name sheet's title no longer break.
+- **"Your plan is ready!" on every phone** shows the whole Mei cheering (`GojHomeRig`) instead of `JoClipboard`, which was cut flat at the waist in the coloured coats.
+- **Open any screen at once (debug builds):** `-debug.open home|me|quests|quest|streak|journey|closet|room|settings|jar|sit|mood|goals|add|edit|week|travels|postcard|name`, with `-debug.end YES` to open it scrolled to the end (`DebugScreens.swift`).
+- **Store pictures:** home, streak, sit, mood, quests, journey, closet, room, taken on the Pro Max with a sample 13 day streak, `-debug.open`, `-debug.noTestingTools YES` and `-debug.dayPart day`. All on one sheet: `design/app-store/Store-screens-sheet.png`. The listing text in the Claude Doc was matched to the app the same day.
+- When writing a sample save by hand: one unknown name (an outfit, a mood) makes the app refuse the whole save and take the iCloud copy.
+- 49 tests pass. Not checked: VoiceOver, Reduce Motion for these changes, large text in the welcome (its text does not scale), a real phone.
