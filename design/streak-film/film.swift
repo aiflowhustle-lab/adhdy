@@ -15,7 +15,14 @@ func spring(_ t: Double, _ w: Double = 13, _ d: Double = 7) -> Double { t <= 0 ?
 /// A ring-down around 0.
 func wob(_ t: Double, _ w: Double, _ d: Double) -> Double { t <= 0 ? 0 : exp(-d*t) * sin(w*t) }
 func rnd(_ i: Int, _ s: Int) -> Double { let v = sin(Double(i) * 127.1 + Double(s) * 311.7) * 43758.5453; return v - floor(v) }
-func hx(_ h: UInt32, _ a: Double = 1) -> Color { Color(.sRGB, red: Double(h >> 16 & 255)/255, green: Double(h >> 8 & 255)/255, blue: Double(h & 255)/255, opacity: a) }
+// MARK: the look: 0 = gold, 1 = blue and white, 2 = blue and white with gold only for today
+var look = 0, afterBurst = false, keepGold = false
+let blueEarly: [UInt32: UInt32] = [0xFFE88C: 0xC3D1FF, 0xFFC93E: 0x7F9CFA, 0xFBB02A: 0x5F7EEF, 0xE8920F: 0x3D5AD6, 0xD07F0C: 0x3D5AD6, 0x141414: 0x2C409F,
+    0xFFD45E: 0x9DB3FF, 0xFFE9A6: 0xC9D6FF, 0xFFF3CF: 0xEAF0FF, 0xFFC02E: 0x6C8CF5, 0xFFBE2E: 0x6C8CF5, 0xFFE07A: 0xC9D6FF, 0xFFF2B8: 0xE4EBFF, 0x8A4B00: 0x2C409F]
+let blueLate: [UInt32: UInt32] = [0xFFE88C: 0xFFFFFF, 0xFFC93E: 0xF3F6FF, 0xFBB02A: 0xDCE5FF, 0xE8920F: 0xA9BCFF, 0xD07F0C: 0x8FA6F5, 0x141414: 0x3D5AD6,
+    0xFFC93C: 0x8FA8FA, 0xFFE48A: 0xFFFFFF, 0xFFD45E: 0xDDE6FF, 0xFFF6D0: 0xFFFFFF, 0xFFE07A: 0xFFFFFF, 0xFFF3C9: 0xF4F7FF, 0xFFCB45: 0xC9D6FF]
+func hx(_ h0: UInt32, _ a: Double = 1) -> Color { let h = look == 0 || keepGold ? h0 : (afterBurst ? blueLate : blueEarly)[h0] ?? h0
+    return Color(.sRGB, red: Double(h >> 16 & 255)/255, green: Double(h >> 8 & 255)/255, blue: Double(h & 255)/255, opacity: a) }
 func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
 func circ(_ c: CGPoint, _ r: Double) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2*r, height: 2*r)) }
 
@@ -81,7 +88,7 @@ struct Film {
     let shades = 4.78, label = 5.0, rise = 5.35, week = 5.62, hop = 6.35, today = 7.22, button = 7.75, peek = 8.75
     static let length = 10.6
     let k = 0.3185                                   // pt per rig pixel
-    let ink = hx(0x141414)
+    var ink: Color { hx(0x141414) }
     let foot = 500.0, digits = 542.0, rest = 446.0, coinR = 54.0   // Mei's floor, the number's middle, the coin on it
 
     // --- where things are
@@ -100,6 +107,7 @@ struct Film {
     func up(_ t: Double) -> Double { 90 * (t < rise ? 0 : spring(t - rise, 6.5, 6)) }
 
     func draw(_ g0: inout GraphicsContext, _ t: Double) {
+        afterBurst = t >= burst
         var g = g0
         // a small kick of the whole picture on the two big hits
         let kick = 7 * wob(t - burst, 60, 9) + 5 * wob(t - land, 55, 12)
@@ -563,6 +571,7 @@ var sd = g; sd.translateBy(x: 201, y: foot + 1 - u); sd.scaleBy(x: 1, y: 0.085) 
         for n in 0..<7 {
             let q = w - 0.10 - Double(n)*0.055, p = spring(q, 14, 8)
             guard q > 0 else { continue }
+            keepGold = look == 2 && n == 2 && done; defer { keepGold = false }
             let x = slotX(n), tap = n < 2 ? t - legs[n].1 : t - today
             let bump = n < 3 && tap > 0 ? wob(tap, 24, 9) : 0
             g.draw(Text(["M","T","W","T","F","S","S"][n]).font(.custom("Nunito-ExtraBold", fixedSize: 12)).foregroundColor(n == 2 ? (done ? hx(0xFFE07A) : .white) : .white.opacity(0.85)), at: P(x, 580 + 8*(1 - p)))
@@ -575,6 +584,7 @@ var sd = g; sd.translateBy(x: 201, y: foot + 1 - u); sd.scaleBy(x: 1, y: 0.085) 
             }
         }
         // ring and sparks on today
+        keepGold = look == 2; defer { keepGold = false }
         let d = t - today
         if d > 0, d < 0.7 {
             let p = eo(d/0.7), c = P(slotX(2), slotY)
@@ -660,6 +670,7 @@ func samples(_ t: Double) -> Int {
     @MainActor static func main() {
         let a = CommandLine.arguments, dir = "/private/tmp/claude-501/s/661972197876/scratchpad/sk/"
         for f in ["Black", "ExtraBold"] { CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: "/Users/MAC/adhdy/adhdy/Theme/Fonts/Nunito-\(f).ttf") as CFURL, .process, nil) }
+        look = Int(ProcessInfo.processInfo.environment["LOOK"] ?? "0")!
         loadParts(dir + "art")
         // letter places for "day streak"
         let font = CTFontCreateWithName("Nunito-ExtraBold" as CFString, 21, nil), word = "day streak"
