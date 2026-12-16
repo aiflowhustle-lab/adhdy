@@ -111,3 +111,71 @@ struct RoomDecorLayer: View {
         .accessibilityHidden(true)
     }
 }
+
+// MARK: - The whole room, standing still
+
+/// The finished room as one still picture, for the room shop and the shared card: the base, what is
+/// put up, and the pieces Home moves by itself (clouds in the window, its frame, the clock's hands,
+/// the lantern and the jar) at rest. Until 2026-12-16 those two drew the base alone, so the window
+/// had no frame and the lantern and the jar were missing. Places are `RoomLayers`' own (HomeView).
+struct StillRoom: View {
+    var pieces: [Decor]
+    var part: DayPart
+    var k: CGFloat
+
+    private var name: String { "GojRoom" + part.rawValue.capitalized }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Image(name + "Base").resizable()
+                .frame(width: 1206 * k, height: 2400 * k)
+            RoomDecorLayer(pieces: pieces, part: part, k: k)
+                .animation(.easeOut(duration: 0.25), value: pieces)
+            Image(name + "Clouds").resizable()
+                .frame(width: 672 * k, height: 224 * k)
+                .offset(x: -103 * k)
+                .frame(width: 224 * k, height: 224 * k, alignment: .topLeading)
+                .clipShape(Circle())
+                .offset(x: 103 * k, y: 1296 * k)
+            piece("Window", x: 60, y: 1232, w: 312, h: 327)
+            RoomClockHands(now: Date(), part: part, k: k)
+            piece("Lantern", x: 528, y: 1252, w: 150, h: 165)
+            piece("Jar", x: 1042, y: 1456, w: 72, h: 99)
+        }
+        .frame(width: 1206 * k, height: 2400 * k, alignment: .topLeading)
+    }
+
+    private func piece(_ layer: String, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat) -> some View {
+        Image(name + layer).resizable()
+            .frame(width: w * k, height: h * k)
+            .offset(x: x * k, y: y * k)
+    }
+}
+
+/// The alarm clock's hands at the given time, as in the drawing: centre (900, 1640), long 20 px,
+/// short 16 px, 4 px thick, round ends. Home and `StillRoom` both draw them.
+struct RoomClockHands: View {
+    var now: Date
+    var part: DayPart
+    var k: CGFloat
+
+    var body: some View {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: now)
+        let minute = Double(c.minute ?? 0), hour = Double((c.hour ?? 0) % 12) + minute / 60
+        Canvas { ctx, _ in
+            let centre = CGPoint(x: 30 * k, y: 30 * k)
+            for (turn, length) in [(minute / 60, 20.0), (hour / 12, 16.0)] {
+                let a = turn * 2 * .pi
+                var hand = Path()
+                hand.move(to: centre)
+                hand.addLine(to: CGPoint(x: centre.x + sin(a) * length * k, y: centre.y - cos(a) * length * k))
+                ctx.stroke(hand, with: .color(Color(hex: 0x1E2147).opacity(part == .night ? 0.75 : 1)),
+                           style: StrokeStyle(lineWidth: 4 * k, lineCap: .round))
+            }
+        }
+        .frame(width: 60 * k, height: 60 * k)            // just the clock's face, not the whole room
+        .offset(x: 870 * k, y: 1610 * k)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

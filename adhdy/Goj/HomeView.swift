@@ -1390,7 +1390,7 @@ private struct RoomLayers: View {
             // clock changes once a minute, the jar only moves after a tap.
             TimelineView(Beat(fps: 10, paused: resting)) { line in clouds(line.date) }
             piece("Window", x: 60, y: 1232, w: 312, h: 327)
-            TimelineView(.everyMinute) { line in clockHands(line.date) }
+            TimelineView(.everyMinute) { line in RoomClockHands(now: line.date, part: part, k: k) }
             TimelineView(Beat(fps: lanternTap == nil ? 15 : 30, paused: resting)) { line in
                 lantern(line.date)
             }
@@ -1454,26 +1454,6 @@ private struct RoomLayers: View {
         let rock = !reduceMotion && sinceJar < 2 ? 9 * exp(-2.4 * sinceJar) * sin(sinceJar * 2 * .pi / 0.32) : 0
         return piece("Jar", x: 1042, y: 1456, w: 72, h: 99)
             .rotationEffect(.degrees(rock), anchor: UnitPoint(x: 1078.0 / 1206, y: 1552.0 / 2400))
-    }
-
-    /// Hands as in the drawing: centre (900, 1640), long 20 px, short 16 px, 4 px thick, round ends.
-    private func clockHands(_ now: Date) -> some View {
-        let c = Calendar.current.dateComponents([.hour, .minute], from: now)
-        let minute = Double(c.minute ?? 0), hour = Double((c.hour ?? 0) % 12) + minute / 60
-        return Canvas { ctx, _ in
-            let centre = CGPoint(x: 30 * k, y: 30 * k)
-            for (turn, length) in [(minute / 60, 20.0), (hour / 12, 16.0)] {
-                let a = turn * 2 * .pi
-                var hand = Path()
-                hand.move(to: centre)
-                hand.addLine(to: CGPoint(x: centre.x + sin(a) * length * k, y: centre.y - cos(a) * length * k))
-                ctx.stroke(hand, with: .color(Color(hex: 0x1E2147).opacity(part == .night ? 0.75 : 1)),
-                           style: StrokeStyle(lineWidth: 4 * k, lineCap: .round))
-            }
-        }
-        .frame(width: 60 * k, height: 60 * k)            // just the clock's face, not the whole room
-        .offset(x: 870 * k, y: 1610 * k)
-        .allowsHitTesting(false)
     }
 
     private func tapArea(x: CGFloat, y: CGFloat, label: String, action: @escaping () -> Void) -> some View {

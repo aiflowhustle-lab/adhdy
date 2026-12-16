@@ -15,10 +15,7 @@ struct RoomShareCard: View {
         let k = (width - 28) / 1206
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
-                Image("GojRoomDayBase").resizable()
-                    .frame(width: 1206 * k, height: 2400 * k)
-                RoomDecorLayer(pieces: pieces, part: part, k: k)
-                    .frame(width: 1206 * k, height: 2400 * k)
+                StillRoom(pieces: pieces, part: part, k: k)
                 GojDressed(wearing: worn)
                     .frame(width: 510 * k * 1.06, height: 540 * k * 1.06)
                     .offset(x: (603 - 270) * k, y: 1350 * k)

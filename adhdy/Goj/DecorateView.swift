@@ -117,11 +117,7 @@ struct DecorateView: View {
             GeometryReader { geo in
                 let k = geo.size.width / 1206
                 ZStack(alignment: .topLeading) {
-                    Image("GojRoom" + part.rawValue.capitalized + "Base").resizable()
-                        .frame(width: 1206 * k, height: 2400 * k)
-                    RoomDecorLayer(pieces: look, part: part, k: k)
-                        .frame(width: 1206 * k, height: 2400 * k)
-                        .animation(.easeOut(duration: 0.25), value: look)
+                    StillRoom(pieces: look, part: part, k: k)
                     GojDressed(wearing: store.worn, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy)
                         .frame(width: 510 * k * 1.06, height: 540 * k * 1.06)
                         .offset(x: (603 - 270) * k, y: 1350 * k)
