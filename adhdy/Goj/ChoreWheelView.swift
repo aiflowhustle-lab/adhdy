@@ -577,7 +577,6 @@ struct ChoreActionView: View {
     @EnvironmentObject private var store: HabitStore
     @State private var checked = false
     @State private var earned = 0
-    @State private var buttonsEnd: CGFloat = 0        // the bottom of the buttons on the screen
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -593,182 +592,198 @@ struct ChoreActionView: View {
     }
     private var prizeWords: String { pays ? "+\(checked ? earned : quest.prize) paws" : "Just for fun. Paws are back tomorrow." }
 
+    // Our own quest screen (owner, 2026-12-17: the old one was too close to another app's):
+    // Mei stands on the quest card and talks, the card shows how long and what it pays, one blue
+    // "I did it" button, a two-minute timer to help you start, and a quiet "Save for later".
+    @State private var timerEnd: Date?
+    @State private var now = Date()
+    @State private var timeUp = false
+    private let small = Phone.small
+
+    private var meiLine: String {
+        if checked { return earned > 0 ? "Nice! That counts." : "Nice! Done is done." }
+        if timeUp { return "Time! Did you do it?" }
+        if timerEnd != nil { return "Go. I'll keep time." }
+        switch quest.mine?.kind {
+        case .habit: return "One from your list. You got this."
+        case .note: return "From the jar. Let's clear it."
+        case nil: return "This one. Two minutes, tops."
+        }
+    }
+
     var body: some View {
-        GeometryReader { geo in
-            let cardWidth = max(0, min(352, geo.size.width - 38))
-            ZStack(alignment: .top) {
-                VStack(spacing: 0) {
-                    HStack {
-                        Button { onClose() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 20, weight: .bold))
-                                .foregroundStyle(WheelColors.ink)
-                                .frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel("Close")
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 4)
-
-                    BigTitle(lines: ["Time to take", "action!"])
-                        .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
-                        .padding(.top, 4)
-                        .accessibilityAddTraits(.isHeader)
-
-                    card
-                        .dynamicTypeSize(...(geo.size.height < 700 ? DynamicTypeSize.large : .xxLarge))     // the buttons must stay on the screen
-                        .frame(width: cardWidth)
-                        // Pops in: drops from a bigger tilt and settles at -2°.
-                        .scaleEffect(shown || reduceMotion ? 1 : 0.4)
-                        .rotationEffect(.degrees(shown || reduceMotion ? 0 : -14))
-                        .offset(y: shown || reduceMotion ? 0 : 40)
-                        .opacity(shown ? 1 : 0)
-                        .padding(.top, geo.size.height < 700 ? 20 : 52)
-
-                    VStack(spacing: 16) {
-                        Button(action: markDone) {
-                            Text(checked ? (earned > 0 ? "Nice work! +\(earned) paws" : "Nice work!") : "Mark as Done")
-                                .font(Theme.font(20, .heavy, scales: false))
-                                .foregroundStyle(.white)
-                                .frame(width: 276, height: 60)
-                                .background(Capsule().fill(WheelColors.button))
-                                .shadow(color: .black.opacity(0.18), radius: 0, x: 0, y: 5)
-                        }
-                        .buttonStyle(PressScale())
-                        Button { onClose() } label: {
-                            Text("Do It Later")
-                                .font(Theme.font(20, .heavy, scales: false))
-                                .foregroundStyle(WheelColors.ink)
-                                .frame(width: 276, height: 60)
-                                .overlay(Capsule().strokeBorder(WheelColors.button, lineWidth: 2))
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(PressScale())
-                        .disabled(checked)
-                    }
-                    .padding(.top, geo.size.height < 700 ? 34 : 70)
-                    .offset(y: shown || reduceMotion ? 0 : 30)
-                    .opacity(shown ? 1 : 0)
-                    .animation((reduceMotion ? Animation.easeOut(duration: 0.25) : .easeOut(duration: 0.4)).delay(0.7), value: shown)
-                    .background {
-                        GeometryReader { box in
-                            Color.clear
-                                .onAppear { buttonsEnd = box.frame(in: .global).maxY }
-                                .onChange(of: box.frame(in: .global).maxY) { buttonsEnd = box.frame(in: .global).maxY }
-                        }
-                    }
-                    Spacer(minLength: 0)
+        VStack(spacing: 0) {
+            HStack {
+                Button { onClose() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 17, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(.white.opacity(0.22)))
                 }
+                .buttonStyle(PressScale())
+                .accessibilityLabel("Close")
+                Spacer()
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+
+            Spacer(minLength: 0)
+            bubble
+                .opacity(shown ? 1 : 0)
+                .animation(.easeOut(duration: 0.3).delay(0.5), value: shown)
+            // Mei stands on the card: the card's top edge covers her feet.
+            ZStack(alignment: .top) {
+                GojHomeRig(act: checked ? .cheer(1) : (timerEnd != nil ? .point : .wave), moving: true, autoBlink: true)
+                    .frame(width: small ? 120 : 160, height: small ? 127 : 169)
+                    .id(checked)
+                    .offset(y: shown || reduceMotion ? 0 : 40)
+                    .accessibilityHidden(true)
+                card
+                    .padding(.top, small ? 108 : 144)
+            }
+            .padding(.horizontal, 20)
+            .dynamicTypeSize(...(small ? DynamicTypeSize.large : .xxLarge))
+            .scaleEffect(shown || reduceMotion ? 1 : 0.85)
+            .opacity(shown ? 1 : 0)
+
+            Spacer(minLength: 0)
+            VStack(spacing: 6) {
+                Button(action: markDone) {
+                    Text(checked ? (earned > 0 ? "Nice work! +\(earned) paws" : "Nice work!") : "I did it")
+                        .font(Theme.font(20, .heavy, scales: false))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0x7C95F6), Theme.action], startPoint: .top, endPoint: .bottom)))
+                        .shadow(color: Theme.action.opacity(0.3), radius: 12, y: 6)
+                }
+                .buttonStyle(PressScale())
+                Button { onClose() } label: {
+                    Text("Save for later")
+                        .font(Theme.font(17, .heavy, scales: false))
+                        .foregroundStyle(Theme.muted)
+                        .frame(minWidth: 160, minHeight: 48)
+                }
+                .disabled(checked)
+                .opacity(checked ? 0 : 1)
+            }
+            .padding(.horizontal, 28)
+            .padding(.bottom, small ? 8 : 16)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.35).delay(0.6), value: shown)
         }
         .background { background }
-        .overlay(alignment: .bottom) { catPeek }
         .onAppear {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.55, dampingFraction: 0.58).delay(0.4)) {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.55, dampingFraction: 0.7).delay(0.15)) {
                 shown = true
             }
+        }
+        .task(id: timerEnd) {
+            guard let end = timerEnd else { return }
+            while !Task.isCancelled, Date() < end {
+                now = Date()
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            guard !Task.isCancelled, timerEnd != nil, !checked else { return }
+            timerEnd = nil
+            timeUp = true
+            Haptics.success()
         }
     }
 
     private var background: some View {
-        ZStack(alignment: .top) {
-            WheelColors.sky([(0x86A2F8, 0), (0x6C8CF5, 0.22), (0x93ABF9, 0.42), (0xD3DDFD, 0.62), (0xFFFFFF, 0.80)])
-            ZStack {
-                SVGShape(d: "M0 80 L150 160 L60 520 L0 520 Z", viewBox: CGRect(x: 0, y: 0, width: 390, height: 520)).fill(.white)
-                SVGShape(d: "M390 0 L390 160 L300 520 L230 520 Z", viewBox: CGRect(x: 0, y: 0, width: 390, height: 520)).fill(.white)
+        LinearGradient(stops: [.init(color: Theme.periLight, location: 0), .init(color: Theme.peri, location: 0.35),
+                               .init(color: Color(hex: 0xC9D4FC), location: 0.62), .init(color: Color(hex: 0xF4F6FD), location: 0.85)],
+                       startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+    }
+
+    private var bubble: some View {
+        Text(meiLine)
+            .font(Theme.font(17, .heavy, scales: false))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .background(Capsule().fill(.white))
+            .overlay(alignment: .bottom) {
+                Triangle().fill(.white).frame(width: 18, height: 10).offset(y: 9)
             }
-            .frame(height: 520)
-            .opacity(0.22)
-            .padding(.top, 140)
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+            .padding(.bottom, 14)
+            .animation(.easeOut(duration: 0.2), value: meiLine)
+            .accessibilityLabel("Mei says: \(meiLine)")
+    }
+
+    private var timerWords: String {
+        guard let end = timerEnd else { return timeUp ? "Again, 2 min" : "Start 2 min" }
+        let left = max(0, Int(end.timeIntervalSince(now).rounded(.up)))
+        return String(format: "%d:%02d", left / 60, left % 60)
     }
 
     private var card: some View {
-        HStack(spacing: 14) {
-            SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                .stroke(WheelColors.cardIcon, style: StrokeStyle(lineWidth: 2 * 24 / 32 * 32 / 24, lineCap: .round, lineJoin: .round))
-                .frame(width: 32, height: 32)
-                .frame(width: 60, height: 60)
-                .background(Circle().fill(.white))
-            VStack(alignment: .leading, spacing: 6) {
-                if let from {
-                    Text(from)
-                        .font(Theme.font(13, .heavy))
-                        .foregroundStyle(WheelColors.caption)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                    .stroke(chore.ink, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                    .frame(width: 30, height: 30)
+                    .frame(width: 58, height: 58)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(chore.fill))
+                VStack(alignment: .leading, spacing: 4) {
+                    if let from {
+                        Text(from.uppercased())
+                            .font(Theme.font(12, .black))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    Text(chore.sentence)
+                        .font(Theme.font(22, .black))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(chore.sentence)
-                    .font(Theme.font(22, .heavy))
-                    .foregroundStyle(WheelColors.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                QuestPrize(pays: pays, words: prizeWords)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            ZStack {
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if checked {
-                    Circle().fill(WheelColors.button)
-                    SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                        .stroke(.white, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
-                        .frame(width: 18, height: 18)
-                        .transition(.scale.combined(with: .opacity))
-                } else {
-                    Circle().strokeBorder(WheelColors.ink, lineWidth: 2)
+                    ZStack {
+                        Circle().fill(Color(hex: 0x2FBF71))
+                        SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                            .stroke(.white, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
+                            .frame(width: 18, height: 18)
+                    }
+                    .frame(width: 36, height: 36)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityHidden(true)
                 }
             }
-            .frame(width: 34, height: 34)
-            .accessibilityHidden(true)
-        }
-        .padding(.leading, 18)
-        .padding(.trailing, 20)
-        .padding(.vertical, 22)
-        .background(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(WheelColors.card))
-        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(.white, lineWidth: 7))
-        .shadow(color: .white.opacity(0.9), radius: 20, x: 0, y: 10)
-        .rotationEffect(.degrees(-2))
-        .overlay(alignment: .topLeading) { sparkle(30, delay: 0.5).offset(x: -6, y: -18) }
-        .overlay(alignment: .bottomTrailing) {
-            ZStack(alignment: .bottomTrailing) {
-                sparkle(22, delay: 1.1).offset(x: -56, y: 44)
-                sparkle(40, delay: 0.8).offset(x: -8, y: 40)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(from.map { "\($0). " } ?? "")\(chore.sentence). \(prizeWords) \(checked ? "Done" : "Not done yet")")
-    }
-
-    private func sparkle(_ size: CGFloat, delay: Double) -> some View {
-        SVGShape(d: sparklePath, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-            .fill(.white)
-            .frame(width: size, height: size)
-            .twinkle(delay: delay)
-            .scaleEffect(shown ? 1 : 0.01)
-            .animation(.spring(response: 0.4, dampingFraction: 0.5).delay(0.6 + delay * 0.4), value: shown)
-            .accessibilityHidden(true)
-    }
-
-    /// The owner's cat_peek.png, peeking up from the bottom edge (design: 330 pt wide, 30 pt from the left).
-    /// PeekCat adds the blink and the tap blush on top of the same picture.
-    private var catPeek: some View {
-        // He runs to the very bottom of the screen, under the home indicator (owner, 2026-12-11):
-        // on a coloured coat the picture's straight bottom edge showed as a cut above a white band.
-        // On a small phone, or with a long chore, the cat is smaller and sits lower, so the ears never
-        // cover the buttons (2026-12-16).
-        GeometryReader { box in
-            let end = box.frame(in: .global).maxY
-            let width: CGFloat = end < 700 ? 240 : 330
-            let ears = end - width * 560 / 700
-            VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                QuestPrize(pays: pays, words: prizeWords)
                 Spacer(minLength: 0)
-                PeekCat()
-                    .frame(width: width)
-                    .offset(y: max(6, buttonsEnd + 14 - ears))
+                if !checked {
+                    Button {
+                        Haptics.tap()
+                        timeUp = false
+                        timerEnd = timerEnd == nil ? Date().addingTimeInterval(120) : nil
+                        now = Date()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: timerEnd == nil ? "timer" : "stop.fill")
+                                .font(.system(size: 13, weight: .heavy))
+                            Text(timerWords)
+                                .font(Theme.font(15, .heavy, scales: false))
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(Theme.action)
+                        .padding(.horizontal, 14)
+                        .frame(height: 36)
+                        .background(Capsule().fill(Theme.periWash))
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel(timerEnd == nil ? "Start a two minute timer" : "Stop the timer, \(timerWords) left")
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .ignoresSafeArea(edges: .bottom)
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(.white)
+            .shadow(color: Color(hex: 0x2F8FE0).opacity(0.12), radius: 18, y: 10))
+        .accessibilityElement(children: .contain)
     }
 
     private func markDone() {
@@ -960,5 +975,17 @@ enum BuildInfo {
         // Quests reset arrow on their phone, 2026-12-09). App Store installs never do.
         return isTestFlight || UserDefaults.standard.bool(forKey: ownerKey)
         #endif
+    }
+}
+
+/// The little point under Mei's speech bubble.
+private struct Triangle: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+        p.closeSubpath()
+        return p
     }
 }
