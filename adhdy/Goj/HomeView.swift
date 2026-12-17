@@ -1838,7 +1838,7 @@ struct DayPickerSheet: View {
         } label: {
             ZStack {
                 if shown {
-                    Circle().fill(LinearGradient(colors: [Color(hex: 0x6F8BF0), Theme.action], startPoint: .top, endPoint: .bottom))
+                    Circle().fill(LinearGradient(colors: [Color(hex: 0x8EA6FA), Theme.peri], startPoint: .top, endPoint: .bottom))
                 } else if ticked {
                     Circle().fill(Theme.periWash)
                 }

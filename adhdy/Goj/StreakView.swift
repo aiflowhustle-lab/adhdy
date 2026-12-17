@@ -188,7 +188,7 @@ struct StreakBadge: View {
             PawEdge(width: size * 0.075)
                 .shadow(color: Theme.periShadow, radius: 10, y: 6)
             if on {
-                SoftPaw().fill(LinearGradient(colors: [Color(hex: 0x6F8BF0), Theme.action], startPoint: .top, endPoint: .bottom))
+                SoftPaw().fill(LinearGradient(colors: [Color(hex: 0x7C95F6), Color(hex: 0x5874E8)], startPoint: .top, endPoint: .bottom))
                 TickShape()
                     .stroke(.white, style: StrokeStyle(lineWidth: size * 0.07, lineCap: .round, lineJoin: .round))
                     .frame(width: size * 0.24, height: size * 0.17)
@@ -421,7 +421,7 @@ struct WeekRow: View {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
                     Capsule()
-                        .fill(LinearGradient(colors: [Color(hex: 0x6F8BF0), Theme.action], startPoint: .top, endPoint: .bottom))
+                        .fill(LinearGradient(colors: [Color(hex: 0x8EA6FA), Theme.peri], startPoint: .top, endPoint: .bottom))
                         .frame(width: CGFloat(run.1 - run.0 + 1) * w - 4, height: rowHeight - 4)
                         .offset(x: CGFloat(run.0) * w + 2, y: 2)
                 }
@@ -450,7 +450,7 @@ struct WeekRow: View {
                         PawEdge(width: paw * 0.07)
                             .shadow(color: Theme.periShadow, radius: inLine ? 3 : 5, y: inLine ? 2 : 3)
                         SoftPaw()
-                            .fill(kept(day) ? Theme.action : Theme.periWash)
+                            .fill(kept(day) ? Theme.peri : Theme.periWash)
                     }
                     .frame(width: paw, height: paw)
                     .offset(y: -paw * (inLine ? 0.18 : 0.21))
