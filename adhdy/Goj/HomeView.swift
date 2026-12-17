@@ -1721,6 +1721,8 @@ struct DayPickerSheet: View {
         return out
     }
 
+    private var weeks: [[Date?]] { stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<$0 + 7]) } }
+
     private var weekdayLetters: [String] {
         let symbols = cal.veryShortStandaloneWeekdaySymbols
         return (0..<7).map { symbols[(cal.firstWeekday - 1 + $0) % 7] }
@@ -1790,8 +1792,8 @@ struct DayPickerSheet: View {
             HStack {
                 arrow("chevron.left", label: "Previous month", enabled: monthOffset > earliestOffset) { monthOffset -= 1 }
                 Spacer()
-                Text(monthStart.formatted(.dateTime.month(.wide).year()))
-                    .font(Theme.font(22, .black))
+                Text(monthStart.formatted(.dateTime.month(.abbreviated).year()))
+                    .font(Theme.font(26, .black))
                     .foregroundStyle(Theme.ink)
                     .contentTransition(.numericText())
                     .accessibilityAddTraits(.isHeader)
@@ -1807,19 +1809,21 @@ struct DayPickerSheet: View {
                 }
             }
             .accessibilityHidden(true)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 6) {
-                ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
-                    if let d { cell(d) } else { Color.clear.frame(height: 46) }
+            // The streak screen's month (owner, 2026-12-17: the two calendars should look the same):
+            // kept days join into blue pills, today wears the paw. A tap on a day goes there.
+            VStack(spacing: 10) {
+                ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
+                    WeekRow(days: week)
+                        .accessibilityHidden(true)
+                        .overlay {
+                            HStack(spacing: 0) {
+                                ForEach(0..<7, id: \.self) { i in
+                                    if let d = week[i] { cell(d) } else { Color.clear }
+                                }
+                            }
+                        }
                 }
             }
-            HStack(spacing: 6) {
-                Circle().fill(Theme.paw).frame(width: 7, height: 7)
-                Text("A day with a tick")
-                    .font(Theme.font(13, .bold))
-                    .foregroundStyle(Theme.muted)
-            }
-            .padding(.top, 4)
-            .accessibilityHidden(true)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 16)
@@ -1827,42 +1831,29 @@ struct DayPickerSheet: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: monthOffset)
     }
 
+    /// A clear tap area over one day of `WeekRow`; the day Home shows (when it is not today) gets a ring.
     private func cell(_ d: Date) -> some View {
         let shown = cal.isDate(d, inSameDayAs: day)
         let today = cal.isDateInToday(d)
         let ticked = store.wins(on: d) > 0
         let early = cal.startOfDay(for: d) < cal.startOfDay(for: store.startDate) && !today
-        let number = cal.component(.day, from: d)
         return Button {
             go(to: d)
         } label: {
             ZStack {
-                if shown {
-                    Circle().fill(LinearGradient(colors: [Color(hex: 0x8EA6FA), Theme.peri], startPoint: .top, endPoint: .bottom))
-                } else if ticked {
-                    Circle().fill(Theme.periWash)
-                }
-                if today && !shown {
-                    Circle().strokeBorder(Theme.action, lineWidth: 2.5)
-                }
-                Text("\(number)")
-                    .font(Theme.font(17, shown || today ? .black : .bold, scales: false))
-                    .foregroundStyle(shown ? .white : (early ? Theme.muted.opacity(0.45) : Theme.ink))
-                if ticked {
-                    Circle().fill(shown ? .white : Theme.paw)
-                        .frame(width: 5, height: 5)
-                        .offset(y: 13)
+                if shown && !today {
+                    // White on a blue pill, blue on the white card.
+                    let onPill: Bool = { switch store.status(of: d) { case .done, .rest: return true; default: return false } }()
+                    Circle().strokeBorder(onPill ? Color.white : Theme.action, lineWidth: 2.5).frame(width: 42, height: 42)
                 }
             }
-            .frame(width: 42, height: 42)
-            .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressScale())
+        .buttonStyle(.plain)
         .disabled(early)
         .accessibilityLabel(d.formatted(.dateTime.weekday(.wide).day().month(.wide))
-                            + (today ? ", today" : "") + (ticked ? ", a habit ticked" : ""))
+                            + (today ? ", today" : "") + (ticked ? ", kept" : ""))
         .accessibilityAddTraits(shown ? .isSelected : [])
     }
 
