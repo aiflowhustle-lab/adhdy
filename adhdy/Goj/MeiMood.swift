@@ -19,10 +19,10 @@ enum MeiMood: String, CaseIterable {
     /// Before the first tick.
     var ask: String {
         switch self {
-        case .sleepy: return "Mei is sleepy. Tick one habit for a nap."
-        case .playful: return "Mei wants to play. Tick one habit to start."
-        case .hungry: return "Mei is hungry. Tick one habit to fill the bowl."
-        case .cuddly: return "Mei wants a hug. Tick one habit to give one."
+        case .sleepy: return "\(MeiName.shown) is sleepy. Tick one habit for a nap."
+        case .playful: return "\(MeiName.shown) wants to play. Tick one habit to start."
+        case .hungry: return "\(MeiName.shown) is hungry. Tick one habit to fill the bowl."
+        case .cuddly: return "\(MeiName.shown) wants a hug. Tick one habit to give one."
         }
     }
 
@@ -42,7 +42,7 @@ enum MeiMood: String, CaseIterable {
         case .sleepy: return "That was a good nap. Ready for one more?"
         case .playful: return "That was fun. Ready for one more?"
         case .hungry: return "That was yummy. Ready for one more?"
-        case .cuddly: return "Mei feels loved. Ready for one more?"
+        case .cuddly: return "\(MeiName.shown) feels loved. Ready for one more?"
         }
     }
 

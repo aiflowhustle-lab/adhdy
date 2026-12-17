@@ -85,7 +85,7 @@ struct ClosetView: View {
             }
             .accessibilityLabel("Close")
             Spacer()
-            Text("Mei's closet")
+            Text("\(MeiName.shown)'s closet")
                 .font(Theme.font(20, .black, scales: false))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
@@ -128,7 +128,7 @@ struct ClosetView: View {
                         .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Pet Mei")
+                .accessibilityHint("Pet \(MeiName.shown)")
                 FloorRing(trigger: ring)
                     .offset(y: -4)
                 RisingHearts(trigger: hearts)
@@ -153,7 +153,7 @@ struct ClosetView: View {
                     .frame(minHeight: 44)
                 }
                 .buttonStyle(PressScale())
-                .accessibilityLabel("Decorate Mei's room")
+                .accessibilityLabel("Decorate \(MeiName.shown)'s room")
                 .padding(.leading, 18)
             }
             .overlay(alignment: .bottomTrailing) {
@@ -182,7 +182,7 @@ struct ClosetView: View {
             }
             // No line under Mei (owner, 2026-12-15): Mei's face says it.
             Color.clear.frame(height: 4)
-                .accessibilityLabel("Mei says: \(note ?? "Tap anything to try it on.")")
+                .accessibilityLabel("\(MeiName.shown) says: \(note ?? "Tap anything to try it on.")")
             buyBar
                 .frame(height: 58)
                 .padding(.bottom, 10)

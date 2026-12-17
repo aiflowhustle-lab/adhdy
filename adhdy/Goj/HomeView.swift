@@ -229,7 +229,7 @@ struct HomeView: View {
                 .padding(.horizontal, 24)
                 .id(cheer ?? line)
                 .transition(.opacity)
-                .accessibilityLabel("Mei says: \(cheer ?? line)")
+                .accessibilityLabel("\(MeiName.shown) says: \(cheer ?? line)")
                 .padding(.bottom, 6)
         }
         .overlay {
@@ -312,7 +312,7 @@ struct HomeView: View {
           .buttonStyle(PressScale())
           .accessibilityElement(children: .ignore)
           .accessibilityLabel("Level \(store.tripIndex + 1). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
-          .accessibilityHint("Opens Mei's journey")
+          .accessibilityHint("Opens \(MeiName.shown)'s journey")
 
             Button {
                 Haptics.tap()
@@ -340,7 +340,7 @@ struct HomeView: View {
                     .padding(-2)
             }
             .buttonStyle(PressScale())
-            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: Mei's closet")
+            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: \(MeiName.shown)'s closet")
         }
         .frame(width: 330)
     }
@@ -598,8 +598,8 @@ struct HomeView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressScale())
-            .accessibilityLabel(store.brainDump.isEmpty ? "Mei's jar. Drop a thought in"
-                                : "Mei's jar, \(store.brainDump.count) notes")
+            .accessibilityLabel(store.brainDump.isEmpty ? "\(MeiName.shown)'s jar. Drop a thought in"
+                                : "\(MeiName.shown)'s jar, \(store.brainDump.count) notes")
 
             Button {
                 Haptics.tap()
@@ -720,7 +720,7 @@ struct HomeView: View {
                 // Hold a card to change or delete it.
                 .contextMenu {
                     if isToday && !habit.isDoneToday {
-                        Button { focusHabit = habit; showFocus = true } label: { Label("Sit with Mei", systemImage: "timer") }
+                        Button { focusHabit = habit; showFocus = true } label: { Label("Sit with \(MeiName.shown)", systemImage: "timer") }
                     }
                     Button { editingHabit = habit } label: { Label("Edit", systemImage: "pencil") }
                     Button(role: .destructive) {
@@ -784,10 +784,10 @@ struct HomeView: View {
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Sit with Mei")
+                    Text("Sit with \(MeiName.shown)")
                         .font(Theme.font(17, .heavy))
                         .foregroundStyle(.white)
-                    Text("Hard to start? Mei works beside you.")
+                    Text("Hard to start? \(MeiName.shown) works beside you.")
                         .font(Theme.font(13, .bold))
                         .foregroundStyle(.white.opacity(0.85))
                 }
@@ -800,7 +800,7 @@ struct HomeView: View {
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(CardPress(animate: !reduceMotion))
-        .accessibilityLabel("Sit with Mei. Focus together")
+        .accessibilityLabel("Sit with \(MeiName.shown). Focus together")
     }
 
     /// The last row of the list: a pressed-in row on the page that opens Quick add.
@@ -1059,7 +1059,7 @@ enum HomeShortcut: String, CaseIterable, Identifiable {
     var accessibilityLabel: String {
         switch self {
         case .calendar: return "Pick a day"
-        case .closet: return "Mei's closet"
+        case .closet: return "\(MeiName.shown)'s closet"
         }
     }
 }
@@ -1464,7 +1464,7 @@ private struct RoomLayers: View {
                 Haptics.purr()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if lanternTap == now { lanternTap = nil } }
             }
-            tapArea(x: 1078, y: 1505, label: "Open Mei's jar") {
+            tapArea(x: 1078, y: 1505, label: "Open \(MeiName.shown)'s jar") {
                 let now = Date()
                 jarTap = now
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if jarTap == now { jarTap = nil } }

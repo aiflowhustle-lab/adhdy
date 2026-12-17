@@ -31,7 +31,7 @@ struct RoadFind: Equatable, Identifiable {
 
     var thing: String { Self.things[trip][dot] }
     var stars: Int { Trip.cost(trip) / 25 }
-    var line: String { "Mei found \(thing). +\(stars) \(stars == 1 ? "star" : "stars")" }
+    var line: String { "\(MeiName.shown) found \(thing). +\(stars) \(stars == 1 ? "star" : "stars")" }
 
     /// In the order of `Souvenir.all`. Nothing here is something sold in the shops.
     static let things: [[String]] = [

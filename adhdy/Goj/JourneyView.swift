@@ -110,11 +110,11 @@ struct JourneyView: View {
                 .resizable()
                 .frame(width: 300, height: 100)
                 .overlay {
-                    Text("Mei's journey")
+                    Text("\(MeiName.shown)'s journey")
                         .font(Theme.font(21, .black, scales: false))
                         .foregroundStyle(Theme.ink)
                         .offset(y: 3)
-                        .accessibilityLabel("Mei's journey. \(headline)")
+                        .accessibilityLabel("\(MeiName.shown)'s journey. \(headline)")
                         .accessibilityAddTraits(.isHeader)
                 }
         }
@@ -224,7 +224,7 @@ struct JourneyView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(PressScale())
-                .accessibilityLabel("Mei found \(find.thing)")
+                .accessibilityLabel("\(MeiName.shown) found \(find.thing)")
                 .position(x: Self.dots[find.trip][find.dot].x * k, y: Self.dots[find.trip][find.dot].y * k)
             }
 
@@ -239,8 +239,8 @@ struct JourneyView: View {
                 .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 5, x: 0, y: 4)
                 .position(x: here.x + (!done && shown == 0 ? (here.x < width / 2 ? 46 : -46) : 0), y: here.y - (done ? 96 : 26))      // at the end he stands above the last place
                 .allowsHitTesting(false)
-                .accessibilityLabel(done ? "Mei has been to all ten places"
-                                         : "Mei is \(state.paws) of \(cost) paws along the way to \(Souvenir.all[trips].place)")
+                .accessibilityLabel(done ? "\(MeiName.shown) has been to all ten places"
+                                         : "\(MeiName.shown) is \(state.paws) of \(cost) paws along the way to \(Souvenir.all[trips].place)")
             if let find = openFind { findLabel(find, width: width) }
 
             // What the screen scrolls to. (`position` would make it as big as the whole map.)

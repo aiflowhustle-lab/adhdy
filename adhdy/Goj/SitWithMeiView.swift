@@ -105,7 +105,7 @@ struct SitWithMeiView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: pet)
                 .accessibilityElement()
-                .accessibilityLabel("Pet Mei")
+                .accessibilityLabel("Pet \(MeiName.shown)")
                 .accessibilityAddTraits(.isButton)
                 .padding(.bottom, -14)          // the panel covers the desk's cut edge
             Group {
@@ -143,11 +143,11 @@ struct SitWithMeiView: View {
     private var setupView: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Sit with Mei")
+                Text("Sit with \(MeiName.shown)")
                     .font(Theme.font(28, .black))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text("Mei works next to you until time is up.")
+                Text("\(MeiName.shown) works next to you until time is up.")
                     .font(Theme.font(15, .bold))
                     .foregroundStyle(Theme.muted)
             }
@@ -327,7 +327,7 @@ struct SitWithMeiView: View {
     private func workLine(left: TimeInterval, total: TimeInterval) -> String {
         let done = total > 0 ? 1 - left / total : 0
         if done < 0.1 { return "Here we go. Just start." }
-        if done < 0.5 { return "Mei's working too." }
+        if done < 0.5 { return "\(MeiName.shown)'s working too." }
         if done < 0.85 { return "You're halfway there." }
         return "Almost done. Keep going."
     }

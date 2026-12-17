@@ -164,7 +164,7 @@ struct PostcardView: View {
                         .background(Circle().fill(.white.opacity(0.2)))
                         .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1))
                         .accessibilityHidden(true)
-                    Text(MeiPronoun.current == nil ? "Mei was here, and brought this back." : "Mei was here. \(MeiPronoun.subject) brought this back for you.")
+                    Text(MeiPronoun.current == nil ? "\(MeiName.shown) was here, and brought this back." : "\(MeiName.shown) was here. \(MeiPronoun.subject) brought this back for you.")
                         .font(Theme.font(17, .bold))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)

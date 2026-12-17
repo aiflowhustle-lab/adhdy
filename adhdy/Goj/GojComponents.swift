@@ -350,7 +350,7 @@ struct ToolSheet<Content: View>: View {
                     .frame(width: 96)
                     .offset(y: 12)
                     .accessibilityHidden(true)
-                SpeechBubble(name: "Mei", text: line)
+                SpeechBubble(name: "\(MeiName.shown)", text: line)
                     .padding(.bottom, 44)
                 Spacer(minLength: 0)
             }

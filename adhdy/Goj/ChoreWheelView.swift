@@ -144,7 +144,7 @@ struct ChoreWheelView: View {
             let stage = ChorePage.stageScale(in: geo.size)
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    BigTitle(lines: ["Spin", "with Mei"])
+                    BigTitle(lines: ["Spin", "with \(MeiName.shown)"])
                         .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
@@ -582,7 +582,7 @@ struct ChoreActionView: View {
     private var from: String? {
         switch quest.mine?.kind {
         case .habit: return "From your habits"
-        case .note: return "From Mei's jar"
+        case .note: return "From \(MeiName.shown)'s jar"
         case nil: return nil
         }
     }
@@ -606,7 +606,7 @@ struct ChoreActionView: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 4)
 
-                    BigTitle(lines: ["Mei picked", "this one!"])
+                    BigTitle(lines: ["\(MeiName.shown) picked", "this one!"])
                         .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 4)
                         .accessibilityAddTraits(.isHeader)

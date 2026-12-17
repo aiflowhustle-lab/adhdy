@@ -19,7 +19,7 @@ struct PlanReadyScreen: View {
             Text("Your plan is ready!")
                 .font(GojoFont.display(30))
                 .foregroundStyle(GojoColor.ink)
-            Text("Mei put your first tiny steps on Home. Let's do the first one together.")
+            Text("\(MeiName.shown) put your first tiny steps on Home. Let's do the first one together.")
                 .font(GojoFont.body(17))
                 .foregroundStyle(GojoColor.inkSoft)
                 .multilineTextAlignment(.center)

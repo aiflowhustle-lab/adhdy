@@ -363,7 +363,7 @@ struct YourNameScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             // Two even lines (owner, 2026-12-17: "I" was left at the end of the first line).
-            Text(Phone.small ? "I'm Mei. What should I call you?" : "I'm Mei.\nWhat should I call you?")
+            Text(Phone.small ? "I'm \(MeiName.shown). What should I call you?" : "I'm \(MeiName.shown).\nWhat should I call you?")
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
@@ -413,5 +413,69 @@ struct YourNameScreen: View {
         }
         .padding(.top, Phone.small ? 46 : 64)
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { typing = true } }
+    }
+}
+
+// MARK: - 2c. A nickname for Mei
+
+/// Optional (owner, 2026-12-17). "Keep Mei" is the big easy way on; a nickname shows only in
+/// the lines inside the app (`MeiName.shown`), never in the app's name or notifications.
+struct MeiNicknameScreen: View {
+    var onNext: () -> Void
+    @AppStorage(MeiName.key) private var saved = ""
+    @State private var text = ""
+    @State private var cheer = 0
+    @FocusState private var typing: Bool
+
+    private var clean: String { MeiName.clean(text) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            MeetTitle(title: "Want to give Mei a nickname?",
+                      line: "Mei answers to it in the app. You can change it later.")
+            GojHomeRig(act: clean.isEmpty ? .stand : .cheer(cheer % 3), moving: true, autoBlink: true)
+                .frame(width: Phone.small ? 96 : 170, height: Phone.small ? 102 : 180)
+                .id(cheer)
+                .padding(.top, Phone.small ? 4 : 18)
+                .accessibilityHidden(true)
+            TextField("Mei", text: $text)
+                .font(Theme.font(20, .heavy, scales: false))
+                .foregroundStyle(GojoColor.ink)
+                .multilineTextAlignment(.center)
+                .textContentType(nil)
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused($typing)
+                .onSubmit { typing = false }
+                .onChange(of: text) {
+                    if text.count > MeiName.maxLength { text = String(text.prefix(MeiName.maxLength)) }
+                }
+                .onChange(of: clean.isEmpty) { if !clean.isEmpty { cheer += 1; Haptics.tap() } }
+                .frame(height: 60)
+                .padding(.horizontal, 18)
+                .background(ChunkyCard(fill: .white, edge: GojoColor.line, radius: 20))
+                .padding(.horizontal, 24)
+                .padding(.top, Phone.small ? 6 : 14)
+                .accessibilityLabel("Nickname for Mei")
+            Spacer(minLength: 0)
+            PrimaryButton(title: clean.isEmpty ? "Keep Mei" : buttonTitle) {
+                typing = false
+                saved = clean
+                onNext()
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, Phone.small ? 16 : 28)
+        }
+        .padding(.top, Phone.small ? 16 : 64)
+        .onAppear { text = saved }
+    }
+
+    private var buttonTitle: String {
+        switch MeiPronoun.current {
+        case .she: return "Call her \(clean)"
+        case .he: return "Call him \(clean)"
+        case nil: return "Use \(clean)"
+        }
     }
 }

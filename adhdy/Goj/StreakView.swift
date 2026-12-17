@@ -123,7 +123,7 @@ struct StreakView: View {
                 Text("Rest day")
                     .font(Theme.font(19, .heavy))
                     .foregroundStyle(.white)
-                Text("Miss one day a week and your streak stays. Mei gets it.")
+                Text("Miss one day a week and your streak stays. \(MeiName.shown) gets it.")
                     .font(Theme.font(14, .semibold))
                     .foregroundStyle(.white.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)

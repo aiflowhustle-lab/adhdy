@@ -241,7 +241,7 @@ struct MoodCheckInView: View {
                     .offset(y: hop ? -14 : 0)
                     .onTapGesture(perform: pet)
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityHint("Pets Mei")
+                    .accessibilityHint("Pets \(MeiName.shown)")
                 RisingHearts(trigger: hearts).offset(y: -40)
             }
             Text(line)
@@ -374,13 +374,13 @@ struct MoodCheckInView: View {
     private func offer(_ mood: Mood) -> some View {
         switch mood {
         case .scattered:
-            offerRow(icon: "icon-jar", title: "Write it down", note: "Put your thoughts in Mei's jar") { showJar = true }
+            offerRow(icon: "icon-jar", title: "Write it down", note: "Put your thoughts in \(MeiName.shown)'s jar") { showJar = true }
         case .foggy:
-            offerRow(icon: "icon-clock", title: "5 minutes with Mei", note: "Do one small thing together") { showSit = true }
+            offerRow(icon: "icon-clock", title: "5 minutes with \(MeiName.shown)", note: "Do one small thing together") { showSit = true }
         case .stressed:
-            offerRow(icon: "icon-jar", title: "Get it out of your head", note: "Write it down in Mei's jar") { showJar = true }
+            offerRow(icon: "icon-jar", title: "Get it out of your head", note: "Write it down in \(MeiName.shown)'s jar") { showJar = true }
         case .sad:
-            offerRow(icon: "heart", title: "Get a hug from Mei", note: "As many as you need") { hug() }
+            offerRow(icon: "heart", title: "Get a hug from \(MeiName.shown)", note: "As many as you need") { hug() }
         case .sparky:
             offerRow(icon: "tab-chores", title: "Try a quick quest", note: "Spin the wheel for a small task") { leave(.wheel) }
         case .okay:

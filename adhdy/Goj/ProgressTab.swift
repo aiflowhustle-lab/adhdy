@@ -74,7 +74,7 @@ struct ProgressTab: View {
                     MeClosetCard()
                 }
                 .buttonStyle(PressScale())
-                .accessibilityHint("Opens Mei's closet")
+                .accessibilityHint("Opens \(MeiName.shown)'s closet")
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
@@ -84,7 +84,7 @@ struct ProgressTab: View {
                     Haptics.tap()
                     showRoom = true
                 } label: {
-                    MeRow(icon: "tab-home-on", title: "Mei's room",
+                    MeRow(icon: "tab-home-on", title: "\(MeiName.shown)'s room",
                           note: "Put up a poster, lights, a plant") {
                         HStack(spacing: 6) {
                             Text("\(store.ownedDecor.count) of \(Decor.allCases.count)")
@@ -248,7 +248,7 @@ struct NameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("What should Mei call you?")
+            Text("What should \(MeiName.shown) call you?")
                 .font(Theme.font(24, .heavy))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

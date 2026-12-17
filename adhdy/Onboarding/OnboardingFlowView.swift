@@ -16,6 +16,7 @@ struct Option: Identifiable, Hashable {
 enum JourneyStep {
     case gift
     case pronoun
+    case nickname
     case name
     case intro
     case question(id: String, title: String, options: [Option])
@@ -87,7 +88,7 @@ struct OnboardingFlowView: View {
     // benefits picture, "Made for ADHD brains", "habits that actually stick" and the starter tasks.
     // Their screens are still in the code. Home then starts with the store's own first habits.
     private static let plan: [JourneyStep] = [
-        .gift, .pronoun, .name, .intro,
+        .gift, .pronoun, .nickname, .name, .intro,
         .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
             .init(id: "6to8", emoji: "icon-moon", title: "6 to 8 hours"),
@@ -242,6 +243,8 @@ struct OnboardingFlowView: View {
             GojColourScreen(onNext: next)
         case .pronoun:
             MeiPronounScreen(onNext: next)
+        case .nickname:
+            MeiNicknameScreen(onNext: next)
         case .name:
             YourNameScreen(name: $name, onNext: next)
         case .intro:

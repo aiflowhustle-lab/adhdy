@@ -75,7 +75,7 @@ struct DecorateView: View {
             }
             .accessibilityLabel("Close")
             Spacer()
-            Text("Mei's room")
+            Text("\(MeiName.shown)'s room")
                 .font(Theme.font(20, .black, scales: false))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
@@ -88,7 +88,7 @@ struct DecorateView: View {
                         .frame(width: 44, height: 44)
                         .background(Circle().fill(.white.opacity(0.24)))
                 }
-                .accessibilityLabel("Share Mei's room")
+                .accessibilityLabel("Share \(MeiName.shown)'s room")
             }
             HStack(spacing: 5) {
                 GlossyIcon(name: "glossy-star", size: 20)
@@ -135,11 +135,11 @@ struct DecorateView: View {
             .overlay { ConfettiBurst(trigger: confetti).allowsHitTesting(false) }
             .padding(.horizontal, 18)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(look.isEmpty ? "Mei's room, nothing up yet"
-                                : "Mei's room with " + look.map { $0.name.lowercased() }.joined(separator: ", "))
+            .accessibilityLabel(look.isEmpty ? "\(MeiName.shown)'s room, nothing up yet"
+                                : "\(MeiName.shown)'s room with " + look.map { $0.name.lowercased() }.joined(separator: ", "))
             // No line under the room (owner, 2026-12-15), except the one that explains why Home won't show it.
             if placeRaw != "room" {
-                Text("Shows when Mei's place is the room.")
+                Text("Shows when \(MeiName.shown)'s place is the room.")
                     .font(Theme.font(15, .heavy, scales: false))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)

@@ -60,7 +60,7 @@ struct MeiJarView: View {
             }
             .accessibilityLabel("Close")
             Spacer()
-            Text("Mei's jar")
+            Text("\(MeiName.shown)'s jar")
                 .font(Theme.font(22, .black))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)

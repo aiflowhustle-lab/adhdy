@@ -17,7 +17,7 @@ enum GojPrefs {
     /// Everything the app keeps outside `HabitStore`, cleared by "Start over".
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey,
-        "goj.profileName", GojCoat.key, MeiPronoun.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
+        "goj.profileName", GojCoat.key, MeiPronoun.key, MeiName.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
         "goj.lastOpenDay", "goj.moment.firstHabit", HomePlace.key, "goj.focus.sound", MeiHello.oldNudgeKey, MeiHello.recentKey, HabitStore.recapSeenKey,
     ]
 }
@@ -91,8 +91,8 @@ struct MeSettingsCard: View {
                     }
                     .padding(.leading, 46)
                 }
-                MeRow(icon: "glossy-globe", title: "Mei's place", trailing: {
-                    Picker("Mei's place", selection: $place) {
+                MeRow(icon: "glossy-globe", title: "\(MeiName.shown)'s place", trailing: {
+                    Picker("\(MeiName.shown)'s place", selection: $place) {
                         ForEach(HomePlace.allCases) { Text($0.title).tag($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
@@ -101,15 +101,16 @@ struct MeSettingsCard: View {
                 }, wide: true)
                 .accessibilityElement(children: .combine)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Mei's colour")
+                    Text("\(MeiName.shown)'s colour")
                         .font(Theme.font(18, .heavy))
                         .foregroundStyle(Theme.ink)
                     CoatPicker(size: 42) { store.publishWidget() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 6)
+                MeiNicknameRow()
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Mei goes by")
+                    Text("\(MeiName.shown) goes by")
                         .font(Theme.font(18, .heavy))
                         .foregroundStyle(Theme.ink)
                     PronounPicker()

@@ -397,7 +397,7 @@ struct AddHabitView: View {
                             Text("Can't pick?")
                                 .font(Theme.font(13, .bold))
                                 .foregroundStyle(Theme.muted)
-                            Text("Let Mei surprise you")
+                            Text("Let \(MeiName.shown) surprise you")
                                 .font(Theme.font(17, .heavy))
                                 .foregroundStyle(Theme.ink)
                         }
@@ -411,7 +411,7 @@ struct AddHabitView: View {
                     .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.white))
                 }
                 .buttonStyle(PressScale())
-                .accessibilityLabel("Can't pick? Let Mei surprise you. Opens Quests.")
+                .accessibilityLabel("Can't pick? Let \(MeiName.shown) surprise you. Opens Quests.")
             }
             ForEach(ideaGroups[group] ?? []) { idea in
                 Button {

@@ -16,7 +16,7 @@ enum MeiPronoun: String, CaseIterable, Identifiable {
     }
 
     /// "She" / "He", or "Mei" with no pick.
-    static var subject: String { current?.label ?? "Mei" }
+    static var subject: String { current?.label ?? "\(MeiName.shown)" }
     /// "her" / "his", or `neutral` with no pick ("the" for "on the head").
     static func possessive(or neutral: String) -> String {
         guard let p = current else { return neutral }

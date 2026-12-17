@@ -175,7 +175,7 @@ struct ScratchCardView: View {
     /// What's under the silver.
     private var prize: some View {
         VStack(spacing: 10) {
-            Text("Mei found")
+            Text("\(MeiName.shown) found")
                 .font(Theme.font(14, .heavy, scales: false))
                 .foregroundStyle(Color(hex: 0x8C3D59))
             SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))

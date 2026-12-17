@@ -777,4 +777,17 @@ final class HabitStoreTests: XCTestCase {
             XCTAssertEqual(Set(wheel.map(\.id)).count, 10)
         }
     }
+
+    func testMeiNicknameIsOptionalAndTrimmed() {
+        let d = UserDefaults.standard
+        let old = d.string(forKey: MeiName.key)
+        defer { if let old { d.set(old, forKey: MeiName.key) } else { d.removeObject(forKey: MeiName.key) } }
+        d.removeObject(forKey: MeiName.key)
+        XCTAssertEqual(MeiName.shown, "Mei")
+        d.set("   ", forKey: MeiName.key)
+        XCTAssertEqual(MeiName.shown, "Mei")
+        d.set("  Biscuit ", forKey: MeiName.key)
+        XCTAssertEqual(MeiName.shown, "Biscuit")
+        XCTAssertEqual(MeiName.clean("Sir Fluffington the Third").count, MeiName.maxLength)
+    }
 }

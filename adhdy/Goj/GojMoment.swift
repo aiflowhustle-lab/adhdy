@@ -49,9 +49,9 @@ enum GojMoment: Identifiable, Equatable {
             case ..<30: line = "Two weeks. It's a habit now."
             case ..<50: line = "A month of showing up. So cool."
             case ..<100: line = "Fifty days. Quietly legendary."
-            case ..<150: line = "A hundred days. Mei is speechless."
-            case 365: line = "One whole year. Mei is so proud of you."
-            default: line = "\(n) days. Mei is so proud of you."
+            case ..<150: line = "A hundred days. \(MeiName.shown) is speechless."
+            case 365: line = "One whole year. \(MeiName.shown) is so proud of you."
+            default: line = "\(n) days. \(MeiName.shown) is so proud of you."
             }
             return Card(pose: .cheer(coin: n >= 30), count: n, title: "days in a row", line: line, button: "Nice")
         case .hug:
@@ -357,14 +357,14 @@ private struct TripRevealView: View {
         .opacity(gojIn ? 1 : 0)
         .background { ZStack { MomentRays(); BurstRing(fired: burst) }.opacity(gojIn ? 1 : 0) }
         .overlay { MomentSparkles().opacity(opened ? 1 : 0) }
-        .accessibilityLabel(opened ? "Mei with the open gift" : "Open the gift")
+        .accessibilityLabel(opened ? "\(MeiName.shown) with the open gift" : "Open the gift")
     }
 
     // MARK: Words
 
     private var texts: some View {
         VStack(spacing: 6) {
-            Text(opened ? "Level \(level)" : "Mei's back")
+            Text(opened ? "Level \(level)" : "\(MeiName.shown)'s back")
                 .font(Theme.font(34, .black))
                 .foregroundStyle(.white)
                 .id(opened)

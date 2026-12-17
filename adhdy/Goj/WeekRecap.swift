@@ -235,7 +235,7 @@ struct WeekRecapView: View {
                 .padding(.top, 8)
 
                 Spacer(minLength: 12)
-                Text(soFar ? "Your week so far" : "Your week with Mei")
+                Text(soFar ? "Your week so far" : "Your week with \(MeiName.shown)")
                     .font(Theme.font(32, .black))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
