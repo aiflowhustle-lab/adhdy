@@ -17,7 +17,7 @@ private struct MeetStage<Content: View>: View {
     }
 }
 
-private struct MeetTitle: View {
+struct MeetTitle: View {
     var title: String
     var line: String
     var body: some View {
@@ -51,6 +51,7 @@ struct GojColourScreen: View {
     @State private var dealt = false
     @State private var lean: CGSize = .zero
     @State private var celebrating = false
+    @State private var start = ChosenStart()
 
     private var picked: GojCoat { GojCoat(rawValue: raw) ?? .white }
     /// Corner places for the four others, in the 402 pt wide board.
@@ -61,6 +62,7 @@ struct GojColourScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             MeetTitle(title: "Pick your Mei", line: "Tap a card. You can change it later.")
+                .readFrame { start.title = $0 }
             Spacer(minLength: 0)
             ZStack {
                 let others = GojCoat.allCases.filter { $0 != picked }
@@ -89,6 +91,7 @@ struct GojColourScreen: View {
             .frame(width: 402, height: 560)
             .scaleEffect(Phone.small ? 0.78 : 1)
             .frame(height: Phone.small ? 437 : 560)
+            .readFrame { start.board = CGPoint(x: $0.midX, y: $0.midY); start.boardScale = Phone.small ? 0.78 : 1 }
             .contentShape(Rectangle())
             .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { g in
                 if !reduceMotion { lean = g.translation }
@@ -103,6 +106,7 @@ struct GojColourScreen: View {
                 var quiet = Transaction(); quiet.disablesAnimations = true
                 withTransaction(quiet) { celebrating = true }
             }
+                .readFrame { start.button = $0 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, Phone.small ? 16 : 28)
         }
@@ -110,7 +114,7 @@ struct GojColourScreen: View {
         .onAppear { dealt = true }
         // The celebration over everything, then on to she or he.
         .fullScreenCover(isPresented: $celebrating) {
-            MeiChosenView(coat: picked) {
+            MeiChosenView(coat: picked, start: start) {
                 var quiet = Transaction(); quiet.disablesAnimations = true
                 withTransaction(quiet) { celebrating = false }
                 onNext()
