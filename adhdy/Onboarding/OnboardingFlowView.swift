@@ -15,6 +15,7 @@ struct Option: Identifiable, Hashable {
 /// One screen of the welcome journey. The order of `OnboardingFlowView.steps` is the order of the flow.
 enum JourneyStep {
     case gift
+    case pronoun
     case name
     case intro
     case question(id: String, title: String, options: [Option])
@@ -86,7 +87,7 @@ struct OnboardingFlowView: View {
     // benefits picture, "Made for ADHD brains", "habits that actually stick" and the starter tasks.
     // Their screens are still in the code. Home then starts with the store's own first habits.
     private static let plan: [JourneyStep] = [
-        .gift, .name, .intro,
+        .gift, .pronoun, .name, .intro,
         .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
             .init(id: "6to8", emoji: "icon-moon", title: "6 to 8 hours"),
@@ -239,6 +240,8 @@ struct OnboardingFlowView: View {
         switch step {
         case .gift:
             GojColourScreen(onNext: next)
+        case .pronoun:
+            MeiPronounScreen(onNext: next)
         case .name:
             YourNameScreen(name: $name, onNext: next)
         case .intro:
