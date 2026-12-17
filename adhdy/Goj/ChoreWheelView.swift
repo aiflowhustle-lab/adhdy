@@ -595,7 +595,7 @@ struct ChoreActionView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let cardWidth = max(0, min(352, geo.size.width - 38))
+            let cardWidth = max(0, min(340, geo.size.width - 44))
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
                     HStack {
@@ -692,15 +692,15 @@ struct ChoreActionView: View {
         HStack(spacing: 14) {
             SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                 .stroke(chore.ink, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                .frame(width: 30, height: 30)
-                .frame(width: 58, height: 58)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(chore.fill))
-            VStack(alignment: .leading, spacing: 6) {
+                .frame(width: 26, height: 26)
+                .frame(width: 48, height: 48)
+                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(chore.fill))
+            VStack(alignment: .leading, spacing: 5) {
                 Text((from ?? "2 minute quest").uppercased())
                     .font(Theme.font(12, .black))
                     .foregroundStyle(Theme.muted)
                 Text(chore.sentence)
-                    .font(Theme.font(22, .heavy))
+                    .font(Theme.font(19, .heavy))
                     .foregroundStyle(WheelColors.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 QuestPrize(pays: pays, words: prizeWords)
@@ -717,12 +717,12 @@ struct ChoreActionView: View {
                     Circle().strokeBorder(Color(hex: 0xD5DCEB), lineWidth: 2.5)
                 }
             }
-            .frame(width: 34, height: 34)
+            .frame(width: 30, height: 30)
             .accessibilityHidden(true)
         }
-        .padding(.leading, 18)
-        .padding(.trailing, 20)
-        .padding(.vertical, 22)
+        .padding(.leading, 16)
+        .padding(.trailing, 18)
+        .padding(.vertical, 16)
         // A plain white card that stands straight (owner, 2026-12-17: a tilted pastel card with a thick
         // white edge was another app's look).
         .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(.white)
