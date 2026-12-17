@@ -46,6 +46,7 @@ struct MeiChosenView: View {
     @State private var shown = false
 
     static let end = 8.8
+    private static let buzz = UIImpactFeedbackGenerator(style: .medium)
     static let ctaAt = 6.62
 
     var body: some View {
@@ -70,6 +71,7 @@ struct MeiChosenView: View {
         }
         .onAppear {
             began = Date().addingTimeInterval(delay)
+            Self.buzz.prepare()
             if reduceMotion { withAnimation(.easeOut(duration: 0.4)) { shown = true } }
         }
         .accessibilityElement(children: .contain)
@@ -83,14 +85,16 @@ struct MeiChosenView: View {
                     button: CGRect(x: 24, y: s.height - 120, width: s.width - 48, height: 61))
     }
 
-    /// Haptics, each once: soft on the bloom and every landing, light on the boop and hops,
-    /// the soft stamp, soft ticks as the paws reach the counter.
+    /// Haptics, each once, all medium at full strength: the bloom, every landing, the boop, the hops,
+    /// the stamp, and a tick as each paw reaches the counter.
     private func cue(_ t: Double) {
         guard !reduceMotion, GojPrefs.hapticsOn else { return }
         func once(_ id: Int, _ at: Double, _ style: UIImpactFeedbackGenerator.FeedbackStyle, _ k: CGFloat = 1) {
             guard t >= at, t < at + 0.5, !cued.contains(id) else { return }
             cued.insert(id)
-            UIImpactFeedbackGenerator(style: style).impactOccurred(intensity: k)
+            // As strong as the quiz intro's typing (owner, 2026-12-17): medium at full strength.
+            Self.buzz.impactOccurred(intensity: 1.0)
+            Self.buzz.prepare()
         }
         once(1, 2.10, .soft, 0.8)            // bloom
         once(2, 2.74, .soft, 1)              // first landing
@@ -561,7 +565,7 @@ private struct FirstTickScene: View {
         let shine = Ease.inOutCubic(Ease.seg(t, at + 0.7, at + 1.4))
         let pulse = t > at + 1.5 ? 0.015 * sin((t - at) * 2 * .pi * 0.6) : 0
         Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.typeTick()
             onDone()
         } label: {
             HStack(spacing: 8) {
