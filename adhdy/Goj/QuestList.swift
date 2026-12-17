@@ -44,9 +44,10 @@ struct Chore: Identifiable {
     let label: String       // on the wheel: 11 letters at most
     let sentence: String    // on the action card
     let icon: String        // SVG path, 24x24 line icon
+    var mine: MineTask? = nil   // one of your own things, not one of the 30
 
-    var fill: Color { group.fill }
-    var ink: Color { group.ink }
+    var fill: Color { mine == nil ? group.fill : Color(hex: 0xECE6FF) }
+    var ink: Color { mine == nil ? group.ink : Color(hex: 0x5B47C9) }
 
     private static let rows: [(Group, String, String, String)] = [
         (.home, "Small Sweep", "Sweep one small spot", "M17 2l-6 10M5 12h10l2 9H3z"),
@@ -98,14 +99,68 @@ struct Chore: Identifiable {
 
     /// The wheel's ten for a day: two from every group, others the next day, never all cleaning.
     /// Neighbours on the wheel are always from different groups, so their colours differ.
-    static func wheel(on date: Date = Date(), calendar: Calendar = .current) -> [Chore] {
+    /// Up to three of your own things (`mine`) take places spread around the wheel (2026-12-16).
+    static func wheel(on date: Date = Date(), mine: [MineTask] = [], calendar: Calendar = .current) -> [Chore] {
         let midnight = calendar.startOfDay(for: date)
         let day = Int((midnight.timeIntervalSinceReferenceDate + Double(calendar.timeZone.secondsFromGMT(for: midnight))) / 86_400)
-        return (0..<2).flatMap { half in
+        var ten = (0..<2).flatMap { half in
             Group.allCases.map { g in
                 let n = g.turns.count
                 return all[g.turns[(((day * 2 + half) % n) + n) % n]]
             }
         }
+        for (n, task) in mine.prefix(mineSlots.count).enumerated() {
+            ten[mineSlots[n]] = Chore(mine: task, number: n)
+        }
+        // Never the same thing twice: a quest that says what one of yours says gives way to
+        // another quest of its group.
+        let yours = Set(ten.compactMap(\.mine).map { short($0.text).lowercased() })
+        for i in ten.indices where ten[i].mine == nil && yours.contains(ten[i].label.lowercased()) {
+            let g = ten[i].group
+            if let other = g.turns.map({ all[$0] }).first(where: { q in !ten.contains { $0.id == q.id } }) { ten[i] = other }
+        }
+        return ten
+    }
+
+    /// Where your own things go: never side by side, and each takes a different group's place.
+    static let mineSlots = [0, 6, 3]
+    /// How many of your own things the wheel holds at most.
+    static let mineMax = 3
+
+    /// A slice for one of your own things. Its id is outside the 30 (1000 and up).
+    init(mine task: MineTask, number: Int) {
+        id = 1000 + number
+        group = .home
+        label = Self.short(task.text)
+        sentence = task.text
+        icon = task.kind == .habit
+            ? "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.7 2.7L16.5 9.5"            // a ticked circle
+            : "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"                                  // a note
+        mine = task
+    }
+
+    init(id: Int, group: Group, label: String, sentence: String, icon: String) {
+        self.id = id; self.group = group; self.label = label; self.sentence = sentence; self.icon = icon
+    }
+
+    /// Words that fit on a slice: whole words up to 11 letters, else the first 10 and a dot dot dot.
+    /// Small words are left out first ("Take my meds" is "Take meds"); when it still doesn't fit, the
+    /// first and last words ("Drink a glass of water" is "Drink water").
+    static func short(_ text: String, max: Int = 11) -> String {
+        let all = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        if all.joined(separator: " ").count <= max { return all.joined(separator: " ") }
+        let small: Set<String> = ["a", "an", "the", "my", "your", "of", "some", "to", "for", "and", "with"]
+        let words = all.filter { !small.contains($0.lowercased()) }
+        if words.joined(separator: " ").count <= max { return words.joined(separator: " ") }
+        if words.count > 2, let f = words.first, let l = words.last, f.count + 1 + l.count <= max { return f + " " + l }
+        var out = ""
+        for w in words {
+            let next = out.isEmpty ? w : out + " " + w
+            if next.count > max { break }
+            out = next
+        }
+        if out.isEmpty { out = String(text.trimmingCharacters(in: .whitespaces).prefix(max - 1)) + "\u{2026}" }
+        else if out.count < words.joined(separator: " ").count, out.count <= max - 1 { out += "\u{2026}" }
+        return out
     }
 }

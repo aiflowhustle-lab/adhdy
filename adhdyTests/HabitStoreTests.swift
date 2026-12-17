@@ -693,4 +693,77 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(s.streak, 0)
         XCTAssertEqual(s.longestStreak, 0)
     }
+
+    // MARK: Your own things on the wheel (2026-12-16)
+
+    private func with(_ titles: [String]) -> HabitStore {
+        let defaults = scratch()
+        let snap = HabitStore.Snapshot(habits: titles.map { Habit(title: $0) }, completions: [],
+                                       paws: 0, tripIndex: 0, giftsReady: 0, startDate: Date())
+        defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        return HabitStore(defaults: defaults, live: false)
+    }
+
+    func testTheWheelTakesTwoHabitsAndOneNote() {
+        let s = with(["Water", "Walk", "Read", "Stretch"])
+        s.dropInJar("Call the dentist")
+        s.dropInJar("Pay the phone bill")
+        let mine = s.mineForWheel
+        XCTAssertEqual(mine.map(\.kind), [.habit, .habit, .note])
+        XCTAssertEqual(mine.last?.text, "Pay the phone bill")       // the newest note
+        let wheel = Chore.wheel(on: now, mine: mine)
+        XCTAssertEqual(wheel.count, 10)
+        XCTAssertEqual(wheel.compactMap(\.mine).count, 3)
+        XCTAssertEqual(Set(wheel.map(\.id)).count, 10)
+        for i in wheel.indices where wheel[i].mine != nil {     // never side by side
+            XCTAssertNil(wheel[(i + 1) % 10].mine)
+        }
+        XCTAssertEqual(with([]).mineForWheel, [])
+    }
+
+    func testAHabitDoneFromTheWheelIsTickedNotAPaidQuest() {
+        let s = with(["Drink a glass of water"])
+        let q = s.keepMine(s.mineForWheel[0])
+        let earned = s.finishMine(q)
+        XCTAssertGreaterThanOrEqual(earned, s.pawsPerHabit)
+        XCTAssertTrue(s.habits[0].isDoneToday)
+        XCTAssertEqual(s.paidQuests(), 0)
+        XCTAssertTrue(s.mineForWheel.isEmpty)
+        XCTAssertEqual(s.finishMine(q), 0)                       // never twice
+    }
+
+    func testANoteDoneFromTheWheelPaysAndLeavesTheJar() {
+        let s = with([])
+        s.dropInJar("Answer the landlord")
+        let q = s.keepMine(s.mineForWheel[0])
+        XCTAssertEqual(s.finishMine(q, now: Date()), HabitStore.wheelPrize)
+        XCTAssertTrue(s.brainDump.isEmpty)
+        XCTAssertEqual(s.paidQuests(), 1)
+    }
+
+    func testAWaitingThingDoneElsewhereLeavesTheList() {
+        let s = with(["Walk"])
+        s.keepMine(s.mineForWheel[0])
+        s.toggle(s.habits[0])
+        s.pruneMine()
+        XCTAssertTrue(s.waitingQuests.isEmpty)
+    }
+
+    func testOwnWordsFitOnASlice() {
+        for text in ["Drink water and stretch", "Supercalifragilistic", "Walk", "Call mum about Sunday", "  x  "] {
+            XCTAssertLessThanOrEqual(Chore.short(text).count, 11, text)
+        }
+        XCTAssertEqual(Chore.short("Walk"), "Walk")
+        XCTAssertEqual(Chore.short("Take my meds"), "Take meds")
+        XCTAssertEqual(Chore.short("Drink a glass of water"), "Drink water")
+        XCTAssertEqual(Chore.short("Get out of bed"), "Get out bed")
+    }
+
+    func testAQuestNeverSaysTheSameAsYours() {
+        for d in 1...30 {
+            let wheel = Chore.wheel(on: day(d), mine: [MineTask(kind: .habit, ref: UUID(), text: "Drink a glass of water")])
+            XCTAssertEqual(wheel.filter { $0.label.lowercased() == "drink water" }.count, 1)
+            XCTAssertEqual(Set(wheel.map(\.id)).count, 10)
+        }
+    }
 }

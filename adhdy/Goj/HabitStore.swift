@@ -966,8 +966,10 @@ final class HabitStore: ObservableObject {
     }
 
     /// The quest the wheel lands on: never the last one again, and not one that is waiting or done today.
-    func pickWheelChore(from ids: [Int]) -> Int {
-        let pick = freshChore(from: ids, not: lastWheelChore)
+    /// `skip`: slices of your own already waiting, so the wheel does not land on them again.
+    func pickWheelChore(from ids: [Int], skip: Set<Int> = []) -> Int {
+        let open = ids.filter { !skip.contains($0) }
+        let pick = freshChore(from: open.isEmpty ? ids : open, not: lastWheelChore)
         lastWheelChore = pick
         save()
         return pick
@@ -1023,6 +1025,69 @@ final class HabitStore: ObservableObject {
         if earned > 0 { addPaws(earned) }
         save()
         return earned
+    }
+
+    // MARK: Your own things on the wheel (2026-12-16)
+
+    /// Up to three of your own things for the wheel: habits not ticked today (the ones on Home first)
+    /// and notes in Mei's jar (newest first), two habits and one note when there are both.
+    var mineForWheel: [MineTask] {
+        let batch = Set(currentBatch.map(\.id))
+        let open = unfinishedToday.sorted { batch.contains($0.id) && !batch.contains($1.id) }
+        let habits = open.map { MineTask(kind: .habit, ref: $0.id, text: $0.title) }
+        let notes = brainDump.reversed().filter { $0.doneOn == nil }
+            .map { MineTask(kind: .note, ref: $0.id, text: $0.text) }
+        let max = Chore.mineMax
+        let noteCount = min(notes.count, Swift.max(1, max - habits.count))
+        let take = Array(habits.prefix(max - noteCount)) + notes.prefix(noteCount)
+        return Array(take.prefix(max))
+    }
+
+    /// Whether one of your own things is still there to do: the habit not ticked today, the note in the jar.
+    func isOpen(_ task: MineTask) -> Bool {
+        switch task.kind {
+        case .habit: return habits.contains { $0.id == task.ref && !$0.isDoneToday }
+        case .note: return brainDump.contains { $0.id == task.ref }
+        }
+    }
+
+    @discardableResult
+    func keepMine(_ task: MineTask) -> WaitingQuest {
+        let prize = task.kind == .habit ? pawsPerHabit : Self.wheelPrize
+        let quest = WaitingQuest(chore: -1, prize: prize, mine: task)
+        waitingQuests.removeAll { $0.mine?.ref == task.ref }
+        waitingQuests.append(quest)
+        save()
+        return quest
+    }
+
+    /// Done from the wheel. A habit is ticked as on Home (its own paws, not one of the paid quests);
+    /// a note pays like a quest and leaves the jar. Returns the paws it gave.
+    @discardableResult
+    func finishMine(_ quest: WaitingQuest, now: Date = Date()) -> Int {
+        guard let task = quest.mine, let i = waitingQuests.firstIndex(where: { $0.id == quest.id }) else { return 0 }
+        waitingQuests.remove(at: i)
+        switch task.kind {
+        case .habit:
+            guard let habit = habits.first(where: { $0.id == task.ref }), !habit.isDoneToday else { save(); return 0 }
+            let before = pawsEver
+            toggle(habit)
+            return pawsEver - before
+        case .note:
+            let earned = questPays(on: now) ? quest.prize : 0
+            brainDump.removeAll { $0.id == task.ref }
+            choreLogs.append(ChoreLog(date: now, chore: task.text, paws: earned))
+            if earned > 0 { addPaws(earned) }
+            save()
+            return earned
+        }
+    }
+
+    /// Takes off the waiting list your own things that are gone or done elsewhere.
+    func pruneMine() {
+        let before = waitingQuests.count
+        waitingQuests.removeAll { q in q.mine.map { !isOpen($0) } ?? false }
+        if waitingQuests.count != before { save() }
     }
 
     func letQuestsGo() {

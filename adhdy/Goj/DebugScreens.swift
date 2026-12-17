@@ -27,6 +27,9 @@ struct DebugScreen: View {
         case "me": MeView()
         case "quests": ChoresView()
         case "quest": ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5)) {}
+        case "questmine":
+            ChoreActionView(quest: WaitingQuest(chore: -1, prize: 5,
+                                                mine: MineTask(kind: .habit, ref: UUID(), text: "Drink a glass of water"))) {}
         case "streak": StreakView()
         case "journey": JourneyView()
         case "closet": ClosetView()

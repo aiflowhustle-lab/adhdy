@@ -130,7 +130,8 @@ struct ChoresView: View {
             if !store.waitingQuests.isEmpty {
                 Menu {
                     ForEach(store.waitingQuests.reversed()) { quest in
-                        Button(Chore.at(quest.chore).sentence + (left ? " (+\(quest.prize) paws)" : "")) {
+                        let pays = left || quest.mine?.kind == .habit
+                        Button((quest.mine?.text ?? Chore.at(quest.chore).sentence) + (pays ? " (+\(quest.prize) paws)" : "")) {
                             Haptics.tap()
                             open = quest
                         }

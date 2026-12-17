@@ -46,9 +46,20 @@ struct ChoreLog: Codable {
 /// A quest someone got from the wheel or a card and has not done yet. It waits, with its prize,
 /// until it is done or let go.
 struct WaitingQuest: Codable, Equatable, Identifiable {
-    var chore: Int          // index into Chore.all
+    var chore: Int          // index into Chore.all; -1 for one of your own (`mine`)
     var prize: Int          // paws
-    var id: Int { chore }
+    var mine: MineTask? = nil   // a slice from your own list (2026-12-16); nil for the 30 quests
+    var id: String { mine.map { "mine-\($0.ref)" } ?? "quest-\(chore)" }
+}
+
+/// One of your own things on the Quest Wheel (owner, 2026-12-16): a habit not ticked today or a
+/// note in Mei's jar. Done from the wheel, a habit is ticked as usual (its own 5 paws, not a paid
+/// quest); a note pays like a quest and leaves the jar.
+struct MineTask: Codable, Equatable, Hashable {
+    enum Kind: String, Codable { case habit, note }
+    var kind: Kind
+    var ref: UUID           // the habit's or the note's id
+    var text: String        // its words when it was won
 }
 
 /// The Lucky Paw card on the table: which chore is under the silver, its bonus paws, and

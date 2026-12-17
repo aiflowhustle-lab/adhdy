@@ -134,6 +134,7 @@ struct ChoreWheelView: View {
 
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     @State private var chores = Chore.wheel()         // today's ten
+    @State private var mineShown: [MineTask] = []     // your own things on it now
     @State private var mixDay = Calendar.current.startOfDay(for: Date())
 
     /// Where this game sits in the Quests pager (ChoresView). Alone it is simply in place.
@@ -203,9 +204,14 @@ struct ChoreWheelView: View {
             store.refreshWheelIfNeeded()
             WheelSounds.shared.warmUp()
             Haptics.prepareSlice()
+            store.pruneMine()
             newMixIfNeeded(Date())
+            refreshMine()
             if wheelImage == nil { drawWheel() }
         }
+        // A habit ticked, added or a note dropped in the jar: the wheel follows, never mid-spin.
+        .onChange(of: store.mineForWheel) { refreshMine() }
+        .onChange(of: action) { if action == nil { store.pruneMine(); refreshMine() } }
         .onReceive(NotificationCenter.default.publisher(for: ChoresView.resetAsked)) { note in
             guard BuildInfo.isTesting, note.object as? String == ChoresView.Mode.wheel.rawValue, !busy else { return }
             Haptics.success()
@@ -225,9 +231,20 @@ struct ChoreWheelView: View {
     private func newMixIfNeeded(_ date: Date) {
         guard !busy, action == nil, !Calendar.current.isDate(date, inSameDayAs: mixDay) else { return }
         mixDay = Calendar.current.startOfDay(for: date)
-        chores = Chore.wheel(on: date)
+        mineShown = store.mineForWheel
+        chores = Chore.wheel(on: date, mine: mineShown)
         rotation = 0
         index = 0
+        drawWheel()
+    }
+
+    /// Puts your own things on the wheel when they changed. Never in the middle of a spin.
+    private func refreshMine() {
+        let now = store.mineForWheel
+        guard !busy, action == nil, now != mineShown else { return }
+        mineShown = now
+        chores = Chore.wheel(on: mixDay, mine: now)
+        index = min(index, chores.count - 1)
         drawWheel()
     }
 
@@ -305,7 +322,9 @@ struct ChoreWheelView: View {
         Haptics.tap()
         Haptics.prepareSlice()
         tickGate = TickGate()
-        let quest = store.pickWheelChore(from: chores.map(\.id))
+        let waiting = Set(store.waitingQuests.compactMap(\.mine?.ref))
+        let skip = Set(chores.filter { $0.mine.map { waiting.contains($0.ref) } ?? false }.map(\.id))
+        let quest = store.pickWheelChore(from: chores.map(\.id), skip: skip)
         let pick = chores.firstIndex { $0.id == quest } ?? 0
         let cur = rotation
         let slice = 360.0 / Double(chores.count)
@@ -340,7 +359,11 @@ struct ChoreWheelView: View {
             zoomed = false
             try? await Task.sleep(nanoseconds: 1_100_000_000)
             catPose = .idle
-            action = store.keepQuest(chore: chores[pick].id, prize: HabitStore.wheelPrize)
+            if let task = chores[pick].mine {
+                action = store.keepMine(task)
+            } else {
+                action = store.keepQuest(chore: chores[pick].id, prize: HabitStore.wheelPrize)
+            }
         }
     }
 }
@@ -480,7 +503,7 @@ private struct HubRing: Shape {
 /// rotation changes, so the Canvas (text, icons) is drawn once instead of 60 times a second.
 private struct WheelSlices: View, Equatable {
     let chores: [Chore]
-    static func == (a: Self, b: Self) -> Bool { a.chores.map(\.id) == b.chores.map(\.id) }
+    static func == (a: Self, b: Self) -> Bool { a.chores.map(\.label) == b.chores.map(\.label) && a.chores.map(\.id) == b.chores.map(\.id) }
     private static let slice = "M170 170 L123.6 27.3 A150 150 0 0 1 216.4 27.3 Z"
 
     var body: some View {
@@ -553,8 +576,16 @@ struct ChoreActionView: View {
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var chore: Chore { Chore.at(quest.chore) }
-    private var pays: Bool { checked ? earned > 0 : store.questPays() }
+    private var chore: Chore { quest.mine.map { Chore(mine: $0, number: 0) } ?? Chore.at(quest.chore) }
+    /// A habit from your list always pays its own paws; quests and jar notes only the first three a day.
+    private var pays: Bool { checked ? earned > 0 : (quest.mine?.kind == .habit || store.questPays()) }
+    private var from: String? {
+        switch quest.mine?.kind {
+        case .habit: return "From your habits"
+        case .note: return "From Mei's jar"
+        case nil: return nil
+        }
+    }
     private var prizeWords: String { pays ? "+\(checked ? earned : quest.prize) paws" : "Just for fun. Paws are back tomorrow." }
 
     var body: some View {
@@ -659,6 +690,11 @@ struct ChoreActionView: View {
                 .frame(width: 60, height: 60)
                 .background(Circle().fill(.white))
             VStack(alignment: .leading, spacing: 6) {
+                if let from {
+                    Text(from)
+                        .font(Theme.font(13, .heavy))
+                        .foregroundStyle(WheelColors.caption)
+                }
                 Text(chore.sentence)
                     .font(Theme.font(22, .heavy))
                     .foregroundStyle(WheelColors.ink)
@@ -695,7 +731,7 @@ struct ChoreActionView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(chore.sentence). \(prizeWords) \(checked ? "Done" : "Not done yet")")
+        .accessibilityLabel("\(from.map { "\($0). " } ?? "")\(chore.sentence). \(prizeWords) \(checked ? "Done" : "Not done yet")")
     }
 
     private func sparkle(_ size: CGFloat, delay: Double) -> some View {
@@ -733,7 +769,7 @@ struct ChoreActionView: View {
     private func markDone() {
         guard !checked else { return }
         // Saved at the tap, not when the screen closes a second later.
-        earned = store.finishQuest(quest, name: chore.sentence)
+        earned = quest.mine == nil ? store.finishQuest(quest, name: chore.sentence) : store.finishMine(quest)
         withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { checked = true }
         Haptics.success()
         Chime.shared.play()
