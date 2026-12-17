@@ -51,13 +51,18 @@ struct MeiChosenView: View {
                     .frame(width: h * 2.4 * spread, height: h * 2.4 * spread)
                     .position(x: w / 2, y: floor - 60)
 
-                // Slow light rays turning behind Mei once the colour is in.
-                Rays()
-                    .fill(Color.white.opacity(0.16))
-                    .frame(width: h * 1.3, height: h * 1.3)
-                    .rotationEffect(.degrees(t * 9))
-                    .opacity(seg(t, 1.6, 2.3))
-                    .position(x: w / 2, y: floor - 90)
+                // Our own background (owner, 2026-12-17: rays looked like another app's): soft
+                // rings ripple out from Mei like a drop in still water, over a big faint paw
+                // that breathes behind Mei.
+                Ripples(t: t)
+                    .opacity(seg(t, 1.5, 2.2))
+                    .position(x: w / 2, y: floor + 40)
+                SoftPaw()
+                    .fill(Color.white.opacity(0.14))
+                    .frame(width: 420, height: 420)
+                    .scaleEffect(0.9 + 0.1 * back(seg(t, 1.4, 2.0)) + 0.025 * sin(t * 1.6))
+                    .opacity(seg(t, 1.4, 2.0))
+                    .position(x: w / 2, y: floor - 40)
 
                 // A soft round stage under Mei.
                 Ellipse()
@@ -207,19 +212,21 @@ extension GojHomeRig.Act {
     var debugName: String { String(describing: self) }
 }
 
-/// Twelve soft rays from the middle.
-private struct Rays: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let c = CGPoint(x: rect.midX, y: rect.midY), r = rect.width / 2
-        for i in 0..<12 {
-            let a = Double(i) / 12 * 2 * .pi, w = 0.11
-            p.move(to: c)
-            p.addLine(to: CGPoint(x: c.x + r * cos(a - w), y: c.y + r * sin(a - w)))
-            p.addLine(to: CGPoint(x: c.x + r * cos(a + w), y: c.y + r * sin(a + w)))
-            p.closeSubpath()
+/// Soft rings that spread out from one point and fade, a new one every 1.6 s.
+private struct Ripples: View {
+    var t: Double
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<4, id: \.self) { i in
+                let p = ((t + Double(i) * 1.6) / 6.4).truncatingRemainder(dividingBy: 1)
+                Ellipse()
+                    .strokeBorder(Color.white.opacity(0.35 * (1 - p)), lineWidth: 3 + 10 * (1 - p))
+                    .frame(width: 140 + 760 * p, height: (140 + 760 * p) * 0.42)
+            }
         }
-        return p
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

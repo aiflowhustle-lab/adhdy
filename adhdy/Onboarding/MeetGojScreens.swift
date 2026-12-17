@@ -50,6 +50,7 @@ struct GojColourScreen: View {
     @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
     @State private var dealt = false
     @State private var lean: CGSize = .zero
+    @State private var celebrating = false
 
     private var picked: GojCoat { GojCoat(rawValue: raw) ?? .white }
     /// Corner places for the four others, in the 402 pt wide board.
@@ -98,12 +99,24 @@ struct GojColourScreen: View {
                 pick(all[g.translation.width < 0 ? (i + 1) % all.count : (i - 1 + all.count) % all.count])
             })
             Spacer(minLength: 0)
-            PrimaryButton(title: "That's my Mei", action: onNext)
+            PrimaryButton(title: "That's my Mei") {
+                var quiet = Transaction(); quiet.disablesAnimations = true
+                withTransaction(quiet) { celebrating = true }
+            }
                 .padding(.horizontal, 24)
                 .padding(.bottom, Phone.small ? 16 : 28)
         }
         .padding(.top, Phone.small ? 16 : 56)
         .onAppear { dealt = true }
+        // The celebration over everything, then on to she or he.
+        .fullScreenCover(isPresented: $celebrating) {
+            MeiChosenView(coat: picked) {
+                var quiet = Transaction(); quiet.disablesAnimations = true
+                withTransaction(quiet) { celebrating = false }
+                onNext()
+            }
+            .presentationBackground(.white)
+        }
     }
 
     /// Saves the coat at once; the card springs into the middle and the old one takes a corner.
