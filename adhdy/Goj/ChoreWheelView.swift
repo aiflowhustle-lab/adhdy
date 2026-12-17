@@ -611,7 +611,7 @@ struct ChoreActionView: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 4)
 
-                    BigTitle(lines: ["Time to take", "action!"])
+                    BigTitle(lines: ["Mei picked", "this one!"])
                         .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 4)
                         .accessibilityAddTraits(.isHeader)
@@ -628,20 +628,21 @@ struct ChoreActionView: View {
 
                     VStack(spacing: 16) {
                         Button(action: markDone) {
-                            Text(checked ? (earned > 0 ? "Nice work! +\(earned) paws" : "Nice work!") : "Mark as Done")
+                            Text(checked ? (earned > 0 ? "Nice work! +\(earned) paws" : "Nice work!") : "I did it!")
                                 .font(Theme.font(20, .heavy, scales: false))
                                 .foregroundStyle(.white)
                                 .frame(width: 276, height: 60)
-                                .background(Capsule().fill(WheelColors.button))
-                                .shadow(color: .black.opacity(0.18), radius: 0, x: 0, y: 5)
+                                .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0x7C95F6), Theme.action], startPoint: .top, endPoint: .bottom)))
+                                .shadow(color: Theme.action.opacity(0.3), radius: 12, x: 0, y: 6)
                         }
                         .buttonStyle(PressScale())
                         Button { onClose() } label: {
-                            Text("Do It Later")
-                                .font(Theme.font(20, .heavy, scales: false))
-                                .foregroundStyle(WheelColors.ink)
-                                .frame(width: 276, height: 60)
-                                .overlay(Capsule().strokeBorder(WheelColors.button, lineWidth: 2))
+                            Text("Save for later")
+                                .font(Theme.font(18, .heavy, scales: false))
+                                .foregroundStyle(Theme.action)
+                                .frame(width: 276, height: 56)
+                                .background(Capsule().fill(.white))
+                                .shadow(color: Color(hex: 0x2F8FE0).opacity(0.08), radius: 10, x: 0, y: 4)
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(PressScale())
@@ -690,16 +691,14 @@ struct ChoreActionView: View {
     private var card: some View {
         HStack(spacing: 14) {
             SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                .stroke(WheelColors.cardIcon, style: StrokeStyle(lineWidth: 2 * 24 / 32 * 32 / 24, lineCap: .round, lineJoin: .round))
-                .frame(width: 32, height: 32)
-                .frame(width: 60, height: 60)
-                .background(Circle().fill(.white))
+                .stroke(chore.ink, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                .frame(width: 30, height: 30)
+                .frame(width: 58, height: 58)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(chore.fill))
             VStack(alignment: .leading, spacing: 6) {
-                if let from {
-                    Text(from)
-                        .font(Theme.font(13, .heavy))
-                        .foregroundStyle(WheelColors.caption)
-                }
+                Text((from ?? "2 minute quest").uppercased())
+                    .font(Theme.font(12, .black))
+                    .foregroundStyle(Theme.muted)
                 Text(chore.sentence)
                     .font(Theme.font(22, .heavy))
                     .foregroundStyle(WheelColors.ink)
@@ -709,13 +708,13 @@ struct ChoreActionView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             ZStack {
                 if checked {
-                    Circle().fill(WheelColors.button)
+                    Circle().fill(Color(hex: 0x2FBF71))
                     SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                         .stroke(.white, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
                         .frame(width: 18, height: 18)
                         .transition(.scale.combined(with: .opacity))
                 } else {
-                    Circle().strokeBorder(WheelColors.ink, lineWidth: 2)
+                    Circle().strokeBorder(Color(hex: 0xD5DCEB), lineWidth: 2.5)
                 }
             }
             .frame(width: 34, height: 34)
@@ -724,10 +723,10 @@ struct ChoreActionView: View {
         .padding(.leading, 18)
         .padding(.trailing, 20)
         .padding(.vertical, 22)
-        .background(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(WheelColors.card))
-        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(.white, lineWidth: 7))
-        .shadow(color: .white.opacity(0.9), radius: 20, x: 0, y: 10)
-        .rotationEffect(.degrees(-2))
+        // A plain white card that stands straight (owner, 2026-12-17: a tilted pastel card with a thick
+        // white edge was another app's look).
+        .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(.white)
+            .shadow(color: Color(hex: 0x2F8FE0).opacity(0.14), radius: 18, x: 0, y: 10))
         .overlay(alignment: .topLeading) { sparkle(30, delay: 0.5).offset(x: -6, y: -18) }
         .overlay(alignment: .bottomTrailing) {
             ZStack(alignment: .bottomTrailing) {
