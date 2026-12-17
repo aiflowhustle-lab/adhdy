@@ -32,6 +32,7 @@ struct DebugScreen: View {
                                                 mine: MineTask(kind: .habit, ref: UUID(), text: "Drink a glass of water"))) {}
         case "days": DayPickerSheet(day: .constant(Calendar.current.date(byAdding: .day, value: -3, to: Calendar.current.startOfDay(for: Date()))!))
         case "streak": StreakView()
+        case "chosen": MeiChosenView(delay: 2.2)
         case "journey": JourneyView()
         case "closet": ClosetView()
         case "room": DecorateView()
