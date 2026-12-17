@@ -95,7 +95,7 @@ struct StreakView: View {
 
     private var hero: some View {
         HStack(spacing: 20) {
-            StreakBadge(size: 132)
+            StreakBadge(size: 132, on: store.streak > 0)
                 .scaleEffect(popped ? 1 : 0.6)
                 .rotationEffect(.degrees(popped ? 0 : -20))
             VStack(alignment: .leading, spacing: -16) {
@@ -178,16 +178,24 @@ struct StreakView: View {
 /// The streak badge: the streak celebration's glossy paw with a white edge and a white tick on its pad.
 struct StreakBadge: View {
     var size: CGFloat
+    /// A streak is going: the paw is filled blue with a tick. With none it is pale, no tick.
+    var on = true
 
+    // Same look as the calendar's paws and pills (owner, 2026-12-17: "same theme"): flat
+    // periwinkle with a white edge, no dark outline or glossy beans.
     var body: some View {
         ZStack {
             PawEdge(width: size * 0.075)
                 .shadow(color: Theme.periShadow, radius: 10, y: 6)
-            GlossyPaw(deep: true)
-            TickShape()
-                .stroke(.white, style: StrokeStyle(lineWidth: size * 0.07, lineCap: .round, lineJoin: .round))
-                .frame(width: size * 0.24, height: size * 0.17)
-                .offset(y: size * 0.235)
+            if on {
+                SoftPaw().fill(LinearGradient(colors: [Color(hex: 0x6F8BF0), Theme.action], startPoint: .top, endPoint: .bottom))
+                TickShape()
+                    .stroke(.white, style: StrokeStyle(lineWidth: size * 0.07, lineCap: .round, lineJoin: .round))
+                    .frame(width: size * 0.24, height: size * 0.17)
+                    .offset(y: size * 0.235)
+            } else {
+                SoftPaw().fill(Theme.periWash)
+            }
             Sparkle().fill(.white)
                 .frame(width: size * 0.15, height: size * 0.15)
                 .offset(x: size * 0.52, y: -size * 0.44)
