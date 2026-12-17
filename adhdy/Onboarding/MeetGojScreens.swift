@@ -391,7 +391,8 @@ struct YourNameScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("I'm Mei. What should I call you?")
+            // Two even lines (owner, 2026-12-17: "I" was left at the end of the first line).
+            Text(Phone.small ? "I'm Mei. What should I call you?" : "I'm Mei.\nWhat should I call you?")
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
@@ -411,7 +412,7 @@ struct YourNameScreen: View {
                 .font(Theme.font(20, .heavy, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
-                .textContentType(.givenName)
+                .textContentType(nil)           // no AutoFill pill over the line under the field
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
