@@ -103,7 +103,7 @@ struct StreakView: View {
                     .font(Theme.font(84, .black, scales: false))
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
-                Text("day streak!")
+                Text(store.streak == 1 ? "day in a row!" : "days in a row!")
                     .font(Theme.font(24, .heavy, scales: false))
                     .foregroundStyle(.white)
             }

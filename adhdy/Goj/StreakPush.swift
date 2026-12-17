@@ -45,7 +45,7 @@ struct StreakPushView: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: skip)
             .accessibilityElement()
-            .accessibilityLabel("\(days) day streak. \(line)")
+            .accessibilityLabel("\(days) days in a row. \(line)")
             .accessibilityAddTraits(.isHeader)
 
             Button {
@@ -373,7 +373,7 @@ struct StreakScene {
                 c.draw(r, at: P((Double(n) - Double(new.count - 1) / 2) * Self.digit, -38.5))
             }
         }
-        // "day streak", letter by letter.
+        // "days in a row", letter by letter.
         for (n, letter) in Self.label.enumerated() {
             let a = l - 0.50 - Double(n) * 0.025, s = spring(a, 13, 8)
             guard a > 0 else { break }
@@ -385,9 +385,9 @@ struct StreakScene {
         }
     }
 
-    /// The letters of "day streak" and where each starts, measured once.
+    /// The letters of "days in a row" and where each starts, measured once.
     private static let label: [(text: String, x: Double)] = {
-        let words = "day streak", font = CTFontCreateWithName("Nunito-ExtraBold" as CFString, 21, nil)
+        let words = "days in a row", font = CTFontCreateWithName("Nunito-ExtraBold" as CFString, 21, nil)
         func width(_ s: String) -> Double {
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [.init(kCTFontAttributeName as String): font]))
             return CTLineGetTypographicBounds(line, nil, nil, nil)

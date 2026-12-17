@@ -194,8 +194,8 @@ struct MeiCard: View {
             // The art: Mei waving on soft rays, the name plate over its bottom right corner.
             ZStack {
                 RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: look.wash))
-                CardRays().fill(Color.white.opacity(0.85))
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                // A soft glow behind Mei, not trading-card rays and name plate (owner, 2026-12-17).
+                Circle().fill(Color.white.opacity(0.9)).frame(width: 190, height: 190).blur(radius: 18).offset(y: 10)
                 ForEach(Array(Self.sparkles.enumerated()), id: \.offset) { _, sp in
                     Image(systemName: "sparkle")
                         .font(.system(size: sp.2, weight: .black))
@@ -207,16 +207,6 @@ struct MeiCard: View {
                     .offset(y: 14)
             }
             .frame(height: 262)
-            .overlay(alignment: .bottomTrailing) {
-                Text("MEI")
-                    .font(Theme.font(34, .black, scales: false))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 18)
-                    .frame(height: 56)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: look.bottom)))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white, lineWidth: 3))
-                    .offset(x: -10, y: 22)
-            }
             .padding(.top, 24)
             .zIndex(1)
 
@@ -255,10 +245,10 @@ struct MeiCard: View {
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
-            .padding(.top, 30)
+            .padding(.top, 14)
             .padding(.bottom, 6)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: look.wash)).padding(.top, 0))
-            .padding(.top, -20)
+            .padding(.top, 10)
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 16)
@@ -296,25 +286,6 @@ struct MeiCard: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 50)
-    }
-}
-
-/// Soft rays from the middle of the art panel, as on a trading card.
-private struct CardRays: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let c = CGPoint(x: rect.midX, y: rect.midY + 10)
-        let r = max(rect.width, rect.height)
-        let n = 12
-        for i in 0..<n {
-            let a = Double(i) / Double(n) * 2 * .pi
-            let w = 0.09
-            p.move(to: c)
-            p.addLine(to: CGPoint(x: c.x + r * cos(a - w), y: c.y + r * sin(a - w)))
-            p.addLine(to: CGPoint(x: c.x + r * cos(a + w), y: c.y + r * sin(a + w)))
-            p.closeSubpath()
-        }
-        return p
     }
 }
 

@@ -53,7 +53,7 @@ enum GojMoment: Identifiable, Equatable {
             case 365: line = "One whole year. Mei is so proud of you."
             default: line = "\(n) days. Mei is so proud of you."
             }
-            return Card(pose: .cheer(coin: n >= 30), count: n, title: "day streak", line: line, button: "Nice")
+            return Card(pose: .cheer(coin: n >= 30), count: n, title: "days in a row", line: line, button: "Nice")
         case .hug:
             return Card(pose: .hug, title: "You're back", line: "No catching up. Just one thing.", button: "Okay")
         case .trip:

@@ -8,8 +8,9 @@ import SwiftUI
 /// Colours from the Chore Wheel design (owner's pick; outside the app's usual sky-blue family).
 enum WheelColors {
     static let ink = Color(hex: 0x1A1A1A)
-    static let button = Color(hex: 0x1C1C1E)
-    static let buttonOff = Color(hex: 0x8A8A92)
+    // Our blue, not black (owner, 2026-12-17: the design's black pills were another app's look).
+    static let button = Theme.action
+    static let buttonOff = Color(hex: 0xAEBDF2)
     static let caption = Color(hex: 0x6E6E78)
     static let badgeOuter = Color(hex: 0x3D5AD6)
     static let badgeInner = Color(hex: 0x5873E3)
@@ -100,17 +101,11 @@ struct ChoreResultBar: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
         .frame(height: 54)
-        .background(
-            LinearGradient(stops: [
-                .init(color: WheelColors.resultBand.opacity(0), location: 0),
-                .init(color: WheelColors.resultBand, location: 0.2),
-                .init(color: WheelColors.resultBand, location: 0.8),
-                .init(color: WheelColors.resultBand.opacity(0), location: 1),
-            ], startPoint: .leading, endPoint: .trailing)
-        )
+        .background(Capsule().fill(.white).shadow(color: Color(hex: 0x2F8FE0).opacity(0.12), radius: 12, y: 5))
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(.updatesFrequently)
@@ -149,7 +144,7 @@ struct ChoreWheelView: View {
             let stage = ChorePage.stageScale(in: geo.size)
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    BigTitle(lines: ["Quest", "Wheel"])
+                    BigTitle(lines: ["Spin", "with Mei"])
                         .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
@@ -302,13 +297,13 @@ struct ChoreWheelView: View {
 
     private var spinButton: some View {
         Button(action: startSpin) {
-            Text(busy ? "Good luck!" : (spinsLeft > 0 ? "Let's Spin (\(spinsLeft)/3)" : "No spins left"))
+            Text(busy ? "Good luck!" : (spinsLeft > 0 ? (spinsLeft == 1 ? "Spin (1 left)" : "Spin (\(spinsLeft) left)") : "No spins left"))
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(.white)
                 .frame(maxWidth: 342)
                 .frame(height: 60)
                 .background(Capsule().fill(!canSpin && !busy ? WheelColors.buttonOff : WheelColors.button))
-                .shadow(color: .black.opacity(0.12), radius: 0, x: 0, y: 6)
+                .shadow(color: Theme.action.opacity(0.28), radius: 12, x: 0, y: 6)
         }
         .buttonStyle(PressScale())
         .disabled(!canSpin)
@@ -318,7 +313,7 @@ struct ChoreWheelView: View {
     private var refreshText: String {
         guard let at = store.wheelRefreshAt else { return "3 spins ready" }
         let secs = max(0, Int(at.timeIntervalSince(now).rounded(.up)))
-        return "Chances Refresh in \(secs / 60):" + String(format: "%02d", secs % 60)
+        return "New spins in \(secs / 60):" + String(format: "%02d", secs % 60)
     }
 
     private func startSpin() {

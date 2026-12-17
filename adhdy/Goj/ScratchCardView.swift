@@ -175,7 +175,7 @@ struct ScratchCardView: View {
     /// What's under the silver.
     private var prize: some View {
         VStack(spacing: 10) {
-            Text("You got")
+            Text("Mei found")
                 .font(Theme.font(14, .heavy, scales: false))
                 .foregroundStyle(Color(hex: 0x8C3D59))
             SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
@@ -219,7 +219,7 @@ struct ScratchCardView: View {
                     SoftPaw().fill(Color(hex: 0x8E93A1)).padding(11)
                 }
                 .frame(width: 64, height: 64)
-                Text("SCRATCH ME!")
+                Text("RUB ME!")
                     .font(Theme.font(22, .black, scales: false))
                     .tracking(1)
                 Text("Lucky Paw card")
@@ -393,7 +393,7 @@ struct ScratchCardView: View {
                 .frame(maxWidth: 342)
                 .frame(height: 60)
                 .background(Capsule().fill(enabled || revealing ? WheelColors.button : WheelColors.buttonOff))
-                .shadow(color: .black.opacity(0.12), radius: 0, x: 0, y: 6)
+                .shadow(color: Theme.action.opacity(0.28), radius: 12, x: 0, y: 6)
         }
         .buttonStyle(PressScale())
         .disabled(!enabled)
