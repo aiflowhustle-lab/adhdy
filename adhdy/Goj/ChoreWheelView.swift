@@ -97,7 +97,10 @@ struct ChoreResultBar: View {
             Text(text)
                 .font(Theme.font(22, .heavy, scales: false))
                 .foregroundStyle(WheelColors.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
+        .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
         .frame(height: 54)
         .background(
@@ -287,8 +290,9 @@ struct ChoreWheelView: View {
 
     private func resultBar(_ shown: Int) -> some View {
         let chore = chores[shown]
-        return ChoreResultBar(icon: chore.icon, text: chore.label,
-                              label: spinning ? "Spinning" : "Current quest: \(chore.label)")
+        let words = chore.mine?.text ?? chore.label       // your own words whole, not shortened
+        return ChoreResultBar(icon: chore.icon, text: words,
+                              label: spinning ? "Spinning" : "Current quest: \(words)")
     }
 
     private var spinsLeft: Int { store.wheelSpinsLeft }
@@ -503,7 +507,7 @@ private struct HubRing: Shape {
 /// rotation changes, so the Canvas (text, icons) is drawn once instead of 60 times a second.
 private struct WheelSlices: View, Equatable {
     let chores: [Chore]
-    static func == (a: Self, b: Self) -> Bool { a.chores.map(\.label) == b.chores.map(\.label) && a.chores.map(\.id) == b.chores.map(\.id) }
+    static func == (a: Self, b: Self) -> Bool { a.chores.map(\.wheelLines) == b.chores.map(\.wheelLines) && a.chores.map(\.id) == b.chores.map(\.id) }
     private static let slice = "M170 170 L123.6 27.3 A150 150 0 0 1 216.4 27.3 Z"
 
     var body: some View {
@@ -525,8 +529,9 @@ private struct WheelSlices: View, Equatable {
                 var t = c
                 t.translateBy(x: 170, y: 44.5)          // the names end before the hub's tip
                 t.rotate(by: .degrees(-90))
-                t.draw(Text(chore.label)
-                        .font(Theme.font(10.8, .heavy, scales: false))
+                let lines = chore.wheelLines
+                t.draw(Text(lines.joined(separator: "\n"))
+                        .font(Theme.font(lines.count > 1 ? 10 : 10.8, .heavy, scales: false))
                         .foregroundColor(Color(hex: 0x1D1D1F)),
                        at: .zero, anchor: .trailing)
 

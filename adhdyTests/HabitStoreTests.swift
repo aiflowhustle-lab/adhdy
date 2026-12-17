@@ -704,16 +704,17 @@ final class HabitStoreTests: XCTestCase {
         return HabitStore(defaults: defaults, live: false)
     }
 
-    func testTheWheelTakesTwoHabitsAndOneNote() {
+    func testTheWheelTakesThreeHabitsAndTwoNotes() {
         let s = with(["Water", "Walk", "Read", "Stretch"])
         s.dropInJar("Call the dentist")
         s.dropInJar("Pay the phone bill")
         let mine = s.mineForWheel
-        XCTAssertEqual(mine.map(\.kind), [.habit, .habit, .note])
-        XCTAssertEqual(mine.last?.text, "Pay the phone bill")       // the newest note
+        XCTAssertEqual(mine.map(\.kind), [.habit, .habit, .habit, .note, .note])
+        XCTAssertEqual(mine[3].text, "Pay the phone bill")       // the newest note first
         let wheel = Chore.wheel(on: now, mine: mine)
         XCTAssertEqual(wheel.count, 10)
-        XCTAssertEqual(wheel.compactMap(\.mine).count, 3)
+        XCTAssertEqual(wheel.compactMap(\.mine).count, 5)
+        XCTAssertEqual(Set(wheel.filter { $0.mine == nil }.map(\.group)).count, 5)   // one quest from every group
         XCTAssertEqual(Set(wheel.map(\.id)).count, 10)
         for i in wheel.indices where wheel[i].mine != nil {     // never side by side
             XCTAssertNil(wheel[(i + 1) % 10].mine)
@@ -756,7 +757,17 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(Chore.short("Walk"), "Walk")
         XCTAssertEqual(Chore.short("Take my meds"), "Take meds")
         XCTAssertEqual(Chore.short("Drink a glass of water"), "Drink water")
-        XCTAssertEqual(Chore.short("Get out of bed"), "Get out bed")
+        XCTAssertEqual(Chore.short("Get out of bed"), "Out of bed")
+    }
+
+    func testYourWordsShowWholeOnTwoLines() {
+        XCTAssertEqual(Chore.lines("Walk"), ["Walk"])
+        XCTAssertEqual(Chore.lines("Call the dentist"), ["Call the", "dentist"])
+        XCTAssertEqual(Chore.lines("Stretch like a cat"), ["Stretch", "like a cat"])
+        XCTAssertEqual(Chore.lines("Get out of bed"), ["Get out", "of bed"])
+        for text in ["Drink a glass of water", "Walk to the mailbox", "Supercalifragilistic expialidocious x"] {
+            XCTAssertTrue(Chore.lines(text).allSatisfy { $0.count <= 11 }, text)
+        }
     }
 
     func testAQuestNeverSaysTheSameAsYours() {

@@ -1029,8 +1029,9 @@ final class HabitStore: ObservableObject {
 
     // MARK: Your own things on the wheel (2026-12-16)
 
-    /// Up to three of your own things for the wheel: habits not ticked today (the ones on Home first)
-    /// and notes in Mei's jar (newest first), two habits and one note when there are both.
+    /// Up to five of your own things for the wheel (owner, 2026-12-17, was three): habits not ticked
+    /// today (the ones on Home first) and notes in Mei's jar (newest first); three habits and two
+    /// notes when there are both, and one kind fills the places the other leaves.
     var mineForWheel: [MineTask] {
         let batch = Set(currentBatch.map(\.id))
         let open = unfinishedToday.sorted { batch.contains($0.id) && !batch.contains($1.id) }
@@ -1038,7 +1039,7 @@ final class HabitStore: ObservableObject {
         let notes = brainDump.reversed().filter { $0.doneOn == nil }
             .map { MineTask(kind: .note, ref: $0.id, text: $0.text) }
         let max = Chore.mineMax
-        let noteCount = min(notes.count, Swift.max(1, max - habits.count))
+        let noteCount = min(notes.count, Swift.max(2, max - habits.count))
         let take = Array(habits.prefix(max - noteCount)) + notes.prefix(noteCount)
         return Array(take.prefix(max))
     }
