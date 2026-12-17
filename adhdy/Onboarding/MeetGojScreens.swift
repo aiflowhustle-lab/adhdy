@@ -49,6 +49,7 @@ struct GojColourScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
     @State private var dealt = false
+    @State private var lean: CGSize = .zero
 
     private var picked: GojCoat { GojCoat(rawValue: raw) ?? .white }
     /// Corner places for the four others, in the 402 pt wide board.
@@ -70,7 +71,7 @@ struct GojColourScreen: View {
                         pick(coat)
                     } label: {
                         MeiCard(coat: coat, live: on)
-                            .modifier(Floating(seed: Double(GojCoat.allCases.firstIndex(of: coat) ?? 0), big: on))
+                            .modifier(Floating(seed: Double(GojCoat.allCases.firstIndex(of: coat) ?? 0), big: on, lean: on ? lean : .zero))
                     }
                     .buttonStyle(PressableStyle())
                     .scaleEffect(dealt ? (on ? Self.middle : Self.corner) : 0.2)
@@ -88,8 +89,11 @@ struct GojColourScreen: View {
             .scaleEffect(Phone.small ? 0.78 : 1)
             .frame(height: Phone.small ? 437 : 560)
             .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { g in
-                guard abs(g.translation.width) > abs(g.translation.height) else { return }
+            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { g in
+                if !reduceMotion { lean = g.translation }
+            }.onEnded { g in
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { lean = .zero }
+                guard abs(g.translation.width) > 40, abs(g.translation.width) > abs(g.translation.height) else { return }
                 let all = GojCoat.allCases, i = all.firstIndex(of: picked) ?? 0
                 pick(all[g.translation.width < 0 ? (i + 1) % all.count : (i - 1 + all.count) % all.count])
             })
@@ -110,10 +114,14 @@ struct GojColourScreen: View {
     }
 }
 
-/// A card hanging in the air: it drifts up and down and rocks a little. Still with Reduce Motion.
+/// A card hanging in the air (owner, 2026-12-17: "make them feel alive"): it drifts up and down,
+/// rocks, and turns a little in depth as if it hangs on a breath of air, each card on its own beat.
+/// The big one also catches a soft shine every few seconds and leans toward a finger dragging on
+/// the board (`lean`). All of it is a function of time on one `Beat`. Still with Reduce Motion.
 private struct Floating: ViewModifier {
     var seed: Double
     var big: Bool
+    var lean: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -121,10 +129,40 @@ private struct Floating: ViewModifier {
             let t = reduceMotion ? 0 : tl.date.timeIntervalSinceReferenceDate
             let a = t / (3.1 + 0.37 * seed) * 2 * .pi + seed * 1.9
             let b = t / (4.3 + 0.29 * seed) * 2 * .pi + seed * 0.8
+            let c = t / (5.7 + 0.41 * seed) * 2 * .pi + seed * 2.6
+            // The finger's pull, at most about 9 degrees each way.
+            let pullX = Double(max(-1, min(1, lean.width / 160))) * 9
+            let pullY = Double(max(-1, min(1, lean.height / 160))) * 7
+            let depth = reduceMotion ? 0 : (big ? 3.0 : 6.0)
             content
+                .overlay { if big && !reduceMotion { Shine(t: t) } }
+                .rotation3DEffect(.degrees(depth * sin(c) + pullX), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                .rotation3DEffect(.degrees(depth * 0.6 * cos(a) - pullY), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
                 .rotationEffect(.degrees(reduceMotion ? 0 : (big ? 0.8 : 2.2) * sin(b)))
                 .offset(x: reduceMotion ? 0 : (big ? 0 : 3) * cos(b), y: reduceMotion ? 0 : (big ? 5 : 9) * sin(a))
         }
+    }
+}
+
+/// A soft band of light that sweeps across the big card once every 4.5 s.
+private struct Shine: View {
+    var t: Double
+
+    var body: some View {
+        let cycle = 4.5, sweep = 1.1
+        let p = t.truncatingRemainder(dividingBy: cycle) / sweep     // 0...1 while it sweeps
+        GeometryReader { geo in
+            let w = geo.size.width
+            LinearGradient(colors: [.white.opacity(0), .white.opacity(0.3), .white.opacity(0)],
+                           startPoint: .leading, endPoint: .trailing)
+                .frame(width: w * 0.45, height: geo.size.height * 1.6)
+                .rotationEffect(.degrees(22))
+                .offset(x: -w * 0.6 + (w * 1.7) * min(p, 1), y: -geo.size.height * 0.3)
+                .opacity(p < 1 ? 1 : 0)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .blendMode(.plusLighter)
+        .allowsHitTesting(false)
     }
 }
 
