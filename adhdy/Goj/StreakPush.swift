@@ -49,7 +49,7 @@ struct StreakPushView: View {
             .accessibilityAddTraits(.isHeader)
 
             Button {
-                Haptics.tap()
+                Haptics.typeTick()
                 done()
             } label: {
                 Text("Keep it going")
@@ -81,22 +81,23 @@ struct StreakPushView: View {
 
     /// What is felt and heard, each at its moment.
     private func play() async {
+        Haptics.prepareType()
         guard !still else {
             buttonIn = true
-            Haptics.success()
+            Haptics.typeTick()
             GojSounds.shared.play(.streakLand)
             return
         }
         typealias S = StreakScene
         let beats: [(Double, () -> Void)] = [
-            (S.ears, { Haptics.slice(); GojSounds.shared.play(.peep) }),
-            (S.n1, { Haptics.slice(); GojSounds.shared.play(.nudge) }),
-            (S.n2, { Haptics.slice(); GojSounds.shared.play(.nudge) }),
-            (S.shove + 0.1, { Haptics.tap() }),
+            (S.ears, { Haptics.typeTick(); GojSounds.shared.play(.peep) }),
+            (S.n1, { Haptics.typeTick(); GojSounds.shared.play(.nudge) }),
+            (S.n2, { Haptics.typeTick(); GojSounds.shared.play(.nudge) }),
+            (S.shove + 0.1, { Haptics.typeTick() }),
             (S.tip, { GojSounds.shared.play(.fall) }),
-            (S.land, { Haptics.success(); GojSounds.shared.play(.streakLand) }),
-            (S.land + 0.5, { Haptics.slice() }),
-            (S.shades, { Haptics.tap(); GojSounds.shared.play(.shades) }),
+            (S.land, { Haptics.typeTick(); GojSounds.shared.play(.streakLand) }),
+            (S.land + 0.5, { Haptics.typeTick() }),
+            (S.shades, { Haptics.typeTick(); GojSounds.shared.play(.shades) }),
             (S.button, { withAnimation(.spring(response: 0.5, dampingFraction: 0.65)) { buttonIn = true } }),
             (S.land + 4, { settled = true }),
         ]
