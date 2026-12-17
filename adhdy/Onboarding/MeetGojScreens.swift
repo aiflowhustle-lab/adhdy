@@ -39,102 +39,74 @@ private struct MeetTitle: View {
 
 // MARK: - 2. His colour
 
-/// Mei's card (owner, 2026-12-17, after a picture of a character trading card; the layout idea only,
-/// our cat, colours and words): one big card in the middle with a title tab, Mei waving on soft rays,
-/// a name plate and three rows about this Mei. Five round heads under it pick the coat, and a
-/// sideways swipe on the card does the same; the card turns over to show the new one.
-/// She or he is its own step now (`MeiPronounScreen`).
+/// Five floating Mei cards (owner, 2026-12-17: "bring back the old look of 5 floating cards but
+/// keep this design"): the picked coat's `MeiCard` big in the middle and waving, the other four
+/// smaller at the corners, tilted and still, each drifting on its own beat. A tap on a corner card
+/// springs it into the middle; a sideways swipe moves to the next coat. Dealt out from the middle
+/// when the screen opens. She or he is its own step (`MeiPronounScreen`).
 struct GojColourScreen: View {
     var onNext: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(GojCoat.key) private var raw = GojCoat.white.rawValue
-
-    @State private var shown: GojCoat = GojCoat(rawValue: UserDefaults.standard.string(forKey: GojCoat.key) ?? "") ?? .white
-    @State private var turn: Double = 0          // the card's turn while it flips, in degrees
     @State private var dealt = false
-    @State private var flipping = false
 
     private var picked: GojCoat { GojCoat(rawValue: raw) ?? .white }
+    /// Corner places for the four others, in the 402 pt wide board.
+    private static let corners: [(x: CGFloat, y: CGFloat, tilt: Double)] =
+        [(-124, -170, -5), (124, -170, 4), (-124, 170, 4), (124, 170, -5)]
+    private static let middle: CGFloat = 0.68, corner: CGFloat = 0.4
 
     var body: some View {
         VStack(spacing: 0) {
-            MeetTitle(title: "Pick your Mei", line: "Swipe or tap a colour. You can change it later.")
+            MeetTitle(title: "Pick your Mei", line: "Tap a card. You can change it later.")
             Spacer(minLength: 0)
-            MeiCard(coat: shown)
-                .modifier(Floating(seed: 1, big: true))
-                .rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
-                .scaleEffect(dealt ? (Phone.small ? 0.8 : 1) : 0.6)
-                .opacity(dealt ? 1 : 0)
-                .frame(height: Phone.small ? 430 : 540)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 24).onEnded { g in
-                    guard abs(g.translation.width) > abs(g.translation.height) else { return }
-                    let all = GojCoat.allCases, i = all.firstIndex(of: picked) ?? 0
-                    let next = g.translation.width < 0 ? (i + 1) % all.count : (i - 1 + all.count) % all.count
-                    pick(all[next], forward: g.translation.width < 0)
-                })
-                .accessibilityElement(children: .combine)
-                .accessibilityAction(named: "Next colour") {
-                    let all = GojCoat.allCases
-                    pick(all[((all.firstIndex(of: picked) ?? 0) + 1) % all.count], forward: true)
+            ZStack {
+                let others = GojCoat.allCases.filter { $0 != picked }
+                ForEach(GojCoat.allCases) { coat in
+                    let on = coat == picked
+                    let i = others.firstIndex(of: coat) ?? 0
+                    let slot = Self.corners[i]
+                    Button {
+                        pick(coat)
+                    } label: {
+                        MeiCard(coat: coat, live: on)
+                            .modifier(Floating(seed: Double(GojCoat.allCases.firstIndex(of: coat) ?? 0), big: on))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .scaleEffect(dealt ? (on ? Self.middle : Self.corner) : 0.2)
+                    .rotationEffect(.degrees(!dealt ? slot.tilt * 5 : on ? 0 : slot.tilt))
+                    .offset(x: on || !dealt ? 0 : slot.x, y: !dealt ? 40 : on ? 0 : slot.y)
+                    .opacity(dealt ? 1 : 0)
+                    .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.68)
+                        .delay(on ? 0 : 0.12 + 0.08 * Double(i)), value: dealt)
+                    .zIndex(on ? 1 : 0)
+                    .accessibilityLabel(MeiCard.Look.of(coat).title + " Mei")
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
+            }
+            .frame(width: 402, height: 560)
+            .scaleEffect(Phone.small ? 0.78 : 1)
+            .frame(height: Phone.small ? 437 : 560)
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { g in
+                guard abs(g.translation.width) > abs(g.translation.height) else { return }
+                let all = GojCoat.allCases, i = all.firstIndex(of: picked) ?? 0
+                pick(all[g.translation.width < 0 ? (i + 1) % all.count : (i - 1 + all.count) % all.count])
+            })
             Spacer(minLength: 0)
-            coatRow
-                .padding(.bottom, Phone.small ? 12 : 20)
             PrimaryButton(title: "That's my Mei", action: onNext)
                 .padding(.horizontal, 24)
                 .padding(.bottom, Phone.small ? 16 : 28)
         }
         .padding(.top, Phone.small ? 16 : 56)
-        .onAppear {
-            shown = picked
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.7)) { dealt = true }
-        }
+        .onAppear { dealt = true }
     }
 
-    /// The five coats as round heads; the picked one sits in a periwinkle ring.
-    private var coatRow: some View {
-        HStack(spacing: 12) {
-            ForEach(GojCoat.allCases) { coat in
-                let on = coat == picked
-                Button {
-                    let all = GojCoat.allCases
-                    pick(coat, forward: (all.firstIndex(of: coat) ?? 0) > (all.firstIndex(of: picked) ?? 0))
-                } label: {
-                    Image(coat.button)
-                        .resizable()
-                        .scaledToFit()
-                        .padding(5)
-                        .frame(width: 52, height: 52)
-                        .background(Circle().fill(coat.card))
-                        .overlay(Circle().strokeBorder(on ? GojoColor.orange : .clear, lineWidth: 3))
-                        .scaleEffect(on ? 1.08 : 1)
-                }
-                .buttonStyle(PressScale())
-                .accessibilityLabel(MeiCard.Look.of(coat).title)
-                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-            }
-        }
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: raw)
-    }
-
-    /// Saves the coat at once and turns the card over to it.
-    private func pick(_ coat: GojCoat, forward: Bool) {
-        guard coat != picked, !flipping else { return }
+    /// Saves the coat at once; the card springs into the middle and the old one takes a corner.
+    private func pick(_ coat: GojCoat) {
+        guard coat != picked else { return }
         Haptics.tap()
-        raw = coat.rawValue
-        guard !reduceMotion else { shown = coat; return }
-        flipping = true
-        let side: Double = forward ? -90 : 90
-        withAnimation(.easeIn(duration: 0.16)) { turn = side }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 160_000_000)
-            shown = coat
-            turn = -side
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { turn = 0 }
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            flipping = false
-        }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.78)) { raw = coat.rawValue }
     }
 }
 
@@ -160,6 +132,8 @@ private struct Floating: ViewModifier {
 /// and three short rows. Laid out on 300 x 500 pt.
 struct MeiCard: View {
     var coat: GojCoat
+    /// Waves and blinks; the corner cards stand still (they are small and many).
+    var live = true
 
     /// What each coat's card says, and its colours.
     struct Look {
@@ -202,7 +176,7 @@ struct MeiCard: View {
                         .foregroundStyle(ink.opacity(0.55))
                         .offset(x: sp.0, y: sp.1)
                 }
-                GojHomeRig(act: .wave, moving: true, autoBlink: true, coat: coat)
+                GojHomeRig(act: live ? .wave : .stand, moving: live, autoBlink: live, coat: coat)
                     .frame(width: 190, height: 201)
                     .offset(y: 14)
             }
