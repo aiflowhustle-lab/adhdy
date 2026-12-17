@@ -28,13 +28,14 @@ struct HomeView: View {
     @State private var shortcut: HomeShortcut?
     /// The red dot on the Calendar chip shows until it's opened once.
     @AppStorage("goj.calendarSeen") private var calendarSeen = false
+    @State private var showDays = false
 
     /// Another screen is over Home, or the page is scrolled past the scene: everything that moves
     /// there stops until it can be seen again.
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
-            || showJar || showMood || showFocus || recap != nil || moment != nil
+            || showJar || showMood || showFocus || showDays || recap != nil || moment != nil
     }
 
     // Goj and the celebration
@@ -123,15 +124,13 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showDays) { DayPickerSheet(day: $day).environmentObject(store) }
         .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
         .fullScreenCover(isPresented: $showFocus) { SitWithMeiView(startWith: focusHabit).environmentObject(store) }
         .onReceive(NotificationCenter.default.publisher(for: .openMeiJar)) { _ in showJar = true }
         .sheet(item: $shortcut) { item in
             switch item {
-            case .calendar:
-                DayPickerSheet(day: $day)
-                    .presentationDetents([.large])
-                    .presentationCornerRadius(34)
+            case .calendar: EmptyView()     // a full-screen cover now (showDays)
             case .closet: ClosetView().environmentObject(store)
             }
         }
@@ -605,7 +604,7 @@ struct HomeView: View {
             Button {
                 Haptics.tap()
                 calendarSeen = true
-                shortcut = .calendar
+                showDays = true
             } label: {
                 CalendarGlyph()
                     .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
@@ -1680,52 +1679,214 @@ private struct CounterFrame: PreferenceKey {
 
 // MARK: - Calendar sheet
 
-/// A simple month picker. Picking a day takes Home there.
+/// Pick a day (restyled 2026-12-17: the system's date picker looked out of place). A full-screen
+/// cover on Home's periwinkle with one white card holding our own month: the day shown on Home is a
+/// filled blue circle, today has a blue ring, days with a tick have a pale tile and a gold dot.
+/// One tap on a day takes Home there.
 struct DayPickerSheet: View {
+    @EnvironmentObject private var store: HabitStore
     @Binding var day: Date
     @Environment(\.dismiss) private var dismiss
-    @State private var pick: Date
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var monthOffset: Int
+
+    private static let futureMonths = 2
+    private var cal: Calendar { store.weekCalendar }
 
     init(day: Binding<Date>) {
         _day = day
-        _pick = State(initialValue: day.wrappedValue)
+        let c = Calendar.current
+        let shown = c.dateInterval(of: .month, for: day.wrappedValue)?.start ?? Date()
+        let now = c.dateInterval(of: .month, for: Date())?.start ?? Date()
+        _monthOffset = State(initialValue: c.dateComponents([.month], from: now, to: shown).month ?? 0)
     }
+
+    private var monthStart: Date {
+        let now = cal.dateInterval(of: .month, for: Date())?.start ?? Date()
+        return cal.date(byAdding: .month, value: monthOffset, to: now) ?? now
+    }
+
+    private var earliestOffset: Int {
+        let first = cal.dateInterval(of: .month, for: store.startDate)?.start ?? Date()
+        let now = cal.dateInterval(of: .month, for: Date())?.start ?? Date()
+        return -max(0, cal.dateComponents([.month], from: first, to: now).month ?? 0)
+    }
+
+    private var cells: [Date?] {
+        let days = cal.range(of: .day, in: .month, for: monthStart)?.count ?? 30
+        let lead = (cal.component(.weekday, from: monthStart) - cal.firstWeekday + 7) % 7
+        var out: [Date?] = Array(repeating: nil, count: lead)
+        for i in 0..<days { out.append(cal.date(byAdding: .day, value: i, to: monthStart)) }
+        while out.count % 7 != 0 { out.append(nil) }
+        return out
+    }
+
+    private var weekdayLetters: [String] {
+        let symbols = cal.veryShortStandaloneWeekdaySymbols
+        return (0..<7).map { symbols[(cal.firstWeekday - 1 + $0) % 7] }
+    }
+
+    private var onToday: Bool { cal.isDateInToday(day) }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("Pick a day")
-                        .font(Theme.font(26, .heavy))
-                        .foregroundStyle(Theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    CloseButton { dismiss() }
-                }
-                DatePicker("Day", selection: $pick, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
-                    .tint(Theme.link)
-                    .padding(12)
-                    .rowFill()
-                HStack(spacing: 12) {
-                    Button("Today") {
-                        day = Calendar.current.startOfDay(for: Date())
-                        dismiss()
+                header
+                card
+                if !onToday {
+                    Button {
+                        go(to: Date())
+                    } label: {
+                        Text("Back to today")
+                            .font(Theme.font(17, .heavy))
+                            .foregroundStyle(Theme.action)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .background(Capsule().fill(.white))
                     }
-                    .buttonStyle(SecondaryPill())
-                    Button("Go to day") {
-                        day = Calendar.current.startOfDay(for: pick)
-                        dismiss()
-                    }
-                    .buttonStyle(PrimaryPill())
+                    .buttonStyle(PressScale())
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
             .padding(.bottom, 30)
         }
-        .background(Color.white.ignoresSafeArea())
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .background(
+            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        )
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Pick a day")
+                    .font(Theme.font(30, .black))
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Tap a day to see it.")
+                    .font(Theme.font(14, .bold))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            Spacer(minLength: 0)
+            Button {
+                Haptics.tap()
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(.white.opacity(0.22)))
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel("Close")
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: 12) {
+            HStack {
+                arrow("chevron.left", label: "Previous month", enabled: monthOffset > earliestOffset) { monthOffset -= 1 }
+                Spacer()
+                Text(monthStart.formatted(.dateTime.month(.wide).year()))
+                    .font(Theme.font(22, .black))
+                    .foregroundStyle(Theme.ink)
+                    .contentTransition(.numericText())
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                arrow("chevron.right", label: "Next month", enabled: monthOffset < Self.futureMonths) { monthOffset += 1 }
+            }
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(weekdayLetters[i])
+                        .font(Theme.font(13, .heavy, scales: false))
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 6) {
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
+                    if let d { cell(d) } else { Color.clear.frame(height: 46) }
+                }
+            }
+            HStack(spacing: 6) {
+                Circle().fill(Theme.paw).frame(width: 7, height: 7)
+                Text("A day with a tick")
+                    .font(Theme.font(13, .bold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(.top, 4)
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 16)
+        .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.white))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: monthOffset)
+    }
+
+    private func cell(_ d: Date) -> some View {
+        let shown = cal.isDate(d, inSameDayAs: day)
+        let today = cal.isDateInToday(d)
+        let ticked = store.wins(on: d) > 0
+        let early = cal.startOfDay(for: d) < cal.startOfDay(for: store.startDate) && !today
+        let number = cal.component(.day, from: d)
+        return Button {
+            go(to: d)
+        } label: {
+            ZStack {
+                if shown {
+                    Circle().fill(LinearGradient(colors: [Color(hex: 0x6F8BF0), Theme.action], startPoint: .top, endPoint: .bottom))
+                } else if ticked {
+                    Circle().fill(Theme.periWash)
+                }
+                if today && !shown {
+                    Circle().strokeBorder(Theme.action, lineWidth: 2.5)
+                }
+                Text("\(number)")
+                    .font(Theme.font(17, shown || today ? .black : .bold, scales: false))
+                    .foregroundStyle(shown ? .white : (early ? Theme.muted.opacity(0.45) : Theme.ink))
+                if ticked {
+                    Circle().fill(shown ? .white : Theme.paw)
+                        .frame(width: 5, height: 5)
+                        .offset(y: 13)
+                }
+            }
+            .frame(width: 42, height: 42)
+            .frame(maxWidth: .infinity)
+            .frame(height: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+        .disabled(early)
+        .accessibilityLabel(d.formatted(.dateTime.weekday(.wide).day().month(.wide))
+                            + (today ? ", today" : "") + (ticked ? ", a habit ticked" : ""))
+        .accessibilityAddTraits(shown ? .isSelected : [])
+    }
+
+    private func arrow(_ name: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: name)
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(Theme.action)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Theme.periWash))
+                .frame(width: 44, height: 44)
+        }
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(label)
+    }
+
+    private func go(to d: Date) {
+        Haptics.tap()
+        day = cal.startOfDay(for: d)
+        dismiss()
     }
 }
 
