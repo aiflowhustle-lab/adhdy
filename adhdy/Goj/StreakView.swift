@@ -435,8 +435,9 @@ struct WeekRow: View {
             let status = store.status(of: day)
             ZStack {
                 if case .today = status {
-                    // In line: the big pad (centred 18% below the paw's middle) sits on the date.
-                    let paw: CGFloat = inLine ? 44 : 60
+                    // The big pad (centred about 20% below the paw's middle) sits on the date, and the
+                    // date stays on the row's line like every other day (owner, 2026-12-17: it was pushed down).
+                    let paw: CGFloat = inLine ? 44 : 50
                     Group {
                         PawEdge(width: paw * 0.07)
                             .shadow(color: Theme.periShadow, radius: inLine ? 3 : 5, y: inLine ? 2 : 3)
@@ -444,11 +445,10 @@ struct WeekRow: View {
                             .fill(kept(day) ? Theme.action : Theme.periWash)
                     }
                     .frame(width: paw, height: paw)
-                    .offset(y: inLine ? -paw * 0.18 : 0)
+                    .offset(y: -paw * (inLine ? 0.18 : 0.21))
                 }
                 Text("\(n)")
-                    .font(Theme.font(status.isToday ? (inLine ? 14 : 15) : 18, .heavy, scales: false))
-                    .offset(y: status.isToday && !inLine ? 10 : 0)
+                    .font(Theme.font(status.isToday ? (inLine ? 14 : 16) : 18, .heavy, scales: false))
                     .foregroundStyle(color(for: status, kept: kept(day)))
                 if status == .rest {
                     Image(systemName: "moon.fill")
