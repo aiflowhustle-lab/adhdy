@@ -117,21 +117,21 @@ struct StreakView: View {
     }
 
     private var meiOnStage: some View {
-        VStack(spacing: 6) {
-            // The welcome's speech bubble (`QuizBubbleShape`): medium, two even lines, tail to Mei.
+        VStack(spacing: 0) {
+            // The welcome's speech bubble, smaller, up at Mei's right with its tail to the left.
             Text(line)
-                .font(Theme.font(18, .black, scales: false))
+                .font(Theme.font(15, .black, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
-                .lineSpacing(1)
-                .padding(.horizontal, 22)
-                .frame(width: 272, height: 76)
+                .padding(.horizontal, 16)
+                .frame(width: 200, height: 60)
                 .padding(.bottom, QuizLayout.tail)
                 .background(
-                    QuizBubbleShape(tail: QuizLayout.tail)
+                    QuizBubbleShape(tail: QuizLayout.tail, tailAt: 0.2, corner: 22)
                         .fill(Color.white)
                         .shadow(color: Theme.periShadow, radius: 12, y: 6)
                 )
+                .offset(x: 74, y: 12)
                 .accessibilityLabel(line.replacingOccurrences(of: "\n", with: " "))
             ZStack(alignment: .bottom) {
                 Ellipse()

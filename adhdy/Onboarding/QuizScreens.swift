@@ -17,13 +17,17 @@ enum QuizLayout {
 /// A rounded box with a small tail at the bottom centre, pointing down at Goj.
 struct QuizBubbleShape: Shape {
     var tail: CGFloat
+    /// Where the tail sits along the bottom, 0 (left) to 1 (right); the centre unless asked.
+    var tailAt: CGFloat = 0.5
+    var corner: CGFloat = 26
     func path(in rect: CGRect) -> Path {
         let box = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height - tail)
-        var p = Path(roundedRect: box, cornerRadius: 26, style: .continuous)
+        var p = Path(roundedRect: box, cornerRadius: corner, style: .continuous)
         var t = Path()
-        t.move(to: CGPoint(x: rect.midX - 12, y: box.maxY - 1))
-        t.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.maxY), control: CGPoint(x: rect.midX - 3, y: box.maxY + tail * 0.6))
-        t.addQuadCurve(to: CGPoint(x: rect.midX + 12, y: box.maxY - 1), control: CGPoint(x: rect.midX + 3, y: box.maxY + tail * 0.6))
+        let x = rect.minX + rect.width * tailAt
+        t.move(to: CGPoint(x: x - 12, y: box.maxY - 1))
+        t.addQuadCurve(to: CGPoint(x: x, y: rect.maxY), control: CGPoint(x: x - 3, y: box.maxY + tail * 0.6))
+        t.addQuadCurve(to: CGPoint(x: x + 12, y: box.maxY - 1), control: CGPoint(x: x + 3, y: box.maxY + tail * 0.6))
         t.closeSubpath()
         p.addPath(t)
         return p
