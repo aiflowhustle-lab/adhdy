@@ -281,11 +281,9 @@ private struct FirstTickScene: View {
     }
     private var worldTint: Color { coat == .white ? Color(hex: 0x8EA5FA) : Color(hex: look.top) }
     private var confetti: [Color] {
-        let gold = Color(hex: 0xFFC84A), pink = Color(hex: 0xFF9EC4), aqua = Color(hex: 0x7FDCE0)
-        if coat == .white {
-            return [Color(hex: 0x8EA5FA), Self.blue, pink, gold, .white, Color(hex: 0xC3B5FF), aqua]
-        }
-        return [Color(hex: look.top), Self.blue, pink, gold, .white, Color(hex: look.bottom), aqua]
+        // One colour family on screen (owner, 2026-12-18: "not multiple colours in one screen"):
+        // blues and white only, for every coat.
+        [Color(hex: 0x8EA5FA), Self.blue, Theme.action, .white, Color(hex: 0xB9C6FC), Color(hex: 0xDDE3FE)]
     }
 
     @ViewBuilder private var background: some View {
@@ -550,13 +548,13 @@ private struct FirstTickScene: View {
         VStack(spacing: 10) {
             LetterTitle(text: "Hi! I'm \(MeiName.shown).", t: t - 5.22)
             VStack(spacing: 0) {
-                WrittenLine(text: "Finally get things done,", p: Ease.inOutCubic(Ease.seg(t, 5.82, 6.42)))
-                WrittenLine(text: "without the overwhelm.", p: Ease.inOutCubic(Ease.seg(t, 6.44, 7.04)))
+                WrittenLine(text: "Less pressure, more done.", p: Ease.inOutCubic(Ease.seg(t, 5.82, 6.42)))
+                WrittenLine(text: "One tick at a time.", p: Ease.inOutCubic(Ease.seg(t, 6.44, 7.04)))
             }
         }
         .position(x: w / 2, y: stage.y + 120)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hi! I'm \(MeiName.shown). Finally get things done, without the overwhelm.")
+        .accessibilityLabel("Hi! I'm \(MeiName.shown). Less pressure, more done. One tick at a time.")
     }
 
     @ViewBuilder private var letsGo: some View {
@@ -821,7 +819,7 @@ private struct PawFlight: View {
     static let start = 4.44
     static func duration(_ i: Int) -> Double { 0.55 + 0.17 * Double((i * 7) % 12) / 11 }
     static func arrival(_ i: Int) -> Double { start + Double(i) * 0.022 + duration(i) }
-    static let colours = [Color(hex: 0x647EF0), Color(hex: 0x8EA5FA), Color(hex: 0xFF9EC4), Color(hex: 0xA98BF5)]
+    static let colours = [Color(hex: 0x647EF0), Color(hex: 0x8EA5FA), Theme.action, Color(hex: 0xB9C6FC)]
 
     var body: some View {
         Canvas { g, _ in
@@ -881,7 +879,7 @@ private struct WrittenLine: View {
     var body: some View {
         Text(text)
             .font(Theme.hand(25))
-            .foregroundStyle(Color(red: 76 / 255, green: 94 / 255, blue: 210 / 255))
+            .foregroundStyle(Theme.action)
             .fixedSize()
             .mask(alignment: .leading) {
                 GeometryReader { g in
