@@ -127,6 +127,8 @@ final class HabitStore: ObservableObject {
     static let saveKey = "goj.habits.v1"
     /// The last save that could not be read in full, kept as it was.
     static let unreadableKey = "goj.habits.unreadable"
+    /// The app's own store, for a tick from a notification's Done button (not in tests).
+    static weak var live: HabitStore?
     /// When "Start over" was last used: an older life in iCloud must not come back.
     static let startedOverKey = "goj.startedOverAt"
     private var saveKey: String { Self.saveKey }
@@ -146,6 +148,7 @@ final class HabitStore: ObservableObject {
         }
         loading = false
         guard live else { return }
+        HabitStore.live = self
         #if DEBUG
         // -debug.goodThings clear (Home asks again) or sample (a week of them, for screenshots).
         switch UserDefaults.standard.string(forKey: "debug.goodThings") {
@@ -223,6 +226,7 @@ final class HabitStore: ObservableObject {
 
     /// What Goj says when nothing is happening. Chill and cool.
     var idleLine: String {
+        if isOnBreak(Date()) && doneTodayCount == 0 { return "You're on a break. Rest well. I'll be here." }
         if today.isEmpty, isWeekendOff(Date()) { return "Nothing to do today. Enjoy your weekend." }
         if today.isEmpty { return "Add one tiny thing. I'll be here." }
         if allDoneToday { return "All done for today. Time to rest." }
@@ -471,6 +475,46 @@ final class HabitStore: ObservableObject {
     /// the weekends that were free.
     private(set) var weekendsOff: [DaySpan] = []
 
+    // MARK: Taking a break (2026-12-18)
+
+    /// Days off the person asked for in Settings: no messages, and the days count as rest days.
+    private(set) var breaks: [DaySpan] = []
+
+    func isOnBreak(_ day: Date) -> Bool {
+        let d = Calendar.current.startOfDay(for: day)
+        return breaks.contains { $0.holds(d) }
+    }
+
+    /// The first day back, while a break is on.
+    var breakUntil: Date? {
+        let today = Calendar.current.startOfDay(for: Date())
+        return breaks.last.flatMap { span in span.holds(today) ? span.to : nil }
+    }
+
+    /// From today, for `days` days (today counts as the first).
+    func takeBreak(days: Int, now: Date = Date()) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        guard let end = cal.date(byAdding: .day, value: max(1, days), to: today) else { return }
+        if let last = breaks.last, last.holds(today) { breaks[breaks.count - 1].to = end }
+        else { breaks.append(DaySpan(from: today, to: end)) }
+        history = nil
+        objectWillChange.send()
+        save()
+        syncReminders(force: true)
+    }
+
+    /// Back early: the break ends before today (the days already taken stay rest days).
+    func endBreak(now: Date = Date()) {
+        let today = Calendar.current.startOfDay(for: now)
+        guard let last = breaks.last, last.holds(today) else { return }
+        if last.from >= today { breaks.removeLast() } else { breaks[breaks.count - 1].to = today }
+        history = nil
+        objectWillChange.send()
+        save()
+        syncReminders(force: true)
+    }
+
     func isWeekendOff(_ day: Date) -> Bool {
         guard !weekendsOff.isEmpty, Calendar.current.isDateInWeekend(day) else { return false }
         return weekendsOff.contains { $0.holds(day) }
@@ -503,7 +547,7 @@ final class HabitStore: ObservableObject {
         let todayStart = cal.startOfDay(for: now)
         var d = week.start
         while d < week.end && d < todayStart {
-            if d >= first && !didWin(on: d) && !isWeekendOff(d) { return d }
+            if d >= first && !didWin(on: d) && !isWeekendOff(d) && !isOnBreak(d) { return d }
             guard let next = cal.date(byAdding: .day, value: 1, to: d) else { break }
             d = next
         }
@@ -517,7 +561,7 @@ final class HabitStore: ObservableObject {
         if d == todayStart { return .today(wins(on: d)) }
         if d > todayStart || d < cal.startOfDay(for: startDate) { return .future }
         if didWin(on: d) { return .done }
-        if isWeekendOff(d) { return .rest }
+        if isWeekendOff(d) || isOnBreak(d) { return .rest }
         if let rest = restDay(inWeekOf: d, asOf: now), cal.isDate(rest, inSameDayAs: d) { return .rest }
         return .missed
     }
@@ -1214,6 +1258,7 @@ final class HabitStore: ObservableObject {
         var giftStars: Int?
         var weekendsOff: [DaySpan]?
         var goodThings: [GoodThing]?
+        var breaks: [DaySpan]?
     }
 
     /// `replacing` is "Start over": the only fresh save allowed on top of real progress in iCloud.
@@ -1232,7 +1277,7 @@ final class HabitStore: ObservableObject {
                             ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone,
                             pawsEver: pawsEver, dotsFound: dotsFound,
                             streakShown: streakShown, streakShownOn: streakShownOn, giftStars: giftStars,
-                            weekendsOff: weekendsOff, goodThings: goodThings)
+                            weekendsOff: weekendsOff, goodThings: goodThings, breaks: breaks)
         let defaults = self.defaults, key = saveKey, live = self.live
         let young = isYoung, fresh = isFresh, total = pawsEver, start = startDate
         let write = {
@@ -1368,6 +1413,7 @@ final class HabitStore: ObservableObject {
         moods = s.moods ?? []
         brainDump = s.brainDump ?? []
         goodThings = s.goodThings ?? []
+        breaks = s.breaks ?? []
         funMenu = s.funMenu ?? Self.starterFunMenu
         windDown = s.windDown ?? Self.starterWindDown
         questClaims = s.questClaims ?? [:]
@@ -1473,7 +1519,7 @@ final class HabitStore: ObservableObject {
             FocusActivity.end()
         }
         loading = true
-        weekendsOff = []
+        weekendsOff = []; breaks = []
         completions = []; paws = 0; tripIndex = 0; giftsReady = 0; stars = 0
         streakShown = 0; streakShownOn = nil
         pawsEver = 0; dotsFound = 0; giftStars = 0; freshFind = nil

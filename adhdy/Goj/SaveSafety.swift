@@ -48,6 +48,7 @@ extension HabitStore.Snapshot {
         sift("waitingQuests", WaitingQuest.self)
         sift("weekendsOff", DaySpan.self)
         sift("goodThings", GoodThing.self)
+        sift("breaks", DaySpan.self)
         check("wearing", OutfitID.self)
         check("focusSession", FocusSession.self)
         check("scratchCard", ScratchCard.self)

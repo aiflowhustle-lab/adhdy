@@ -16,7 +16,7 @@ enum GojPrefs {
 
     /// Everything the app keeps outside `HabitStore`, cleared by "Start over".
     static let allKeys = [
-        soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey,
+        soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey, QuietHours.key,
         "goj.profileName", GojCoat.key, MeiPronoun.key, MeiName.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
         "goj.lastOpenDay", "goj.moment.firstHabit", HabitStore.freshStartKey, HomePlace.key, "goj.focus.sound", MeiHello.oldNudgeKey, MeiHello.recentKey, HabitStore.recapSeenKey,
     ]
@@ -38,6 +38,7 @@ struct MeSettingsCard: View {
     @AppStorage(GojPrefs.hapticsKey) private var haptics = true
     @AppStorage(GojPrefs.reminderOnKey) private var reminderOn = false
     @AppStorage(GojPrefs.reminderMinutesKey) private var reminderMinutes = 9 * 60
+    @AppStorage(QuietHours.key) private var quiet = true
     @AppStorage("adhdy.didOnboard") private var didOnboard = true
     @Environment(\.scenePhase) private var phase
     @State private var blocked = false
@@ -54,6 +55,58 @@ struct MeSettingsCard: View {
                 if reminderOn { store.syncReminders(force: true) }
             }
         )
+    }
+
+    /// Take a break (2026-12-18): no messages, and the days are rest days, so the streak waits.
+    @ViewBuilder private var breakRow: some View {
+        if let back = store.breakUntil {
+            MeRow(icon: "glossy-timer", title: "On a break", note: "Back \(Self.backDay(back)). Your streak is safe.") {
+                Button {
+                    Haptics.tap()
+                    withAnimation(.easeInOut(duration: 0.25)) { store.endBreak() }
+                } label: {
+                    Text("I'm back")
+                        .font(Theme.font(15, .heavy))
+                        .foregroundStyle(Theme.action)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(Theme.periWash))
+                }
+            }
+            .padding(.vertical, 6)
+        } else {
+            MeRow(icon: "glossy-timer", title: "Take a break", note: "No messages. Your streak waits.") {
+                Menu {
+                    ForEach([1, 3, 7], id: \.self) { n in
+                        Button(n == 1 ? "Today" : "\(n) days") {
+                            Haptics.tap()
+                            withAnimation(.easeInOut(duration: 0.25)) { store.takeBreak(days: n) }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Pick")
+                            .font(Theme.font(15, .heavy))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 11, weight: .heavy))
+                    }
+                    .foregroundStyle(Theme.action)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(Theme.periWash))
+                }
+                .accessibilityLabel("Take a break")
+            }
+            .padding(.vertical, 6)
+        }
+    }
+
+    static func backDay(_ date: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInTomorrow(date) { return "tomorrow" }
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("EEEE")
+        return "on " + f.string(from: date)
     }
 
     var body: some View {
@@ -92,6 +145,14 @@ struct MeSettingsCard: View {
                     }
                     .padding(.leading, 46)
                 }
+                MeRow(icon: "glossy-moon", title: "Quiet at night", note: "10 pm to 8 am, no sound.") {
+                    Toggle("Quiet at night", isOn: Binding(get: { quiet }, set: { quiet = $0; store.syncReminders(force: true) }))
+                        .labelsHidden()
+                        .tint(Theme.action)
+                }
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+                breakRow
                 MeRow(icon: "glossy-globe", title: "\(MeiName.shown)'s place", trailing: {
                     Picker("\(MeiName.shown)'s place", selection: $place) {
                         ForEach(HomePlace.allCases) { Text($0.title).tag($0.rawValue) }

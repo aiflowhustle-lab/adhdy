@@ -4,7 +4,10 @@ import SwiftUI
 struct AdhdyApp: App {
     @StateObject private var habits = HabitStore()
 
-    init() { Theme.registerFonts() }
+    init() {
+        Theme.registerFonts()
+        MeiNotifications.shared.register()      // Done and In 30 minutes on a habit reminder
+    }
 
     var body: some Scene {
         WindowGroup {

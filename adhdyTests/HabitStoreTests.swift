@@ -812,4 +812,38 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(Souvenir.stories.count, Souvenir.all.count)
         for place in Souvenir.all { XCTAssertFalse(place.story.isEmpty) }
     }
+
+    func testABreakHoldsTheStreakAndEnds() {
+        let s = store(ticked: [1, 2, 3])
+        XCTAssertEqual(s.streak(asOf: day(7)), 0)          // three days missed: the run is gone
+        s.takeBreak(days: 3, now: day(4))                  // the 4th, 5th and 6th
+        XCTAssertTrue(s.isOnBreak(day(6)))
+        XCTAssertFalse(s.isOnBreak(day(7)))
+        XCTAssertEqual(s.status(of: day(5), asOf: day(7)), .rest)
+        XCTAssertEqual(s.streak(asOf: day(7)), 3)          // held, not grown
+
+        let now = store(ticked: [])
+        now.takeBreak(days: 7)
+        XCTAssertNotNil(now.breakUntil)
+        now.endBreak()
+        XCTAssertNil(now.breakUntil)                     // "I'm back" ends it now
+        XCTAssertFalse(now.isOnBreak(Date()))
+    }
+
+    func testQuietHoursMoveASnoozeToTheMorning() {
+        let cal = Calendar.current
+        let late = cal.date(bySettingHour: 23, minute: 10, second: 0, of: Date())!
+        let morning = QuietHours.after(late)
+        XCTAssertEqual(cal.component(.hour, from: morning), 8)
+        XCTAssertTrue(cal.isDate(morning, inSameDayAs: cal.date(byAdding: .day, value: 1, to: late)!))
+        let noon = cal.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
+        XCTAssertEqual(QuietHours.after(noon), noon)
+        XCTAssertTrue(QuietHours.holds(minutes: 23 * 60))
+        XCTAssertFalse(QuietHours.holds(minutes: 9 * 60))
+    }
+
+    func testEveryNotificationCanCarryMeisFace() {
+        XCTAssertNotNil(MeiFace.attachment())
+        XCTAssertNotNil(MeiFace.attachment())         // a fresh copy each time
+    }
 }
