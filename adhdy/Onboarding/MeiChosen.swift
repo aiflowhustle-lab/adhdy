@@ -864,7 +864,7 @@ private struct LetterTitle: View {
         let rise = Ease.outCubic(Ease.seg(u, 0, 0.45))
         return Text(s)
             .font(Theme.font(35, .black, scales: false))
-            .foregroundStyle(Color(hex: 0x2B3A9E))   // deep blue, same family as the line under it (owner, 2026-12-18)
+            .foregroundStyle(Theme.inkSlate)
             .scaleEffect(max(0.01, pop))
             .offset(y: 60 * (1 - rise))
             .rotationEffect(.degrees((i % 2 == 0 ? 12 : -12) * (1 - rise)))
@@ -879,7 +879,7 @@ private struct WrittenLine: View {
     var body: some View {
         Text(text)
             .font(Theme.hand(25))
-            .foregroundStyle(Theme.action)
+            .foregroundStyle(Theme.inkSlate)
             .fixedSize()
             .mask(alignment: .leading) {
                 GeometryReader { g in

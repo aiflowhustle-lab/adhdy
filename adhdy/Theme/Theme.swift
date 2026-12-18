@@ -19,6 +19,7 @@ enum Theme {
     static let chipLine   = Color(hex: 0xCDE6F3)
     static let track      = Color(hex: 0xE6F4FB)
     static let ink        = Color(hex: 0x142B4D)   // main text (navy)
+    static let inkSlate   = Color(hex: 0x2F3550)   // ink slate: Mei's intro title and line (owner, 2026-12-18)
     static let muted      = Color(hex: 0x5A7894)   // secondary text (4.6:1 on white)
     static let doneText   = Color(hex: 0x6E86A0)
     static let line       = Color(hex: 0xD6ECF6)
