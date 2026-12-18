@@ -23,6 +23,17 @@ struct StreakPushView: View {
 
     private var still: Bool { reduceMotion || voiceOver }
 
+    /// Fresh start runs its first part faster (owner, 2026-12-18: "make the flow short"): scene time
+    /// before the landing goes 1.4 times as fast, after it at normal speed.
+    private var pace: Double { fresh ? 1.4 : 1 }
+    private func sceneTime(_ real: Double) -> Double {
+        let l = StreakScene.land / pace
+        return real < l ? real * pace : StreakScene.land + (real - l)
+    }
+    private func real(_ scene: Double) -> Double {
+        scene < StreakScene.land ? scene / pace : StreakScene.land / pace + (scene - StreakScene.land)
+    }
+
     /// Debug builds: `-debug.streakAt 5.2` holds one instant, to look at it.
     private static let held: Double? = {
         #if DEBUG
@@ -40,7 +51,7 @@ struct StreakPushView: View {
                     Canvas { g, size in scene.draw(g, size, Self.held ?? StreakScene.restful) }
                 } else {
                     TimelineView(Beat(fps: settled ? 30 : 60)) { context in
-                        Canvas { g, size in scene.draw(g, size, max(0, context.date.timeIntervalSince(start))) }
+                        Canvas { g, size in scene.draw(g, size, sceneTime(max(0, context.date.timeIntervalSince(start)))) }
                     }
                 }
             }
@@ -78,8 +89,8 @@ struct StreakPushView: View {
 
     /// A tap while Mei is still busy with the old number goes straight to the new one.
     private func skip() {
-        guard !still, Date().timeIntervalSince(start) < StreakScene.land - 0.35 else { return }
-        start = Date().addingTimeInterval(-(StreakScene.land - 0.3))
+        guard !still, Date().timeIntervalSince(start) < real(StreakScene.land - 0.35) else { return }
+        start = Date().addingTimeInterval(-real(StreakScene.land - 0.3))
     }
 
     /// What is felt and heard, each at its moment.
@@ -116,7 +127,7 @@ struct StreakPushView: View {
             (S.land + 4, { settled = true }),
         ]
         for (at, act) in beats {
-            let wait = at - Date().timeIntervalSince(start)
+            let wait = real(at) - Date().timeIntervalSince(start)
             if wait < -0.1 { continue }             // skipped past
             if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
             guard !Task.isCancelled else { return }
@@ -164,7 +175,7 @@ struct StreakScene {
     static let n1 = 1.58, n2 = 2.02, shove = 2.42, tip = 2.66, back = 2.98, land = 3.40
     static let hug = land + 0.70, shades = land + 1.20, button = land + 1.35, peek = land + 2.1
     /// Fresh start: the 0 leaves the cloud flipping, Mei shakes off the dust, nods after the sunglasses.
-    static let flip = n1 + 0.10, shake = land + 0.74, nod = shades + 0.36
+    static let flip = n1 + 0.10, shake = land + 0.74, nod = shades + 0.32
     /// A quiet moment near the end: what Reduce Motion shows.
     static let restful = land + 5
 
@@ -455,7 +466,7 @@ struct StreakScene {
 
     /// The letters of "days in a row" and where each starts, measured once.
     private static let label = letters("days in a row")
-    private static let freshLabel = letters("Day 1. Here we go.")
+    private static let freshLabel = letters("Here we go.")
     private static func letters(_ words: String) -> [(text: String, x: Double)] {
         let font = CTFontCreateWithName("Nunito-ExtraBold" as CFString, 21, nil)
         func width(_ s: String) -> Double {
