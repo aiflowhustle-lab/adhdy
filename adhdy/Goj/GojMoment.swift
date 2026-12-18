@@ -206,8 +206,20 @@ private struct CardMomentView: View {
             momentBackground
             VStack(spacing: 0) {
                 Spacer(minLength: 20)
-                GojRig(pose: card.pose, delay: 0.3)
-                    .frame(maxWidth: 280, maxHeight: 300)
+                Group {
+                    if card.pose == .highFive {
+                        // Home's Mei with the chubby raised paw (owner, 2026-12-18: the moments'
+                        // long thin paw looked ugly). In the coat, without clothes: a scarf covers the
+                        // raised paw, and the other moments show Mei without clothes too.
+                        GojHomeRig(eyes: .happy, act: .wave, happy: true)
+                            .compositingGroup()
+                            .frame(width: 250, height: 265)
+                            .frame(maxWidth: 280, maxHeight: 300, alignment: .bottom)
+                    } else {
+                        GojRig(pose: card.pose, delay: 0.3)
+                            .frame(maxWidth: 280, maxHeight: 300)
+                    }
+                }
                     .scaleEffect(pictureIn ? 1 : 0.5, anchor: .bottom)
                     .offset(y: pictureIn ? 0 : 120)
                     .opacity(pictureIn ? 1 : 0)
