@@ -378,12 +378,11 @@ private struct TripRevealView: View {
         .accessibilityLabel(opened ? "\(MeiName.shown) with the open gift" : "Open the gift")
     }
 
-    /// What Mei says about the trip, in the welcome's speech bubble at her right, tail toward her
-    /// (owner, 2026-12-18: one font, the title alone under her). Gone once the gift is open.
+    /// "Mei's back!" in the welcome's speech bubble at her right, tail toward her (owner, 2026-12-18:
+    /// one font; the story stands alone under her). Gone once the gift is open.
     private func storyBubble(_ k: CGFloat) -> some View {
-        let story = souvenir?.story ?? Souvenir.homeStory(trip: level - 1)
-        return Text(BalancedLines.split(story, maxPerLine: 22))
-            .font(Theme.font(14, .black, scales: false))
+        return Text("\(MeiName.shown)'s back!")
+            .font(Theme.font(17, .black, scales: false))
             .foregroundStyle(GojoColor.ink)
             .multilineTextAlignment(.center)
             .lineSpacing(1)
@@ -398,9 +397,10 @@ private struct TripRevealView: View {
             )
             .scaleEffect(k * (textIn && !opened ? 1 : 0.6), anchor: .bottomLeading)
             .opacity(textIn && !opened ? 1 : 0)
-            .offset(x: (souvenir == nil ? 40 : 112) * k, y: (souvenir == nil ? 18 : 4) * k)
+            .offset(x: (souvenir == nil ? 34 : 86) * k, y: (souvenir == nil ? 22 : 24) * k)
             .allowsHitTesting(false)
-            .accessibilityLabel("\(MeiName.shown) says: \(story)")
+            .accessibilityLabel("\(MeiName.shown)'s back!")
+            .accessibilityAddTraits(.isHeader)
             .animation(.spring(response: 0.45, dampingFraction: 0.72), value: textIn)
             .animation(.easeOut(duration: 0.25), value: opened)
     }
@@ -409,17 +409,25 @@ private struct TripRevealView: View {
 
     private var texts: some View {
         VStack(spacing: 6) {
-            Text(opened ? "Level \(level)" : "\(MeiName.shown)'s back")
-                .font(Theme.font(34, .black))
-                .foregroundStyle(.white)
-                .id(opened)
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
-                .accessibilityAddTraits(.isHeader)
             if opened {
+                Text("Level \(level)")
+                    .font(Theme.font(34, .black))
+                    .foregroundStyle(.white)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .accessibilityAddTraits(.isHeader)
                 Text("\(levelName). A new trip starts.")
                     .font(Theme.font(17, .bold))
                     .foregroundStyle(.white.opacity(0.92))
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            } else {
+                // The story alone under Mei (owner, 2026-12-18); "Mei's back" is in her bubble.
+                Text(BalancedLines.split(souvenir?.story ?? Souvenir.homeStory(trip: level - 1), maxPerLine: 30))
+                    .font(Theme.font(19, .heavy))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             }
