@@ -25,15 +25,16 @@ struct StreakView: View {
                 chips
                     .padding(.horizontal, 20)
                     .padding(.top, 14)
-                Color.clear.frame(height: 26)
+                Color.clear.frame(height: 44)
                 MonthCalendar(monthOffset: $monthOffset)
                     .padding(.horizontal, 16)
                     .padding(.top, 24)
                     .padding(.bottom, 40)
                     .background(
-                        // A white sheet with round top corners (no hill, no peeking cat).
-                        UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous)
+                        // A white sheet whose top edge is a soft wave, like surf on a beach (owner, 2026-12-18).
+                        SurfShape()
                             .fill(Color.white)
+                            .padding(.top, -30)
                             .padding(.bottom, -600)
                     )
             }
@@ -260,6 +261,21 @@ struct Scallop: Shape {
             let pt = CGPoint(x: c.x + rr * cos(t - .pi / 2), y: c.y + rr * sin(t - .pi / 2))
             i == 0 ? p.move(to: pt) : p.addLine(to: pt)
         }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// White below a gentle wave across the top: rises on the left, dips, rises again at the right.
+private struct SurfShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY + 22))
+        p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY + 14),
+                   control1: CGPoint(x: rect.width * 0.35, y: rect.minY - 10),
+                   control2: CGPoint(x: rect.width * 0.7, y: rect.minY + 30))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         p.closeSubpath()
         return p
     }
