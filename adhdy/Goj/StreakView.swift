@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Goj's streak screen (owner, 2026-12-08): the streak as a big number with a badge, Goj's line,
-/// the longest streak, the weekly rest day, and a month calendar where kept days join into pills.
+/// Goj's streak screen: the number above Mei (as the streak celebration ends), Mei's line in a bubble,
+/// two chips (best, rest day) and a white sheet with the month, where kept days join into pills.
+/// Rebuilt 2026-12-18 so it no longer follows Finch's layout (badge beside number, card, peeking hill).
 /// Opens from Home's streak label and week strip.
 struct StreakView: View {
     @EnvironmentObject private var store: HabitStore
@@ -9,6 +10,7 @@ struct StreakView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var monthOffset = 0
     @State private var popped = false
+    @State private var greet = 0
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -17,27 +19,23 @@ struct StreakView: View {
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
                 hero
-                    .padding(.top, 10)
-                Text(store.streak > 0 ? "One tiny thing a day keeps it going. No rush." : "Tick one tiny thing today and we start a streak.")
-                    .font(Theme.font(17, .heavy))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 32)
-                    .padding(.top, 14)
-                Text(store.longestStreak == 1 ? "Longest: 1 day" : "Longest: \(store.longestStreak) days")
-                    .font(Theme.font(15, .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(.top, 2)
+                meiOnStage
                     .padding(.top, 6)
-                restDayCard
+                chips
                     .padding(.horizontal, 20)
-                    .padding(.top, 22)
-                gojOnHill
-                    .padding(.top, 18)
+                    .padding(.top, 14)
+                Color.clear.frame(height: 26)
                 MonthCalendar(monthOffset: $monthOffset)
                     .padding(.horizontal, 16)
+                    .padding(.top, 24)
                     .padding(.bottom, 40)
-                    .background(Color.white)
+                    .background(
+                        // A white sheet with round top corners (no hill, no peeking cat).
+                        UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous)
+                            .fill(Color.white)
+                            .padding(.bottom, -600)
+                    )
             }
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
@@ -91,117 +89,114 @@ struct StreakView: View {
         }
     }
 
-    // MARK: Hero: badge and number
+    // MARK: Hero: the number above Mei, as the streak celebration ends
 
     private var hero: some View {
-        HStack(spacing: 20) {
-            StreakBadge(size: 132, on: store.streak > 0)
+        VStack(spacing: -22) {
+            Text("\(store.streak)")
+                .font(Theme.font(92, .black, scales: false))
+                .foregroundStyle(.white)
+                .contentTransition(.numericText())
                 .scaleEffect(popped ? 1 : 0.6)
-                .rotationEffect(.degrees(popped ? 0 : -20))
-            VStack(alignment: .leading, spacing: -16) {
-                Text("\(store.streak)")
-                    .font(Theme.font(84, .black, scales: false))
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText())
-                Text(store.streak == 1 ? "day in a row!" : "days in a row!")
-                    .font(Theme.font(24, .heavy, scales: false))
-                    .foregroundStyle(.white)
-            }
-            .shadow(color: Theme.periShadow, radius: 8, y: 4)
+            Text(store.streak == 1 ? "day in a row" : "days in a row")
+                .font(Theme.font(20, .heavy, scales: false))
+                .foregroundStyle(.white.opacity(0.95))
         }
+        .shadow(color: Theme.periShadow, radius: 8, y: 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+        .accessibilityLabel(store.streak == 1 ? "1 day in a row" : "\(store.streak) days in a row")
         .accessibilityAddTraits(.isHeader)
     }
 
-    // MARK: Rest day
+    // MARK: Mei, whole, with a word
 
-    private var restDayCard: some View {
-        let left = store.restDaysLeftThisWeek
-        return HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Rest day")
-                    .font(Theme.font(19, .heavy))
-                    .foregroundStyle(.white)
-                Text("Miss one day a week and your streak stays. \(MeiName.shown) gets it.")
-                    .font(Theme.font(14, .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Rectangle()
-                .fill(.white.opacity(0.35))
-                .frame(width: 1.5)
-                .padding(.vertical, 4)
-            VStack(spacing: 8) {
-                Image("glossy-moon")
-                    .resizable().scaledToFit()
-                    .frame(width: 44, height: 44)
-                    .opacity(left > 0 ? 1 : 0.45)
-                Text("\(left)/1 THIS WEEK")
-                    .font(Theme.font(11, .black, scales: false))
-                    .tracking(0.8)
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 96)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 18)
-        .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(.white.opacity(0.18))
-                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(.white.opacity(0.28), lineWidth: 1))
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(left > 0 ? "Rest day: one left this week. Miss one day a week and your streak stays."
-                                      : "Rest day used this week. Miss one day a week and your streak stays.")
+    private var line: String {
+        store.streak > 0 ? "One tiny thing a day keeps it going. No rush."
+                         : "Tick one tiny thing today and we start again."
     }
 
-    // MARK: Goj peeking over the hill
-
-    private var gojOnHill: some View {
-        ZStack(alignment: .bottom) {
-            PeekGoj(greeting: .cheer)
-                .frame(width: 150)
-                .offset(x: 18, y: 26)              // his lower half hides behind the hill
-            HillShape()
-                .fill(Color.white)
-                .frame(height: 54)
+    private var meiOnStage: some View {
+        VStack(spacing: 8) {
+            Text(line)
+                .font(Theme.font(15, .bold))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .background(
+                    TalkShape()
+                        .fill(Color.white)
+                        .shadow(color: Theme.periShadow, radius: 10, y: 5)
+                )
+                .padding(.horizontal, 40)
+            ZStack(alignment: .bottom) {
+                Ellipse()
+                    .fill(.white.opacity(0.22))
+                    .frame(width: 130, height: 22)
+                    .offset(y: 4)
+                GojPet(cheering: false, playID: greet, playSteps: store.streak > 0 ? [(.wave, 1.6), (.proud, 2.4)] : [(.wave, 1.6)],
+                       wearing: store.worn)
+                    .frame(width: 140, height: 148)
+            }
+            .frame(height: 156, alignment: .bottom)
         }
-        .frame(height: 150, alignment: .bottom)
-        .clipped()
+        .onAppear {
+            guard greet == 0 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { greet = 1 }
+        }
+    }
+
+    // MARK: Two small facts
+
+    private var chips: some View {
+        let left = store.restDaysLeftThisWeek
+        return HStack(spacing: 10) {
+            chip(icon: "glossy-star", title: "Best",
+                 value: store.longestStreak == 1 ? "1 day" : "\(store.longestStreak) days")
+                .accessibilityLabel("Longest: \(store.longestStreak) days")
+            chip(icon: "glossy-moon", title: "Rest day", value: left > 0 ? "1 left this week" : "Used this week", faded: left == 0)
+                .accessibilityLabel(left > 0 ? "Rest day: one left this week. Miss one day a week and your streak stays."
+                                             : "Rest day used this week. Miss one day a week and your streak stays.")
+        }
+    }
+
+    private func chip(icon: String, title: String, value: String, faded: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            Image(icon)
+                .resizable().scaledToFit()
+                .frame(width: 30, height: 30)
+                .opacity(faded ? 0.5 : 1)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .font(Theme.font(12, .bold))
+                    .foregroundStyle(.white.opacity(0.85))
+                Text(value)
+                    .font(Theme.font(15, .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity)
+        .background(Capsule().fill(.white.opacity(0.2)))
+        .accessibilityElement(children: .ignore)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
-// MARK: - Badge
-
-/// The streak badge: the streak celebration's glossy paw with a white edge and a white tick on its pad.
-struct StreakBadge: View {
-    var size: CGFloat
-    /// A streak is going: the paw is filled blue with a tick. With none it is pale, no tick.
-    var on = true
-
-    // Same look as the calendar's paws and pills (owner, 2026-12-17: "same theme"): flat
-    // periwinkle with a white edge, no dark outline or glossy beans.
-    var body: some View {
-        ZStack {
-            PawEdge(width: size * 0.075)
-                .shadow(color: Theme.periShadow, radius: 10, y: 6)
-            if on {
-                SoftPaw().fill(LinearGradient(colors: [Color(hex: 0x7C95F6), Color(hex: 0x5874E8)], startPoint: .top, endPoint: .bottom))
-                TickShape()
-                    .stroke(.white, style: StrokeStyle(lineWidth: size * 0.07, lineCap: .round, lineJoin: .round))
-                    .frame(width: size * 0.24, height: size * 0.17)
-                    .offset(y: size * 0.235)
-            } else {
-                SoftPaw().fill(Theme.periWash)
-            }
-            Sparkle().fill(.white)
-                .frame(width: size * 0.15, height: size * 0.15)
-                .offset(x: size * 0.52, y: -size * 0.44)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+/// Mei's speech bubble here: a round box with a small tail pointing down at Mei.
+private struct TalkShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path(roundedRect: r, cornerRadius: 20, style: .continuous)
+        p.move(to: CGPoint(x: r.midX - 9, y: r.maxY - 1))
+        p.addQuadCurve(to: CGPoint(x: r.midX + 2, y: r.maxY + 10), control: CGPoint(x: r.midX - 2, y: r.maxY + 2))
+        p.addQuadCurve(to: CGPoint(x: r.midX + 9, y: r.maxY - 1), control: CGPoint(x: r.midX + 5, y: r.maxY + 3))
+        p.closeSubpath()
+        return p
     }
 }
 
@@ -265,31 +260,6 @@ struct Scallop: Shape {
             let pt = CGPoint(x: c.x + rr * cos(t - .pi / 2), y: c.y + rr * sin(t - .pi / 2))
             i == 0 ? p.move(to: pt) : p.addLine(to: pt)
         }
-        p.closeSubpath()
-        return p
-    }
-}
-
-private struct TickShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.55))
-        p.addLine(to: CGPoint(x: rect.minX + rect.width * 0.38, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        return p
-    }
-}
-
-/// A gentle hill: white below a soft wave.
-private struct HillShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: rect.minY + 22))
-        p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY + 14),
-                   control1: CGPoint(x: rect.width * 0.35, y: rect.minY - 10),
-                   control2: CGPoint(x: rect.width * 0.7, y: rect.minY + 30))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         p.closeSubpath()
         return p
     }
