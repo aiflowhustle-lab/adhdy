@@ -10,6 +10,9 @@ import SwiftUI
 struct StreakPushView: View {
     let days: Int
     let line: String            // read by VoiceOver with the number
+    /// Fresh start (owner, 2026-12-18): the first tick after a lost streak. A grey 0 on the cloud,
+    /// one paw tap, it flips up into a 1 that lands on Mei's ears; a shake, the sunglasses, a nod.
+    var fresh = false
     var done: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -30,7 +33,7 @@ struct StreakPushView: View {
     }()
 
     var body: some View {
-        let scene = StreakScene(days: days, coat: .current)
+        let scene = StreakScene(days: fresh ? 1 : days, coat: .current, fresh: fresh)
         ZStack(alignment: .bottom) {
             Group {
                 if still || Self.held != nil {
@@ -45,14 +48,14 @@ struct StreakPushView: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: skip)
             .accessibilityElement()
-            .accessibilityLabel("\(days) days in a row. \(line)")
+            .accessibilityLabel(fresh ? "Day 1. Here we go." : "\(days) days in a row. \(line)")
             .accessibilityAddTraits(.isHeader)
 
             Button {
                 Haptics.typeTick()
                 done()
             } label: {
-                Text("Keep it going")
+                Text(fresh ? "Let's go" : "Keep it going")
                     .font(Theme.font(18, .heavy))
                     .foregroundStyle(Theme.action)
                     .frame(maxWidth: .infinity)
@@ -89,7 +92,18 @@ struct StreakPushView: View {
             return
         }
         typealias S = StreakScene
-        let beats: [(Double, () -> Void)] = [
+        let beats: [(Double, () -> Void)] = fresh ? [
+            (S.ears, { Haptics.typeTick(); GojSounds.shared.play(.peep) }),
+            (S.n1, { Haptics.typeTick(); GojSounds.shared.play(.nudge) }),
+            (S.flip, { Haptics.typeTick() }),
+            (S.land, { Haptics.typeTick(); GojSounds.shared.play(.streakLand) }),
+            (S.land + 0.5, { Haptics.typeTick() }),
+            (S.shake, { Haptics.typeTick() }),
+            (S.shades, { Haptics.typeTick(); GojSounds.shared.play(.shades) }),
+            (S.nod + 0.1, { Haptics.typeTick() }),
+            (S.button, { withAnimation(.spring(response: 0.5, dampingFraction: 0.65)) { buttonIn = true } }),
+            (S.land + 4, { settled = true }),
+        ] : [
             (S.ears, { Haptics.typeTick(); GojSounds.shared.play(.peep) }),
             (S.n1, { Haptics.typeTick(); GojSounds.shared.play(.nudge) }),
             (S.n2, { Haptics.typeTick(); GojSounds.shared.play(.nudge) }),
@@ -149,11 +163,14 @@ struct StreakScene {
     static let ears = 0.30, look = 0.70, side = 1.15
     static let n1 = 1.58, n2 = 2.02, shove = 2.42, tip = 2.66, back = 2.98, land = 3.40
     static let hug = land + 0.70, shades = land + 1.20, button = land + 1.35, peek = land + 2.1
+    /// Fresh start: the 0 leaves the cloud flipping, Mei shakes off the dust, nods after the sunglasses.
+    static let flip = n1 + 0.10, shake = land + 0.74, nod = shades + 0.36
     /// A quiet moment near the end: what Reduce Motion shows.
     static let restful = land + 5
 
     let days: Int
     let coat: GojCoat
+    var fresh = false
 
     private let new: [String], old: [String]
     private let newHalf: Double, oldHalf: Double        // half the width of each number
@@ -164,9 +181,10 @@ struct StreakScene {
     private static let ears0 = 324.0, hover = 246.0     // the ears' height, and the foot of the number above them
     private static let k = 0.3185                       // points per pixel of Mei's parts
 
-    init(days: Int, coat: GojCoat) {
+    init(days: Int, coat: GojCoat, fresh: Bool = false) {
         self.days = days
         self.coat = coat
+        self.fresh = fresh
         new = String(days).map(String.init)
         old = String(max(0, days - 1)).map(String.init)
         // Three digits or more are a little smaller on the cloud, so Mei still fits beside them.
@@ -192,6 +210,7 @@ struct StreakScene {
         if !onTop { mei(c, t, front: false, paws: !beside) }
         cloud(c, t)
         if onTop {
+            if fresh { dust(c, P(201, Self.ledge - 2), t - Self.shake, spread: 2.3) }  // off Mei's shake, behind
             shadow(c, 201, 62, 0.9 * easeInOut(part(t, Self.land + 0.36, Self.land + 0.52)))
             mei(c, t, front: false, paws: false)
         }
@@ -205,7 +224,8 @@ struct StreakScene {
 
     /// The old number: two small nudges, then the push.
     private func oldX(_ t: Double) -> Double {
-        201 + 17 * easeOut(part(t, Self.n1, Self.n1 + 0.2)) + 25 * easeOut(part(t, Self.n2, Self.n2 + 0.2))
+        if fresh { return 201 + 8 * easeOut(part(t, Self.n1, Self.n1 + 0.12)) }
+        return 201 + 17 * easeOut(part(t, Self.n1, Self.n1 + 0.2)) + 25 * easeOut(part(t, Self.n2, Self.n2 + 0.2))
             + 124 * easeInOut(part(t, Self.shove, Self.tip + 0.04))
     }
     private func meiX(_ t: Double) -> Double {
@@ -218,10 +238,11 @@ struct StreakScene {
         return mix(336 - gap, 201, easeInOut(part(t, Self.back, Self.back + 0.36)))
     }
     private func pan(_ t: Double) -> Double {
-        -62 * easeInOut(part(t, Self.shove - 0.25, Self.tip + 0.06)) * (1 - easeInOut(part(t, Self.back - 0.12, Self.back + 0.38)))
+        if fresh { return 0 }
+        return -62 * easeInOut(part(t, Self.shove - 0.25, Self.tip + 0.06)) * (1 - easeInOut(part(t, Self.back - 0.12, Self.back + 0.38)))
     }
     private func dip(_ t: Double) -> Double {
-        13 * wobble(t - Self.land, 15, 6) + 2 * sin(t * 1.5) - 5 * wobble(t - Self.tip - 0.15, 14, 7)
+        13 * wobble(t - Self.land, 15, 6) + 2 * sin(t * 1.5) - (fresh ? 0 : 5 * wobble(t - Self.tip - 0.15, 14, 7))
     }
 
     // MARK: The page: a pale sky, then our blue spreads from where the number lands
@@ -320,6 +341,7 @@ struct StreakScene {
     }
 
     private func yesterday(_ g: GraphicsContext, _ t: Double) {
+        if fresh { return zero(g, t) }
         guard t < Self.back + 0.2 else { return }
         let a = t - Self.tip, x = oldX(t), foot = Self.ledge + 4
         var c = g
@@ -337,6 +359,51 @@ struct StreakScene {
         }
         c.scaleBy(x: oldSize, y: oldSize)
         digits(c, old, Color(hex: 0xC3CDE8), Color(hex: 0xA9B6DA), Color(hex: 0x8795C4), depth: 4)
+    }
+
+    /// Fresh start: the grey 0 rocks at the tap, then hops off the cloud and flies up out of sight,
+    /// turning on itself; at its first edge-on turn it is the white 1 that later drops onto Mei.
+    private func zero(_ g: GraphicsContext, _ t: Double) {
+        let a = t - Self.flip, foot = Self.ledge + 4
+        guard a < 1.3 else { return }
+        let x = oldX(t)
+        if a <= 0 {
+            let rock = -6 * wobble(t - Self.n1, 20, 8)
+            shadow(g, x, oldHalf + 7.5, 1)
+            var c = g
+            c.translateBy(x: x - oldHalf + 8, y: foot)
+            c.rotate(by: .degrees(max(-6, min(0, rock))))
+            c.translateBy(x: oldHalf - 8, y: 0)
+            digits(c, old, Color(hex: 0xC3CDE8), Color(hex: 0xA9B6DA), Color(hex: 0x8795C4), depth: 4)
+            return
+        }
+        shadow(g, x, (oldHalf + 7.5) * (1 - part(a, 0, 0.3)), 1 - part(a, 0, 0.3))
+        dust(g, P(x, foot - 4), a)
+        // Up off the cloud turning twice, a short float as the 1, then up and away.
+        let turn = 2 * .pi * 2 * easeOut(part(a, 0, 0.55)), sx = cos(turn)
+        let away = max(0, a - 0.85)
+        var c = g
+        c.translateBy(x: mix(x, 201, easeInOut(part(a, 0, 0.55))),
+                      y: foot - 150 * easeOut(part(a, 0, 0.5)) + 6 * sin(max(0, a - 0.5) * 9) - 2600 * away * away)
+        c.scaleBy(x: max(0.04, abs(sx)) * (sx < 0 ? -1 : 1), y: 1 + 0.06 * sin(part(a, 0, 0.14) * .pi))
+        if turn < .pi / 2 {
+            digits(c, old, Color(hex: 0xC3CDE8), Color(hex: 0xA9B6DA), Color(hex: 0x8795C4), depth: 4)
+        } else {
+            digits(c, new, .white, Color(hex: 0xD5E0FF), Theme.action, depth: 5)
+        }
+    }
+
+    /// Soft puffs of pale blue dust where something leaves the cloud, or off Mei's shake.
+    private func dust(_ g: GraphicsContext, _ at: CGPoint, _ a: Double, spread: Double = 1) {
+        guard a > 0, a < 0.9 else { return }
+        for n in 0..<7 {
+            let side = Double(n) / 6 * 2 - 1, far = (24 + 30 * noise(n, 61)) * spread * easeOut(a / 0.6)
+            var c = g
+            c.opacity = 0.85 * (1 - part(a, 0.35, 0.9))
+            let place = CGAffineTransform(translationX: at.x + side * far * 1.6, y: at.y - 6 - 18 * noise(n, 62) * easeOut(a / 0.5) - 10 * a)
+                .scaledBy(x: (9 + 7 * noise(n, 63)) * (0.6 + 0.6 * easeOut(a / 0.4)), y: (9 + 7 * noise(n, 63)) * (0.6 + 0.6 * easeOut(a / 0.4)))
+            c.fill(Self.puff.applying(place), with: .color(Color(hex: 0xC9D6FF)))
+        }
     }
 
     /// It drops onto Mei's ears, bounces up and stays above.
@@ -375,7 +442,7 @@ struct StreakScene {
             }
         }
         // "days in a row", letter by letter.
-        for (n, letter) in Self.label.enumerated() {
+        for (n, letter) in (fresh ? Self.freshLabel : Self.label).enumerated() {
             let a = l - 0.50 - Double(n) * 0.025, s = spring(a, 13, 8)
             guard a > 0 else { break }
             var c = g
@@ -387,15 +454,17 @@ struct StreakScene {
     }
 
     /// The letters of "days in a row" and where each starts, measured once.
-    private static let label: [(text: String, x: Double)] = {
-        let words = "days in a row", font = CTFontCreateWithName("Nunito-ExtraBold" as CFString, 21, nil)
+    private static let label = letters("days in a row")
+    private static let freshLabel = letters("Day 1. Here we go.")
+    private static func letters(_ words: String) -> [(text: String, x: Double)] {
+        let font = CTFontCreateWithName("Nunito-ExtraBold" as CFString, 21, nil)
         func width(_ s: String) -> Double {
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [.init(kCTFontAttributeName as String): font]))
             return CTLineGetTypographicBounds(line, nil, nil, nil)
         }
         let all = width(words)
         return words.indices.map { (String(words[$0]), width(String(words[..<$0])) - all / 2) }
-    }()
+    }
 
     /// A small splash where the number lands: paws, stars and dots.
     private func sparks(_ g: GraphicsContext, _ t: Double) {
@@ -441,23 +510,28 @@ struct StreakScene {
 
         // The paw goes out, touches, and each time Mei checks whether you are watching.
         var out = easeInOut(part(t, Self.side + 0.20, Self.n1)) * 0.8
-        for n in [Self.n1, Self.n2] {
+        for n in fresh ? [Self.n1] : [Self.n1, Self.n2] {
             out += 0.35 * sin(part(t - n, -0.06, 0.30) * .pi)
             turn += 3.5 * sin(part(t - n, -0.1, 0.36) * .pi)
         }
         if t > Self.side + 0.28 { eyes = "RigEyesDown" }
         if t > Self.n1 + 0.14 { eyes = "RigEyesOpen" }
+        if fresh {
+            if t > Self.flip + 0.08 { eyes = "RigEyesWow"; mouth = "RigMouthOpen" }       // it flips away
+            if t > Self.flip + 0.75 { eyes = "RigEyesOpen"; mouth = "RigMouthSmall" }   // waits for it
+        } else {
         if t > Self.n2 - 0.08 { eyes = "RigEyesDown" }
         if t > Self.n2 + 0.17 { eyes = "RigEyesHalf"; mouth = "RigMouthSmile" }
-        if t > Self.shove - 0.06 {
+        }
+        if !fresh, t > Self.shove - 0.06 {
             let p = sin(part(t, Self.shove - 0.04, Self.tip + 0.3) * .pi)
             eyes = "RigEyesHalf"
             turn += 9 * p
             out += 0.5 * p
             wag = 9
         }
-        if t > Self.tip + 0.12 { eyes = "RigEyesDown" }                                 // watches it go
-        if t > Self.tip + 0.30 { eyes = "RigEyesHappy"; mouth = "RigMouthSmile" }       // very pleased
+        if !fresh, t > Self.tip + 0.12 { eyes = "RigEyesDown" }                         // watches it go
+        if !fresh, t > Self.tip + 0.30 { eyes = "RigEyesHappy"; mouth = "RigMouthSmile" } // very pleased
         out *= 1 - easeInOut(part(t, Self.back - 0.1, Self.back + 0.13))
 
         // The new one lands on the ears; Mei jumps up onto the cloud.
@@ -492,6 +566,14 @@ struct StreakScene {
             sx += 0.05 * w
         }
         turn += 3.5 * over
+        // Fresh start: a quick shake off the dust, and a cool nod after the sunglasses.
+        if fresh {
+            let k = part(t, Self.shake, Self.shake + 0.36)
+            if k > 0, k < 1 { turn += 7 * sin(k * 5 * .pi) * sin(k * .pi); eyes = "RigEyesClosed" }
+            let nod = sin(part(t, Self.nod, Self.nod + 0.42) * .pi)
+            lift -= 7 * nod
+            sy -= 0.03 * nod
+        }
         let reach = easeInOut(part(sh, -0.42, -0.18)) * (1 - easeInOut(part(sh, 0.04, 0.34)))
         let push = sin(part(p, 0.92, 1.5) * .pi)
 

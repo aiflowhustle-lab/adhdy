@@ -13,6 +13,8 @@ enum GojMoment: Identifiable, Equatable {
     case trip(level: Int, stars: Int, levelName: String, souvenir: Souvenir? = nil)   // the level that starts now
     case streak(Int)
     case hug
+    /// The first tick after a lost streak (owner, 2026-12-18): never the loss, only the new start.
+    case freshStart
 
     /// The streak days that get a screen: 3, 7, 14, 30, 50, 100, then every 50 days and every full year.
     static func isStreakDay(_ n: Int) -> Bool {
@@ -25,6 +27,7 @@ enum GojMoment: Identifiable, Equatable {
         case .trip(let level, _, _, _): return "trip\(level)"
         case .streak(let n): return "streak\(n)"
         case .hug: return "hug"
+        case .freshStart: return "fresh"
         }
     }
 
@@ -56,7 +59,7 @@ enum GojMoment: Identifiable, Equatable {
             return Card(pose: .cheer(coin: n >= 30), count: n, title: "days in a row", line: line, button: "Nice")
         case .hug:
             return Card(pose: .hug, title: "You're back", line: "No catching up. Just one thing.", button: "Okay")
-        case .trip:
+        case .trip, .freshStart:
             return nil
         }
     }
@@ -76,6 +79,8 @@ struct GojMomentView: View {
                 TripRevealView(level: level, stars: stars, levelName: name, souvenir: souvenir, openGift: openGift, done: done)
             } else if case .streak(let days) = moment, let card = moment.card {
                 StreakPushView(days: days, line: card.line, done: done)
+            } else if moment == .freshStart {
+                StreakPushView(days: 1, line: "Day 1. Here we go.", fresh: true, done: done)
             } else if let card = moment.card {
                 CardMomentView(card: card, celebrates: moment.celebrates, done: done)
             }

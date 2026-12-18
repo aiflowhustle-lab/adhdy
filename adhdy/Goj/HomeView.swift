@@ -167,6 +167,7 @@ struct HomeView: View {
             case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat", souvenir: Souvenir.all[0])
             case "gift": moment = .trip(level: 12, stars: 20, levelName: "Legend", souvenir: nil)
             case "hug": moment = .hug
+            case "fresh": moment = .freshStart
             case let name? where name.hasPrefix("streak"): moment = Int(name.dropFirst(6)).map { .streak($0) }   // streak7, streak30, any number
             default: break
             }
@@ -924,6 +925,9 @@ struct HomeView: View {
             big = tripMoment()
         } else if let days = store.owedStreak() {       // with a trip on the same tick it comes after the trip
             big = .streak(days)
+        } else if store.owesFreshStart() {              // the first tick after a lost streak
+            store.freshStartWasShown()
+            big = .freshStart
         } else if !sawFirstHabit, store.tripIndex == 0, store.completions.count == 1 {
             big = .firstHabit
         }

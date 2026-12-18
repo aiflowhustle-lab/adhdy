@@ -9,7 +9,7 @@ struct AnimationLabView: View {
     @State private var playing: Item?
 
     enum Item: String, Identifiable, CaseIterable {
-        case firstTick, dayDone, firstHabit, streak3, streak7, streak30, streak100, streak365
+        case firstTick, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
         case trip, tripLast, hug, week
         case questDone, questDoneGold, questsAllDone
         var id: String { rawValue }
@@ -19,6 +19,7 @@ struct AnimationLabView: View {
             case .firstTick: return "First tick (welcome)"
             case .dayDone: return "Day done"
             case .firstHabit: return "First habit"
+            case .freshStart: return "Fresh start"
             case .streak3: return "Streak, 3 days"
             case .streak7: return "Streak, 7 days"
             case .streak30: return "Streak, 30 days"
@@ -38,6 +39,7 @@ struct AnimationLabView: View {
             case .firstTick: return "After \"That's my Mei\""
             case .dayDone: return "The day's three ticked"
             case .firstHabit: return "The very first tick"
+            case .freshStart: return "First tick after a lost streak"
             case .streak3, .streak7, .streak30, .streak100, .streak365: return "Mei pushes the number"
             case .trip, .tripLast: return "Tap the gift to open it"
             case .hug: return "After two days away"
@@ -115,6 +117,7 @@ struct AnimationLabView: View {
             DayDoneView(habits: Array(store.currentBatch.prefix(3)), onDone: close)
                 .presentationBackground(.clear)
         case .firstHabit: moment(.firstHabit)
+        case .freshStart: moment(.freshStart)
         case .streak3: moment(.streak(3))
         case .streak7: moment(.streak(7))
         case .streak30: moment(.streak(30))

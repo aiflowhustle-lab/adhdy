@@ -552,6 +552,17 @@ final class HabitStore: ObservableObject {
         return days
     }
 
+    /// Fresh start: today's tick began a new run (streak 1) after earlier days with a tick, so a run
+    /// was lost. Once a day (`goj.freshStart.day`); Home asks after a tick.
+    static let freshStartKey = "goj.freshStart.day"
+    func owesFreshStart(asOf now: Date = Date()) -> Bool {
+        guard streak(asOf: now) == 1, didWin(on: now),
+              let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: now)),
+              longestStreak(asOf: yesterday) > 0 else { return false }
+        return defaults.string(forKey: Self.freshStartKey) != Self.dayKey(now)
+    }
+    func freshStartWasShown(on now: Date = Date()) { defaults.set(Self.dayKey(now), forKey: Self.freshStartKey) }
+
     func streakWasShown(_ days: Int, on now: Date = Date()) {
         streakShown = max(streakShown, days)
         streakShownOn = now
