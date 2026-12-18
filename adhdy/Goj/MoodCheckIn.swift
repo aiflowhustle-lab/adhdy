@@ -133,7 +133,6 @@ struct MoodCheckInView: View {
     @State private var look: GojHomeRig.Eyes = .open
     private static let hint = "Tap a face, or slide across them."
     @State private var showJar = false
-    @State private var showCalm = false
     @State private var showSit = false
 
     private var next: Habit? { store.currentBatch.first { !$0.isDoneToday } }
@@ -187,7 +186,6 @@ struct MoodCheckInView: View {
         }
         .task { await beckonFaces() }
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
-        .fullScreenCover(isPresented: $showCalm) { CalmWithMeiView().environmentObject(store) }
         .fullScreenCover(isPresented: $showSit) { SitWithMeiView(startMinutes: 5).environmentObject(store) }
     }
 
@@ -380,7 +378,7 @@ struct MoodCheckInView: View {
         case .foggy:
             offerRow(icon: "icon-clock", title: "5 minutes with \(MeiName.shown)", note: "Do one small thing together") { showSit = true }
         case .stressed:
-            offerRow(icon: "icon-wind", title: "Breathe with \(MeiName.shown)", note: "One slow minute together") { showCalm = true }
+            offerRow(icon: "icon-jar", title: "Get it out of your head", note: "Write it down in \(MeiName.shown)'s jar") { showJar = true }
         case .sad:
             offerRow(icon: "heart", title: "Get a hug from \(MeiName.shown)", note: "As many as you need") { hug() }
         case .sparky:
