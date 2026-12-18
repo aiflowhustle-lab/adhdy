@@ -21,7 +21,7 @@ struct StreakView: View {
                 hero
                     .padding(.top, 2)
                 meiOnStage
-                    .padding(.top, 6)
+                    .padding(.top, 12)
                 chips
                     .padding(.horizontal, 20)
                     .padding(.top, 14)
@@ -102,6 +102,10 @@ struct StreakView: View {
             Text(store.streak == 1 ? "day in a row" : "days in a row")
                 .font(Theme.font(20, .heavy, scales: false))
                 .foregroundStyle(.white.opacity(0.95))
+            Text(line)
+                .font(Theme.font(14, .semibold, scales: false))
+                .foregroundStyle(.white.opacity(0.78))
+                .padding(.top, 30)
         }
         .shadow(color: Theme.periShadow, radius: 8, y: 4)
         .accessibilityElement(children: .ignore)
@@ -109,38 +113,25 @@ struct StreakView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    // MARK: Mei, whole, with a word
+    // MARK: Mei, whole (no speech bubble: the owner found it long and average, 2026-12-18)
 
     private var line: String {
-        store.streak > 0 ? "One tiny thing a day keeps it going. No rush."
-                         : "Tick one tiny thing today and we start again."
+        store.streak > 0 ? "One tiny thing a day. No rush."
+                         : "One tiny thing today starts it."
     }
 
     private var meiOnStage: some View {
-        VStack(spacing: 8) {
-            Text(line)
-                .font(Theme.font(15, .bold))
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
-                .background(
-                    TalkShape()
-                        .fill(Color.white)
-                        .shadow(color: Theme.periShadow, radius: 10, y: 5)
-                )
-                .padding(.horizontal, 40)
+        VStack(spacing: 0) {
             ZStack(alignment: .bottom) {
                 Ellipse()
                     .fill(.white.opacity(0.22))
-                    .frame(width: 130, height: 22)
+                    .frame(width: 148, height: 24)
                     .offset(y: 4)
                 GojPet(cheering: false, playID: greet, playSteps: store.streak > 0 ? [(.wave, 1.6), (.proud, 2.4)] : [(.wave, 1.6)],
                        wearing: store.worn)
-                    .frame(width: 140, height: 148)
+                    .frame(width: 160, height: 170)
             }
-            .frame(height: 156, alignment: .bottom)
+            .frame(height: 178, alignment: .bottom)
         }
         .onAppear {
             guard greet == 0 else { return }
@@ -186,18 +177,6 @@ struct StreakView: View {
         .background(Capsule().fill(.white.opacity(0.2)))
         .accessibilityElement(children: .ignore)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    }
-}
-
-/// Mei's speech bubble here: a round box with a small tail pointing down at Mei.
-private struct TalkShape: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path(roundedRect: r, cornerRadius: 20, style: .continuous)
-        p.move(to: CGPoint(x: r.midX - 9, y: r.maxY - 1))
-        p.addQuadCurve(to: CGPoint(x: r.midX + 2, y: r.maxY + 10), control: CGPoint(x: r.midX - 2, y: r.maxY + 2))
-        p.addQuadCurve(to: CGPoint(x: r.midX + 9, y: r.maxY - 1), control: CGPoint(x: r.midX + 5, y: r.maxY + 3))
-        p.closeSubpath()
-        return p
     }
 }
 
