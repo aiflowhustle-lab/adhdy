@@ -102,10 +102,6 @@ struct StreakView: View {
             Text(store.streak == 1 ? "day in a row" : "days in a row")
                 .font(Theme.font(20, .heavy, scales: false))
                 .foregroundStyle(.white.opacity(0.95))
-            Text(line)
-                .font(Theme.font(14, .semibold, scales: false))
-                .foregroundStyle(.white.opacity(0.78))
-                .padding(.top, 30)
         }
         .shadow(color: Theme.periShadow, radius: 8, y: 4)
         .accessibilityElement(children: .ignore)
@@ -113,15 +109,30 @@ struct StreakView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    // MARK: Mei, whole (no speech bubble: the owner found it long and average, 2026-12-18)
+    // MARK: Mei, whole, with the welcome's bubble (owner, 2026-12-18)
 
     private var line: String {
-        store.streak > 0 ? "One tiny thing a day. No rush."
-                         : "One tiny thing today starts it."
+        store.streak > 0 ? "Small steps every day.\nI'm proud of you."
+                         : "One tiny thing today\nand we start again."
     }
 
     private var meiOnStage: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 6) {
+            // The welcome's speech bubble (`QuizBubbleShape`): medium, two even lines, tail to Mei.
+            Text(line)
+                .font(Theme.font(18, .black, scales: false))
+                .foregroundStyle(GojoColor.ink)
+                .multilineTextAlignment(.center)
+                .lineSpacing(1)
+                .padding(.horizontal, 22)
+                .frame(width: 272, height: 76)
+                .padding(.bottom, QuizLayout.tail)
+                .background(
+                    QuizBubbleShape(tail: QuizLayout.tail)
+                        .fill(Color.white)
+                        .shadow(color: Theme.periShadow, radius: 12, y: 6)
+                )
+                .accessibilityLabel(line.replacingOccurrences(of: "\n", with: " "))
             ZStack(alignment: .bottom) {
                 Ellipse()
                     .fill(.white.opacity(0.22))
