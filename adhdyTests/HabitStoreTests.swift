@@ -846,4 +846,13 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertNotNil(MeiFace.attachment())
         XCTAssertNotNil(MeiFace.attachment())         // a fresh copy each time
     }
+
+    func testPickedFirstHabitsComeFirstAndTheQuizFillsTheRest() {
+        let plan = StarterFix.plan(picked: ["fix_chair", "fix_water"], answers: ["wakeup": "gt30"], blockers: ["adhd"])
+        XCTAssertEqual(plan.first?.title, "Put 5 things away")
+        XCTAssertEqual(plan.filter { $0.title == "Drink a glass of water" }.count, 1)
+        // Bed and meds were cards, not picked: the quiz's plan does not bring them back.
+        XCTAssertFalse(plan.contains { $0.title == "Get out of bed" || $0.title == "Take my meds" })
+        XCTAssertLessThanOrEqual(plan.count, 6)
+    }
 }

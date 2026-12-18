@@ -1501,7 +1501,9 @@ final class HabitStore: ObservableObject {
     /// built-in list. Does nothing once anything has been ticked.
     func useStarterPlan(answers: [String: String], blockers: Set<String>) {
         guard completions.isEmpty, habits.allSatisfy({ $0.doneOn == nil }) else { return }
-        let plan = Self.starterPlan(answers: answers, blockers: blockers)
+        let picks = UserDefaults.standard.stringArray(forKey: StarterFix.pickedKey) ?? []
+        let plan = picks.isEmpty ? Self.starterPlan(answers: answers, blockers: blockers)
+                                 : StarterFix.plan(picked: picks, answers: answers, blockers: blockers)
         guard !plan.isEmpty else { return }
         habits = plan
         defaults.set(Self.firstDayLine(answers: answers), forKey: Self.firstDayLineKey)

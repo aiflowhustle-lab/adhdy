@@ -26,6 +26,8 @@ enum JourneyStep {
     case relateSlot
     case relateCard(RelateStatement)
     case hereForYou
+    /// "Here's where we start": first habits as picture cards (only once their pictures are in).
+    case firstHabits
     case hello
     case celebrate(title: String, big: String?)
     case ready
@@ -67,12 +69,16 @@ struct OnboardingFlowView: View {
     }
     private var relateYes: Int { relateAnswers.values.filter { $0 }.count }
     @State private var name = ""
+    /// "Here's where we start": the cards shown and the ones still picked (nil until it opens).
+    @State private var fixCards: [StarterFix] = []
+    @State private var fixPicked: Set<String>?
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
 
     /// The flow, with the "Do you relate?" slot filled in: one picture card per statement
     /// whose picture is in the app, or the two older screens when there are none.
     static let steps: [JourneyStep] = plan.flatMap { step -> [JourneyStep] in
+        if case .firstHabits = step { return StarterFix.ready.isEmpty ? [] : [step] }
         guard case .relateSlot = step else { return [step] }
         let ready = RelateStatement.ready
         if !ready.isEmpty { return ready.map { .relateCard($0) } }
@@ -149,6 +155,7 @@ struct OnboardingFlowView: View {
         ]),
         .relateSlot,
         .hereForYou,
+        .firstHabits,
         .hello,
         .celebrate(title: "This is a great start. Well done!", big: nil),
         .ready
@@ -289,6 +296,14 @@ struct OnboardingFlowView: View {
             .id(statement.id)
         case .hereForYou:
             HereForYouScreen(relate: relatePicked, onNext: next)
+        case .firstHabits:
+            FirstHabitsScreen(cards: fixCards, picked: Binding(get: { fixPicked ?? [] }, set: { fixPicked = $0 }), onNext: next)
+                .onAppear {
+                    guard fixPicked == nil else { return }
+                    let yes = Set(relatePicked.map(\.id))
+                    fixCards = StarterFix.cards(relateYes: yes, answers: answers, blockers: multiAnswers["blockers"] ?? [])
+                    fixPicked = Set(fixCards.map(\.id))
+                }
         case .hello:
             HelloTimeScreen(onNext: next)
         case let .celebrate(title, big):
@@ -336,6 +351,12 @@ struct OnboardingFlowView: View {
         for (key, value) in multiAnswers { defaults.set(Array(value), forKey: "adhdy.answer.\(key)") }
         for (key, value) in relateAnswers { defaults.set(value ? "yes" : "no", forKey: "adhdy.answer.\(key)") }
         if !relateAnswers.isEmpty { defaults.set(relateYes, forKey: "adhdy.answer.relateYes") }
+        // Picked first habits, in the cards' order (none picked: Home gets the quiz's own plan).
+        if let fixPicked, !fixPicked.isEmpty {
+            defaults.set(fixCards.map(\.id).filter(fixPicked.contains), forKey: StarterFix.pickedKey)
+        } else {
+            defaults.removeObject(forKey: StarterFix.pickedKey)
+        }
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
         defaults.set(true, forKey: "adhdy.didOnboard")
