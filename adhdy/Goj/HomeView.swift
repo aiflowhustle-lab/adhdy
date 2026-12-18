@@ -27,16 +27,13 @@ struct HomeView: View {
     /// Asked once, after the 7-day streak moment closes: a good day, never in the middle of a task.
     @AppStorage("goj.rating.asked") private var ratingAsked = false
     @State private var shortcut: HomeShortcut?
-    /// The red dot on the Calendar chip shows until it's opened once.
-    @AppStorage("goj.calendarSeen") private var calendarSeen = false
-    @State private var showDays = false
 
     /// Another screen is over Home, or the page is scrolled past the scene: everything that moves
     /// there stops until it can be seen again.
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
-            || showJar || showGood || showMood || showFocus || showDays || recap != nil || moment != nil || dayDone != nil
+            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil
     }
 
     // Goj and the celebration
@@ -121,13 +118,15 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showAllGoals) { AllGoalsView().environmentObject(store) }
         .fullScreenCover(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
-        .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showStreak) {
+            // One calendar (owner, 2026-12-18): a tap on a day in the streak screen's month takes Home there.
+            StreakView(shownDay: day, onPickDay: { day = Calendar.current.startOfDay(for: $0) }).environmentObject(store)
+        }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
-        .fullScreenCover(isPresented: $showDays) { DayPickerSheet(day: $day).environmentObject(store) }
         .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
         .fullScreenCover(isPresented: $showGood) { GoodThingView().environmentObject(store) }
         .fullScreenCover(isPresented: $showFocus) { SitWithMeiView(startWith: focusHabit).environmentObject(store) }
@@ -616,26 +615,6 @@ struct HomeView: View {
             .accessibilityLabel(store.brainDump.isEmpty ? "\(MeiName.shown)'s jar. Drop a thought in"
                                 : "\(MeiName.shown)'s jar, \(store.brainDump.count) notes")
 
-            Button {
-                Haptics.tap()
-                calendarSeen = true
-                showDays = true
-            } label: {
-                CalendarGlyph()
-                    .stroke(Theme.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    .frame(width: 17, height: 17)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
-                .overlay(alignment: .topTrailing) {
-                    if !calendarSeen {
-                        Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: -2, y: 1)
-                    }
-                }
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel("Calendar. Pick a day")
         }
         .padding(.horizontal, 24)
         .padding(.top, 8)
@@ -1679,23 +1658,6 @@ struct Sparkle: Shape {
     }
 }
 
-/// The calendar outline from the mockup (rounded box, header line, two rings).
-private struct CalendarGlyph: Shape {
-    func path(in r: CGRect) -> Path {
-        let s = r.width / 24
-        var path = Path()
-        path.addRoundedRect(in: CGRect(x: r.minX + 3.5 * s, y: r.minY + 5 * s, width: 17 * s, height: 15.5 * s),
-                            cornerSize: CGSize(width: 4 * s, height: 4 * s))
-        path.move(to: CGPoint(x: r.minX + 3.5 * s, y: r.minY + 10 * s))
-        path.addLine(to: CGPoint(x: r.minX + 20.5 * s, y: r.minY + 10 * s))
-        for x in [8.0, 16.0] as [CGFloat] {
-            path.move(to: CGPoint(x: r.minX + x * s, y: r.minY + 3 * s))
-            path.addLine(to: CGPoint(x: r.minX + x * s, y: r.minY + 7 * s))
-        }
-        return path
-    }
-}
-
 // MARK: - Frames for the "+5" flight
 
 private struct PawButtonFrames: PreferenceKey {
@@ -1712,211 +1674,6 @@ private struct CounterFrame: PreferenceKey {
         if n != .zero { value = n }
     }
 }
-
-// MARK: - Calendar sheet
-
-/// Pick a day (restyled 2026-12-17: the system's date picker looked out of place). A full-screen
-/// cover on Home's periwinkle with one white card holding our own month: the day shown on Home is a
-/// filled blue circle, today has a blue ring, days with a tick have a pale tile and a gold dot.
-/// One tap on a day takes Home there.
-struct DayPickerSheet: View {
-    @EnvironmentObject private var store: HabitStore
-    @Binding var day: Date
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var monthOffset: Int
-
-    private static let futureMonths = 2
-    private var cal: Calendar { store.weekCalendar }
-
-    init(day: Binding<Date>) {
-        _day = day
-        let c = Calendar.current
-        let shown = c.dateInterval(of: .month, for: day.wrappedValue)?.start ?? Date()
-        let now = c.dateInterval(of: .month, for: Date())?.start ?? Date()
-        _monthOffset = State(initialValue: c.dateComponents([.month], from: now, to: shown).month ?? 0)
-    }
-
-    private var monthStart: Date {
-        let now = cal.dateInterval(of: .month, for: Date())?.start ?? Date()
-        return cal.date(byAdding: .month, value: monthOffset, to: now) ?? now
-    }
-
-    private var earliestOffset: Int {
-        let first = cal.dateInterval(of: .month, for: store.startDate)?.start ?? Date()
-        let now = cal.dateInterval(of: .month, for: Date())?.start ?? Date()
-        return -max(0, cal.dateComponents([.month], from: first, to: now).month ?? 0)
-    }
-
-    private var cells: [Date?] {
-        let days = cal.range(of: .day, in: .month, for: monthStart)?.count ?? 30
-        let lead = (cal.component(.weekday, from: monthStart) - cal.firstWeekday + 7) % 7
-        var out: [Date?] = Array(repeating: nil, count: lead)
-        for i in 0..<days { out.append(cal.date(byAdding: .day, value: i, to: monthStart)) }
-        while out.count % 7 != 0 { out.append(nil) }
-        return out
-    }
-
-    private var weeks: [[Date?]] { stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<$0 + 7]) } }
-
-    private var weekdayLetters: [String] {
-        let symbols = cal.veryShortStandaloneWeekdaySymbols
-        return (0..<7).map { symbols[(cal.firstWeekday - 1 + $0) % 7] }
-    }
-
-    private var onToday: Bool { cal.isDateInToday(day) }
-
-    var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                card
-                if !onToday {
-                    Button {
-                        go(to: Date())
-                    } label: {
-                        Text("Back to today")
-                            .font(Theme.font(17, .heavy))
-                            .foregroundStyle(Theme.action)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 54)
-                            .background(Capsule().fill(.white))
-                    }
-                    .buttonStyle(PressScale())
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
-            .padding(.bottom, 30)
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .background(
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        )
-    }
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Pick a day")
-                    .font(Theme.font(30, .black))
-                    .foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Tap a day to see it.")
-                    .font(Theme.font(14, .bold))
-                    .foregroundStyle(.white.opacity(0.9))
-            }
-            Spacer(minLength: 0)
-            Button {
-                Haptics.tap()
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white.opacity(0.22)))
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel("Close")
-        }
-    }
-
-    private var card: some View {
-        VStack(spacing: 12) {
-            HStack {
-                arrow("chevron.left", label: "Previous month", enabled: monthOffset > earliestOffset) { monthOffset -= 1 }
-                Spacer()
-                Text(monthStart.formatted(.dateTime.month(.abbreviated).year()))
-                    .font(Theme.font(26, .black))
-                    .foregroundStyle(Theme.ink)
-                    .contentTransition(.numericText())
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                arrow("chevron.right", label: "Next month", enabled: monthOffset < Self.futureMonths) { monthOffset += 1 }
-            }
-            HStack(spacing: 0) {
-                ForEach(0..<7, id: \.self) { i in
-                    Text(weekdayLetters[i])
-                        .font(Theme.font(13, .heavy, scales: false))
-                        .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityHidden(true)
-            // The streak screen's month (owner, 2026-12-17: the two calendars should look the same):
-            // kept days join into blue pills, today wears the paw. A tap on a day goes there.
-            VStack(spacing: 10) {
-                ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-                    WeekRow(days: week)
-                        .accessibilityHidden(true)
-                        .overlay {
-                            HStack(spacing: 0) {
-                                ForEach(0..<7, id: \.self) { i in
-                                    if let d = week[i] { cell(d) } else { Color.clear }
-                                }
-                            }
-                        }
-                }
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 16)
-        .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.white))
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: monthOffset)
-    }
-
-    /// A clear tap area over one day of `WeekRow`; the day Home shows (when it is not today) gets a ring.
-    private func cell(_ d: Date) -> some View {
-        let shown = cal.isDate(d, inSameDayAs: day)
-        let today = cal.isDateInToday(d)
-        let ticked = store.wins(on: d) > 0
-        let early = cal.startOfDay(for: d) < cal.startOfDay(for: store.startDate) && !today
-        return Button {
-            go(to: d)
-        } label: {
-            ZStack {
-                if shown && !today {
-                    // White on a blue pill, blue on the white card.
-                    let onPill: Bool = { switch store.status(of: d) { case .done, .rest: return true; default: return false } }()
-                    Circle().strokeBorder(onPill ? Color.white : Theme.action, lineWidth: 2.5).frame(width: 42, height: 42)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(early)
-        .accessibilityLabel(d.formatted(.dateTime.weekday(.wide).day().month(.wide))
-                            + (today ? ", today" : "") + (ticked ? ", kept" : ""))
-        .accessibilityAddTraits(shown ? .isSelected : [])
-    }
-
-    private func arrow(_ name: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            Haptics.tap()
-            action()
-        } label: {
-            Image(systemName: name)
-                .font(.system(size: 15, weight: .heavy))
-                .foregroundStyle(Theme.action)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Theme.periWash))
-                .frame(width: 44, height: 44)
-        }
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.35)
-        .accessibilityLabel(label)
-    }
-
-    private func go(to d: Date) {
-        Haptics.tap()
-        day = cal.startOfDay(for: d)
-        dismiss()
-    }
-}
-
 
 /// The status card's outline: a tab on the top left that flows into the wider bar below
 /// through a soft concave curve, like one piece of paper.

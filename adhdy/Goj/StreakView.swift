@@ -11,6 +11,9 @@ struct StreakView: View {
     @State private var monthOffset = 0
     @State private var popped = false
     @State private var greet = 0
+    /// From Home: the day Home shows, and what a tap on a day does (go there). Nil from Me.
+    var shownDay: Date? = nil
+    var onPickDay: ((Date) -> Void)? = nil
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -26,7 +29,13 @@ struct StreakView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 14)
                 Color.clear.frame(height: 44)
-                MonthCalendar(monthOffset: $monthOffset)
+                MonthCalendar(monthOffset: $monthOffset, shownDay: shownDay, pick: onPickDay.map { pick in
+                    { d in
+                        Haptics.tap()
+                        pick(d)
+                        dismiss()
+                    }
+                })
                     .padding(.horizontal, 16)
                     .padding(.top, 24)
                     .padding(.bottom, 40)
@@ -278,6 +287,8 @@ private struct SurfShape: Shape {
 private struct MonthCalendar: View {
     @EnvironmentObject private var store: HabitStore
     @Binding var monthOffset: Int
+    var shownDay: Date? = nil
+    var pick: ((Date) -> Void)? = nil
 
     private var cal: Calendar { store.weekCalendar }
 
@@ -334,11 +345,48 @@ private struct MonthCalendar: View {
             .accessibilityHidden(true)
             VStack(spacing: 10) {
                 ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-                    WeekRow(days: week)
+                    if let pick {
+                        WeekRow(days: week)
+                            .accessibilityHidden(true)
+                            .overlay {
+                                HStack(spacing: 0) {
+                                    ForEach(0..<7, id: \.self) { i in
+                                        if let d = week[i] { cell(d, pick) } else { Color.clear }
+                                    }
+                                }
+                            }
+                    } else {
+                        WeekRow(days: week)
+                    }
                 }
             }
         }
         .animation(.easeInOut(duration: 0.25), value: monthOffset)
+    }
+
+    /// A clear tap area over one day; the day Home shows (when it is not today) gets a ring.
+    private func cell(_ d: Date, _ pick: @escaping (Date) -> Void) -> some View {
+        let shown = shownDay.map { cal.isDate(d, inSameDayAs: $0) } ?? false
+        let today = cal.isDateInToday(d)
+        let early = cal.startOfDay(for: d) < cal.startOfDay(for: store.startDate) && !today
+        let future = cal.startOfDay(for: d) > cal.startOfDay(for: Date())
+        let onPill: Bool = { switch store.status(of: d) { case .done, .rest: return true; default: return false } }()
+        return Button {
+            pick(d)
+        } label: {
+            ZStack {
+                if shown && !today {
+                    Circle().strokeBorder(onPill ? Color.white : Theme.action, lineWidth: 2.5).frame(width: 42, height: 42)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(early || future)
+        .accessibilityLabel(d.formatted(.dateTime.weekday(.wide).day().month(.wide))
+                            + (today ? ", today" : "") + (onPill ? ", kept" : "") + ". Go to this day")
+        .accessibilityAddTraits(shown ? .isSelected : [])
     }
 
     private func arrow(_ name: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
