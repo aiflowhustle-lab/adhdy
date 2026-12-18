@@ -33,6 +33,7 @@ struct DebugScreen: View {
         case "days": DayPickerSheet(day: .constant(Calendar.current.date(byAdding: .day, value: -3, to: Calendar.current.startOfDay(for: Date()))!))
         case "streak": StreakView()
         case "chosen": MeiChosenView(delay: 2.2)
+        case "daydone": DayDoneView(habits: Array(store.currentBatch.prefix(3))) {}
         case "journey": JourneyView()
         case "closet": ClosetView()
         case "room": DecorateView()

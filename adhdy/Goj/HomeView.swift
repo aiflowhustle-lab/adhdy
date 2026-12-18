@@ -35,7 +35,7 @@ struct HomeView: View {
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
-            || showJar || showMood || showFocus || showDays || recap != nil || moment != nil
+            || showJar || showMood || showFocus || showDays || recap != nil || moment != nil || dayDone != nil
     }
 
     // Goj and the celebration
@@ -50,6 +50,8 @@ struct HomeView: View {
     @State private var counterFrame: CGRect = .zero
     @State private var celebrationID = 0
     @State private var moment: GojMoment?
+    @State private var dayDone: DayDoneShow?             // "Day done": the day's three, posted
+    @AppStorage("goj.dayDone.day") private var dayDoneDay = ""
     @State private var recap: WeekRecap?
     @AppStorage("goj.moment.firstHabit") private var sawFirstHabit = false
     @State private var cheerFace: GojPet.Face = .cheer
@@ -135,6 +137,16 @@ struct HomeView: View {
             }
         }
         .fullScreenCover(item: $recap) { WeekRecapView(recap: $0) }
+        .fullScreenCover(item: $dayDone) { show in
+            DayDoneView(habits: show.habits) {
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) { dayDone = nil }
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { cheering = false }
+                play([(.proud, 1.8)])
+            }
+            .presentationBackground(.clear)
+        }
         .fullScreenCover(item: $moment) { m in
             GojMomentView(moment: m, openGift: { store.openGifts() }, done: {
                 moment = nil
@@ -866,6 +878,7 @@ struct HomeView: View {
         let streakBefore = store.streak
         let left = store.currentBatch.filter { !$0.isDoneToday }
         let finishesSet = left.count == 1 && left[0].id == habit.id
+        let set = store.currentBatch
         var finishedTrip = false
         if !wasDone {
             // The bar and Mei's words hold still until the celebration changes them; without this the
@@ -883,7 +896,18 @@ struct HomeView: View {
         }
         // After the cheer: a dance and a proud pose for the whole set, or the badge when the streak grew.
         var after: [(GojPet.Face, Double)] = []
-        if finishesSet {
+        // "Day done" once a day, for the first three of the day: it opens over Home a moment after the
+        // tick, and Mei is proud on Home when it closes (the dance would happen unseen under it).
+        let today = HabitStore.dayKey(Date())
+        let postsDay = finishesSet && isToday && dayDoneDay != today
+        if postsDay {
+            dayDoneDay = today
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) { dayDone = DayDoneShow(habits: set) }
+            }
+        } else if finishesSet {
             if !reduceMotion {
                 for _ in 0..<3 { after += [(.dance1, 0.3), (.dance2, 0.3)] }
             }
@@ -907,11 +931,13 @@ struct HomeView: View {
         // What this tick really earned: 5 for the habit, more when it also finished a daily bonus.
         let earned = store.pawsEver - totalBefore
         celebrate(from: habit.id, pawsBefore: before, tripBefore: tripBefore, earned: max(earned, store.pawsPerHabit),
-                  bigger: finishedTrip, then: after, big: big)
+                  bigger: finishedTrip, then: after, big: big, late: postsDay)
     }
 
     private func celebrate(from id: UUID, pawsBefore: Int, tripBefore: Int, earned: Int, bigger: Bool,
-                           then after: [(GojPet.Face, Double)] = [], big: GojMoment? = nil) {
+                           then after: [(GojPet.Face, Double)] = [], big: GojMoment? = nil, late: Bool = false) {
+        // With "Day done" over Home, what follows the cheer waits until it has closed.
+        let later = late ? 4.6 : 0.0
         celebrationID += 1
         let cid = celebrationID
         let find = store.takeFind()
@@ -955,7 +981,7 @@ struct HomeView: View {
             guard cid == celebrationID else { return }
             withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2 + later) {
             guard cid == celebrationID else { return }
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { cheering = false }
             // A dot on the road was reached: Mei tells what was there, once the cheer is over.
@@ -964,7 +990,7 @@ struct HomeView: View {
             if !acts.isEmpty { play(acts) }
         }
         // A find gets time to be read before the line goes back or a big moment opens.
-        DispatchQueue.main.asyncAfter(deadline: .now() + (find == nil ? 4.0 : 5.2)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (find == nil ? 4.0 : 5.2) + later) {
             guard cid == celebrationID else { return }
             withAnimation(.easeInOut) { cheer = nil }
             if let big { moment = big }
@@ -1911,4 +1937,10 @@ struct StatusCardShape: Shape {
         p.closeSubpath()
         return p
     }
+}
+
+/// One showing of "Day done", with the three habits it posts.
+struct DayDoneShow: Identifiable {
+    let id = UUID()
+    var habits: [Habit]
 }
