@@ -374,7 +374,35 @@ private struct TripRevealView: View {
         .opacity(gojIn ? 1 : 0)
         .background { ZStack { MomentRays(); BurstRing(fired: burst) }.opacity(gojIn ? 1 : 0) }
         .overlay { MomentSparkles().opacity(opened ? 1 : 0) }
+        .overlay(alignment: .topTrailing) { storyBubble(k) }
         .accessibilityLabel(opened ? "\(MeiName.shown) with the open gift" : "Open the gift")
+    }
+
+    /// What Mei says about the trip, in the welcome's speech bubble at her right, tail toward her
+    /// (owner, 2026-12-18: one font, the title alone under her). Gone once the gift is open.
+    private func storyBubble(_ k: CGFloat) -> some View {
+        let story = souvenir?.story ?? Souvenir.homeStory(trip: level - 1)
+        return Text(BalancedLines.split(story, maxPerLine: 22))
+            .font(Theme.font(14, .black, scales: false))
+            .foregroundStyle(GojoColor.ink)
+            .multilineTextAlignment(.center)
+            .lineSpacing(1)
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .padding(.bottom, QuizLayout.tail)
+            .background(
+                QuizBubbleShape(tail: QuizLayout.tail, tailAt: 0.18, corner: 20)
+                    .fill(Color.white)
+                    .shadow(color: Color(hex: 0x1E2F7A).opacity(0.16), radius: 12, y: 6)
+            )
+            .scaleEffect(k * (textIn && !opened ? 1 : 0.6), anchor: .bottomLeading)
+            .opacity(textIn && !opened ? 1 : 0)
+            .offset(x: (souvenir == nil ? 40 : 112) * k, y: (souvenir == nil ? 18 : 4) * k)
+            .allowsHitTesting(false)
+            .accessibilityLabel("\(MeiName.shown) says: \(story)")
+            .animation(.spring(response: 0.45, dampingFraction: 0.72), value: textIn)
+            .animation(.easeOut(duration: 0.25), value: opened)
     }
 
     // MARK: Words
@@ -393,15 +421,6 @@ private struct TripRevealView: View {
                     .foregroundStyle(.white.opacity(0.92))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
-            } else {
-                // Mei tells you about it, handwritten, then where it was and that a gift waits.
-                TripNote(text: souvenir?.story ?? Souvenir.homeStory(trip: level - 1), size: Phone.small ? 22 : 26, signed: false)
-                    .transition(.opacity)
-                Text(souvenir.map { "From \($0.place), with a gift for you." } ?? "A gift for you.")
-                    .font(Theme.font(15, .bold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .multilineTextAlignment(.center)
                     .transition(.opacity)
             }
         }

@@ -9,7 +9,7 @@ extension Souvenir {
     var trip: Int { (Souvenir.all.firstIndex(of: self) ?? 0) + 1 }
 
     /// What Mei tells you about the trip (owner, 2026-12-18: the pet comes back with a story). First
-    /// person, everyday words, two short sentences, written on the postcard in Caveat. Never sold in
+    /// person, everyday words, two short sentences, shown in a speech bubble on the trip moment and beside the souvenir on the postcard. Never sold in
     /// a shop, never a guilt line.
     var story: String { Self.stories[(trip - 1) % Self.stories.count] }
     static let stories = [
@@ -31,31 +31,6 @@ extension Souvenir {
                      "I found a quiet spot and sat there for a while.",
                      "It rained. I waited under a big leaf. Worth it."]
         return lines[max(0, trip) % lines.count]
-    }
-}
-
-/// Mei's lines about a trip, handwritten: Caveat, white on the periwinkle.
-struct TripNote: View {
-    let text: String
-    var size: CGFloat = 26
-    var signed = true
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(BalancedLines.split(text, maxPerLine: 34))
-                .font(Theme.hand(size))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .lineSpacing(-2)
-                .fixedSize(horizontal: false, vertical: true)
-            if signed {
-                Text("- \(MeiName.shown)")
-                    .font(Theme.hand(size * 0.8))
-                    .foregroundStyle(.white.opacity(0.85))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(MeiName.shown) says: \(text)")
     }
 }
 
@@ -151,7 +126,7 @@ private struct PostcardPoster: View {
         VStack(spacing: 14) {
             PostcardCard(souvenir: souvenir)
             Text(BalancedLines.split(souvenir.story, maxPerLine: 34))
-                .font(Theme.hand(24))
+                .font(Theme.font(16, .bold, scales: false))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -221,11 +196,11 @@ struct PostcardView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(souvenir.story)
-                            .font(Theme.hand(25))
+                            .font(Theme.font(17, .bold))
                             .foregroundStyle(.white)
                             .fixedSize(horizontal: false, vertical: true)
                         Text("- \(MeiName.shown)")
-                            .font(Theme.hand(20))
+                            .font(Theme.font(15, .heavy))
                             .foregroundStyle(.white.opacity(0.85))
                     }
                     .accessibilityElement(children: .ignore)
