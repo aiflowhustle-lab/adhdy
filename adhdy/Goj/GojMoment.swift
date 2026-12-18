@@ -345,9 +345,13 @@ private struct TripRevealView: View {
                     goj(k)
                         .padding(.top, souvenir == nil ? 0 : -10 * k)
                     texts
-                    chipRow
-                        .padding(.top, 16)
-                        .padding(.horizontal, 22)
+                    // Before the gift opens the scene sits in the middle of the page; the chips
+                    // make their room as they drop out (owner, 2026-12-18: the bottom looked empty).
+                    if opened {
+                        chipRow
+                            .padding(.top, 16)
+                            .padding(.horizontal, 22)
+                    }
                     Spacer(minLength: 10)
                     MomentButton(title: opened ? "Let's go" : "Open") {
                         if opened { Haptics.tap(); done() } else { open() }
@@ -366,7 +370,7 @@ private struct TripRevealView: View {
     private func goj(_ k: CGFloat) -> some View {
         Button(action: open) {
             GojRig(pose: .gift(opened: opened), delay: 0.55)
-                .frame(height: (souvenir == nil ? 290 : 232) * k)
+                .frame(height: (souvenir == nil ? 290 : 232) * k * (opened ? 1 : 1.14))
         }
         .buttonStyle(QuietPress())          // the plain style greys him for a moment when pressed
         .allowsHitTesting(!opened)          // not .disabled: that would grey him out
@@ -423,8 +427,8 @@ private struct TripRevealView: View {
                     .transition(.opacity)
             } else {
                 // The story alone under Mei (owner, 2026-12-18); "Mei's back" is in her bubble.
-                Text(BalancedLines.split(souvenir?.story ?? Souvenir.homeStory(trip: level - 1), maxPerLine: 30))
-                    .font(Theme.font(19, .heavy))
+                Text(BalancedLines.split(souvenir?.story ?? Souvenir.homeStory(trip: level - 1), maxPerLine: 26))
+                    .font(Theme.font(22, .heavy))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
