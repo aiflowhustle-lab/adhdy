@@ -25,9 +25,13 @@ struct QuizBubbleShape: Shape {
         var p = Path(roundedRect: box, cornerRadius: corner, style: .continuous)
         var t = Path()
         let x = rect.minX + rect.width * tailAt
-        t.move(to: CGPoint(x: x - 12, y: box.maxY - 1))
-        t.addQuadCurve(to: CGPoint(x: x, y: rect.maxY), control: CGPoint(x: x - 3, y: box.maxY + tail * 0.6))
-        t.addQuadCurve(to: CGPoint(x: x + 12, y: box.maxY - 1), control: CGPoint(x: x + 3, y: box.maxY + tail * 0.6))
+        // Drawn the same way round as the box and overlapping it, so the two are one white
+        // shape with no thin line between them (owner, 2026-12-18).
+        t.move(to: CGPoint(x: x + 12, y: box.maxY - 4))
+        t.addLine(to: CGPoint(x: x + 12, y: box.maxY))
+        t.addQuadCurve(to: CGPoint(x: x, y: rect.maxY), control: CGPoint(x: x + 3, y: box.maxY + tail * 0.6))
+        t.addQuadCurve(to: CGPoint(x: x - 12, y: box.maxY), control: CGPoint(x: x - 3, y: box.maxY + tail * 0.6))
+        t.addLine(to: CGPoint(x: x - 12, y: box.maxY - 4))
         t.closeSubpath()
         p.addPath(t)
         return p
