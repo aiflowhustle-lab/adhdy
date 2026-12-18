@@ -44,6 +44,7 @@ struct DebugScreen: View {
         case "goals": AllGoalsView()
         case "add": AddHabitView()
         case "edit": if let h = store.today.first { AddHabitView(editing: h) }
+        case "lab": AnimationLabView()
         case "week": WeekRecapView(recap: store.weekSoFar, soFar: true)
         case "travels": SouvenirShelfView()
         case "postcard": PostcardView(souvenir: Souvenir.all[0])

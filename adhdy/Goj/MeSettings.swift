@@ -29,6 +29,7 @@ enum GojPrefs {
 struct MeSettingsCard: View {
     /// Testing builds only: opens the welcome again (a row under Other).
     var previewOnboarding: (() -> Void)? = nil
+    @State private var showLab = false
     /// The first list's grey title ("General" on the Settings screen, whose own title is "Settings").
     var title = "Settings"
     @EnvironmentObject private var store: HabitStore
@@ -125,6 +126,18 @@ struct MeSettingsCard: View {
                     Toggle("Haptics", isOn: $haptics).labelsHidden().tint(Theme.action)
                 }
                 .accessibilityElement(children: .combine)
+                // Testing builds only (owner, 2026-12-18): play every big moment before release.
+                if BuildInfo.isTesting {
+                    Button {
+                        Haptics.tap()
+                        showLab = true
+                    } label: {
+                        MeRow(icon: "glossy-spark", title: "Test animations", note: "Testing builds only") { MeArrow() }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .fullScreenCover(isPresented: $showLab) { AnimationLabView().environmentObject(store) }
+                }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 10)
