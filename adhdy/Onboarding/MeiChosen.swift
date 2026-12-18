@@ -528,7 +528,7 @@ private struct FirstTickScene: View {
                     Text("1").offset(y: 26 * (1 - roll)).opacity(min(1, roll))
                 }
                 .font(Theme.font(22, .black, scales: false))
-                .foregroundStyle(GojoColor.ink)
+                .foregroundStyle(Theme.action)
                 .frame(width: 16, height: 28)
                 .clipped()
                 Text("done today")
@@ -864,7 +864,7 @@ private struct LetterTitle: View {
         let rise = Ease.outCubic(Ease.seg(u, 0, 0.45))
         return Text(s)
             .font(Theme.font(35, .black, scales: false))
-            .foregroundStyle(Color(red: 30 / 255, green: 42 / 255, blue: 74 / 255))
+            .foregroundStyle(Color(hex: 0x2B3A9E))   // deep blue, same family as the line under it (owner, 2026-12-18)
             .scaleEffect(max(0.01, pop))
             .offset(y: 60 * (1 - rise))
             .rotationEffect(.degrees((i % 2 == 0 ? 12 : -12) * (1 - rise)))
