@@ -91,14 +91,14 @@ struct OnboardingFlowView: View {
         .gift, .pronoun, .nickname, .name, .intro,
         .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
-            .init(id: "6to8", emoji: "icon-moon", title: "6 to 8 hours"),
-            .init(id: "8to10", emoji: "glossy-moon", title: "8 to 10 hours"),
+            .init(id: "6to8", emoji: "icon-hourglass", title: "6 to 8 hours"),
+            .init(id: "8to10", emoji: "icon-moon", title: "8 to 10 hours"),
             .init(id: "gt10", emoji: "icon-curtains", title: "More than 10 hours")
         ]),
         .question(id: "wakeup", title: "How long does it take to get out of bed?", options: [
             .init(id: "0to10", emoji: "icon-bolt", title: "0 to 10 minutes"),
-            .init(id: "10to20", emoji: "glossy-timer", title: "10 to 20 minutes"),
-            .init(id: "20to30", emoji: "glossy-clock", title: "20 to 30 minutes"),
+            .init(id: "10to20", emoji: "icon-alarm", title: "10 to 20 minutes"),
+            .init(id: "20to30", emoji: "icon-clock", title: "20 to 30 minutes"),
             .init(id: "gt30", emoji: "icon-cloudsun", title: "More than 30 minutes")
         ]),
         .question(id: "energy", title: "How's your energy during the day?", options: [
@@ -107,45 +107,45 @@ struct OnboardingFlowView: View {
             .init(id: "low", emoji: "icon-rain", title: "Low", subtitle: "I could use a boost")
         ]),
         .question(id: "satisfaction", title: "How happy are you with your days right now?", options: [
-            .init(id: "very", emoji: "glossy-heart", title: "Very", subtitle: "Things are going well"),
-            .init(id: "somewhat", emoji: "glossy-spark", title: "Somewhat", subtitle: "I'd like a few things to improve"),
+            .init(id: "very", emoji: "icon-heart", title: "Very", subtitle: "Things are going well"),
+            .init(id: "somewhat", emoji: "icon-sparkle", title: "Somewhat", subtitle: "I'd like a few things to improve"),
             .init(id: "notReally", emoji: "icon-rain", title: "Not really", subtitle: "I want a real change")
         ]),
         .question(id: "goal", title: "What would make your life better?", options: [
-            .init(id: "productive", emoji: "icon-trophy", title: "Getting more done"),
+            .init(id: "productive", emoji: "icon-target", title: "Getting more done"),
             .init(id: "active", emoji: "icon-sneaker", title: "Moving more"),
-            .init(id: "consistent", emoji: "glossy-timer", title: "Being more consistent"),
-            .init(id: "calm", emoji: "glossy-wind", title: "Feeling calmer"),
-            .init(id: "unsure", emoji: "glossy-help", title: "Not sure yet")
+            .init(id: "consistent", emoji: "icon-checklist", title: "Being more consistent"),
+            .init(id: "calm", emoji: "icon-wind", title: "Feeling calmer"),
+            .init(id: "unsure", emoji: "icon-chat", title: "Not sure yet")
         ]),
         .question(id: "distraction", title: "How easily do you get distracted?", options: [
-            .init(id: "very", emoji: "icon-thoughts", title: "Very easily"),
+            .init(id: "very", emoji: "icon-tangle", title: "Very easily"),
             .init(id: "sometimes", emoji: "icon-phone", title: "I lose focus sometimes"),
             .init(id: "rarely", emoji: "icon-telescope", title: "Rarely"),
-            .init(id: "never", emoji: "icon-lock", title: "I stay locked in")
+            .init(id: "never", emoji: "icon-headphones", title: "I stay locked in")
         ]),
         .question(id: "procrastinate", title: "Do you put things off?", options: [
-            .init(id: "no", emoji: "glossy-shield", title: "Not really, I keep up fine"),
-            .init(id: "sometimes", emoji: "glossy-clock", title: "Now and then"),
-            .init(id: "yes", emoji: "icon-bolt", title: "Yes, and I want to change that!")
+            .init(id: "no", emoji: "icon-calendar", title: "Not really, I keep up fine"),
+            .init(id: "sometimes", emoji: "icon-clock", title: "Now and then"),
+            .init(id: "yes", emoji: "icon-battery", title: "Yes, and I want to change that!")
         ]),
         .question(id: "support", title: "Who's got your back?", options: [
-            .init(id: "strong", emoji: "glossy-heart", title: "Lots of people", subtitle: "I can count on the people around me"),
-            .init(id: "some", emoji: "glossy-chat", title: "A few people", subtitle: "Sometimes I worry they won't be there"),
+            .init(id: "strong", emoji: "icon-heart", title: "Lots of people", subtitle: "I can count on the people around me"),
+            .init(id: "some", emoji: "icon-chat", title: "A few people", subtitle: "Sometimes I worry they won't be there"),
             .init(id: "few", emoji: "icon-paw", title: "Not many", subtitle: "I often feel on my own")
         ]),
         .question(id: "motivation", title: "Why do you want better habits?", options: [
             .init(id: "goals", emoji: "icon-trophy", title: "To reach my goals"),
-            .init(id: "feel", emoji: "glossy-heart", title: "To feel better about myself"),
+            .init(id: "feel", emoji: "icon-heart", title: "To feel better about myself"),
             .init(id: "health", emoji: "icon-sneaker", title: "To be healthier"),
-            .init(id: "become", emoji: "glossy-star", title: "To become who I want to be")
+            .init(id: "become", emoji: "icon-sprout", title: "To become who I want to be")
         ]),
         .multi(id: "blockers", title: "What gets in your way? Pick all that fit.", options: [
-            .init(id: "adhd", emoji: "icon-thoughts", title: "My ADHD brain"),
-            .init(id: "motivation", emoji: "icon-rain", title: "Low motivation"),
+            .init(id: "adhd", emoji: "icon-tangle", title: "My ADHD brain"),
+            .init(id: "motivation", emoji: "icon-battery", title: "Low motivation"),
             .init(id: "plan", emoji: "icon-map", title: "No plan for the day"),
-            .init(id: "time", emoji: "glossy-clock", title: "Not enough time"),
-            .init(id: "nothing", emoji: "glossy-spark", title: "Nothing, I'm ready")
+            .init(id: "time", emoji: "icon-hourglass", title: "Not enough time"),
+            .init(id: "nothing", emoji: "icon-sparkle", title: "Nothing, I'm ready")
         ]),
         .relateSlot,
         .hereForYou,

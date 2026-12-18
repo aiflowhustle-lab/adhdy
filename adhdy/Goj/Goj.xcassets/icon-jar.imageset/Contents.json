@@ -1,13 +1,8 @@
 {
-  "images": [
-    {
-      "idiom": "universal",
-      "filename": "icon-jar.png",
-      "scale": "3x"
-    }
+  "images" : [
+    { "idiom" : "universal", "scale" : "1x" },
+    { "idiom" : "universal", "scale" : "2x" },
+    { "filename" : "icon-jar@3x.png", "idiom" : "universal", "scale" : "3x" }
   ],
-  "info": {
-    "author": "xcode",
-    "version": 1
-  }
+  "info" : { "author" : "xcode", "version" : 1 }
 }
