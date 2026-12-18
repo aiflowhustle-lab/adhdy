@@ -77,11 +77,22 @@ struct DayDoneView: View {
             guard t >= at, t < at + 0.25, !played.contains(id) else { return }
             played.insert(id)
             Haptics.typeTick()
+            Haptics.prepareType()
         }
-        once(1, 1.26)     // hop lands by the envelope
-        once(2, 1.30)     // the paw stamp
-        once(3, 1.98)     // posted, the flag flips
-        once(4, 2.74)     // the wink's little hop lands
+        once(1, 0.42)     // the three cards land in one pile
+        once(2, 0.86)     // the card becomes the envelope
+        once(3, 0.98)     // the flap folds shut, the mailbox lands
+        once(4, 1.04)     // Mei pushes off
+        once(5, 1.26)     // hop lands by the envelope
+        once(6, 1.36)     // the paw stamp (a beat after the landing, so the two are felt apart)
+        once(7, 1.56)     // Mei lifts the envelope
+        once(8, 1.86)     // the toss reaches the slot
+        once(9, 1.98)     // posted, the flag flips
+        once(10, 2.14)    // the flag settles, sparkles
+        once(11, 2.40)    // "Day done."
+        once(12, 2.74)    // the wink's little hop lands
+        once(13, 2.80)    // wave
+        once(14, 2.96)    // wave
     }
 }
 
