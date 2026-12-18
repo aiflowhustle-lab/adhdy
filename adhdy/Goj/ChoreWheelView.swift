@@ -567,6 +567,8 @@ struct QuestPrize: View {
 struct ChoreActionView: View {
     /// Already on the waiting list: closing this screen any way but "Mark as Done" leaves it there.
     let quest: WaitingQuest
+    /// Test animations: plays Quest done with this many paws gold before, and saves nothing.
+    var demo: Int? = nil
     let onClose: () -> Void
 
     @EnvironmentObject private var store: HabitStore
@@ -575,6 +577,17 @@ struct ChoreActionView: View {
     @State private var buttonsEnd: CGFloat = 0        // the bottom of the buttons on the screen
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // Quest done and All quests done (QuestDone.swift).
+    @AppStorage("goj.questsDone.day") private var questsDoneDay = ""
+    @State private var fxStart: Date?
+    @State private var goldBefore = 0
+    @State private var goldAfter = 0
+    @State private var allDone = false
+    @State private var skipAt: Double?
+    @State private var cardFrame: CGRect = .zero
+    @State private var paws: [Int: CGRect] = [:]
+    @State private var played: Set<Int> = []
+    @State private var closing = false
 
     private var chore: Chore { quest.mine.map { Chore(mine: $0, number: 0) } ?? Chore.at(quest.chore) }
     /// A habit from your list always pays its own paws; quests and jar notes only the first three a day.
@@ -589,6 +602,24 @@ struct ChoreActionView: View {
     private var prizeWords: String { pays ? "+\(checked ? earned : quest.prize) paws" : "Just for fun. Paws are back tomorrow." }
 
     var body: some View {
+        TimelineView(Beat(fps: 60, paused: fxStart == nil || closing)) { tl in
+            let t = fxStart.map { tl.date.timeIntervalSince($0) } ?? -1
+            screen(t)
+                .onChange(of: Int(max(0, t) * 60)) { _, _ in tick(t) }
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.55, dampingFraction: 0.58).delay(0.4)) {
+                shown = true
+            }
+        }
+    }
+
+    private var liveGold: Int { demo ?? min(store.paidQuests(), HabitStore.paidQuestsPerDay) }
+
+    @ViewBuilder private func screen(_ t: Double) -> some View {
+        let q: QuestFX? = fxStart == nil ? nil : QuestFX(t: t, fun: goldAfter == goldBefore)
+        let a: AllDoneFX? = allDone && t >= 1.0 ? AllDoneFX(t: t - 1.0, skipAt: skipAt) : nil
+        let chrome = a?.chrome ?? 1
         GeometryReader { geo in
             let cardWidth = max(0, min(340, geo.size.width - 44))
             ZStack(alignment: .top) {
@@ -603,15 +634,22 @@ struct ChoreActionView: View {
                         .accessibilityLabel("Close")
                         Spacer()
                     }
+                    .overlay {
+                        QuestPill(gold: q.map { $0.landed ? goldAfter : goldBefore } ?? liveGold,
+                                  landing: q?.landed == true ? goldAfter - 1 : nil, fx: q, all: a) { i, f in
+                            if paws[i] != f { paws[i] = f }
+                        }
+                    }
                     .padding(.horizontal, 14)
                     .padding(.top, 4)
 
                     BigTitle(lines: ["\(MeiName.shown) picked", "this one!"])
                         .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 4)
+                        .opacity(chrome)
                         .accessibilityAddTraits(.isHeader)
 
-                    card
+                    card(q)
                         .dynamicTypeSize(...(geo.size.height < 700 ? DynamicTypeSize.large : .xxLarge))     // the buttons must stay on the screen
                         .frame(width: cardWidth)
                         // Pops in: drops from a bigger tilt and settles at -2°.
@@ -619,11 +657,20 @@ struct ChoreActionView: View {
                         .rotationEffect(.degrees(shown || reduceMotion ? 0 : -14))
                         .offset(y: shown || reduceMotion ? 0 : 40)
                         .opacity(shown ? 1 : 0)
+                        .background(GeometryReader { g in
+                            Color.clear
+                                .onAppear { cardFrame = g.frame(in: .global) }
+                                .onChange(of: g.frame(in: .global)) { _, f in if q == nil { cardFrame = f } }
+                        })
+                        // Quest done: the card shrinks, rises and turns edge-on, then the stamp takes over.
+                        .scaleEffect(x: (q?.cardFlip ?? 1) * (q?.cardScale ?? 1), y: q?.cardScale ?? 1)
+                        .offset(y: (q?.rise ?? 0) * geo.size.width / 402)
+                        .opacity(q?.cardShown ?? true ? 1 : 0)
                         .padding(.top, geo.size.height < 700 ? 20 : 52)
 
                     VStack(spacing: 16) {
                         Button(action: markDone) {
-                            Text(checked ? (earned > 0 ? "Nice work! +\(earned) paws" : "Nice work!") : "I did it!")
+                            Text(checked && fxStart == nil ? (earned > 0 ? "Nice work! +\(earned) paws" : "Nice work!") : "I did it!")
                                 .font(Theme.font(20, .heavy, scales: false))
                                 .foregroundStyle(.white)
                                 .frame(width: 276, height: 60)
@@ -647,6 +694,7 @@ struct ChoreActionView: View {
                     .offset(y: shown || reduceMotion ? 0 : 30)
                     .opacity(shown ? 1 : 0)
                     .animation((reduceMotion ? Animation.easeOut(duration: 0.25) : .easeOut(duration: 0.4)).delay(0.7), value: shown)
+                    .opacity(chrome)
                     .background {
                         GeometryReader { box in
                             Color.clear
@@ -660,12 +708,101 @@ struct ChoreActionView: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .background { background }
-        .overlay(alignment: .bottom) { catPeek }
-        .onAppear {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.55, dampingFraction: 0.58).delay(0.4)) {
-                shown = true
+        .overlay(alignment: .bottom) { catPeek(sink: a?.peek ?? 0) }
+        .overlay { fxLayer(q, a) }
+    }
+
+    /// The stamp in flight, and All quests done on its 402 x 874 stage, over the whole screen.
+    private func fxLayer(_ q: QuestFX?, _ a: AllDoneFX?) -> some View {
+        GeometryReader { g in
+            let o = g.frame(in: .global).origin
+            let k = min(g.size.width / 402, g.size.height / 874)
+            let ox = (g.size.width - 402 * k) / 2, oy = (g.size.height - 874 * k) / 2
+            let local = { (r: CGRect) in CGPoint(x: r.midX - o.x, y: r.midY - o.y) }
+            ZStack(alignment: .topLeading) {
+                if let q, q.stampShown {
+                    let from = local(cardFrame)
+                    let to = paws[max(0, goldAfter - 1)].map(local) ?? from
+                    let s = q.stamp(from: from, to: to, k: k, pawSize: QuestPill.paw)
+                    Image("QuestStamp").resizable()
+                        .frame(width: s.size, height: s.size)
+                        .scaleEffect(x: q.stampFlip * s.sx, y: s.sy)
+                        .rotationEffect(.degrees(-s.rot))
+                        .shadow(color: Color(hex: 0x2A3A8C).opacity(s.size > 26 ? 0.22 : 0), radius: 4, x: 0, y: 3.3)
+                        .opacity(s.alpha)
+                        .position(s.p)
+                }
+                if let a {
+                    let stage = { (r: CGRect) in CGPoint(x: (r.midX - o.x - ox) / k, y: (r.midY - o.y - oy) / k) }
+                    let mei = MeiAQ(t: a.shownT)
+                    let badge = a.badge(mei)
+                    ZStack(alignment: .topLeading) {
+                        MeiAQView(coat: GojCoat.current, m: mei, badge: badge)
+                            .compositingGroup()
+                            .scaleEffect(1 - 0.04 * a.groupFade, anchor: UnitPoint(x: mei.feet.x / 402, y: 650 / 874))
+                            .offset(y: 3.3 * a.groupFade)
+                            .opacity(a.groupAlpha)
+                        ForEach(0..<3, id: \.self) { i in
+                            if let r = paws[i], let p = a.paw(i, from: stage(r), size: QuestPill.paw / k) {
+                                Image("QuestPawFloat").resizable()
+                                    .frame(width: p.size, height: p.size)
+                                    .rotationEffect(.degrees(-p.rot))
+                                    .opacity(p.alpha)
+                                    .position(p.p)
+                            }
+                        }
+                        if let badge, !badge.held { QuestBadgeView(b: badge) }
+                        Text("Three quests. Nice work.")
+                            .font(Theme.font(24, .black, scales: false))
+                            .foregroundStyle(Theme.inkSlate)
+                            .fixedSize()
+                            .opacity(a.lineAlpha)
+                            .position(x: 201, y: a.lineY)
+                    }
+                    .frame(width: 402, height: 874, alignment: .topLeading)
+                    .scaleEffect(k, anchor: .topLeading)
+                    .offset(x: ox, y: oy)
+                }
             }
+            .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                // A tap ends All quests done sooner.
+                if let start = fxStart, allDone, skipAt == nil {
+                    let u = Date().timeIntervalSince(start) - 1.0
+                    if u >= 0, u < AllDoneFX.length { skipAt = u }
+                }
+            }
+            .allowsHitTesting(a != nil)
         }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    /// The touches you feel, and closing the screen when it is all over.
+    private func tick(_ t: Double) {
+        guard fxStart != nil, !closing else { return }
+        func once(_ id: Int, _ at: Double, _ now: Double) {
+            guard now >= at, now < at + 0.25, !played.contains(id) else { return }
+            played.insert(id)
+            Haptics.typeTick()
+            Haptics.prepareType()
+        }
+        let q = QuestFX(t: t, fun: goldAfter == goldBefore)
+        for (i, at) in q.haptics.enumerated() { once(i, at, t) }
+        if allDone {
+            let u = t - 1.0
+            for (i, at) in AllDoneFX.haptics.enumerated() where skipAt.map({ at < $0 }) ?? true { once(10 + i, at, u) }
+            if u >= AllDoneFX(t: u, skipAt: skipAt).end + 0.3 { close() }
+        } else if t >= q.length + 0.25 {
+            close()
+        }
+    }
+
+    private func close() {
+        guard !closing else { return }
+        closing = true
+        onClose()
     }
 
     private var background: some View {
@@ -683,7 +820,7 @@ struct ChoreActionView: View {
         .accessibilityHidden(true)
     }
 
-    private var card: some View {
+    private func card(_ q: QuestFX?) -> some View {
         HStack(spacing: 14) {
             SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                 .stroke(chore.ink, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
@@ -702,7 +839,15 @@ struct ChoreActionView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ZStack {
-                if checked {
+                if let q {
+                    // Quest done: the blue disc grows over the ring, the check draws on, a small pop.
+                    Circle().strokeBorder(Color(hex: 0xD5DCEB), lineWidth: 2.5)
+                    Circle().fill(Theme.action).scaleEffect(q.tickFill)
+                    SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
+                        .trim(from: 0, to: q.tickCheck)
+                        .stroke(.white, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
+                        .frame(width: 18, height: 18)
+                } else if checked {
                     Circle().fill(Color(hex: 0x2FBF71))
                     SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                         .stroke(.white, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
@@ -713,6 +858,7 @@ struct ChoreActionView: View {
                 }
             }
             .frame(width: 30, height: 30)
+            .scaleEffect(q?.tickPop ?? 1)
             .accessibilityHidden(true)
         }
         .padding(.leading, 16)
@@ -745,7 +891,7 @@ struct ChoreActionView: View {
 
     /// The owner's cat_peek.png, peeking up from the bottom edge (design: 330 pt wide, 30 pt from the left).
     /// PeekCat adds the blink and the tap blush on top of the same picture.
-    private var catPeek: some View {
+    private func catPeek(sink: Double) -> some View {
         // He runs to the very bottom of the screen, under the home indicator (owner, 2026-12-11):
         // on a coloured coat the picture's straight bottom edge showed as a cut above a white band.
         // On a small phone, or with a long chore, the cat is smaller and sits lower, so the ears never
@@ -758,7 +904,7 @@ struct ChoreActionView: View {
                 Spacer(minLength: 0)
                 PeekCat()
                     .frame(width: width)
-                    .offset(y: max(6, buttonsEnd + 14 - ears))
+                    .offset(y: max(6, buttonsEnd + 14 - ears) + sink / 160 * (end - ears + 20))   // All quests done: out of view
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -767,15 +913,35 @@ struct ChoreActionView: View {
 
     private func markDone() {
         guard !checked else { return }
+        let before = liveGold
         // Saved at the tap, not when the screen closes a second later.
-        earned = quest.mine == nil ? store.finishQuest(quest, name: chore.sentence) : store.finishMine(quest)
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { checked = true }
-        Haptics.success()
-        Chime.shared.play()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            onClose()
+        if demo != nil {
+            earned = quest.prize
+        } else {
+            earned = quest.mine == nil ? store.finishQuest(quest, name: chore.sentence) : store.finishMine(quest)
         }
+        let after = demo.map { min(HabitStore.paidQuestsPerDay, $0 + 1) } ?? min(store.paidQuests(), HabitStore.paidQuestsPerDay)
+        goldBefore = before
+        goldAfter = after
+        if reduceMotion {
+            withAnimation(.easeOut(duration: 0.25)) { checked = true }
+            Haptics.typeTick()
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                onClose()
+            }
+            return
+        }
+        checked = true
+        // All quests done once a day, when this quest lands the third paw.
+        let today = HabitStore.dayKey(Date())
+        if before == HabitStore.paidQuestsPerDay - 1, after == HabitStore.paidQuestsPerDay,
+           demo != nil || questsDoneDay != today {
+            allDone = true
+            if demo == nil { questsDoneDay = today }
+        }
+        Haptics.prepareType()
+        fxStart = Date()
     }
 }
 

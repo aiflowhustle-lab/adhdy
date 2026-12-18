@@ -11,6 +11,7 @@ struct AnimationLabView: View {
     enum Item: String, Identifiable, CaseIterable {
         case firstTick, dayDone, firstHabit, streak3, streak7, streak30, streak100, streak365
         case trip, tripLast, hug, week
+        case questDone, questDoneGold, questsAllDone
         var id: String { rawValue }
 
         var title: String {
@@ -27,6 +28,9 @@ struct AnimationLabView: View {
             case .tripLast: return "Trip done, after the tenth"
             case .hug: return "Hug"
             case .week: return "Your week"
+            case .questDone: return "Quest done"
+            case .questDoneGold: return "Quest done, all paws gold"
+            case .questsAllDone: return "Third quest of the day"
             }
         }
         var note: String {
@@ -38,6 +42,9 @@ struct AnimationLabView: View {
             case .trip, .tripLast: return "Tap the gift to open it"
             case .hug: return "After two days away"
             case .week: return "Sunday evening"
+            case .questDone: return "Tap \"I did it!\""
+            case .questDoneGold: return "Tap \"I did it!\", just for fun"
+            case .questsAllDone: return "Tap \"I did it!\" for All quests done"
             }
         }
     }
@@ -119,6 +126,9 @@ struct AnimationLabView: View {
             moment(.trip(level: 12, stars: 160, levelName: "Legend", souvenir: nil))
         case .hug: moment(.hug)
         case .week: WeekRecapView(recap: store.weekSoFar, soFar: true)
+        case .questDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 1, onClose: close)
+        case .questDoneGold: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 3, onClose: close)
+        case .questsAllDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 2, onClose: close)
         }
     }
 

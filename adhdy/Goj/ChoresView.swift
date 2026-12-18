@@ -208,6 +208,7 @@ struct ChoresView: View {
                     Button {
                         NotificationCenter.default.post(name: ChoresView.resetAsked, object: mode.rawValue)
                         store.resetPaidQuests()
+                        UserDefaults.standard.removeObject(forKey: "goj.questsDone.day")   // All quests done can play again
                     } label: {
                         SVGShape(d: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                             .stroke(.white, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
