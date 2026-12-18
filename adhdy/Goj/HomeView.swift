@@ -19,6 +19,7 @@ struct HomeView: View {
     @State private var showCloset = false
     @State private var showSettings = false
     @State private var showJar = false
+    @State private var showGood = false
     @State private var showMood = false
     @State private var showFocus = false
     @State private var focusHabit: Habit?
@@ -35,7 +36,7 @@ struct HomeView: View {
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
-            || showJar || showMood || showFocus || showDays || recap != nil || moment != nil || dayDone != nil
+            || showJar || showGood || showMood || showFocus || showDays || recap != nil || moment != nil || dayDone != nil
     }
 
     // Goj and the celebration
@@ -128,6 +129,7 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
         .fullScreenCover(isPresented: $showDays) { DayPickerSheet(day: $day).environmentObject(store) }
         .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
+        .fullScreenCover(isPresented: $showGood) { GoodThingView().environmentObject(store) }
         .fullScreenCover(isPresented: $showFocus) { SitWithMeiView(startWith: focusHabit).environmentObject(store) }
         .onReceive(NotificationCenter.default.publisher(for: .openMeiJar)) { _ in showJar = true }
         .sheet(item: $shortcut) { item in
@@ -655,6 +657,10 @@ struct HomeView: View {
             if !isPast && !rows.isEmpty {
                 addGoalRow.padding(.top, 6)
                 if isToday && rows.contains(where: { !$0.isDoneToday }) { sitRow }
+                if isToday && store.asksForGoodThing && !cheering {
+                    GoodThingRow { showGood = true }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
 
             // Under everything (owner, 2026-12-09), so the three habits get the room: a quiet
@@ -1207,7 +1213,7 @@ struct ChainCard: View {
 
 
 /// The card shrinks to 95% while pressed and springs back on release (no scaling with Reduce Motion).
-private struct CardPress: ButtonStyle {
+struct CardPress: ButtonStyle {
     var animate: Bool
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

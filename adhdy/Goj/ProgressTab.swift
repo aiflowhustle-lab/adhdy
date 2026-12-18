@@ -13,6 +13,8 @@ struct ProgressTab: View {
     @State private var showGoals = false
     @State private var showCloset = false
     @State private var showRoom = false
+    @State private var showCalm = false
+    @State private var showGood = false
     @State private var showJourney = false
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
     @State private var switchTaps = 0
@@ -26,7 +28,7 @@ struct ProgressTab: View {
     @State private var scrolled = false
     @State private var meiPassed = false        // the profile card, where Mei stands, is scrolled away
     private var coverUp: Bool {
-        showMood || showCloset || showRoom || showStreak || showJourney || showGoals || showWeek || showOnboarding
+        showMood || showCloset || showRoom || showCalm || showGood || showStreak || showJourney || showGoals || showWeek || showOnboarding
     }
     @EnvironmentObject private var nav: GojNav
     @AppStorage("goj.profileName") private var name = ""
@@ -104,6 +106,47 @@ struct ProgressTab: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
+                // Care, not tasks (2026-12-18): a one-minute calm and one good thing a day, one card.
+                VStack(spacing: 4) {
+                    Button {
+                        Haptics.tap()
+                        showCalm = true
+                    } label: {
+                        MeRow(icon: "glossy-wind", title: "Breathe with \(MeiName.shown)", note: "One slow minute, any time") {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .heavy))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScale())
+                    Button {
+                        Haptics.tap()
+                        showGood = true
+                    } label: {
+                        MeRow(icon: "glossy-spark", title: "Good things", note: store.goodThingToday == nil ? "One line about today" : "Today's is kept") {
+                            HStack(spacing: 6) {
+                                if !store.goodThings.isEmpty {
+                                    Text("\(store.goodThings.count)")
+                                        .font(Theme.font(16, .heavy))
+                                        .foregroundStyle(Theme.muted)
+                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 13, weight: .heavy))
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScale())
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .meSoftCard()
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
+
                 HStack(spacing: 10) {
                     Button {
                         Haptics.tap()
@@ -156,6 +199,8 @@ struct ProgressTab: View {
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showCalm) { CalmWithMeiView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showGood) { GoodThingView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .fullScreenCover(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }

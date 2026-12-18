@@ -91,6 +91,8 @@ final class HabitStore: ObservableObject {
     @Published private(set) var scratchCard: ScratchCard? = nil
     @Published private(set) var moods: [MoodEntry] = []
     @Published var brainDump: [ListItem] = [] { didSet { save() } }
+    /// One good thing a day, written at the end of the day (2026-12-18). Never on the wheel.
+    @Published private(set) var goodThings: [GoodThing] = []
     @Published var funMenu: [ListItem] = [] { didSet { save() } }
     @Published var windDown: [ListItem] = [] { didSet { save() } }
     @Published private(set) var questClaims: [String: [QuestKind]] = [:]   // day key -> claimed quests
@@ -144,6 +146,19 @@ final class HabitStore: ObservableObject {
         }
         loading = false
         guard live else { return }
+        #if DEBUG
+        // -debug.goodThings clear (Home asks again) or sample (a week of them, for screenshots).
+        switch UserDefaults.standard.string(forKey: "debug.goodThings") {
+        case "clear": goodThings.removeAll { Calendar.current.isDateInToday($0.date) }
+        case "sample":
+            let lines = ["Tea with a friend", "The sun came out after lunch", "Finished the laundry",
+                         "A long hot shower", "My sister called", "Ate a real breakfast"]
+            goodThings = lines.enumerated().map { i, t in
+                GoodThing(text: t, date: Calendar.current.date(byAdding: .day, value: -(lines.count - i), to: Date()) ?? Date())
+            }
+        default: break
+        }
+        #endif
         takeWidgetTicks()
         settleFocus()
         noticeLostStreak()
@@ -1198,6 +1213,7 @@ final class HabitStore: ObservableObject {
         var streakShownOn: Date?
         var giftStars: Int?
         var weekendsOff: [DaySpan]?
+        var goodThings: [GoodThing]?
     }
 
     /// `replacing` is "Start over": the only fresh save allowed on top of real progress in iCloud.
@@ -1216,7 +1232,7 @@ final class HabitStore: ObservableObject {
                             ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone,
                             pawsEver: pawsEver, dotsFound: dotsFound,
                             streakShown: streakShown, streakShownOn: streakShownOn, giftStars: giftStars,
-                            weekendsOff: weekendsOff)
+                            weekendsOff: weekendsOff, goodThings: goodThings)
         let defaults = self.defaults, key = saveKey, live = self.live
         let young = isYoung, fresh = isFresh, total = pawsEver, start = startDate
         let write = {
@@ -1351,6 +1367,7 @@ final class HabitStore: ObservableObject {
         parkedThoughts = s.parkedThoughts ?? []
         moods = s.moods ?? []
         brainDump = s.brainDump ?? []
+        goodThings = s.goodThings ?? []
         funMenu = s.funMenu ?? Self.starterFunMenu
         windDown = s.windDown ?? Self.starterWindDown
         questClaims = s.questClaims ?? [:]
@@ -1464,7 +1481,7 @@ final class HabitStore: ObservableObject {
         wheelSpinsLeft = Self.wheelSpinsPerWindow; wheelRefreshAt = nil; choreLogs = []
         waitingQuests = []; lastWheelChore = nil
         scratchCardsLeft = Self.scratchCardsPerWindow; scratchRefreshAt = nil; scratchCard = nil
-        moods = []; brainDump = []
+        moods = []; brainDump = []; goodThings = []
         questClaims = [:]; joinedEvents = []; eventDays = [:]; eventsWon = []
         ownedOutfits = []; worn = []
         ownedDecor = []; placedDecor = []; setsDone = []
@@ -1489,3 +1506,33 @@ final class HabitStore: ObservableObject {
         save(replacing: replacing)
     }
 }
+
+// MARK: - One good thing (2026-12-18)
+
+extension HabitStore {
+    /// Today's good thing, if one is written.
+    var goodThingToday: GoodThing? {
+        goodThings.last { Calendar.current.isDateInToday($0.date) }
+    }
+
+    /// Writes today's good thing, or changes it. One a day; an empty line takes it away.
+    func keepGoodThing(_ text: String, now: Date = Date()) {
+        let words = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(GoodThing.maxLength))
+        goodThings.removeAll { Calendar.current.isDate($0.date, inSameDayAs: now) }
+        if !words.isEmpty { goodThings.append(GoodThing(text: words, date: now)) }
+        save()
+    }
+
+    /// Home asks once the day's first three are ticked, or from 6 pm after any tick, until it is written.
+    var asksForGoodThing: Bool {
+        guard goodThingToday == nil else { return false }
+        let done = doneTodayCount
+        guard done > 0 else { return false }
+        return done >= min(batchSize, today.count) || Calendar.current.component(.hour, from: Date()) >= 18
+    }
+
+    func goodThings(from start: Date, to end: Date) -> [GoodThing] {
+        goodThings.filter { $0.date >= start && $0.date < end }
+    }
+}
+

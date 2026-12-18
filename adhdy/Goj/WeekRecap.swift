@@ -12,6 +12,7 @@ struct WeekRecap: Identifiable, Equatable {
     var favourite: String?        // the habit ticked most that week, if it still exists
     var streak: Int
     var wearing: [OutfitID]
+    var goodThings = 0
 
     var id: Double { start.timeIntervalSinceReferenceDate }
     var keptDays: Int { days.filter { $0 == .kept }.count }
@@ -53,7 +54,8 @@ extension HabitStore {
         let counts = Dictionary(grouping: week, by: \.habitID).mapValues(\.count)
         let top = counts.max { $0.value < $1.value }
         let favourite = top.flatMap { best in best.value >= 2 ? habits.first { $0.id == best.key }?.title : nil }
-        return WeekRecap(start: start, days: days, ticks: week.count, favourite: favourite, streak: streak, wearing: worn)
+        return WeekRecap(start: start, days: days, ticks: week.count, favourite: favourite, streak: streak, wearing: worn,
+                         goodThings: goodThings(from: start, to: end).count)
     }
 
     /// The week so far, for Me.
@@ -129,6 +131,7 @@ struct WeekRecapCard: View {
             VStack(spacing: 0) {
                 row("glossy-paw", "Days you showed up", "\(recap.keptDays)")      // never "of 7": no counting misses
                 if let favourite = recap.favourite { row("glossy-heart", "Most ticked", favourite) }
+                if recap.goodThings > 0 { row("glossy-note", "Good things", "\(recap.goodThings)") }
                 if recap.streak > 0 { row("glossy-spark", "Streak", recap.streak == 1 ? "1 day" : "\(recap.streak) days") }
             }
             .padding(.top, 14)

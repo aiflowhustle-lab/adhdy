@@ -7,6 +7,56 @@ extension Souvenir {
     var postcard: String { asset.replacingOccurrences(of: "Souvenir", with: "Postcard") }
     /// 1 for the first trip.
     var trip: Int { (Souvenir.all.firstIndex(of: self) ?? 0) + 1 }
+
+    /// What Mei tells you about the trip (owner, 2026-12-18: the pet comes back with a story). First
+    /// person, everyday words, two short sentences, written on the postcard in Caveat. Never sold in
+    /// a shop, never a guilt line.
+    var story: String { Self.stories[(trip - 1) % Self.stories.count] }
+    static let stories = [
+        "The clouds there are soft like pillows. I took a nap on one.",
+        "I tried to count the stars. I got to twelve, then fell asleep.",
+        "A duck let me ride in its boat. We did not talk much.",
+        "So cold my whiskers froze. Hot cocoa fixed it.",
+        "The sand glows at night. I wrote your name in it.",
+        "Every tree had a little light. I never got lost once.",
+        "I put one paw in the water. A fish said hi. I think.",
+        "Everything there is sweet. I only ate a little. Okay, a lot.",
+        "The wind took my hat twice. I got it back both times.",
+        "The sky turned green and pink. I wished you could see it.",
+    ]
+    /// After the tenth place: short trips close to home, a different line each time.
+    static func homeStory(trip: Int) -> String {
+        let lines = ["A short trip this time. I missed home a little.",
+                     "I went the long way, just to see the view.",
+                     "I found a quiet spot and sat there for a while.",
+                     "It rained. I waited under a big leaf. Worth it."]
+        return lines[max(0, trip) % lines.count]
+    }
+}
+
+/// Mei's lines about a trip, handwritten: Caveat, white on the periwinkle.
+struct TripNote: View {
+    let text: String
+    var size: CGFloat = 26
+    var signed = true
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(BalancedLines.split(text, maxPerLine: 34))
+                .font(Theme.hand(size))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineSpacing(-2)
+                .fixedSize(horizontal: false, vertical: true)
+            if signed {
+                Text("- \(MeiName.shown)")
+                    .font(Theme.hand(size * 0.8))
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(MeiName.shown) says: \(text)")
+    }
 }
 
 /// The postcard in its white frame, with the place written under the picture.
@@ -100,6 +150,11 @@ private struct PostcardPoster: View {
     var body: some View {
         VStack(spacing: 14) {
             PostcardCard(souvenir: souvenir)
+            Text(BalancedLines.split(souvenir.story, maxPerLine: 34))
+                .font(Theme.hand(24))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             Text("A postcard from Mei")
                 .font(Theme.font(15, .heavy, scales: false))
                 .foregroundStyle(.white)
@@ -164,10 +219,17 @@ struct PostcardView: View {
                         .background(Circle().fill(.white.opacity(0.2)))
                         .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1))
                         .accessibilityHidden(true)
-                    Text(MeiPronoun.current == nil ? "\(MeiName.shown) was here, and brought this back." : "\(MeiName.shown) was here. \(MeiPronoun.subject) brought this back for you.")
-                        .font(Theme.font(17, .bold))
-                        .foregroundStyle(.white)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(souvenir.story)
+                            .font(Theme.hand(25))
+                            .foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("- \(MeiName.shown)")
+                            .font(Theme.hand(20))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(MeiName.shown) says: \(souvenir.story)")
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 30)

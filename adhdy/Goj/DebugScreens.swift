@@ -27,6 +27,8 @@ struct DebugScreen: View {
         case "me": MeView()
         case "quests": ChoresView()
         case "quest": ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5)) {}
+        case "calm": CalmWithMeiView()
+        case "good": GoodThingView()
         case "questdemo":   // -debug.questGold N: paws gold before the tap (2 plays All quests done)
             ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5),
                             demo: UserDefaults.standard.object(forKey: "debug.questGold") == nil ? 1 : UserDefaults.standard.integer(forKey: "debug.questGold")) {}

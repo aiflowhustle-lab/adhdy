@@ -65,6 +65,8 @@ enum Haptics {
         }
     }
     /// A soft, light bump for each wheel slice passing the pointer.
+    /// One soft bump at a given strength (Breathe with Mei: they grow and fade with the breath).
+    static func soft(_ strength: Double) { if GojPrefs.hapticsOn { sliceGenerator.impactOccurred(intensity: min(1, max(0, strength))) } }
     static func slice() { if GojPrefs.hapticsOn { sliceGenerator.impactOccurred(intensity: 0.55) } }
     private static let sliceGenerator = UIImpactFeedbackGenerator(style: .soft)
     /// Wakes the haptic engine before a spin, so the first bumps don't stall.

@@ -387,14 +387,23 @@ private struct TripRevealView: View {
                 .id(opened)
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
                 .accessibilityAddTraits(.isHeader)
-            Text(opened ? "\(levelName). A new trip starts."
-                 : souvenir.map { "From \($0.place), with a gift for you." } ?? "Trip \(level - 1) done. \(MeiPronoun.subject) brought you a gift.")
-                .font(Theme.font(17, .bold))
-                .foregroundStyle(.white.opacity(0.92))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .id(opened ? "after" : "before")
-                .transition(.opacity)
+            if opened {
+                Text("\(levelName). A new trip starts.")
+                    .font(Theme.font(17, .bold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            } else {
+                // Mei tells you about it, handwritten, then where it was and that a gift waits.
+                TripNote(text: souvenir?.story ?? Souvenir.homeStory(trip: level - 1), size: Phone.small ? 22 : 26, signed: false)
+                    .transition(.opacity)
+                Text(souvenir.map { "From \($0.place), with a gift for you." } ?? "A gift for you.")
+                    .font(Theme.font(15, .bold))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                    .transition(.opacity)
+            }
         }
         .padding(.top, 14)
         .padding(.horizontal, 28)

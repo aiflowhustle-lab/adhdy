@@ -790,4 +790,26 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(MeiName.shown, "Biscuit")
         XCTAssertEqual(MeiName.clean("Sir Fluffington the Third").count, MeiName.maxLength)
     }
+
+    func testOneGoodThingADayIsKeptAndSurvivesASave() {
+        let defaults = scratch()
+        let s = HabitStore(defaults: defaults, live: false)
+        XCTAssertNil(s.goodThingToday)
+        s.keepGoodThing("  The sun came out  ")
+        XCTAssertEqual(s.goodThingToday?.text, "The sun came out")
+        s.keepGoodThing("Tea with a friend")                 // one a day: changed, not added
+        XCTAssertEqual(s.goodThings.count, 1)
+        s.keepGoodThing(String(repeating: "a", count: 200))
+        XCTAssertEqual(s.goodThingToday?.text.count, GoodThing.maxLength)
+        s.keepGoodThing("Tea with a friend")
+        let again = HabitStore(defaults: defaults, live: false)
+        XCTAssertEqual(again.goodThingToday?.text, "Tea with a friend")
+        again.keepGoodThing("   ")                            // an empty line takes it away
+        XCTAssertNil(again.goodThingToday)
+    }
+
+    func testEveryPlaceHasATripStory() {
+        XCTAssertEqual(Souvenir.stories.count, Souvenir.all.count)
+        for place in Souvenir.all { XCTAssertFalse(place.story.isEmpty) }
+    }
 }

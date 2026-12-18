@@ -112,6 +112,14 @@ struct MoodEntry: Codable {
 // MARK: - Lists for Brain tools
 
 /// A line in the brain dump, fun menu or wind-down list.
+/// One good thing from a day (2026-12-18).
+struct GoodThing: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var text: String
+    var date: Date
+    static let maxLength = 80
+}
+
 struct ListItem: Identifiable, Codable, Equatable {
     var id = UUID()
     var text: String
