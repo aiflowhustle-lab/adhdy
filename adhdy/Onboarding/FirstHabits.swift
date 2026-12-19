@@ -39,89 +39,63 @@ struct StarterFix: Identifiable, Equatable {
     ]
 
     static let pickedKey = "adhdy.starterPicks"
+    static let declinedKey = "adhdy.starterDeclined"
 
     static var ready: [StarterFix] { all.filter { UIImage(named: $0.image) != nil } }
 
-    /// The cards to show, from the answers: the fixes for the Yes pictures first, then the ones the
-    /// quiz points to (water always, meds for an ADHD brain, bed for slow mornings). At most six;
-    /// if fewer than four fit, the rest of the list fills in.
-    static func cards(relateYes: Set<String>, answers: [String: String], blockers: Set<String>) -> [StarterFix] {
-        let have = ready
-        var out = have.filter { $0.answers.map(relateYes.contains) ?? false }
-        func add(_ name: String) {
-            if let f = have.first(where: { $0.image == name }), !out.contains(f) { out.append(f) }
-        }
-        add("fix_water")
-        if blockers.contains("adhd") { add("fix_meds") }
-        if ["20to30", "gt30"].contains(answers["wakeup"] ?? "") { add("fix_bed") }
-        for f in have where out.count < 4 && !out.contains(f) { out.append(f) }
-        // Two to a row: an odd count gets one more card (unpicked lists look unfinished otherwise).
-        if out.count % 2 == 1, out.count < 6, let more = have.first(where: { !out.contains($0) }) { out.append(more) }
-        return Array(out.prefix(6))
+    /// One card for each relate picture answered Yes, in the quiz's order (owner, 2026-12-19:
+    /// "like the do you relate" cards, one at a time, only for the Yes ones).
+    static func cards(relateYes: [String]) -> [StarterFix] {
+        relateYes.compactMap { yes in ready.first { $0.answers == yes } }
     }
 
-    /// Home's first habits: the picked cards, then the quiz's own plan for what the cards don't cover.
-    static func plan(picked: [String], answers: [String: String], blockers: Set<String>) -> [Habit] {
+    /// What the card says, handwritten under the picture.
+    var line: String {
+        switch image {
+        case "fix_chair": return "Put 5 things away each evening."
+        case "fix_tabs": return "One tab, one task."
+        case "fix_coffee": return "Drink my coffee while it's warm."
+        case "fix_doorway": return "Say it out loud first."
+        case "fix_phone": return "Phone face down for 10 minutes."
+        case "fix_water": return "A glass of water first."
+        case "fix_meds": return "Take my meds in the morning."
+        default: return "Sit up and stretch."
+        }
+    }
+
+    var statement: RelateStatement {
+        RelateStatement(image: image, text: line, scene: "The same woman doing it: \(habit).", short: habit)
+    }
+
+    /// Home's first habits: the Yes cards, then the quiz's own plan without the ones answered No.
+    static func plan(picked: [String], declined: [String], answers: [String: String], blockers: Set<String>) -> [Habit] {
         let fixes = picked.compactMap { name in all.first { $0.image == name } }
-        let covered = Set(all.map(\.habit))
-        let rest = HabitStore.starterPlan(answers: answers, blockers: blockers).filter { !covered.contains($0.title) }
+        let skip = Set((fixes + declined.compactMap { name in all.first { $0.image == name } }).map(\.habit))
+        let rest = HabitStore.starterPlan(answers: answers, blockers: blockers).filter { !skip.contains($0.title) }
         return (fixes.map(\.asHabit) + rest).prefix(6).map { $0 }
     }
 }
 
+/// The cards one after another, each with Yes and No, like "Do you relate?".
 struct FirstHabitsScreen: View {
     var cards: [StarterFix]
-    @Binding var picked: Set<String>
-    var onNext: () -> Void
-    @State private var shown = false
+    var onAnswer: (StarterFix, Bool) -> Void
+    var onDone: () -> Void
+    @State private var at = 0
 
     var body: some View {
-        StoryLayout(title: "Here's where we start. Tap to change.", onNext: onNext) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 2), spacing: 14) {
-                ForEach(Array(cards.enumerated()), id: \.element.id) { n, fix in
-                    card(fix)
-                        .scaleEffect(shown ? 1 : 0.9)
-                        .opacity(shown ? 1 : 0)
-                        .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.1), value: shown)
+        if at < cards.count {
+            let fix = cards[at]
+            RelateCardScreen(statement: fix.statement, title: "Want to start\nwith this one?") { yes in
+                onAnswer(fix, yes)
+                if at + 1 < cards.count {
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { at += 1 }
+                } else {
+                    onDone()
                 }
             }
+            .id(fix.id)
+            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
         }
-        .onAppear { shown = true }
-    }
-
-    private func card(_ fix: StarterFix) -> some View {
-        let on = picked.contains(fix.id)
-        return Button {
-            Haptics.tap()
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                if on { picked.remove(fix.id) } else { picked.insert(fix.id) }
-            }
-        } label: {
-            VStack(spacing: 0) {
-                Color.clear
-                    .frame(height: 130)
-                    .frame(maxWidth: .infinity)
-                    .overlay(alignment: .top) { Image(fix.image).resizable().scaledToFill() }
-                    .clipped()
-                Text(fix.habit)
-                    .font(GojoFont.title(15))
-                    .foregroundStyle(on ? .white : GojoColor.ink)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-            }
-            .background(on ? GojoColor.orange : GojoColor.option)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                AnswerMark(on: on).frame(width: 28, height: 28).padding(8)
-            }
-            .opacity(on ? 1 : 0.7)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(fix.habit)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

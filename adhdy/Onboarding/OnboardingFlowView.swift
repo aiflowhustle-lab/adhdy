@@ -70,8 +70,8 @@ struct OnboardingFlowView: View {
     private var relateYes: Int { relateAnswers.values.filter { $0 }.count }
     @State private var name = ""
     /// "Here's where we start": the cards shown and the ones still picked (nil until it opens).
-    @State private var fixCards: [StarterFix] = []
-    @State private var fixPicked: Set<String>?
+    @State private var fixAnswers: [String: Bool] = [:]
+    private var fixCards: [StarterFix] { StarterFix.cards(relateYes: relatePicked.map(\.id)) }
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
 
@@ -297,13 +297,7 @@ struct OnboardingFlowView: View {
         case .hereForYou:
             HereForYouScreen(relate: relatePicked, onNext: next)
         case .firstHabits:
-            FirstHabitsScreen(cards: fixCards, picked: Binding(get: { fixPicked ?? [] }, set: { fixPicked = $0 }), onNext: next)
-                .onAppear {
-                    guard fixPicked == nil else { return }
-                    let yes = Set(relatePicked.map(\.id))
-                    fixCards = StarterFix.cards(relateYes: yes, answers: answers, blockers: multiAnswers["blockers"] ?? [])
-                    fixPicked = Set(fixCards.map(\.id))
-                }
+            FirstHabitsScreen(cards: fixCards, onAnswer: { fix, yes in fixAnswers[fix.id] = yes }, onDone: next)
         case .hello:
             HelloTimeScreen(onNext: next)
         case let .celebrate(title, big):
@@ -336,13 +330,19 @@ struct OnboardingFlowView: View {
     private func next() {
         guard index < Self.steps.count - 1 else { return }
         forward = true
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { index += 1 }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { index = passEmpty(index + 1, by: 1) }
+    }
+
+    /// The first-habit cards follow the Yes answers: with none, that step is passed over.
+    private func passEmpty(_ i: Int, by step: Int) -> Int {
+        guard Self.steps.indices.contains(i), case .firstHabits = Self.steps[i], fixCards.isEmpty else { return i }
+        return i + step
     }
 
     private func back() {
         guard index > 0, !isAdvancing else { return }
         forward = false
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { index -= 1 }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { index = passEmpty(index - 1, by: -1) }
     }
 
     private func finish() {
@@ -352,11 +352,9 @@ struct OnboardingFlowView: View {
         for (key, value) in relateAnswers { defaults.set(value ? "yes" : "no", forKey: "adhdy.answer.\(key)") }
         if !relateAnswers.isEmpty { defaults.set(relateYes, forKey: "adhdy.answer.relateYes") }
         // Picked first habits, in the cards' order (none picked: Home gets the quiz's own plan).
-        if let fixPicked, !fixPicked.isEmpty {
-            defaults.set(fixCards.map(\.id).filter(fixPicked.contains), forKey: StarterFix.pickedKey)
-        } else {
-            defaults.removeObject(forKey: StarterFix.pickedKey)
-        }
+        let shown = fixCards.map(\.id)
+        defaults.set(shown.filter { fixAnswers[$0] == true }, forKey: StarterFix.pickedKey)
+        defaults.set(shown.filter { fixAnswers[$0] == false }, forKey: StarterFix.declinedKey)
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
         defaults.set(true, forKey: "adhdy.didOnboard")

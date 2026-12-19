@@ -848,11 +848,14 @@ final class HabitStoreTests: XCTestCase {
     }
 
     func testPickedFirstHabitsComeFirstAndTheQuizFillsTheRest() {
-        let plan = StarterFix.plan(picked: ["fix_chair", "fix_water"], answers: ["wakeup": "gt30"], blockers: ["adhd"])
+        let plan = StarterFix.plan(picked: ["fix_chair"], declined: ["fix_tabs"], answers: ["wakeup": "gt30"], blockers: ["adhd"])
         XCTAssertEqual(plan.first?.title, "Put 5 things away")
-        XCTAssertEqual(plan.filter { $0.title == "Drink a glass of water" }.count, 1)
-        // Bed and meds were cards, not picked: the quiz's plan does not bring them back.
-        XCTAssertFalse(plan.contains { $0.title == "Get out of bed" || $0.title == "Take my meds" })
+        XCTAssertFalse(plan.contains { $0.title == "One tab, one task" })
+        // The quiz still adds water, bed and meds.
+        XCTAssertTrue(plan.contains { $0.title == "Drink a glass of water" })
+        XCTAssertTrue(plan.contains { $0.title == "Get out of bed" })
         XCTAssertLessThanOrEqual(plan.count, 6)
+        XCTAssertEqual(StarterFix.plan(picked: [], declined: [], answers: [:], blockers: []).map(\.title),
+                       HabitStore.starterPlan(answers: [:], blockers: []).map(\.title))
     }
 }

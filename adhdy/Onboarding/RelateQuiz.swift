@@ -45,17 +45,19 @@ struct RelateStatement: Identifiable, Equatable {
 /// sent: a white frame with a soft shadow; our colours and words).
 struct RelateCardScreen: View {
     var statement: RelateStatement
+    /// The question over the card (the first-habit cards ask their own).
+    var title = "Do you relate to the\nstatement below?"
     var onAnswer: (Bool) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Do you relate to the\nstatement below?")
+            Text(title)
                 .font(Theme.font(26, .black))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .accessibilityLabel("Do you relate to the statement below?")
+                .accessibilityLabel(title.replacingOccurrences(of: "\n", with: " "))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 64)
                 .padding(.horizontal, 24)

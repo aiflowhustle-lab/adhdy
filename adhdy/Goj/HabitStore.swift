@@ -1502,8 +1502,8 @@ final class HabitStore: ObservableObject {
     func useStarterPlan(answers: [String: String], blockers: Set<String>) {
         guard completions.isEmpty, habits.allSatisfy({ $0.doneOn == nil }) else { return }
         let picks = UserDefaults.standard.stringArray(forKey: StarterFix.pickedKey) ?? []
-        let plan = picks.isEmpty ? Self.starterPlan(answers: answers, blockers: blockers)
-                                 : StarterFix.plan(picked: picks, answers: answers, blockers: blockers)
+        let declined = UserDefaults.standard.stringArray(forKey: StarterFix.declinedKey) ?? []
+        let plan = StarterFix.plan(picked: picks, declined: declined, answers: answers, blockers: blockers)
         guard !plan.isEmpty else { return }
         habits = plan
         defaults.set(Self.firstDayLine(answers: answers), forKey: Self.firstDayLineKey)
