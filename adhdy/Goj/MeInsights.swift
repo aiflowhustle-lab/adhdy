@@ -1,15 +1,8 @@
 import SwiftUI
 
-/// Insights (owner, 2026-12-19, after Finch's Insights page; the idea only, our look and words; the
-/// first try, rows of paws on Me, was "slop" and the owner wanted its own screen). Me shows one card,
-/// `MeInsightsEntry`, with this week's ticks and a small bar chart; a tap opens `InsightsView`.
-/// Finch lists the goals most missed with "0%". Mei never shows what was missed: only what was kept.
-enum InsightSpan: Int, CaseIterable, Identifiable {
-    case week = 7, month = 30
-    var id: Int { rawValue }
-    var label: String { self == .week ? "Week" : "Month" }
-}
-
+/// Insights (owner, 2026-12-19, after Finch's Insights page; the idea only, our look and words). Me shows one
+/// row, `MeInsightsEntry`; a tap opens `InsightsView`. Finch lists the goals most missed with "0%".
+/// Mei never shows what was missed: only what was kept.
 /// What the screen shows, worked out once from the store. Ticks are counted per day once.
 struct InsightData {
     struct Kept: Identifiable { let habit: Habit; let days: Int; let due: Int; var id: UUID { habit.id } }
@@ -56,6 +49,7 @@ struct InsightData {
 
 // MARK: - The card on Me
 
+/// A calm white row on Me: "Insights", one line, a chevron.
 struct MeInsightsEntry: View {
     var open: () -> Void
     @EnvironmentObject private var store: HabitStore
@@ -67,306 +61,264 @@ struct MeInsightsEntry: View {
             open()
         } label: {
             HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
+                Image("icon-calendar").resizable().scaledToFit().frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 3) {
                     Text("Insights")
-                        .font(Theme.font(20, .black))
+                        .font(Theme.font(18, .heavy))
                         .foregroundStyle(Theme.ink)
-                    Text(data.ticks == 0 ? "See your week" : "\(data.ticks) \(data.ticks == 1 ? "tick" : "ticks") this week")
-                        .font(Theme.font(14, .bold))
+                    Text(data.ticks == 0 ? "Your mood and goals" : "\(data.ticks) \(data.ticks == 1 ? "tick" : "ticks") this week")
+                        .font(Theme.font(14, .semibold))
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer(minLength: 8)
-                InsightBars(values: data.perDay, height: 40, barWidth: 9, gap: 5, labels: false)
                 MeArrow()
             }
-            .padding(.horizontal, 22)
-            .frame(height: 92)
-            .meSoftCard(radius: 32)
+            .padding(.horizontal, 20)
+            .frame(minHeight: 76)
+            .meSoftCard(radius: 30)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
         .accessibilityLabel("Insights")
-        .accessibilityValue("\(data.ticks) ticks this week")
-        .accessibilityHint("Opens your insights")
+        .accessibilityHint("Opens your mood and goals")
     }
 }
 
 // MARK: - The screen
 
+/// Calm and plain (owner, 2026-12-19: the blue bars looked "slopy" beside Finch): a light grey page,
+/// navy text, one white card, colour only in the mood dots and the goal icons.
 struct InsightsView: View {
     var openGoals: () -> Void = {}
-    var openWeek: () -> Void = {}
     @EnvironmentObject private var store: HabitStore
     @Environment(\.dismiss) private var dismiss
-    @State private var span: InsightSpan = .week
-    @State private var grown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var span: Int = 14
+
+    static let page = Color(hex: 0xF5F6FA)
+    static let dot = Color(hex: 0xDDE1EA)
+    static let faint = Color(hex: 0x8E9AAD)
 
     var body: some View {
-        let data = InsightData(store: store, span: span.rawValue)
+        let data = InsightData(store: store, span: span)
         VStack(spacing: 0) {
             ZStack {
                 Text("Insights")
-                    .font(Theme.font(22, .black))
+                    .font(Theme.font(20, .heavy))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 HStack {
                     Button { Haptics.tap(); dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .heavy))
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 20, weight: .heavy))
                             .foregroundStyle(Theme.ink)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.white))
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
-                    .accessibilityLabel("Close")
+                    .accessibilityLabel("Back")
                     Spacer()
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
-                    spanPicker.padding(.top, 6).padding(.bottom, 4)
-                    ticksCard(data)
-                    keptCard(data)
-                    moodCard(data)
-                    MeNumberTiles(openWeek: openWeek)
+                VStack(alignment: .leading, spacing: 0) {
+                    MoodDotCalendar()
+                        .padding(.horizontal, 24)
+                        .padding(.top, 18)
+                    goalsCard(data)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 34)
+                    Text("Your numbers")
+                        .font(Theme.font(22, .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 30)
+                        .padding(.bottom, 12)
+                    MeNumberTiles()
                         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .padding(.horizontal, 18)
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 30)
+                .padding(.bottom, 34)
             }
         }
-        .background(MeSky().ignoresSafeArea())
-        .onAppear {
-            if reduceMotion { grown = true; return }
-            withAnimation(.spring(response: 0.7, dampingFraction: 0.8).delay(0.15)) { grown = true }
-        }
+        .background(Self.page.ignoresSafeArea())
     }
 
-    private var spanPicker: some View {
-        HStack(spacing: 4) {
-            ForEach(InsightSpan.allCases) { s in
-                let on = s == span
-                Button {
-                    guard !on else { return }
-                    Haptics.tap()
-                    grown = reduceMotion
-                    span = s
-                    if !reduceMotion { withAnimation(.spring(response: 0.6, dampingFraction: 0.8).delay(0.05)) { grown = true } }
-                } label: {
-                    Text(s.label)
-                        .font(Theme.font(15, .heavy))
-                        .foregroundStyle(on ? .white : Theme.muted)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 38)
-                        .background(Capsule().fill(on ? AnyShapeStyle(Theme.action) : AnyShapeStyle(Color.clear)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .background(Capsule().fill(.white))
-        .frame(width: 230)
-    }
+    private var spanName: String { span == 7 ? "1 week" : span == 14 ? "2 weeks" : "Month" }
 
-    private func ticksCard(_ data: InsightData) -> some View {
+    private func goalsCard(_ data: InsightData) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(span == .week ? "This week" : "Last 30 days")
-                .font(Theme.font(14, .heavy))
-                .foregroundStyle(Theme.muted)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(data.ticks)")
-                    .font(Theme.font(46, .black))
-                    .foregroundStyle(Theme.ink)
-                    .contentTransition(.numericText())
-                Text(data.ticks == 1 ? "tick" : "ticks")
-                    .font(Theme.font(18, .heavy))
+            HStack {
+                Text("Goals")
+                    .font(Theme.font(22, .heavy))
                     .foregroundStyle(Theme.ink)
                 Spacer()
-                if data.keptDays > 0 {
-                    Text("on \(data.keptDays) \(data.keptDays == 1 ? "day" : "days")")
-                        .font(Theme.font(14, .heavy))
-                        .foregroundStyle(Theme.action)
-                        .padding(.horizontal, 12)
-                        .frame(height: 30)
-                        .background(Capsule().fill(Theme.periWash))
+                Menu {
+                    Picker("Span", selection: $span) {
+                        Text("1 week").tag(7)
+                        Text("2 weeks").tag(14)
+                        Text("Month").tag(30)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(spanName)
+                        Image(systemName: "chevron.down").font(.system(size: 13, weight: .heavy))
+                    }
+                    .font(Theme.font(16, .heavy))
+                    .foregroundStyle(Theme.muted)
+                    .frame(minHeight: 44)
                 }
             }
-            InsightBars(values: data.perDay, height: 130,
-                        barWidth: span == .week ? 26 : 7, gap: span == .week ? 0 : 0,
-                        labels: true, days: data.days, grown: grown)
-                .padding(.top, 18)
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .meSoftCard(radius: 34)
-        .accessibilityElement(children: .combine)
-    }
+            Text("\(data.ticks) \(data.ticks == 1 ? "tick" : "ticks")")
+                .font(Theme.font(17, .semibold))
+                .foregroundStyle(Theme.muted)
 
-    private func keptCard(_ data: InsightData) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Kept most")
-                .font(Theme.font(20, .black))
-                .foregroundStyle(Theme.ink)
             if data.kept.isEmpty {
                 Text("Tick a goal and it will show up here.")
-                    .font(Theme.font(15, .semibold))
+                    .font(Theme.font(16, .semibold))
                     .foregroundStyle(Theme.muted)
+                    .padding(.top, 22)
             } else {
+                Text("Kept most")
+                    .font(Theme.font(16, .semibold))
+                    .foregroundStyle(Self.faint)
+                    .padding(.top, 22)
+                    .padding(.bottom, 4)
                 ForEach(data.kept.prefix(3)) { k in
                     HStack(spacing: 14) {
                         Image(k.habit.icon)
                             .resizable().scaledToFit()
-                            .frame(width: 28, height: 28)
-                            .frame(width: 48, height: 48)
-                            .background(Circle().fill(k.habit.tile))
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(k.habit.title)
-                                    .font(Theme.font(16, .heavy))
-                                    .foregroundStyle(Theme.ink)
-                                    .lineLimit(1)
-                                Spacer(minLength: 6)
-                                Text("\(k.days) \(k.days == 1 ? "day" : "days")")
-                                    .font(Theme.font(14, .heavy))
-                                    .foregroundStyle(Theme.action)
-                                    .fixedSize()
-                            }
-                            GeometryReader { g in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Theme.periWash)
-                                    Capsule()
-                                        .fill(LinearGradient(colors: [Theme.periLight, Theme.action], startPoint: .leading, endPoint: .trailing))
-                                        .frame(width: max(10, g.size.width * CGFloat(k.days) / CGFloat(max(1, k.due))) * (grown ? 1 : 0.05))
-                                }
-                            }
-                            .frame(height: 9)
+                            .frame(width: 40, height: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(k.habit.title)
+                                .font(Theme.font(18, .heavy))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(2)
+                            Text("Done on \(k.days) of \(k.due) days")
+                                .font(Theme.font(15, .semibold))
+                                .foregroundStyle(Theme.muted)
                         }
+                        Spacer(minLength: 0)
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(k.habit.title), ticked on \(k.days) \(k.days == 1 ? "day" : "days")")
+                    .padding(.vertical, 8)
+                    .accessibilityElement(children: .combine)
                 }
             }
             Button { Haptics.tap(); openGoals() } label: {
-                HStack(spacing: 6) {
-                    Text("See all goals")
-                    MeArrow(colour: Theme.action)
-                }
-                .font(Theme.font(15, .heavy))
-                .foregroundStyle(Theme.action)
-                .frame(maxWidth: .infinity)
-                .frame(height: 40)
+                Text("See all goals")
+                    .font(Theme.font(16, .heavy))
+                    .foregroundStyle(Self.faint)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(PressScale())
+            .padding(.top, 8)
         }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .meSoftCard(radius: 34)
-    }
-
-    private func moodCard(_ data: InsightData) -> some View {
-        let top = data.moods.max { $0.value < $1.value }?.key
-        return VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Your mood")
-                    .font(Theme.font(20, .black))
-                    .foregroundStyle(Theme.ink)
-                Spacer()
-                if let top {
-                    Text("Mostly \(top.label)")
-                        .font(Theme.font(14, .heavy))
-                        .foregroundStyle(Theme.action)
-                }
-            }
-            HStack(spacing: 0) {
-                ForEach(Mood.allCases) { m in
-                    let n = data.moods[m] ?? 0
-                    VStack(spacing: 6) {
-                        MoodFace(mood: m, size: 40)
-                            .opacity(n == 0 ? 0.35 : 1)
-                            .scaleEffect(m == top ? 1.12 : 1)
-                        Text("\(n)")
-                            .font(Theme.font(15, .heavy))
-                            .foregroundStyle(n == 0 ? Theme.muted.opacity(0.6) : Theme.ink)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(m.label): \(n)")
-                }
-            }
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .meSoftCard(radius: 34)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 18)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(.white))
     }
 }
 
-/// Rounded bars, one a day, filled on our blue; a day with no tick is a short pale stub.
-struct InsightBars: View {
-    let values: [Int]
-    var height: CGFloat
-    var barWidth: CGFloat
-    var gap: CGFloat
-    var labels: Bool
-    var days: [Date] = []
-    var grown = true
+/// Thirteen weeks of moods as a grid of dots, Monday on top, the week days on the right.
+/// A day with a check-in is a circle in its mood's colour; any other day is a small grey dot.
+struct MoodDotCalendar: View {
+    @EnvironmentObject private var store: HabitStore
+    private let weeks = 13
+    private let row: CGFloat = 26
+    private let labelW: CGFloat = 42
 
     var body: some View {
-        let top = max(1, values.max() ?? 1)
-        let last = values.count - 1
-        VStack(spacing: 8) {
-            HStack(alignment: .bottom, spacing: gap) {
-                ForEach(values.indices, id: \.self) { i in
-                    let v = values[i]
-                    let h = v == 0 ? 6 : max(10, height * CGFloat(v) / CGFloat(top))
-                    Capsule()
-                        .fill(v == 0 ? AnyShapeStyle(Theme.periWash)
-                                     : AnyShapeStyle(LinearGradient(colors: [Theme.periLight, Theme.action], startPoint: .top, endPoint: .bottom)))
-                        .frame(width: barWidth, height: v == 0 ? 6 : max(6, h * (grown ? 1 : 0.04)))
-                        .overlay(alignment: .top) {
-                            if labels && v > 0 && values.count <= 7 {
-                                Text("\(v)")
-                                    .font(Theme.font(12, .heavy, scales: false))
-                                    .foregroundStyle(Theme.action)
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let back = (cal.component(.weekday, from: today) + 5) % 7          // days since Monday
+        let monday = cal.date(byAdding: .day, value: -back, to: today) ?? today
+        let first = cal.date(byAdding: .day, value: -(weeks - 1) * 7, to: monday) ?? monday
+        var cols: [[Date]] = []
+        for w in 0..<weeks {
+            var col: [Date] = []
+            for r in 0..<7 { col.append(cal.date(byAdding: .day, value: w * 7 + r, to: first) ?? first) }
+            cols.append(col)
+        }
+        var moods: [Date: Mood] = [:]
+        for e in store.moods where e.date >= first { moods[cal.startOfDay(for: e.date)] = e.mood }
+        let used = Mood.allCases.filter { m in moods.values.contains(m) }
+
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Mood calendar")
+                .font(Theme.font(22, .heavy))
+                .foregroundStyle(Theme.ink)
+            GeometryReader { g in
+                let step = (g.size.width - labelW) / CGFloat(weeks)
+                VStack(alignment: .leading, spacing: 0) {
+                    ZStack(alignment: .topLeading) {
+                        ForEach(0..<weeks, id: \.self) { w in
+                            if w == 0 || cal.component(.day, from: cols[w][0]) <= 7 {
+                                Text(cols[w][0].formatted(.dateTime.month(.abbreviated)))
+                                    .font(Theme.font(15, .semibold, scales: false))
+                                    .foregroundStyle(InsightsView.faint)
                                     .fixedSize()
-                                    .offset(y: -18)
-                                    .opacity(grown ? 1 : 0)
+                                    .offset(x: CGFloat(w) * step)
                             }
                         }
-                        .frame(maxWidth: gap == 0 ? .infinity : nil)
-                        .opacity(i == last || v == 0 ? 1 : 0.92)
+                    }
+                    .frame(height: row, alignment: .topLeading)
+                    HStack(spacing: 0) {
+                        ForEach(0..<weeks, id: \.self) { w in
+                            VStack(spacing: 0) {
+                                ForEach(0..<7, id: \.self) { r in
+                                    cell(cols[w][r], today: today, mood: moods[cols[w][r]], step: step)
+                                }
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], id: \.self) { day in
+                                Text(day)
+                                    .font(Theme.font(13, .semibold, scales: false))
+                                    .foregroundStyle(InsightsView.faint)
+                                    .padding(.leading, 6)
+                                    .frame(width: labelW, height: row, alignment: .leading)
+                            }
+                        }
+                    }
                 }
             }
-            .frame(height: height, alignment: .bottom)
-            if labels && !days.isEmpty {
-                HStack(spacing: gap) {
-                    ForEach(days.indices, id: \.self) { i in
-                        Text(label(i))
-                            .font(Theme.font(12, i == last ? .black : .bold, scales: false))
-                            .foregroundStyle(i == last ? Theme.action : Theme.muted)
-                            .fixedSize()
-                            .frame(maxWidth: gap == 0 ? .infinity : nil)
+            .frame(height: row * 8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Mood calendar, \(moods.count) check-ins in the last three months")
+
+            if used.isEmpty {
+                Text("Check in with Mei and your days fill with colour.")
+                    .font(Theme.font(15, .semibold))
+                    .foregroundStyle(Theme.muted)
+            } else {
+                FlowLayout(spacing: 14) {
+                    ForEach(used) { m in
+                        HStack(spacing: 6) {
+                            Circle().fill(m.color).frame(width: 14, height: 14)
+                            Text(m.label)
+                                .font(Theme.font(15, .semibold))
+                                .foregroundStyle(Theme.muted)
+                        }
                     }
                 }
             }
         }
-        .accessibilityHidden(true)
     }
 
-    private func label(_ i: Int) -> String {
-        let cal = Calendar.current
-        if days.count <= 7 {
-            return String(cal.veryShortWeekdaySymbols[cal.component(.weekday, from: days[i]) - 1])
+    @ViewBuilder
+    private func cell(_ d: Date, today: Date, mood: Mood?, step: CGFloat) -> some View {
+        Group {
+            if d > today {
+                Color.clear.frame(width: 6, height: 6)
+            } else if let mood {
+                Circle().fill(mood.color).frame(width: min(18, step - 4), height: min(18, step - 4))
+            } else {
+                Circle().fill(InsightsView.dot).frame(width: 6, height: 6)
+            }
         }
-        let last = days.count - 1
-        guard i % 7 == last % 7 else { return " " }
-        return i == last ? "Today" : "\(cal.component(.day, from: days[i]))"
+        .frame(width: step, height: row)
     }
 }
 

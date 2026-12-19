@@ -193,8 +193,7 @@ struct ProgressTab: View {
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .fullScreenCover(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showInsights) {
-            InsightsView(openGoals: { showInsights = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showGoals = true } },
-                         openWeek: {}).environmentObject(store)
+            InsightsView(openGoals: { showInsights = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showGoals = true } }).environmentObject(store)
         }
         .fullScreenCover(isPresented: $showWeek) { WeekRecapView(recap: store.weekSoFar, soFar: true) }
         .fullScreenCover(isPresented: $showOnboarding) {
