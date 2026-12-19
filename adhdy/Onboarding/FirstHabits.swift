@@ -26,9 +26,9 @@ struct StarterFix: Identifiable, Equatable {
               tile: 0xE3E6FB, time: .anytime, answers: "relate_tabs"),
         .init(image: "fix_coffee", habit: "Coffee while it's warm", duration: "5 min", icon: "icon-coffee",
               tile: 0xFFE7E1, time: .morning, answers: "relate_coffee"),
-        .init(image: "fix_doorway", habit: "Say it out loud before I go", duration: "10 sec", icon: "icon-chat",
+        .init(image: "fix_doorway", habit: "Say it out loud first", duration: "10 sec", icon: "icon-chat",
               tile: 0xDDF2FD, time: .anytime, answers: "relate_doorway"),
-        .init(image: "fix_phone", habit: "Phone face down for 10 minutes", duration: "10 min", icon: "icon-phone",
+        .init(image: "fix_phone", habit: "Phone face down", duration: "10 min", icon: "icon-phone",
               tile: 0xE3E6FB, time: .afternoon, answers: "relate_time"),
         .init(image: "fix_water", habit: "Drink a glass of water", duration: "1 min", icon: "icon-water",
               tile: 0xDDF2FD, time: .morning, answers: "relate_hyperfocus"),
@@ -55,6 +55,8 @@ struct StarterFix: Identifiable, Equatable {
         if blockers.contains("adhd") { add("fix_meds") }
         if ["20to30", "gt30"].contains(answers["wakeup"] ?? "") { add("fix_bed") }
         for f in have where out.count < 4 && !out.contains(f) { out.append(f) }
+        // Two to a row: an odd count gets one more card (unpicked lists look unfinished otherwise).
+        if out.count % 2 == 1, out.count < 6, let more = have.first(where: { !out.contains($0) }) { out.append(more) }
         return Array(out.prefix(6))
     }
 
