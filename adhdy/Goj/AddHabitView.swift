@@ -176,11 +176,13 @@ struct AddHabitView: View {
 
     @State private var group: IdeaGroup = .easy
     @State private var open: Row? = nil
+    @State private var showIcons = false
+    @State private var pickedTile: UInt32?
     private enum Row { case icon, when, often }
 
     private var trimmed: String { title.trimmingCharacters(in: .whitespaces) }
     private var tileFor: UInt32 {
-        iconChoices.first(where: { $0.icon == icon })?.tile ?? ideas.first(where: { $0.icon == icon })?.tile ?? 0xDDF2FD
+        pickedTile ?? iconChoices.first(where: { $0.icon == icon })?.tile ?? ideas.first(where: { $0.icon == icon })?.tile ?? 0xDDF2FD
     }
 
     var body: some View {
@@ -226,6 +228,12 @@ struct AddHabitView: View {
         )
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(34)
+        .fullScreenCover(isPresented: $showIcons) {
+            IconPickerView(current: icon) { picked, tile in
+                icon = picked
+                pickedTile = tile
+            }
+        }
     }
 
     private var header: some View {
@@ -263,7 +271,7 @@ struct AddHabitView: View {
             Button {
                 Haptics.tap()
                 titleFocused = false
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { open = open == .icon ? nil : .icon }
+                showIcons = true
             } label: {
                 IconTile(icon: icon, tile: Color(hex: tileFor), size: 60)
                     .overlay(alignment: .bottomTrailing) {
@@ -280,18 +288,6 @@ struct AddHabitView: View {
             Spacer(minLength: 0)
             addButton
           }
-
-            if open == .icon {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(iconChoices) { choice in iconButton(choice) }
-                    }
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 2)
-                }
-                .scrollClipDisabled()
-                .transition(.opacity)
-            }
 
             TextField("One tiny thing...", text: $title, axis: .vertical)
                 .font(Theme.font(24, .heavy))

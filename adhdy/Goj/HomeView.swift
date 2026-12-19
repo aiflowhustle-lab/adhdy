@@ -709,21 +709,13 @@ struct HomeView: View {
                           done: store.isDone(habit, on: day),
                           editable: isToday,
                           tilt: Self.tilts[i % Self.tilts.count],
-                          kick: cardKicks[habit.id]) {
+                          kick: cardKicks[habit.id],
+                          // Hold a card to change it (owner, 2026-12-19: straight to edit, no menu).
+                          onHold: { editingHabit = habit }) {
                     kick(card: habit.id)
                     if i > 0 { kick(chain: list[i - 1].id) }
                     if i < list.count - 1 { kick(chain: habit.id) }
                     if isToday { tick(habit) } else { Haptics.tap() }
-                }
-                // Hold a card to change or delete it.
-                .contextMenu {
-                    if isToday && !habit.isDoneToday {
-                        Button { focusHabit = habit; showFocus = true } label: { Label("Sit with \(MeiName.shown)", systemImage: "timer") }
-                    }
-                    Button { editingHabit = habit } label: { Label("Edit", systemImage: "pencil") }
-                    Button(role: .destructive) {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.delete(habit) }
-                    } label: { Label("Delete", systemImage: "trash") }
                 }
                 .accessibilityAction(named: "Edit") { editingHabit = habit }
                 .zIndex(2)
@@ -1090,16 +1082,38 @@ struct ChainCard: View {
     let editable: Bool
     let tilt: Double
     let kick: Kick?
+    var onHold: (() -> Void)? = nil
     let onTap: () -> Void
 
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var popStart: Date?
+    @State private var pressed = false
+
+    /// A tap ticks; holding half a second opens the card to edit, with a tap of vibration.
+    @ViewBuilder private var pressable: some View {
+        if let onHold {
+            face
+                .scaleEffect(!reduceMotion && pressed ? 0.95 : 1)
+                .animation(pressed ? .easeOut(duration: 0.12) : .spring(response: 0.3, dampingFraction: 0.55), value: pressed)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onTap)
+                .onLongPressGesture(minimumDuration: 0.45, perform: {
+                    Haptics.typeTick()
+                    onHold()
+                }, onPressingChanged: { pressed = $0 })
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { onTap() }
+        } else {
+            Button(action: onTap) { face }
+                .buttonStyle(CardPress(animate: !reduceMotion))
+        }
+    }
 
     var body: some View {
-        Button(action: onTap) { face }
-            .buttonStyle(CardPress(animate: !reduceMotion))
+        pressable
             .modifier(KickRotation(kick: kick, keys: Keyframes.swing,
                                    duration: Keyframes.swingDuration, pivotY: -24))
             .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)")
