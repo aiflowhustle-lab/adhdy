@@ -328,7 +328,7 @@ struct MeiPronounScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MeetTitle(title: "Is Mei a she, a he or a they?", line: "So Mei's words sound right.")
+            MeetTitle(title: "Is Mei a she or a he?", line: "So Mei's words sound right.")
             Spacer(minLength: 0)
             GojHomeRig(act: picked == nil ? .stand : .cheer(cheer % 3), moving: true, autoBlink: true)
                 .frame(width: Phone.small ? 150 : 210, height: Phone.small ? 159 : 222)
@@ -347,7 +347,7 @@ struct MeiPronounScreen: View {
                             Text(p.label)
                                 .font(Theme.font(22, .black, scales: false))
                                 .foregroundStyle(GojoColor.ink)
-                            Text(p == .she ? "her, hers" : p == .he ? "him, his" : "them, theirs")
+                            Text(p == .she ? "her, hers" : "him, his")
                                 .font(Theme.font(15, .semibold, scales: false))
                                 .foregroundStyle(GojoColor.inkSoft)
                             Spacer()
@@ -504,7 +504,6 @@ struct MeiNicknameScreen: View {
         switch MeiPronoun.current {
         case .she: return "Call her \(clean)"
         case .he: return "Call him \(clean)"
-        case .they: return "Call them \(clean)"
         case nil: return "Use \(clean)"
         }
     }

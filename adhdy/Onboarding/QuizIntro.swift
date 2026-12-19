@@ -21,7 +21,7 @@ struct QuizIntroScreen: View {
     private var lines: [String] {
         let hello = name.trimmingCharacters(in: .whitespaces)
         // One line, one tap (review, 2026-12-19: two Continues, each locked while it typed).
-        return [(hello.isEmpty ? "Nice to meet you!" : "Nice to meet you, \(hello)!") + " Just \(questions) quick questions. No wrong answers."]
+        return [(hello.isEmpty ? "Nice to meet you!" : "Nice to meet you, \(hello)!") + " A few quick questions. No wrong answers."]
     }
     private var line: String { lines[0] }
     private var doneTyping: Bool { typed >= line.count }
