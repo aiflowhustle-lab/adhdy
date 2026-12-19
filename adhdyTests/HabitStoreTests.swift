@@ -595,6 +595,14 @@ final class HabitStoreTests: XCTestCase {
         for h in plan { XCTAssertNotNil(UIImage(named: h.icon), "missing icon \(h.icon)") }
     }
 
+    func testOwnHabitsFromThePlanScreenComeAfterThePlan() {
+        UserDefaults.standard.set(["Feed the cat"], forKey: StarterFix.ownKey)
+        defer { UserDefaults.standard.removeObject(forKey: StarterFix.ownKey) }
+        let s = HabitStore(defaults: scratch(), live: false)
+        s.useStarterPlan(answers: [:], blockers: [])
+        XCTAssertEqual(s.habits.last?.title, "Feed the cat")
+    }
+
     func testUsingThePlanReplacesTheBuiltInList() {
         let s = HabitStore(defaults: scratch(), live: false)
         s.useStarterPlan(answers: ["wakeup": "gt30"], blockers: [])

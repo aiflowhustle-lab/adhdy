@@ -8,11 +8,20 @@ import SwiftUI
 
 /// The end of the welcome shows the plan itself (onboarding review, 2026-12-19: the quiz built
 /// toward a plan that was never shown): their name, then the first habits Home will start with.
+/// The end of the welcome shows the plan itself (onboarding review, 2026-12-19): their name, the
+/// first habits Home will start with, and "Add my own" for up to two of their own (owner, same day).
 struct PlanReadyScreen: View {
     var name: String = ""
     var habits: [Habit] = []
+    @Binding var own: [String]
     var onStart: () -> Void
     @State private var shown = false
+    @State private var adding = false
+    @State private var text = ""
+    @FocusState private var typing: Bool
+
+    static let ownMax = 2
+    private var clean: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var title: String {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -20,56 +29,148 @@ struct PlanReadyScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            Spacer(minLength: 0)
-            GojHomeRig(act: .cheer(0), autoBlink: true)
-                .frame(width: Phone.small ? 120 : 150, height: Phone.small ? 127 : 159)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(GojoFont.display(30))
-                .foregroundStyle(GojoColor.ink)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.7)
-                .lineLimit(2)
-            Text("Small steps, picked for you. Let's do the first one together.")
-                .font(GojoFont.body(17))
-                .foregroundStyle(GojoColor.inkSoft)
-                .multilineTextAlignment(.center)
-            VStack(spacing: 10) {
-                ForEach(habits.indices, id: \.self) { i in
-                    let h = habits[i]
-                    HStack(spacing: 14) {
-                        Image(h.icon).resizable().scaledToFit()
-                            .frame(width: 30, height: 30)
-                            .frame(width: 50, height: 50)
-                            .background(Circle().fill(h.tile))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(h.title)
-                                .font(Theme.font(17, .heavy, scales: false))
-                                .foregroundStyle(GojoColor.ink)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            Text(h.time == .anytime ? "Any time" : h.time.rawValue)
-                                .font(Theme.font(14, .semibold, scales: false))
-                                .foregroundStyle(GojoColor.inkSoft)
-                        }
-                        Spacer(minLength: 0)
+        VStack(spacing: 0) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 14) {
+                    if !typing {
+                        GojHomeRig(act: .cheer(0), autoBlink: true)
+                            .frame(width: Phone.small ? 110 : 140, height: Phone.small ? 116 : 148)
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
                     }
-                    .padding(.horizontal, 16)
-                    .frame(height: 74)
-                    .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0xEBEDF2), lineWidth: 2))
-                    .offset(y: shown ? 0 : 24)
-                    .opacity(shown ? 1 : 0)
-                    .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.2 + Double(i) * 0.12), value: shown)
-                    .accessibilityElement(children: .combine)
+                    Text(title)
+                        .font(GojoFont.display(30))
+                        .foregroundStyle(GojoColor.ink)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(2)
+                    Text("Small steps, picked for you. Let's do the first one together.")
+                        .font(GojoFont.body(17))
+                        .foregroundStyle(GojoColor.inkSoft)
+                        .multilineTextAlignment(.center)
+                    VStack(spacing: 10) {
+                        ForEach(habits.indices, id: \.self) { i in
+                            let h = habits[i]
+                            row(icon: h.icon, tile: h.tile, title: h.title,
+                                sub: h.time == .anytime ? "Any time" : h.time.rawValue)
+                                .offset(y: shown ? 0 : 24)
+                                .opacity(shown ? 1 : 0)
+                                .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.2 + Double(i) * 0.12), value: shown)
+                        }
+                        ForEach(own.indices, id: \.self) { i in
+                            row(icon: "icon-star", tile: Color(hex: 0xE8EDFE), title: own[i], sub: "Your own") {
+                                Button {
+                                    Haptics.tap()
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { _ = own.remove(at: i) }
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 13, weight: .heavy))
+                                        .foregroundStyle(GojoColor.inkSoft)
+                                        .frame(width: 44, height: 44)
+                                }
+                                .accessibilityLabel("Remove \(own[i])")
+                            }
+                            .transition(.scale(scale: 0.9).combined(with: .opacity))
+                        }
+                        if own.count < Self.ownMax { addRow }
+                    }
+                    .padding(.top, 6)
                 }
+                .padding(.top, 8)
             }
-            .padding(.top, 6)
-            Spacer(minLength: 0)
-            PrimaryButton(title: "Let's go", action: onStart)
+            PrimaryButton(title: "Let's go", action: { add(); onStart() })
+                .padding(.top, 12)
         }
         .padding(24)
+        .animation(.easeOut(duration: 0.25), value: typing)
         .onAppear { shown = true }
+    }
+
+    @ViewBuilder private var addRow: some View {
+        if adding {
+            HStack(spacing: 10) {
+                TextField("Something small, like stretch", text: $text)
+                    .font(Theme.font(17, .heavy, scales: false))
+                    .foregroundStyle(GojoColor.ink)
+                    .focused($typing)
+                    .submitLabel(.done)
+                    .onSubmit(add)
+                    .onChange(of: text) { if text.count > 40 { text = String(text.prefix(40)) } }
+                Button(action: add) {
+                    Text("Add")
+                        .font(Theme.font(16, .heavy, scales: false))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .frame(height: 40)
+                        .background(Capsule().fill(clean.isEmpty ? GojoColor.orange.opacity(0.4) : GojoColor.orange))
+                }
+                .disabled(clean.isEmpty)
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 12)
+            .frame(height: 74)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(GojoColor.orange, lineWidth: 2))
+        } else {
+            Button {
+                Haptics.tap()
+                adding = true
+                typing = true
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .heavy))
+                        .foregroundStyle(Theme.action)
+                        .frame(width: 50, height: 50)
+                        .background(Circle().fill(Theme.periWash))
+                    Text("Add my own")
+                        .font(Theme.font(17, .heavy, scales: false))
+                        .foregroundStyle(Theme.action)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 74)
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.periWash.opacity(0.5)))
+            }
+            .buttonStyle(PressScale())
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.4).delay(0.6), value: shown)
+        }
+    }
+
+    private func add() {
+        guard !clean.isEmpty, own.count < Self.ownMax else { adding = false; typing = false; return }
+        Haptics.tap()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { own.append(clean) }
+        text = ""
+        adding = false
+        typing = false
+    }
+
+    private func row<Trailing: View>(icon: String, tile: Color, title: String, sub: String,
+                                     @ViewBuilder trailing: () -> Trailing = { EmptyView() }) -> some View {
+        HStack(spacing: 14) {
+            Image(icon).resizable().scaledToFit()
+                .frame(width: 30, height: 30)
+                .frame(width: 50, height: 50)
+                .background(Circle().fill(tile))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(Theme.font(17, .heavy, scales: false))
+                    .foregroundStyle(GojoColor.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(sub)
+                    .font(Theme.font(14, .semibold, scales: false))
+                    .foregroundStyle(GojoColor.inkSoft)
+            }
+            Spacer(minLength: 0)
+            trailing()
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 74)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0xEBEDF2), lineWidth: 2))
+        .accessibilityElement(children: .combine)
     }
 }

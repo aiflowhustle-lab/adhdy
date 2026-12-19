@@ -40,6 +40,8 @@ struct StarterFix: Identifiable, Equatable {
 
     static let pickedKey = "adhdy.starterPicks"
     static let declinedKey = "adhdy.starterDeclined"
+    /// Habits typed on the plan screen ("Add my own"), added after the plan.
+    static let ownKey = "adhdy.starterOwn"
 
     static var ready: [StarterFix] { all.filter { UIImage(named: $0.image) != nil } }
 
@@ -144,17 +146,6 @@ struct FirstHabitsScreen: View {
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(on ? GojoColor.orange : Color(hex: 0xEBEDF2), lineWidth: 2.5))
-            .overlay(alignment: .topTrailing) {
-                ZStack {
-                    Circle().fill(on ? GojoColor.orange : .white.opacity(0.9))
-                    Circle().strokeBorder(on ? GojoColor.orange : Color(hex: 0xD5DAE6), lineWidth: 2)
-                    if on {
-                        Image(systemName: "checkmark").font(.system(size: 13, weight: .black)).foregroundStyle(.white)
-                    }
-                }
-                .frame(width: 28, height: 28)
-                .padding(8)
-            }
             .scaleEffect(shown ? 1 : 0.9)
             .opacity(shown ? 1 : 0)
             .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.06), value: shown)

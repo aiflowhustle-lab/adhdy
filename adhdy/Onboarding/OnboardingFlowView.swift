@@ -71,6 +71,8 @@ struct OnboardingFlowView: View {
     }
     private var relateYes: Int { relateAnswers.values.filter { $0 }.count }
     @State private var name = ""
+    /// Habits typed on the plan screen.
+    @State private var ownHabits: [String] = []
     /// "Here's where we start": the cards shown and the ones still picked (nil until it opens).
     /// The first-habit cards picked, at most three, oldest first (nil until the screen opens).
     @State private var fixPicks: [String]?
@@ -328,7 +330,7 @@ struct OnboardingFlowView: View {
         case let .celebrate(title, big):
             CelebrateScreen(title: title, big: big, onNext: next)
         case .ready:
-            PlanReadyScreen(name: name, habits: plannedHabits, onStart: finish)
+            PlanReadyScreen(name: name, habits: plannedHabits, own: $ownHabits, onStart: finish)
         }
     }
 
@@ -382,6 +384,7 @@ struct OnboardingFlowView: View {
         let shown = fixCards.map(\.id)
         defaults.set(pickedFixes.filter { shown.contains($0) }, forKey: StarterFix.pickedKey)
         defaults.set(shown.filter { !pickedFixes.contains($0) }, forKey: StarterFix.declinedKey)
+        defaults.set(ownHabits, forKey: StarterFix.ownKey)
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
         defaults.set(true, forKey: "adhdy.didOnboard")

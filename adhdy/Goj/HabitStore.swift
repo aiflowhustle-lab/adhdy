@@ -1503,7 +1503,10 @@ final class HabitStore: ObservableObject {
         guard completions.isEmpty, habits.allSatisfy({ $0.doneOn == nil }) else { return }
         let picks = UserDefaults.standard.stringArray(forKey: StarterFix.pickedKey) ?? []
         let declined = UserDefaults.standard.stringArray(forKey: StarterFix.declinedKey) ?? []
-        let plan = StarterFix.plan(picked: picks, declined: declined, answers: answers, blockers: blockers)
+        let own = (UserDefaults.standard.stringArray(forKey: StarterFix.ownKey) ?? []).map {
+            Habit(title: $0, icon: "icon-star", tileHex: 0xE8EDFE, time: .anytime)
+        }
+        let plan = StarterFix.plan(picked: picks, declined: declined, answers: answers, blockers: blockers) + own
         guard !plan.isEmpty else { return }
         habits = plan
         defaults.set(Self.firstDayLine(answers: answers), forKey: Self.firstDayLineKey)
