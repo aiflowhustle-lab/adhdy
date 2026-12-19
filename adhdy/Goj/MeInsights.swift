@@ -223,7 +223,7 @@ struct InsightsView: View {
 
 /// Thirteen weeks of ticks as a grid of dots, Monday on top, the week days on the right (owner,
 /// 2026-12-19: Me already has a mood calendar, so this one shows the days goals were ticked).
-/// A day with goals done is a circle: lilac for one, sky blue for two, the app's done green for three or more; any other day is a small grey dot.
+/// A day with goals done is a circle: soft red for one, amber for two, the app's done green for three or more (owner's pick); a day with nothing done stays a grey dot, never red; any other day is a small grey dot.
 struct TickDotCalendar: View {
     @EnvironmentObject private var store: HabitStore
     private let weeks = 13
@@ -309,7 +309,7 @@ struct TickDotCalendar: View {
 
     @ViewBuilder
     static func shade(_ n: Int) -> Color {
-        n >= 3 ? Color(hex: 0x3CC47C) : n == 2 ? Color(hex: 0x72B8F5) : Color(hex: 0xC4B3F2)
+        n >= 3 ? Color(hex: 0x3CC47C) : n == 2 ? Color(hex: 0xFFC247) : Color(hex: 0xFF7A70)
     }
 
     private func cell(_ d: Date, today: Date, n: Int, step: CGFloat) -> some View {
