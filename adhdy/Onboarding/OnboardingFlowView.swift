@@ -71,7 +71,9 @@ struct OnboardingFlowView: View {
     @State private var name = ""
     /// "Here's where we start": the cards shown and the ones still picked (nil until it opens).
     @State private var fixAnswers: [String: Bool] = [:]
-    private var fixCards: [StarterFix] { StarterFix.cards(relateYes: relatePicked.map(\.id)) }
+    private var fixCards: [StarterFix] {
+        StarterFix.cards(relateYes: relatePicked.map(\.id), answers: answers, blockers: multiAnswers["blockers"] ?? [])
+    }
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
 

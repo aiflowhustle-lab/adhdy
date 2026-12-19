@@ -45,8 +45,14 @@ struct StarterFix: Identifiable, Equatable {
 
     /// One card for each relate picture answered Yes, in the quiz's order (owner, 2026-12-19:
     /// "like the do you relate" cards, one at a time, only for the Yes ones).
-    static func cards(relateYes: [String]) -> [StarterFix] {
-        relateYes.compactMap { yes in ready.first { $0.answers == yes } }
+    /// Then meds for an ADHD brain and bed for slow mornings, from the quiz (owner, 2026-12-19,
+    /// sent those two pictures again: they should show too).
+    static func cards(relateYes: [String], answers: [String: String] = [:], blockers: Set<String> = []) -> [StarterFix] {
+        var out = relateYes.compactMap { yes in ready.first { $0.answers == yes } }
+        func add(_ name: String) { if let f = ready.first(where: { $0.image == name }), !out.contains(f) { out.append(f) } }
+        if blockers.contains("adhd") { add("fix_meds") }
+        if ["20to30", "gt30"].contains(answers["wakeup"] ?? "") { add("fix_bed") }
+        return out
     }
 
     /// What the card says, handwritten under the picture.
