@@ -12,6 +12,7 @@ struct AnimationLabView: View {
         case firstTick, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
         case trip, tripLast, hug, week
         case questDone, questDoneGold, questsAllDone
+        case paywall
         var id: String { rawValue }
 
         var title: String {
@@ -32,6 +33,7 @@ struct AnimationLabView: View {
             case .questDone: return "Quest done"
             case .questDoneGold: return "Quest done, all paws gold"
             case .questsAllDone: return "Third quest of the day"
+            case .paywall: return "Paywall (test)"
             }
         }
         var note: String {
@@ -47,6 +49,7 @@ struct AnimationLabView: View {
             case .questDone: return "Tap \"I did it!\""
             case .questDoneGold: return "Tap \"I did it!\", just for fun"
             case .questsAllDone: return "Tap \"I did it!\" for All quests done"
+            case .paywall: return "Nothing is sold, prices are placeholders"
             }
         }
     }
@@ -132,6 +135,7 @@ struct AnimationLabView: View {
         case .questDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 1, onClose: close)
         case .questDoneGold: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 3, onClose: close)
         case .questsAllDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 2, onClose: close)
+        case .paywall: PaywallPreviewView()
         }
     }
 
