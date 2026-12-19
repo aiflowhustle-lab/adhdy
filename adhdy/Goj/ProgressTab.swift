@@ -160,9 +160,13 @@ struct ProgressTab: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
-                MeSectionTitle(text: "Your numbers")
-                MeNumbersCard(openWeek: { showWeek = true }, openGoals: { showGoals = true })
+                MeSectionTitle(text: "Your insights")
+                MeGoalsInsightCard(openGoals: { showGoals = true })
                     .padding(.horizontal, 18)
+                MeNumberTiles(openWeek: { showWeek = true })
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 12)
 
                 MeSectionTitle(text: "Mood")
                 MoodMonthCard { showMood = true }
