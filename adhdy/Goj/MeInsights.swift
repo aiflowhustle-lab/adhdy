@@ -124,7 +124,7 @@ struct InsightsView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    MoodDotCalendar()
+                    TickDotCalendar()
                         .padding(.horizontal, 24)
                         .padding(.top, 18)
                     goalsCard(data)
@@ -221,9 +221,10 @@ struct InsightsView: View {
     }
 }
 
-/// Thirteen weeks of moods as a grid of dots, Monday on top, the week days on the right.
-/// A day with a check-in is a circle in its mood's colour; any other day is a small grey dot.
-struct MoodDotCalendar: View {
+/// Thirteen weeks of ticks as a grid of dots, Monday on top, the week days on the right (owner,
+/// 2026-12-19: Me already has a mood calendar, so this one shows the days goals were ticked).
+/// A day with ticks is a blue circle, deeper with more ticks; any other day is a small grey dot.
+struct TickDotCalendar: View {
     @EnvironmentObject private var store: HabitStore
     private let weeks = 13
     private let row: CGFloat = 26
@@ -241,12 +242,11 @@ struct MoodDotCalendar: View {
             for r in 0..<7 { col.append(cal.date(byAdding: .day, value: w * 7 + r, to: first) ?? first) }
             cols.append(col)
         }
-        var moods: [Date: Mood] = [:]
-        for e in store.moods where e.date >= first { moods[cal.startOfDay(for: e.date)] = e.mood }
-        let used = Mood.allCases.filter { m in moods.values.contains(m) }
+        var ticks: [Date: Int] = [:]
+        for c in store.completions where c.date >= first { ticks[cal.startOfDay(for: c.date), default: 0] += 1 }
 
         return VStack(alignment: .leading, spacing: 14) {
-            Text("Mood calendar")
+            Text("Your days")
                 .font(Theme.font(22, .heavy))
                 .foregroundStyle(Theme.ink)
             GeometryReader { g in
@@ -268,7 +268,7 @@ struct MoodDotCalendar: View {
                         ForEach(0..<weeks, id: \.self) { w in
                             VStack(spacing: 0) {
                                 ForEach(0..<7, id: \.self) { r in
-                                    cell(cols[w][r], today: today, mood: moods[cols[w][r]], step: step)
+                                    cell(cols[w][r], today: today, n: ticks[cols[w][r]] ?? 0, step: step)
                                 }
                             }
                         }
@@ -286,18 +286,18 @@ struct MoodDotCalendar: View {
             }
             .frame(height: row * 8)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Mood calendar, \(moods.count) check-ins in the last three months")
+            .accessibilityLabel("Your days: goals ticked on \(ticks.count) days in the last three months")
 
-            if used.isEmpty {
-                Text("Check in with Mei and your days fill with colour.")
+            if ticks.isEmpty {
+                Text("Tick a goal and your days fill with colour.")
                     .font(Theme.font(15, .semibold))
                     .foregroundStyle(Theme.muted)
             } else {
-                FlowLayout(spacing: 14) {
-                    ForEach(used) { m in
+                HStack(spacing: 16) {
+                    ForEach([1, 2, 3], id: \.self) { n in
                         HStack(spacing: 6) {
-                            Circle().fill(m.color).frame(width: 14, height: 14)
-                            Text(m.label)
+                            Circle().fill(Self.shade(n)).frame(width: 14, height: 14)
+                            Text(n == 1 ? "1 tick" : n == 2 ? "2 ticks" : "3 or more")
                                 .font(Theme.font(15, .semibold))
                                 .foregroundStyle(Theme.muted)
                         }
@@ -308,12 +308,16 @@ struct MoodDotCalendar: View {
     }
 
     @ViewBuilder
-    private func cell(_ d: Date, today: Date, mood: Mood?, step: CGFloat) -> some View {
+    static func shade(_ n: Int) -> Color {
+        n >= 3 ? Theme.action : n == 2 ? Color(hex: 0x7F97F4) : Color(hex: 0xBFCBFA)
+    }
+
+    private func cell(_ d: Date, today: Date, n: Int, step: CGFloat) -> some View {
         Group {
             if d > today {
                 Color.clear.frame(width: 6, height: 6)
-            } else if let mood {
-                Circle().fill(mood.color).frame(width: min(18, step - 4), height: min(18, step - 4))
+            } else if n > 0 {
+                Circle().fill(Self.shade(n)).frame(width: min(18, step - 4), height: min(18, step - 4))
             } else {
                 Circle().fill(InsightsView.dot).frame(width: 6, height: 6)
             }
