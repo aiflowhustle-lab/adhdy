@@ -10,6 +10,7 @@ struct ProgressTab: View {
     @State private var showName = false
     @State private var showStreak = false
     @State private var showWeek = false
+    @State private var showInsights = false
     @State private var showGoals = false
     @State private var showCloset = false
     @State private var showRoom = false
@@ -27,7 +28,7 @@ struct ProgressTab: View {
     @State private var scrolled = false
     @State private var meiPassed = false        // the profile card, where Mei stands, is scrolled away
     private var coverUp: Bool {
-        showMood || showCloset || showRoom || showGood || showStreak || showJourney || showGoals || showWeek || showOnboarding
+        showMood || showCloset || showRoom || showGood || showStreak || showJourney || showGoals || showWeek || showInsights || showOnboarding
     }
     @EnvironmentObject private var nav: GojNav
     @AppStorage("goj.profileName") private var name = ""
@@ -160,13 +161,10 @@ struct ProgressTab: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
-                MeSectionTitle(text: "Your insights")
-                MeGoalsInsightCard(openGoals: { showGoals = true })
-                    .padding(.horizontal, 18)
-                MeNumberTiles(openWeek: { showWeek = true })
+                MeSectionTitle(text: "Your numbers")
+                MeInsightsEntry { showInsights = true }
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .padding(.horizontal, 18)
-                    .padding(.top, 12)
 
                 MeSectionTitle(text: "Mood")
                 MoodMonthCard { showMood = true }
@@ -194,6 +192,10 @@ struct ProgressTab: View {
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .fullScreenCover(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showInsights) {
+            InsightsView(openGoals: { showInsights = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showGoals = true } },
+                         openWeek: {}).environmentObject(store)
+        }
         .fullScreenCover(isPresented: $showWeek) { WeekRecapView(recap: store.weekSoFar, soFar: true) }
         .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingFlowView { showOnboarding = false }
