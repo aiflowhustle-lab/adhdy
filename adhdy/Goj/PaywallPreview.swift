@@ -6,6 +6,8 @@ import SwiftUI
 /// Reached from Test animations (testing builds) and `-debug.open paywall`.
 struct PaywallPreviewView: View {
     @Environment(\.dismiss) private var dismiss
+    /// Which of the three reveals to play (owner, 2026-12-19: "make your best 3 and let me choose").
+    var style: Int = max(1, UserDefaults.standard.integer(forKey: "debug.paywallStyle"))
     @State private var plan: Plan = .yearly
     @State private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -37,7 +39,7 @@ struct PaywallPreviewView: View {
                 .lineSpacing(-2)
                 .padding(.top, 2)
 
-            PaywallReveal(start: start, still: reduceMotion) { name, dim, zoom in picture(name, dim: dim, zoom: zoom) }
+            PaywallReveal(start: start, style: style, still: reduceMotion) { name, dim, zoom in picture(name, dim: dim, zoom: zoom) }
                 .padding(.horizontal, 20)
                 .padding(.top, 18)
                 .frame(maxHeight: Phone.small ? 250 : 410)
@@ -85,9 +87,9 @@ struct PaywallPreviewView: View {
         }
         .background(Color.white.ignoresSafeArea())
         .onAppear {
-            start = Date()
+            start = Date().addingTimeInterval(UserDefaults.standard.double(forKey: "debug.paywallDelay"))   // debug: wait out the opening logo in recordings
             guard !reduceMotion else { return }
-            for at in [0.15, PaywallTiming.deal, PaywallTiming.deal + 0.55] {
+            for at in PaywallTiming.taps(style) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + at) { Haptics.typeTick() }
             }
         }
@@ -158,6 +160,7 @@ struct PaywallPreviewView: View {
 /// light runs across it and four sparkles pop. After that both float on their own slow beats.
 struct PaywallReveal<Card: View>: View {
     let start: Date
+    var style = 1
     var still = false
     @ViewBuilder let card: (String, Bool, Double) -> Card
 
@@ -169,9 +172,17 @@ struct PaywallReveal<Card: View>: View {
             let slot = (w + 12) / 2                    // from the middle to each card's place
             TimelineView(Beat(fps: 60, paused: still)) { line in
                 let t = still ? 10 : line.date.timeIntervalSince(start)
-                ZStack {
-                    calm(t, w: w, h: h, slot: slot)
-                    tired(t, w: w, h: h, slot: slot)
+                Group {
+                    if style == 2 {
+                        ZStack { change(t, w: w, h: h, slot: slot) }
+                    } else if style == 3 {
+                        ZStack { drop(t, w: w, h: h, slot: slot) }
+                    } else {
+                        ZStack {
+                            calm(t, w: w, h: h, slot: slot)
+                            tired(t, w: w, h: h, slot: slot)
+                        }
+                    }
                 }
                 .frame(width: geo.size.width, height: h)
             }
@@ -243,10 +254,106 @@ struct PaywallReveal<Card: View>: View {
         .allowsHitTesting(false)
     }
 
+    /// Two: the light changes. One card lifts in tired; a band of light sweeps across it and leaves the
+    /// calm picture behind (the same desk, colour back, a smile); then the card splits in two, the calm
+    /// one moving right while the tired one slides out from under it to the left.
+    @ViewBuilder private func change(_ t: Double, w: Double, h: Double, slot: Double) -> some View {
+        let enter = spring(t - 0.1, 9, 6.5)
+        let p = ease(clamp((t - 1.25) / 0.95))                  // the sweep
+        let split = spring(t - 2.45, 8, 6)
+        let float = 3 * sin(t * 1.3) * clamp((t - 3.2) / 0.8)
+        let zoomT = 1.12 - 0.12 * clamp(t / 2.4) + 0.015 * sin(t * 0.7)
+        card("paywall_before", true, zoomT)
+            .frame(width: w, height: h)
+            .overlay(Color(hex: 0x6E7590).opacity(0.12 * split).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
+            .scaleEffect(mix(0.9, 1, split))
+            .rotation3DEffect(.degrees(-4 * split + 1.2 * sin(t * 0.9) * split), axis: (x: 0.35, y: 1, z: 0), perspective: 0.6)
+            .rotationEffect(.degrees(-1.5 * split))
+            .offset(x: -slot * split, y: 3 * sin(t * 1.3 + 2.2) * clamp((t - 3.2) / 0.8))
+            .opacity(split > 0 ? clamp(split * 2) : 0)
+            .shadow(color: Color(hex: 0x2A3B6E).opacity(0.16 * split), radius: 18, y: 12)
+            .zIndex(0)
+        ZStack(alignment: .leading) {
+            card("paywall_before", true, zoomT)
+                .frame(width: w, height: h)
+            card("paywall_after", false, zoomT)
+                .frame(width: w, height: h)
+                .mask(alignment: .leading) { Rectangle().frame(width: max(0.1, (w + 60) * p)) }
+            LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 70, height: h)
+                .offset(x: (w + 60) * p - 50)
+                .opacity(sin(p * .pi))
+                .blendMode(.plusLighter)
+        }
+        .frame(width: w, height: h)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay { sparkles(t - 1.75, w: w, h: h) }
+        .scaleEffect(mix(0.86, 1.06, enter) - 0.06 * split + 0.025 * wobble(t - 2.2, 14, 6))
+        .rotation3DEffect(.degrees(16 * (1 - enter) + 6 * split * (1 - split) * 2), axis: (x: 0.35, y: 1, z: 0), perspective: 0.6)
+        .rotationEffect(.degrees(2 * (1 - enter)))
+        .offset(x: slot * split, y: 40 * (1 - enter) + float)
+        .opacity(clamp((t - 0.1) / 0.3))
+        .shadow(color: (p > 0.5 ? Theme.action : Color(hex: 0x2A3B6E)).opacity(0.2 * enter), radius: 20, y: 12)
+        .zIndex(1)
+    }
+
+    /// Three: photos dropped on a table. The tired picture falls from above into its place, turning
+    /// as it settles with a bounce; then the calm one falls onto the right, overlapping a touch,
+    /// bumping the first, with a band of light and sparkles.
+    @ViewBuilder private func drop(_ t: Double, w: Double, h: Double, slot: Double) -> some View {
+        let a = spring(t - 0.15, 9.5, 5)
+        let d = t - 1.2
+        let b = spring(d, 9.5, 5)
+        let bump = wobble(d - 0.28, 15, 6)
+        let floatA = 3 * sin(t * 1.3) * clamp((t - 2.4) / 0.8)
+        let floatB = 3 * sin(t * 1.3 + 2.2) * clamp((d - 1.2) / 0.8)
+        let shine = clamp((d - 0.45) / 0.7)
+        card("paywall_before", true, 1.12 - 0.12 * clamp(t / 2.4) + 0.015 * sin(t * 0.7))
+            .frame(width: w, height: h)
+            .overlay(Color(hex: 0x6E7590).opacity(0.1 * b).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
+            .scaleEffect(mix(1.18, 1, a))
+            .rotationEffect(.degrees(mix(-16, -3, a) - 2.5 * bump))
+            .offset(x: -slot + 6 - 8 * bump, y: -h * 0.85 * (1 - a) + floatA)
+            .opacity(clamp((t - 0.15) / 0.12))
+            .shadow(color: Color(hex: 0x2A3B6E).opacity(0.2 * a), radius: mix(34, 14, a), y: mix(34, 10, a))
+            .zIndex(0)
+        card("paywall_after", false, 1.1 - 0.1 * clamp(d / 1.6) + 0.015 * sin(t * 0.7 + 1))
+            .frame(width: w, height: h)
+            .overlay {
+                GeometryReader { g in
+                    LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: g.size.width * 0.45)
+                        .rotationEffect(.degrees(18))
+                        .offset(x: mix(-g.size.width * 0.7, g.size.width * 1.2, shine))
+                        .opacity(shine > 0 && shine < 1 ? 1 : 0)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .allowsHitTesting(false)
+            }
+            .overlay { sparkles(d, w: w, h: h) }
+            .scaleEffect(mix(1.2, 1, b))
+            .rotationEffect(.degrees(mix(18, 3, b)))
+            .offset(x: slot - 6 + 40 * (1 - b), y: -h * 0.85 * (1 - b) + floatB)
+            .opacity(d > 0 ? clamp(d / 0.12) : 0)
+            .shadow(color: Theme.action.opacity(0.24 * b), radius: mix(34, 16, b), y: mix(34, 12, b))
+            .zIndex(1)
+    }
+
+    private func ease(_ x: Double) -> Double { x * x * (3 - 2 * x) }
     private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
     private func mix(_ a: Double, _ b: Double, _ p: Double) -> Double { a + (b - a) * p }
     private func spring(_ t: Double, _ speed: Double, _ damping: Double) -> Double { t <= 0 ? 0 : 1 - exp(-damping * t) * cos(speed * t) }
     private func wobble(_ t: Double, _ speed: Double, _ damping: Double) -> Double { t <= 0 ? 0 : exp(-damping * t) * sin(speed * t) }
 }
 
-enum PaywallTiming { static let deal = 1.55 }
+enum PaywallTiming {
+    static let deal = 1.55
+    /// When each reveal taps.
+    static func taps(_ style: Int) -> [Double] {
+        switch style {
+        case 2: return [0.15, 1.3, 2.2, 2.5]
+        case 3: return [0.35, 1.42]
+        default: return [0.15, deal, deal + 0.55]
+        }
+    }
+}
