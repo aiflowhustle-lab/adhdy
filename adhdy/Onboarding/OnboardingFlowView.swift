@@ -28,6 +28,8 @@ enum JourneyStep {
     case hereForYou
     /// "Here's where we start": first habits as picture cards (only once their pictures are in).
     case firstHabits
+    /// "Mei is making your plan": the person's first habits fill a card while Mei types.
+    case planBuilding
     case hello
     case celebrate(title: String, big: String?)
     case ready
@@ -42,7 +44,7 @@ enum JourneyStep {
     /// Screens you can't go back from (celebrations, the promise and everything after it).
     var showsBack: Bool {
         switch self {
-        case .celebrate, .ready: return false
+        case .celebrate, .ready, .planBuilding: return false
         default: return true
         }
     }
@@ -158,6 +160,7 @@ struct OnboardingFlowView: View {
         .relateSlot,
         .hereForYou,
         .firstHabits,
+        .planBuilding,
         .hello,
         .celebrate(title: "This is a great start. Well done!", big: nil),
         .ready
@@ -300,6 +303,11 @@ struct OnboardingFlowView: View {
             HereForYouScreen(relate: relatePicked, onNext: next)
         case .firstHabits:
             FirstHabitsScreen(cards: fixCards, onAnswer: { fix, yes in fixAnswers[fix.id] = yes }, onDone: next)
+        case .planBuilding:
+            PlanBuildingScreen(habits: StarterFix.plan(
+                picked: fixCards.map(\.id).filter { fixAnswers[$0] == true },
+                declined: fixCards.map(\.id).filter { fixAnswers[$0] == false },
+                answers: answers, blockers: multiAnswers["blockers"] ?? []), onDone: next)
         case .hello:
             HelloTimeScreen(onNext: next)
         case let .celebrate(title, big):
@@ -337,7 +345,10 @@ struct OnboardingFlowView: View {
 
     /// The first-habit cards follow the Yes answers: with none, that step is passed over.
     private func passEmpty(_ i: Int, by step: Int) -> Int {
-        guard Self.steps.indices.contains(i), case .firstHabits = Self.steps[i], fixCards.isEmpty else { return i }
+        guard Self.steps.indices.contains(i) else { return i }
+        // Going back, the plan moment is passed over (it only plays forward).
+        if step < 0, case .planBuilding = Self.steps[i] { return passEmpty(i - 1, by: step) }
+        guard case .firstHabits = Self.steps[i], fixCards.isEmpty else { return i }
         return i + step
     }
 
