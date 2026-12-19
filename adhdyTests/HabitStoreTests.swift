@@ -851,11 +851,11 @@ final class HabitStoreTests: XCTestCase {
         let plan = StarterFix.plan(picked: ["fix_chair"], declined: ["fix_tabs"], answers: ["wakeup": "gt30"], blockers: ["adhd"])
         XCTAssertEqual(plan.first?.title, "Put 5 things away")
         XCTAssertFalse(plan.contains { $0.title == "One tab, one task" })
-        // The quiz still adds water, bed and meds.
+        // The quiz still adds water and bed, up to three.
         XCTAssertTrue(plan.contains { $0.title == "Drink a glass of water" })
         XCTAssertTrue(plan.contains { $0.title == "Get out of bed" })
-        XCTAssertLessThanOrEqual(plan.count, 6)
+        XCTAssertLessThanOrEqual(plan.count, 3)
         XCTAssertEqual(StarterFix.plan(picked: [], declined: [], answers: [:], blockers: []).map(\.title),
-                       HabitStore.starterPlan(answers: [:], blockers: []).map(\.title))
+                       Array(HabitStore.starterPlan(answers: [:], blockers: []).prefix(3)).map(\.title))
     }
 }

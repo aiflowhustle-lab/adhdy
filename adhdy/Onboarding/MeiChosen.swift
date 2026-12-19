@@ -44,8 +44,14 @@ struct MeiChosenView: View {
     @State private var skip = 0.0
     @State private var cued: Set<Int> = []
     @State private var shown = false
+    /// The person ticks the card themselves (review, 2026-12-19): the clock waits at `holdAt`,
+    /// with the card floating in front of Mei, until they tap; then it goes on from the boop.
+    @State private var ticked = false
+    @State private var heldSince: Date?
 
     static let end = 8.8
+    static let holdAt = 3.38
+    static let tickAt = 3.62
     private static let buzz = UIImpactFeedbackGenerator(style: .medium)
     static let ctaAt = 6.62
 
@@ -54,11 +60,18 @@ struct MeiChosenView: View {
             let size = CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
                               height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
             TimelineView(Beat(fps: 60, paused: reduceMotion)) { tl in
-                let t = reduceMotion ? Self.end : max(0, tl.date.timeIntervalSince(began) + skip)
+                let raw = max(0, tl.date.timeIntervalSince(began) + skip)
+                let t = reduceMotion ? Self.end : (ticked ? raw : min(raw, Self.holdAt))
                 FirstTickScene(t: t, coat: coat, size: size, top: geo.safeAreaInsets.top,
                                bottom: geo.safeAreaInsets.bottom, start: start ?? guess(size),
                                onDone: onDone)
                     .onChange(of: Int(t * 60)) { cue(t) }
+                    .overlay(alignment: .bottom) {
+                        if !reduceMotion && !ticked && raw >= Self.holdAt {
+                            TapHint(t: raw - Self.holdAt)
+                                .padding(.bottom, geo.safeAreaInsets.bottom + size.height * 0.2)
+                        }
+                    }
             }
             .frame(width: size.width, height: size.height)
             .offset(x: -geo.safeAreaInsets.leading, y: -geo.safeAreaInsets.top)
@@ -67,7 +80,15 @@ struct MeiChosenView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             let now = Date().timeIntervalSince(began) + skip
-            if now > 0.4 && now < Self.ctaAt { skip += Self.ctaAt + 0.3 - now }
+            if !ticked {
+                // Before the card is there a tap brings it; once it waits, a tap ticks it.
+                if now < Self.holdAt - 0.05 { if now > 0.4 { skip += Self.holdAt - now } ; return }
+                ticked = true
+                skip += Self.tickAt - now
+                Self.buzz.impactOccurred(intensity: 1.0)
+                return
+            }
+            if now > Self.tickAt + 0.3 && now < Self.ctaAt { skip += Self.ctaAt + 0.3 - now }
         }
         .onAppear {
             began = Date().addingTimeInterval(delay)
@@ -103,6 +124,29 @@ struct MeiChosenView: View {
         once(5, 4.94, .soft, 0.9)            // cheer hop lands
         once(6, 5.32, .light, 0.5)           // small hop lands
         for i in 0..<12 { once(10 + i, PawFlight.arrival(i), .soft, 0.35) }
+    }
+}
+
+/// "Tap to tick it", breathing under the waiting card.
+private struct TapHint: View {
+    var t: Double
+    var body: some View {
+        let fade = min(1, t / 0.4)
+        let pulse = 1 + 0.04 * sin(t * 2 * .pi * 0.9)
+        HStack(spacing: 8) {
+            Image(systemName: "hand.tap.fill").font(.system(size: 17, weight: .bold))
+            Text("Tap the card to tick it")
+                .font(Theme.font(17, .heavy, scales: false))
+        }
+        .foregroundStyle(Theme.action)
+        .padding(.horizontal, 20)
+        .frame(height: 46)
+        .background(Capsule().fill(.white))
+        .shadow(color: Theme.action.opacity(0.18), radius: 12, y: 6)
+        .scaleEffect(pulse)
+        .opacity(fade)
+        .accessibilityLabel("Tap the card to tick it")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

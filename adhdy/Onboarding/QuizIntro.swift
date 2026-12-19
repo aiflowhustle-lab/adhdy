@@ -20,10 +20,10 @@ struct QuizIntroScreen: View {
 
     private var lines: [String] {
         let hello = name.trimmingCharacters(in: .whitespaces)
-        return [hello.isEmpty ? "Nice to meet you!" : "Nice to meet you, \(hello)!",
-                "Just \(questions) quick questions. No wrong answers."]
+        // One line, one tap (review, 2026-12-19: two Continues, each locked while it typed).
+        return [(hello.isEmpty ? "Nice to meet you!" : "Nice to meet you, \(hello)!") + " Just \(questions) quick questions. No wrong answers."]
     }
-    private var line: String { lines[min(stage, 1)] }
+    private var line: String { lines[0] }
     private var doneTyping: Bool { typed >= line.count }
 
     /// Where the quiz draws him: the flow's top bar puts his top edge this far down.
@@ -43,10 +43,10 @@ struct QuizIntroScreen: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.horizontal, 20)
-                    .frame(width: min(geo.size.width - 56, 320), height: 86)
+                    .frame(width: min(geo.size.width - 56, 320), height: 112)
                     .padding(.bottom, QuizLayout.tail)
                     .background(QuizBubbleShape(tail: QuizLayout.tail).fill(GojoColor.option))
-                    .position(x: rest.x, y: rest.y - 96 * Self.big - 44)
+                    .position(x: rest.x, y: rest.y - 96 * Self.big - 56)
                     .opacity(stage < 2 ? 1 : 0)
                     .scaleEffect(stage < 2 ? 1 : 0.9)
                     .accessibilityLabel(line)
@@ -57,7 +57,7 @@ struct QuizIntroScreen: View {
 
                 // Goj himself: Home's Goj while he talks, the clipboard cat once it is out.
                 ZStack {
-                    GojHomeRig(act: stage == 0 ? .wave : .cheer(0), autoBlink: true)
+                    GojHomeRig(act: .wave, autoBlink: true)
                         .frame(width: 124, height: 131)
                         .opacity(stage < 2 ? 1 : 0)
                     JoClipboardHeader(jo: jo)
@@ -70,7 +70,7 @@ struct QuizIntroScreen: View {
 
                 VStack {
                     Spacer()
-                    PrimaryButton(title: "Continue", isEnabled: doneTyping && stage < 2, action: tap)
+                    PrimaryButton(title: "Continue", isEnabled: stage < 2, action: tap)
                         .padding(.horizontal, 24)
                         .padding(.bottom, 22)
                         .opacity(stage < 2 ? 1 : 0)
@@ -115,12 +115,12 @@ struct QuizIntroScreen: View {
     }
 
     private func tap() {
-        if stage == 0 {
-            stage = 1
-            type()
+        guard stage < 2 else { return }
+        if !doneTyping {                      // a tap finishes the line instead of waiting
+            typing?.cancel()
+            typed = line.count
             return
         }
-        guard stage == 1 else { return }
         if reduceMotion { stage = 4; onNext(); return }
         Task { @MainActor in
             // The clipboard comes out with a little pop and a ring of sparkles.

@@ -328,7 +328,7 @@ struct MeiPronounScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MeetTitle(title: "Is Mei a she or a he?", line: "Mei will be called this in the app.")
+            MeetTitle(title: "Is Mei a she, a he or a they?", line: "So Mei's words sound right.")
             Spacer(minLength: 0)
             GojHomeRig(act: picked == nil ? .stand : .cheer(cheer % 3), moving: true, autoBlink: true)
                 .frame(width: Phone.small ? 150 : 210, height: Phone.small ? 159 : 222)
@@ -344,10 +344,10 @@ struct MeiPronounScreen: View {
                         cheer += 1
                     } label: {
                         HStack(spacing: 14) {
-                            Text(p == .she ? "She" : "He")
+                            Text(p.label)
                                 .font(Theme.font(22, .black, scales: false))
                                 .foregroundStyle(GojoColor.ink)
-                            Text(p == .she ? "her, hers" : "him, his")
+                            Text(p == .she ? "her, hers" : p == .he ? "him, his" : "them, theirs")
                                 .font(Theme.font(15, .semibold, scales: false))
                                 .foregroundStyle(GojoColor.inkSoft)
                             Spacer()
@@ -360,7 +360,7 @@ struct MeiPronounScreen: View {
                             .frame(width: 28, height: 28)
                         }
                         .padding(.horizontal, 22)
-                        .frame(height: 74)
+                        .frame(height: Phone.small ? 60 : 68)
                         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(on ? GojoColor.selected : .white))
                         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous)
                             .strokeBorder(on ? GojoColor.orange : Color(hex: 0xEBEDF2), lineWidth: 2.5))
@@ -504,6 +504,7 @@ struct MeiNicknameScreen: View {
         switch MeiPronoun.current {
         case .she: return "Call her \(clean)"
         case .he: return "Call him \(clean)"
+        case .they: return "Call them \(clean)"
         case nil: return "Use \(clean)"
         }
     }

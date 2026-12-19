@@ -72,17 +72,37 @@ struct OnboardingFlowView: View {
     private var relateYes: Int { relateAnswers.values.filter { $0 }.count }
     @State private var name = ""
     /// "Here's where we start": the cards shown and the ones still picked (nil until it opens).
-    @State private var fixAnswers: [String: Bool] = [:]
+    /// The first-habit cards picked, at most three, oldest first (nil until the screen opens).
+    @State private var fixPicks: [String]?
+    private var pickedFixes: [String] { fixPicks ?? StarterFix.prePicked(fixCards) }
+    private func toggleFix(_ fix: StarterFix) {
+        var picks = pickedFixes
+        if let i = picks.firstIndex(of: fix.id) { picks.remove(at: i) }
+        else {
+            if picks.count >= 3 { picks.removeFirst() }      // three at most: the oldest pick makes room
+            picks.append(fix.id)
+        }
+        fixPicks = picks
+    }
+    /// What Home will start with: the picks, then the quiz fills up to three.
+    private var plannedHabits: [Habit] {
+        let shown = fixCards.map(\.id)
+        return StarterFix.plan(picked: pickedFixes.filter { shown.contains($0) },
+                               declined: shown.filter { !pickedFixes.contains($0) },
+                               answers: answers, blockers: multiAnswers["blockers"] ?? [])
+    }
     private var fixCards: [StarterFix] {
         StarterFix.cards(relateYes: relatePicked.map(\.id), answers: answers, blockers: multiAnswers["blockers"] ?? [])
     }
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
+    /// Mei's one-line answer, shown in the question's bubble for a moment after a pick.
+    @State private var reply: String?
 
     /// The flow, with the "Do you relate?" slot filled in: one picture card per statement
     /// whose picture is in the app, or the two older screens when there are none.
     static let steps: [JourneyStep] = plan.flatMap { step -> [JourneyStep] in
-        if case .firstHabits = step { return StarterFix.ready.isEmpty ? [] : [step] }
+        if case .firstHabits = step { return StarterFix.ready.isEmpty ? [.hereForYou] : [step] }
         guard case .relateSlot = step else { return [step] }
         let ready = RelateStatement.ready
         if !ready.isEmpty { return ready.map { .relateCard($0) } }
@@ -99,14 +119,14 @@ struct OnboardingFlowView: View {
     // Their screens are still in the code. Home then starts with the store's own first habits.
     private static let plan: [JourneyStep] = [
         .gift, .pronoun, .nickname, .name, .intro,
-        .question(id: "sleep", title: "Hi! How long do you usually sleep?", options: [
+        .question(id: "sleep", title: "How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
             .init(id: "6to8", emoji: "icon-hourglass", title: "6 to 8 hours"),
             .init(id: "8to10", emoji: "icon-moon", title: "8 to 10 hours"),
             .init(id: "gt10", emoji: "icon-curtains", title: "More than 10 hours")
         ]),
         .question(id: "wakeup", title: "How long does it take to get out of bed?", options: [
-            .init(id: "0to10", emoji: "icon-bolt", title: "0 to 10 minutes"),
+            .init(id: "0to10", emoji: "icon-bolt", title: "Under 10 minutes"),
             .init(id: "10to20", emoji: "icon-alarm", title: "10 to 20 minutes"),
             .init(id: "20to30", emoji: "icon-clock", title: "20 to 30 minutes"),
             .init(id: "gt30", emoji: "icon-cloudsun", title: "More than 30 minutes")
@@ -116,11 +136,6 @@ struct OnboardingFlowView: View {
             .init(id: "medium", emoji: "icon-cloudsun", title: "Medium", subtitle: "It fades as the day goes on"),
             .init(id: "low", emoji: "icon-rain", title: "Low", subtitle: "I could use a boost")
         ]),
-        .question(id: "satisfaction", title: "How happy are you with your days right now?", options: [
-            .init(id: "very", emoji: "icon-heart", title: "Very", subtitle: "Things are going well"),
-            .init(id: "somewhat", emoji: "icon-sparkle", title: "Somewhat", subtitle: "I'd like a few things to improve"),
-            .init(id: "notReally", emoji: "icon-rain", title: "Not really", subtitle: "I want a real change")
-        ]),
         .question(id: "goal", title: "What would make your life better?", options: [
             .init(id: "productive", emoji: "icon-target", title: "Getting more done"),
             .init(id: "active", emoji: "icon-sneaker", title: "Moving more"),
@@ -128,27 +143,10 @@ struct OnboardingFlowView: View {
             .init(id: "calm", emoji: "icon-wind", title: "Feeling calmer"),
             .init(id: "unsure", emoji: "icon-chat", title: "Not sure yet")
         ]),
-        .question(id: "distraction", title: "How easily do you get distracted?", options: [
-            .init(id: "very", emoji: "icon-tangle", title: "Very easily"),
-            .init(id: "sometimes", emoji: "icon-phone", title: "I lose focus sometimes"),
-            .init(id: "rarely", emoji: "icon-telescope", title: "Rarely"),
-            .init(id: "never", emoji: "icon-headphones", title: "I stay locked in")
-        ]),
-        .question(id: "procrastinate", title: "Do you put things off?", options: [
-            .init(id: "no", emoji: "icon-calendar", title: "Not really, I keep up fine"),
-            .init(id: "sometimes", emoji: "icon-clock", title: "Now and then"),
-            .init(id: "yes", emoji: "icon-battery", title: "Yes, and I want to change that!")
-        ]),
         .question(id: "support", title: "Who's got your back?", options: [
             .init(id: "strong", emoji: "icon-heart", title: "Lots of people", subtitle: "I can count on the people around me"),
             .init(id: "some", emoji: "icon-chat", title: "A few people", subtitle: "Sometimes I worry they won't be there"),
             .init(id: "few", emoji: "icon-paw", title: "Not many", subtitle: "I often feel on my own")
-        ]),
-        .question(id: "motivation", title: "Why do you want better habits?", options: [
-            .init(id: "goals", emoji: "icon-trophy", title: "To reach my goals"),
-            .init(id: "feel", emoji: "icon-heart", title: "To feel better about myself"),
-            .init(id: "health", emoji: "icon-sneaker", title: "To be healthier"),
-            .init(id: "become", emoji: "icon-sprout", title: "To become who I want to be")
         ]),
         .multi(id: "blockers", title: "What gets in your way? Pick all that fit.", options: [
             .init(id: "adhd", emoji: "icon-tangle", title: "My ADHD brain"),
@@ -158,11 +156,11 @@ struct OnboardingFlowView: View {
             .init(id: "nothing", emoji: "icon-sparkle", title: "Nothing, I'm ready")
         ]),
         .relateSlot,
-        .hereForYou,
+        // "Mei's got you" and the first-habit cards are one screen now (review, 2026-12-19);
+        // the extra "Well done" celebration after the hello time is gone.
         .firstHabits,
         .planBuilding,
         .hello,
-        .celebrate(title: "This is a great start. Well done!", big: nil),
         .ready
     ]
 
@@ -244,7 +242,7 @@ struct OnboardingFlowView: View {
     }
 
     /// The quiz in three parts: how many questions each has, and its label.
-    static let sections: [(name: String, count: Int)] = [("ABOUT YOU", 4), ("YOUR GOALS", 5), ("WHAT'S HARD", 1)]
+    static let sections: [(name: String, count: Int)] = [("ABOUT YOU", 3), ("YOUR GOALS", 3)]
 
     // MARK: Router
 
@@ -262,14 +260,17 @@ struct OnboardingFlowView: View {
         case .intro:
             QuizIntroScreen(name: name, questions: Self.quizTotal, jo: jo, onNext: next)
         case let .question(id, title, options):
-            QuestionScreen(title: title, options: options, selected: answers[id]) { picked in
+            QuestionScreen(title: reply ?? title, options: options, selected: answers[id]) { picked in
                 guard !isAdvancing else { return }   // ignore double taps while Jo writes
                 isAdvancing = true
                 answers[id] = picked
                 jo.play(.write)
+                // Mei answers in one line, so the answer visibly lands somewhere (review, 2026-12-19).
+                withAnimation(.easeOut(duration: 0.2)) { reply = MeiReply.line(question: id, answer: picked) }
                 Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64((JoController.Clip.write.duration + 0.05) * 1_000_000_000))
+                    try? await Task.sleep(nanoseconds: UInt64((max(JoController.Clip.write.duration, 1.25) + 0.05) * 1_000_000_000))
                     isAdvancing = false
+                    reply = nil
                     // Goj reacts to the answer as the next question comes in: a nod, a heart, a wow.
                     let reactions = ["QuizNod", "QuizHeart", "QuizWow"]
                     jo.hold(reactions[index % reactions.count], seconds: 1.0)
@@ -278,16 +279,29 @@ struct OnboardingFlowView: View {
             }
         case let .multi(id, title, options):
             MultiScreen(
-                title: title,
+                title: reply ?? title,
                 options: options,
                 selected: multiAnswers[id, default: []],
                 onToggle: { optionID in
                     var set = multiAnswers[id, default: []]
-                    if set.contains(optionID) { set.remove(optionID) } else { set.insert(optionID) }
+                    if set.contains(optionID) { set.remove(optionID) }
+                    // "Nothing, I'm ready" stands alone: it clears the others, and they clear it.
+                    else if optionID == "nothing" { set = ["nothing"] }
+                    else { set.remove("nothing"); set.insert(optionID) }
                     multiAnswers[id] = set
                     jo.play(.write)
                 },
-                onNext: next
+                onNext: {
+                    guard !isAdvancing else { return }
+                    isAdvancing = true
+                    withAnimation(.easeOut(duration: 0.2)) { reply = MeiReply.blockers(multiAnswers[id, default: []]) }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 1_300_000_000)
+                        isAdvancing = false
+                        next()
+                        reply = nil
+                    }
+                }
             )
         case let .relate(text, image, tint):
             RelateScreen(text: text, image: image, tint: tint, onAnswer: { _ in next() })
@@ -302,15 +316,19 @@ struct OnboardingFlowView: View {
         case .hereForYou:
             HereForYouScreen(relate: relatePicked, onNext: next)
         case .firstHabits:
-            FirstHabitsScreen(cards: fixCards, onAnswer: { fix, yes in fixAnswers[fix.id] = yes }, onDone: next)
+            if fixCards.isEmpty {
+                HereForYouScreen(relate: [], onNext: next)
+            } else {
+                FirstHabitsScreen(cards: fixCards, picked: pickedFixes, onToggle: toggleFix, onNext: next)
+            }
         case .planBuilding:
             PlanBuildingScreen(onDone: next)
         case .hello:
-            HelloTimeScreen(onNext: next)
+            HelloTimeScreen(suggested: plannedHabits.first?.time, onNext: next)
         case let .celebrate(title, big):
             CelebrateScreen(title: title, big: big, onNext: next)
         case .ready:
-            PlanReadyScreen(onStart: finish)
+            PlanReadyScreen(name: name, habits: plannedHabits, onStart: finish)
         }
     }
 
@@ -345,8 +363,7 @@ struct OnboardingFlowView: View {
         guard Self.steps.indices.contains(i) else { return i }
         // Going back, the plan moment is passed over (it only plays forward).
         if step < 0, case .planBuilding = Self.steps[i] { return passEmpty(i - 1, by: step) }
-        guard case .firstHabits = Self.steps[i], fixCards.isEmpty else { return i }
-        return i + step
+        return i
     }
 
     private func back() {
@@ -363,8 +380,8 @@ struct OnboardingFlowView: View {
         if !relateAnswers.isEmpty { defaults.set(relateYes, forKey: "adhdy.answer.relateYes") }
         // Picked first habits, in the cards' order (none picked: Home gets the quiz's own plan).
         let shown = fixCards.map(\.id)
-        defaults.set(shown.filter { fixAnswers[$0] == true }, forKey: StarterFix.pickedKey)
-        defaults.set(shown.filter { fixAnswers[$0] == false }, forKey: StarterFix.declinedKey)
+        defaults.set(pickedFixes.filter { shown.contains($0) }, forKey: StarterFix.pickedKey)
+        defaults.set(shown.filter { !pickedFixes.contains($0) }, forKey: StarterFix.declinedKey)
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
         defaults.set(true, forKey: "adhdy.didOnboard")

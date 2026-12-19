@@ -78,30 +78,89 @@ struct StarterFix: Identifiable, Equatable {
         let fixes = picked.compactMap { name in all.first { $0.image == name } }
         let skip = Set((fixes + declined.compactMap { name in all.first { $0.image == name } }).map(\.habit))
         let rest = HabitStore.starterPlan(answers: answers, blockers: blockers).filter { !skip.contains($0.title) }
-        return (fixes.map(\.asHabit) + rest).prefix(6).map { $0 }
+        // Three at most (review, 2026-12-19: six on the first day felt like being behind already).
+        return (fixes.map(\.asHabit) + rest).prefix(3).map { $0 }
+    }
+
+    /// The cards picked when the screen opens: the first three, never meds (only someone who
+    /// takes meds should pick that one, so it waits for their tap).
+    static func prePicked(_ cards: [StarterFix]) -> [String] {
+        Array(cards.filter { $0.image != "fix_meds" }.prefix(3).map(\.id))
     }
 }
 
-/// The cards one after another, each with Yes and No, like "Do you relate?".
+/// "Mei's got you" and the first habits on one screen (onboarding review, 2026-12-19: up to seven
+/// Yes/No cards after five relate cards was too many). Each fix picture as a tile, three picked
+/// already, a tap picks or unpicks (three at most: a fourth pick lets go of the oldest).
 struct FirstHabitsScreen: View {
     var cards: [StarterFix]
-    var onAnswer: (StarterFix, Bool) -> Void
-    var onDone: () -> Void
-    @State private var at = 0
+    var picked: [String]
+    var onToggle: (StarterFix) -> Void
+    var onNext: () -> Void
+    @State private var shown = false
 
     var body: some View {
-        if at < cards.count {
-            let fix = cards[at]
-            RelateCardScreen(statement: fix.statement, title: "Want to start\nwith this one?") { yes in
-                onAnswer(fix, yes)
-                if at + 1 < cards.count {
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { at += 1 }
-                } else {
-                    onDone()
+        StoryLayout(title: "\(MeiName.shown)'s got you. Here's how we'll make it easier.", onNext: onNext) {
+            VStack(spacing: 16) {
+                Text("Pick up to 3. You can change them later.")
+                    .font(GojoFont.body(16))
+                    .foregroundStyle(GojoColor.inkSoft)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, -8)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    ForEach(cards.indices, id: \.self) { n in
+                        tile(cards[n], n)
+                    }
                 }
+                JoSays(mood: .happy, text: "You're not lazy. Your brain just needs a different setup.")
             }
-            .id(fix.id)
-            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
         }
+        .onAppear { shown = true }
+    }
+
+    private func tile(_ fix: StarterFix, _ n: Int) -> some View {
+        let on = picked.contains(fix.id)
+        return Button {
+            Haptics.tap()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { onToggle(fix) }
+        } label: {
+            VStack(spacing: 0) {
+                Color.clear
+                    .frame(height: Phone.small ? 104 : 124)
+                    .frame(maxWidth: .infinity)
+                    .overlay(alignment: .top) { Image(fix.image).resizable().scaledToFill() }
+                    .clipped()
+                    .accessibilityHidden(true)
+                Text(fix.habit)
+                    .font(Theme.font(15, .heavy, scales: false))
+                    .foregroundStyle(GojoColor.ink)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .padding(.horizontal, 8)
+            }
+            .background(on ? GojoColor.selected : .white)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(on ? GojoColor.orange : Color(hex: 0xEBEDF2), lineWidth: 2.5))
+            .overlay(alignment: .topTrailing) {
+                ZStack {
+                    Circle().fill(on ? GojoColor.orange : .white.opacity(0.9))
+                    Circle().strokeBorder(on ? GojoColor.orange : Color(hex: 0xD5DAE6), lineWidth: 2)
+                    if on {
+                        Image(systemName: "checkmark").font(.system(size: 13, weight: .black)).foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 28, height: 28)
+                .padding(8)
+            }
+            .scaleEffect(shown ? 1 : 0.9)
+            .opacity(shown ? 1 : 0)
+            .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.06), value: shown)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(fix.habit)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }

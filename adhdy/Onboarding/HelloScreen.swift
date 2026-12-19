@@ -4,6 +4,8 @@ import SwiftUI
 /// notifications: what they look like, when they come, and an easy way to say no. The system's own
 /// question comes only after a time is picked.
 struct HelloTimeScreen: View {
+    /// The time of day of their first habit: that time is picked already (review, 2026-12-19).
+    var suggested: TimeOfDay? = nil
     var onNext: () -> Void
     @EnvironmentObject private var store: HabitStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -91,6 +93,13 @@ struct HelloTimeScreen: View {
             .padding(.bottom, 8)
         }
         .onAppear {
+            if picked == nil {
+                switch suggested {
+                case .afternoon: picked = .afternoon
+                case .evening: picked = .evening
+                default: picked = .morning
+                }
+            }
             withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.7).delay(0.35)) { shown = true }
         }
     }

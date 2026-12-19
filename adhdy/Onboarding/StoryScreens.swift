@@ -125,6 +125,26 @@ struct HereForYouScreen: View {
     ]
 
     var body: some View {
+        if relate.isEmpty {
+            // Nobody said Yes (review, 2026-12-19): no cards the person never picked, just Mei.
+            StoryLayout(title: "\(MeiName.shown)'s got you.", onNext: onNext) {
+                VStack(spacing: 18) {
+                    GojHomeRig(act: .wave, autoBlink: true)
+                        .frame(width: 190, height: 201)
+                        .padding(.top, 30)
+                        .accessibilityHidden(true)
+                    Text("Every brain is different. Let's start simple.")
+                        .font(GojoFont.body(19))
+                        .foregroundStyle(GojoColor.inkSoft)
+                        .multilineTextAlignment(.center)
+                }
+            }
+        } else {
+            cardsView
+        }
+    }
+
+    private var cardsView: some View {
         StoryLayout(title: "\(MeiName.shown)'s got you. Let's make it easier.", onNext: onNext) {
             let cards = self.cards
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: cards.count == 1 ? 1 : 2), spacing: 14) {

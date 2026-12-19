@@ -5,11 +5,13 @@ import SwiftUI
 /// yet (older installs) the lines stay neutral, as they were. Only lines that would otherwise
 /// say "Mei" twice or "the head" use it; most lines just say Mei.
 enum MeiPronoun: String, CaseIterable, Identifiable {
-    case she, he
+    case she, he, they      // "they" added 2026-12-19 after the onboarding review
 
     static let key = "goj.pronoun"
     var id: String { rawValue }
-    var label: String { self == .she ? "She" : "He" }
+    var label: String {
+        switch self { case .she: return "She"; case .he: return "He"; case .they: return "They" }
+    }
 
     static var current: MeiPronoun? {
         UserDefaults.standard.string(forKey: key).flatMap(MeiPronoun.init(rawValue:))
@@ -20,7 +22,7 @@ enum MeiPronoun: String, CaseIterable, Identifiable {
     /// "her" / "his", or `neutral` with no pick ("the" for "on the head").
     static func possessive(or neutral: String) -> String {
         guard let p = current else { return neutral }
-        return p == .she ? "her" : "his"
+        switch p { case .she: return "her"; case .he: return "his"; case .they: return "their" }
     }
 }
 

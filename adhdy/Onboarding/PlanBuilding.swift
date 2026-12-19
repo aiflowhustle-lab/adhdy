@@ -95,8 +95,9 @@ struct PlanBuildingScreen: View {
             (s.stamp, { Haptics.typeTick() }),
             (s.stamp + 0.12, { Haptics.success() }),
             (s.shades, { Haptics.typeTick() }),
-            (s.button, { withAnimation(.spring(response: 0.5, dampingFraction: 0.65)) { buttonIn = true } }),
-            (s.stamp + 4, { settled = true }),
+            // No button here any more (review, 2026-12-19): one "Let's go", on the plan itself.
+            // It moves on by itself a moment after the sunglasses come down.
+            (s.shades + 1.1, { onDone() }),
         ]
         for (at, act) in beats.sorted(by: { $0.0 < $1.0 }) {
             let wait = at - Date().timeIntervalSince(start)
