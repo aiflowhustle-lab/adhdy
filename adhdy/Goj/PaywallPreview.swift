@@ -43,8 +43,8 @@ struct PaywallPreviewView: View {
                 .frame(maxHeight: Phone.small ? 250 : 410)
 
             HStack(spacing: 12) {
-                planCard(.monthly, title: "1 month", price: "$4.99", per: "per month", note: "Billed monthly")
-                planCard(.yearly, title: "12 months", price: "$2.49", per: "per month", note: "$29.99 a year", tag: "Save 50%")
+                planCard(.monthly, title: "1 month", price: "$4.99", per: "a month", note: "Billed monthly")
+                planCard(.yearly, title: "12 months", price: "$29.99", per: "a year", note: "Just $2.49 a month", tag: "Save 50%")   // App Review 3.1.2(c): the billed amount is the big price
             }
             .padding(.horizontal, 20)
             .padding(.top, 26)
@@ -81,7 +81,15 @@ struct PaywallPreviewView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 36)
                 .padding(.top, 10)
-                .padding(.bottom, 6)
+            // App Review 3.1.2: working links to the terms and the privacy policy on the paywall itself.
+            HStack(spacing: 18) {
+                Link("Terms of use", destination: MeiLinks.terms)
+                Link("Privacy policy", destination: MeiLinks.privacy)
+            }
+            .font(Theme.font(11, .bold, scales: false))
+            .foregroundStyle(Color(hex: 0x7C849C))
+            .padding(.top, 4)
+            .padding(.bottom, 6)
         }
         .background(Color.white.ignoresSafeArea())
         .onAppear {
