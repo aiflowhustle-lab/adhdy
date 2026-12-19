@@ -304,10 +304,7 @@ struct OnboardingFlowView: View {
         case .firstHabits:
             FirstHabitsScreen(cards: fixCards, onAnswer: { fix, yes in fixAnswers[fix.id] = yes }, onDone: next)
         case .planBuilding:
-            PlanBuildingScreen(habits: StarterFix.plan(
-                picked: fixCards.map(\.id).filter { fixAnswers[$0] == true },
-                declined: fixCards.map(\.id).filter { fixAnswers[$0] == false },
-                answers: answers, blockers: multiAnswers["blockers"] ?? []), onDone: next)
+            PlanBuildingScreen(onDone: next)
         case .hello:
             HelloTimeScreen(onNext: next)
         case let .celebrate(title, big):

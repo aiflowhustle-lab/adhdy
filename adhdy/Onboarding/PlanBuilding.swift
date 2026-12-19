@@ -1,16 +1,14 @@
 import SwiftUI
 
-/// "Mei is making your plan" (owner, 2026-12-19: after the first-habit cards, a moment as good as the
-/// streak's cloud, "so they feel the app is making a personalized experience for them"). Our own story
-/// in the streak's world: Mei peeks up behind the cloud, a blank card floats down above her, the
-/// person's own habits fly in from the sky one by one and write themselves onto it with a tick, Mei
-/// nods at each. Then she jumps and boops the card: a blue paw stamp lands on it, our blue spreads
-/// from the stamp, "Made just for you.", the sunglasses come down, a wink.
+/// "Mei is making your plan" (owner, 2026-12-19: after the first-habit cards, "just a loading animation
+/// with animated text that shows a personalized experience is made", as good as the streak's moment;
+/// no habits shown, no cloud). Mei thinks inside a glowing ring that fills with stalls like real work,
+/// orbited by three paws, on our blue with drifting light; the percent counts up and four lines write
+/// themselves on letter by letter, each pushed out by the next. At 100% the ring flashes and bursts
+/// into paws and stars, "Made just for you.", Mei cheers, the sunglasses come down, a wink.
 ///
-/// Every frame is drawn from the habits, Mei's parts (`Rig...`) in the coat and the time since the start.
+/// Every frame is drawn from Mei's parts (`Rig...`) in the coat and the time since the start.
 struct PlanBuildingScreen: View {
-    /// Home's first habits, as the welcome will set them.
-    var habits: [Habit]
     var onDone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,7 +18,7 @@ struct PlanBuildingScreen: View {
     @State private var buttonIn = false
 
     private var still: Bool { reduceMotion || voiceOver }
-    private var scene: PlanScene { PlanScene(habits: Array(habits.prefix(6)), coat: .current, name: MeiName.shown) }
+    private var scene: PlanScene { PlanScene(coat: .current) }
 
     /// Debug builds: `-debug.planAt 3.2` holds one instant, to look at it.
     private static let held: Double? = {
@@ -47,7 +45,7 @@ struct PlanBuildingScreen: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: skip)
             .accessibilityElement()
-            .accessibilityLabel("Made just for you. Your first habits: " + habits.prefix(6).map(\.title).joined(separator: ", "))
+            .accessibilityLabel("Made just for you.")
             .accessibilityAddTraits(.isHeader)
 
             Button {
@@ -76,7 +74,7 @@ struct PlanBuildingScreen: View {
         .task(id: start) { await play() }
     }
 
-    /// A tap while the habits are still flying in goes straight to the stamp.
+    /// A tap while it loads goes straight to the end of the loading.
     private func skip() {
         guard !still, Date().timeIntervalSince(start) < scene.stamp - 0.5 else { return }
         start = Date().addingTimeInterval(-(scene.stamp - 0.45))
@@ -91,12 +89,11 @@ struct PlanBuildingScreen: View {
             return
         }
         let s = scene
-        var beats: [(Double, () -> Void)] = [(PlanScene.peep, { Haptics.typeTick() }), (PlanScene.cardIn + 0.42, { Haptics.typeTick() })]
-        for i in s.habits.indices { beats.append((s.rowAt(i), { Haptics.typeTick() })) }
+        var beats: [(Double, () -> Void)] = [(PlanScene.peep, { Haptics.typeTick() })]
+        for at in PlanScene.lineAt.dropFirst() { beats.append((at, { Haptics.typeTick() })) }
         beats += [
-            (s.jump, { Haptics.typeTick() }),
             (s.stamp, { Haptics.typeTick() }),
-            (s.stamp + 0.45, { Haptics.typeTick() }),
+            (s.stamp + 0.12, { Haptics.success() }),
             (s.shades, { Haptics.typeTick() }),
             (s.button, { withAnimation(.spring(response: 0.5, dampingFraction: 0.65)) { buttonIn = true } }),
             (s.stamp + 4, { settled = true }),
@@ -141,30 +138,34 @@ private func star(_ c: CGPoint, _ r: Double, _ turn: Double = 0) -> Path {
 
 /// One instant, drawn for a page 402 pt wide and scaled to the screen (as the streak celebration).
 struct PlanScene {
-    let habits: [Habit]
     let coat: GojCoat
-    let name: String
 
     // The beats, in seconds.
-    static let peep = 0.25, cardIn = 0.55
-    func rowAt(_ i: Int) -> Double { 1.35 + Double(i) * 0.42 }
-    var lastRow: Double { rowAt(max(0, habits.count - 1)) }
-    var jump: Double { lastRow + 0.55 }
-    var stamp: Double { jump + 0.28 }
-    var land: Double { stamp + 0.36 }
-    var shades: Double { stamp + 1.15 }
+    static let peep = 0.2
+    static let lines = ["Reading your answers", "Learning what gets in your way", "Choosing small first steps", "Setting a gentle pace"]
+    static let lineAt = [0.5, 1.45, 2.45, 3.35]
+    /// The ring's fill over time: quick, a stall, quick, a stall, as real work looks.
+    private static let fill: [(Double, Double)] = [(0.35, 0), (1.0, 0.21), (1.45, 0.27), (2.15, 0.55), (2.5, 0.6), (3.3, 0.84), (3.9, 0.95), (4.3, 1)]
+    let stamp = 4.3                         // 100%
+    var land: Double { stamp + 0.5 }
+    var shades: Double { stamp + 1.2 }
     var button: Double { stamp + 1.3 }
     var peek: Double { stamp + 2.2 }
     var restful: Double { stamp + 5 }
 
-    // Places.
-    private static let ledge = 682.0, edge = 361.0
-    private static let k = 0.3185                       // points per pixel of Mei's parts
-    private static let cardW = 304.0, rowH = 30.0, gap = 5.0, pad = 13.0
-    private var cardH: Double { Self.pad * 2 + Double(max(1, habits.count)) * Self.rowH + Double(max(0, habits.count - 1)) * Self.gap }
-    private static let cardBottom = 404.0
-    private var cardTop: Double { Self.cardBottom - cardH }
-    private var stampAt: CGPoint { P(201 + Self.cardW / 2 - 30, Self.cardBottom - 18) }
+    private static let centre = P(201, 392.0)
+    private static let radius = 138.0
+    private static let feet = 476.0
+    private static let k = 0.3185           // points per pixel of Mei's parts
+
+    static func progress(_ t: Double) -> Double {
+        if t <= fill[0].0 { return 0 }
+        for n in 1..<fill.count where t < fill[n].0 {
+            let a = fill[n - 1], b = fill[n]
+            return mix(a.1, b.1, easeInOut((t - a.0) / (b.0 - a.0)))
+        }
+        return 1
+    }
 
     func draw(_ g0: GraphicsContext, _ size: CGSize, _ t: Double) {
         guard size.width > 0, size.height > 0 else { return }
@@ -172,291 +173,180 @@ struct PlanScene {
         let s = min(size.width / 402, size.height / 690)
         let w = size.width / s, h = size.height / s
         g.scaleBy(x: s, y: s)
-        g.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)),
-               with: .linearGradient(Gradient(colors: [Color(hex: 0xCDDBFF), Color(hex: 0xE9EFFF)]), startPoint: .zero, endPoint: P(0, h)))
-        g.translateBy(x: w / 2 - 201, y: (h - 874) * 0.56 + 4 * wobble(t - stamp, 55, 12))
-        sky(g, w, h, t)
-        let onTop = t > land - 0.12
-        if !onTop { mei(g, t, behind: true) }
-        cloud(g, t)
-        if onTop {
-            shadow(g, 62, 0.9 * easeInOut(part(t, land - 0.1, land + 0.1)))
-            mei(g, t, behind: false)
-        }
-        card(g, t)
-        for i in habits.indices { flyer(g, t, i) }
+        g.translateBy(x: w / 2 - 201, y: (h - 874) * 0.5)
+        page(g, w, h, t)
+        ring(g, t, back: true)
+        mei(g, t)
+        ring(g, t, back: false)
+        burst(g, t)
         words(g, t)
-        sparks(g, t)
     }
 
-    // MARK: The page: pale, then our blue spreads from the stamp
+    // MARK: Our blue, with soft light drifting
 
-    private func sky(_ g: GraphicsContext, _ w: Double, _ h: Double, _ t: Double) {
-        let b = t - stamp, centre = stampAt
-        let top = -(h - 874) * 0.56
+    private func page(_ g: GraphicsContext, _ w: Double, _ h: Double, _ t: Double) {
+        let top = -(h - 874) * 0.5
         let all = Path(CGRect(x: 201 - w / 2 - 20, y: top - 20, width: w + 40, height: h + 40))
-        let reach = hypot(w / 2 + 60, max(centre.y - top, top + h - centre.y) + 20)
-        func spread(_ late: Double) -> Double { reach * 1.02 * easeOut((b - late) / 0.6) }
-
-        if spread(0.1) < reach { clouds(g, t, 0.72) }
-        guard b > 0 else { return }
-        for (late, colour) in [(0.0, Color.white), (0.05, Color(hex: 0xA9BCFF))] {
-            let r = spread(late)
-            if r > 0, r < reach { g.fill(circle(centre, r), with: .color(colour)) }
+        g.fill(all, with: .linearGradient(Gradient(stops: [.init(color: Theme.periLight, location: 0), .init(color: Theme.peri, location: 0.55),
+                                                           .init(color: Color(hex: 0x5672EA), location: 1)]), startPoint: P(0, top), endPoint: P(0, top + h)))
+        // Big soft lights that drift and breathe.
+        for (n, q) in [(60.0, 150.0, 190.0), (360, 300, 160), (90, 700, 210), (330, 820, 170)].enumerated() {
+            let at = P(q.0 + 26 * sin(t * 0.35 + Double(n) * 1.7), q.1 + 20 * cos(t * 0.3 + Double(n)))
+            let r = q.2 * (1 + 0.06 * sin(t * 0.8 + Double(n)))
+            g.fill(circle(at, r), with: .radialGradient(Gradient(colors: [.white.opacity(0.16), .white.opacity(0)]), center: at, startRadius: 0, endRadius: r))
         }
-        let r = spread(0.1)
-        guard r > 0 else { return }
-        var i = g
-        if r < reach { i.clip(to: circle(centre, r)) }
-        i.fill(all, with: .linearGradient(Gradient(stops: [.init(color: Theme.periLight, location: 0), .init(color: Theme.peri, location: 0.5),
-                                                           .init(color: Color(hex: 0x5F7EEF), location: 1)]), startPoint: P(0, top), endPoint: P(0, top + h)))
-        i.fill(circle(P(201, 400), 300), with: .radialGradient(Gradient(colors: [.white.opacity(0.3), .white.opacity(0)]),
-                                                               center: P(201, 400), startRadius: 0, endRadius: 300))
-        clouds(i, t, 0.17)
-        for n in 0..<26 {
-            let s = easeOut(part(b, 0.35 + 0.9 * noise(n, 3), 0.85 + 0.9 * noise(n, 3)))
-            let at = P(12 + 378 * noise(n, 1), n < 18 ? 420 + 200 * noise(n, 2) : 20 + 140 * noise(n, 2))
-            guard s > 0, at.x < 40 || at.x > 362 || at.y > 430 || (at.y < 90 || at.y > 145) && at.y < 160 else { continue }
-            let twinkle = 0.55 + 0.45 * sin(t * (1.6 + 1.6 * noise(n, 4)) + Double(n) * 1.9)
-            if n % 3 == 0 {
-                i.fill(star(at, (6 + 7 * noise(n, 5)) * s * (0.7 + 0.3 * twinkle)), with: .color(.white.opacity(0.85 * twinkle * s)))
-            } else {
-                i.fill(circle(at, 1.2 + 1.3 * noise(n, 5)), with: .color(.white.opacity(0.75 * twinkle * s)))
-            }
+        // A glow behind Mei that grows with the ring and flashes at 100%.
+        let p = Self.progress(t), f = t - stamp
+        let flash = f > 0 ? exp(-3 * f) : 0
+        let r = 170 + 30 * p + 140 * (1 - exp(-4 * max(0, f)))
+        g.fill(circle(Self.centre, r), with: .radialGradient(Gradient(colors: [.white.opacity(0.22 + 0.1 * p + 0.35 * flash), .white.opacity(0)]),
+                                                            center: Self.centre, startRadius: 0, endRadius: r))
+        // Tiny dots rising slowly.
+        for n in 0..<22 {
+            let speed = 14 + 16 * noise(n, 2)
+            let y = 900 - (t * speed + 900 * noise(n, 1)).truncatingRemainder(dividingBy: 900)
+            let x = 20 + 362 * noise(n, 3) + 8 * sin(t + Double(n))
+            g.fill(circle(P(x, y), 1 + 1.4 * noise(n, 4)), with: .color(.white.opacity(0.25 + 0.3 * noise(n, 5))))
         }
     }
 
-    private static let puff: Path = {
-        var p = Path(roundedRect: CGRect(x: -1, y: -0.16, width: 2, height: 0.46), cornerRadius: 0.23)
-        for q in [(-0.48, -0.10, 0.30), (-0.02, -0.28, 0.44), (0.48, -0.10, 0.31)] { p = p.union(circle(P(q.0, q.1), q.2)) }
-        return p
-    }()
-    private func clouds(_ g: GraphicsContext, _ t: Double, _ opacity: Double) {
-        for (n, q) in [(44.0, 470.0, 0.6), (360, 440, 0.55), (52, 640, 0.7), (366, 600, 0.55), (60, 190, 0.45), (350, 70, 0.5)].enumerated() {
-            let place = CGAffineTransform(translationX: q.0 + 8 * sin(t * 0.45 + Double(n) * 2), y: q.1).scaledBy(x: 62 * q.2, y: 62 * q.2)
-            g.fill(Self.puff.applying(place), with: .color(.white.opacity(opacity)))
+    // MARK: The ring
+
+    private func ring(_ g: GraphicsContext, _ t: Double, back: Bool) {
+        let open = spring(t - Self.peep, 10, 7)
+        guard open > 0.01 else { return }
+        let f = t - stamp
+        let gone = f > 0 ? easeOut(f / 0.7) : 0
+        let p = Self.progress(t)
+        let r = Self.radius * (0.6 + 0.4 * open) * (1 + 0.35 * gone)
+        let c = Self.centre
+        var k = g
+        k.opacity = 1 - gone
+        if back {
+            // The track, and a soft floor under Mei inside it.
+            k.stroke(circle(c, r), with: .color(.white.opacity(0.2)), lineWidth: 12)
+            var e = g
+            e.translateBy(x: 201, y: Self.feet + 4)
+            e.scaleBy(x: 1, y: 0.16)
+            e.fill(circle(.zero, 70), with: .radialGradient(Gradient(colors: [Color(hex: 0x2E46B8).opacity(0.3), .clear]), center: .zero, startRadius: 10, endRadius: 70))
+            return
+        }
+        guard p > 0 else { return }
+        // The fill: white, with a gentle shine running around it.
+        var arc = Path()
+        arc.addArc(center: c, radius: r, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * p), clockwise: false)
+        k.stroke(arc, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 22, lineCap: .round))
+        k.stroke(arc, with: .color(.white), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+        // The head of the fill glows and leaves sparkles.
+        let a = (-90 + 360 * p) * .pi / 180
+        let head = P(c.x + cos(a) * r, c.y + sin(a) * r)
+        k.fill(circle(head, 18 + 3 * sin(t * 9)), with: .radialGradient(Gradient(colors: [.white.opacity(0.9), .white.opacity(0)]), center: head, startRadius: 0, endRadius: 21))
+        k.fill(star(head, 11, t * 3), with: .color(.white))
+        // Three paws go round the ring, slower than the fill, each bobbing.
+        for n in 0..<3 {
+            let b = t * 0.9 + Double(n) * 2.0944
+            let at = P(c.x + cos(b) * (r + 30), c.y + sin(b) * (r + 30))
+            let z = 9 + 1.5 * sin(t * 4 + Double(n))
+            var q = k
+            q.translateBy(x: at.x, y: at.y)
+            q.rotate(by: .radians(b + .pi / 2))
+            q.fill(SoftPaw().path(in: CGRect(x: -z, y: -z, width: 2 * z, height: 2 * z)), with: .color(.white.opacity(0.75)))
         }
     }
 
-    private static let stand: Path = {
-        var p = Path(roundedRect: CGRect(x: 402 - edge, y: ledge, width: 2 * (edge - 201), height: 66), cornerRadius: 33, style: .continuous)
-        for q in [(106.0, 48.0, 38.0), (176, 58, 46), (252, 54, 43), (312, 42, 31)] { p = p.union(circle(P(q.0, ledge + q.1), q.2)) }
-        return p
-    }()
-    private func cloud(_ g: GraphicsContext, _ t: Double) {
-        var c = g
-        c.translateBy(x: 0, y: 2 * sin(t * 1.5) + 9 * wobble(t - land, 15, 6))
-        let under = Self.stand.offsetBy(dx: 0, dy: 8), blue = easeInOut(part(t, stamp, stamp + 0.35))
-        c.fill(under, with: .color(Color(hex: 0xA9BCFF).opacity(0.75)))
-        if blue > 0 { c.fill(under, with: .color(Theme.action.opacity(0.45 * blue))) }
-        c.fill(Self.stand, with: .linearGradient(Gradient(colors: [.white, .white, Color(hex: 0xE6EDFF)]),
-                                                 startPoint: P(0, Self.ledge), endPoint: P(0, Self.ledge + 104)))
-    }
-    private func shadow(_ g: GraphicsContext, _ r: Double, _ opacity: Double) {
-        guard opacity > 0 else { return }
-        var c = g
-        c.translateBy(x: 201, y: Self.ledge + 5)
-        c.scaleBy(x: 1, y: 0.10)
-        c.fill(circle(.zero, r), with: .radialGradient(Gradient(colors: [Theme.action.opacity(0.34 * opacity), Theme.action.opacity(0)]),
-                                                       center: .zero, startRadius: r * 0.39, endRadius: r))
-    }
-
-    // MARK: The card
-
-    /// The card floats down, hovers, takes a little bump from each habit, and a big one from the boop.
-    private func cardPlace(_ t: Double) -> (dy: Double, tilt: Double, scale: Double) {
-        let fall = spring(t - Self.cardIn, 9, 6.5)
-        var dy = -(cardTop + cardH + 60) * (1 - fall) + 3 * sin(t * 1.3)
-        var tilt = 4 * (1 - fall) - 1.2 * sin(t * 0.9) * part(t, 1.2, 1.8)
-        for i in habits.indices {
-            dy += 3 * wobble(t - rowAt(i), 20, 9)
-            tilt += (i % 2 == 0 ? 1.2 : -1.2) * wobble(t - rowAt(i), 18, 8)
-        }
-        dy -= 14 * wobble(t - stamp, 16, 6)
-        let scale = 1 + 0.05 * wobble(t - stamp, 20, 7)
-        tilt *= 1 - part(t, stamp, stamp + 0.6) * 0.6
-        return (dy, tilt, scale)
-    }
-
-    private func onCard(_ g: GraphicsContext, _ t: Double) -> GraphicsContext {
-        let p = cardPlace(t)
-        var c = g
-        c.translateBy(x: 201, y: Self.cardBottom - cardH / 2 + p.dy)
-        c.rotate(by: .degrees(p.tilt))
-        c.scaleBy(x: p.scale, y: p.scale)
-        c.translateBy(x: -201, y: -(Self.cardBottom - cardH / 2))
-        return c
-    }
-
-    private func rowY(_ i: Int) -> Double { cardTop + Self.pad + Double(i) * (Self.rowH + Self.gap) + Self.rowH / 2 }
-    private static let left = 201 - cardW / 2, right = 201 + cardW / 2
-
-    private func card(_ g: GraphicsContext, _ t: Double) {
-        guard t > Self.cardIn - 0.05 else { return }
-        let c = onCard(g, t)
-        let box = CGRect(x: Self.left, y: cardTop, width: Self.cardW, height: cardH)
-        let shape = Path(roundedRect: box, cornerRadius: 24, style: .continuous)
-        c.fill(shape.offsetBy(dx: 0, dy: 7), with: .color(Color(hex: 0x3D5AD6).opacity(0.13)))
-        c.fill(shape, with: .color(.white))
-        let ink = Color(hex: 0x142B4D)
-        for (i, habit) in habits.enumerated() {
-            let y = rowY(i), a = t - rowAt(i)
-            // The empty line waits; the habit writes itself on when its icon lands.
-            let lane = Path(roundedRect: CGRect(x: Self.left + Self.pad, y: y - Self.rowH / 2, width: Self.cardW - 2 * Self.pad, height: Self.rowH),
-                            cornerRadius: Self.rowH / 2, style: .continuous)
-            c.fill(lane, with: .color(Color(hex: 0xF2F4FC)))
-            guard a > 0 else { continue }
-            let write = easeOut(part(a, 0.02, 0.32))
-            var words = c
-            words.clip(to: Path(CGRect(x: Self.left + 44, y: y - 15, width: (Self.cardW - 90) * write, height: 30)))
-            let text = Text(habit.title).font(.custom("Nunito-ExtraBold", fixedSize: 13.5)).foregroundColor(ink)
-            words.draw(text, at: P(Self.left + 46, y), anchor: .leading)
-            // The tick pops in at the line's end.
-            let tick = spring(a - 0.26, 18, 9)
-            if tick > 0 {
-                let at = P(Self.right - Self.pad - 15, y)
-                var k = c
-                k.translateBy(x: at.x, y: at.y)
-                k.scaleBy(x: tick, y: tick)
-                k.fill(circle(.zero, 10.5), with: .color(Theme.action))
-                var m = Path()
-                m.move(to: P(-4.6, 0.3)); m.addLine(to: P(-1.4, 3.5)); m.addLine(to: P(4.8, -3.4))
-                k.stroke(m, with: .color(.white), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-            }
-            // A little star where it lands.
-            let q = part(a, 0, 0.45)
-            if q > 0, q < 1 {
-                c.fill(star(P(Self.left + Self.pad + 15 + 18, y - 12), 7 * sin(q * .pi), q * 1.4), with: .color(Color(hex: 0xFFC94D)))
-            }
-        }
-        // The stamp: Mei's paw in our blue, pressed in at the corner.
-        let st = t - stamp
-        if st > 0 {
-            let z = 1 + 0.9 * exp(-14 * st) * (st < 0.06 ? 1 : 0) + 0.25 * wobble(st, 22, 8)
-            var p = c
-            p.translateBy(x: stampAt.x, y: stampAt.y - 6)
-            p.rotate(by: .degrees(-12))
-            p.scaleBy(x: z, y: z)
-            p.opacity = min(1, st * 12)
-            p.fill(circle(.zero, 25), with: .color(Color(hex: 0xE8EDFE)))
-            p.fill(SoftPaw().path(in: CGRect(x: -17, y: -17, width: 34, height: 34)), with: .color(Theme.action))
-        }
-    }
-
-    /// A habit's icon flies in from the sky on an arc and lands at the start of its line.
-    private func flyer(_ g: GraphicsContext, _ t: Double, _ i: Int) {
-        let a = t - rowAt(i)
-        guard a > -0.42 else { return }
-        let c = onCard(g, t)
-        let to = P(Self.left + Self.pad + 15, rowY(i))
-        let fromLeft = i % 2 == 0
-        let from = P(fromLeft ? -40 : 442, 560 + 90 * noise(i, 7))
-        let p = easeInOut(part(a, -0.42, 0))
-        let x = mix(from.x, to.x, p)
-        let y = mix(from.y, to.y, p) - 120 * sin(p * .pi)
-        let land = a > 0 ? 1 + 0.25 * wobble(a, 26, 9) : 0.9 + 0.1 * p
-        var k = c
-        k.translateBy(x: x, y: y)
-        k.rotate(by: .degrees((fromLeft ? -1 : 1) * 260 * (1 - p)))
-        k.scaleBy(x: land, y: land)
-        let r = 13.5
-        if a < 0 { k.fill(circle(P(0, 3), r), with: .color(Color(hex: 0x3D5AD6).opacity(0.15))) }
-        k.fill(circle(.zero, r), with: .color(Color(hex: habits[i].tileHex)))
-        k.draw(Image(habits[i].icon), in: CGRect(x: -9.5, y: -9.5, width: 19, height: 19))
-        // A short trail of dots behind it.
-        if a < 0 {
-            for n in 1...3 {
-                let q = max(0, p - Double(n) * 0.06)
-                let tx = mix(from.x, to.x, q), ty = mix(from.y, to.y, q) - 120 * sin(q * .pi)
-                c.fill(circle(P(tx, ty), 3.2 - Double(n) * 0.7), with: .color(.white.opacity(0.85 - Double(n) * 0.2)))
-            }
-        }
-    }
-
-    // MARK: The words under the cloud
-
-    private func words(_ g: GraphicsContext, _ t: Double) {
-        let swap = easeInOut(part(t, stamp + 0.15, stamp + 0.45))
-        let y = 118.0
-        if swap < 1 {
-            var c = g
-            c.opacity = (1 - swap) * easeOut(part(t, 0.6, 1.0))
-            let n = 1 + Int(t / 0.4) % 3
-            let text = Text("\(name) is making your plan").font(.custom("Nunito-Black", fixedSize: 23)).foregroundColor(Color(hex: 0x142B4D))
-                + Text(String(repeating: ".", count: n)).font(.custom("Nunito-Black", fixedSize: 23)).foregroundColor(Color(hex: 0x142B4D))
-                + Text(String(repeating: ".", count: 3 - n)).font(.custom("Nunito-Black", fixedSize: 23)).foregroundColor(.clear)
-            c.draw(text, at: P(201, y))
-        }
-        if swap > 0 {
-            var c = g
-            c.opacity = swap
-            c.translateBy(x: 201, y: y + 10 * (1 - swap))
-            let z = 0.9 + 0.1 * spring(t - stamp - 0.15, 14, 8)
-            c.scaleBy(x: z, y: z)
-            c.draw(Text("Made just for you.").font(.custom("Nunito-Black", fixedSize: 30)).foregroundColor(.white), at: .zero)
-        }
-    }
-
-    /// The burst off the stamp: paws, stars and dots.
-    private func sparks(_ g: GraphicsContext, _ t: Double) {
+    /// At 100%: paws, stars and dots burst out of the ring.
+    private func burst(_ g: GraphicsContext, _ t: Double) {
         let b = t - stamp
         guard b > 0, b < 2.6 else { return }
-        let at = P(stampAt.x, stampAt.y + cardPlace(t).dy)
-        for n in 0..<28 {
-            let a = Double(n) / 28 * 2 * .pi + noise(n, 41)
-            let far = 560 * (0.4 + 0.6 * noise(n, 42)) * (1 - exp(-3.4 * b)) / 3.4, life = 1.4 + noise(n, 43)
+        for n in 0..<36 {
+            let a = Double(n) / 36 * 2 * .pi + 0.3 * noise(n, 41)
+            let far = Self.radius + 420 * (0.4 + 0.6 * noise(n, 42)) * (1 - exp(-3.2 * b)) / 3.2, life = 1.4 + noise(n, 43)
             var c = g
             c.opacity = min(1, b * 20) * (1 - part(b, life - 0.5, life))
             guard c.opacity > 0 else { continue }
-            c.translateBy(x: at.x + cos(a) * far, y: at.y + sin(a) * far + 40 * b * b)
+            c.translateBy(x: Self.centre.x + cos(a) * far, y: Self.centre.y + sin(a) * far + 36 * b * b)
             c.rotate(by: .degrees(Double(n * 53) + (noise(n, 44) - 0.5) * 260 * b))
             let z = 7 + 6 * noise(n, 45)
             switch n % 3 {
-            case 0: c.fill(SoftPaw().path(in: CGRect(x: -z * 0.95, y: -z * 0.95, width: z * 1.9, height: z * 1.9)), with: .color(Color(hex: 0xCBD8FF)))
+            case 0: c.fill(SoftPaw().path(in: CGRect(x: -z * 0.95, y: -z * 0.95, width: z * 1.9, height: z * 1.9)), with: .color(Color(hex: 0xDCE5FF)))
             case 1: c.fill(star(.zero, z * 1.15), with: .color(.white))
             default: c.fill(circle(.zero, z * 0.36), with: .color(.white))
             }
         }
+        // A thin ring of light that runs out.
+        let q = easeOut(b / 0.8)
+        if q < 1 { g.stroke(circle(Self.centre, Self.radius + 200 * q), with: .color(.white.opacity(0.6 * (1 - q))), lineWidth: 4 * (1 - q) + 1) }
+    }
+
+    // MARK: Words
+
+    /// A line written on letter by letter: each letter rises out of a blur. `out` pushes it up and away.
+    private func write(_ g: GraphicsContext, _ text: String, at: CGPoint, size: Double, weight: String, colour: Color, t: Double, out: Double, gap: Double = 0.022) {
+        guard t > 0, out < 1 else { return }
+        let font = Font.custom(weight, fixedSize: size)
+        let letters = text.map { g.resolve(Text(String($0)).font(font).foregroundColor(colour)) }
+        let widths = letters.map { $0.measure(in: CGSize(width: 400, height: 100)).width }
+        var x = at.x - widths.reduce(0, +) / 2
+        for (n, l) in letters.enumerated() {
+            let q = easeOut((t - Double(n) * gap) / 0.32)
+            if q > 0 {
+                var c = g
+                let o = easeInOut(out)
+                c.opacity = q * (1 - o)
+                let blur = 6 * (1 - q) + 6 * o
+                if blur > 0.3 { c.addFilter(.blur(radius: blur)) }
+                c.draw(l, at: P(x + widths[n] / 2, at.y + 14 * (1 - q) - 18 * o), anchor: .center)
+            }
+            x += widths[n]
+        }
+    }
+
+    private func words(_ g: GraphicsContext, _ t: Double) {
+        let f = t - stamp
+        let white = Color.white, soft = Color.white.opacity(0.82)
+        // The title at the top, then the last line.
+        write(g, "Making your plan", at: P(201, 120), size: 30, weight: "Nunito-Black", colour: white, t: t - 0.25, out: part(f, 0.05, 0.4))
+        write(g, "Made just for you.", at: P(201, 120), size: 32, weight: "Nunito-Black", colour: white, t: f - 0.3, out: 0)
+        // The percent under Mei.
+        let pct = Int((Self.progress(t) * 100).rounded())
+        var c = g
+        c.opacity = easeOut((t - 0.35) / 0.4) * (1 - part(f, 0.1, 0.4))
+        if c.opacity > 0 {
+            c.draw(Text("\(pct)%").font(.custom("Nunito-Black", fixedSize: 44)).foregroundColor(.white), at: P(201, 612))
+        }
+        // The lines, each pushed out by the next.
+        for (n, line) in Self.lines.enumerated() {
+            let next = n + 1 < Self.lineAt.count ? Self.lineAt[n + 1] : stamp
+            write(g, line, at: P(201, 668), size: 19, weight: "Nunito-ExtraBold", colour: soft, t: t - Self.lineAt[n], out: part(t, next - 0.18, next + 0.1), gap: 0.018)
+        }
+        write(g, "Small steps, picked for you.", at: P(201, 640), size: 19, weight: "Nunito-ExtraBold", colour: soft, t: f - 0.55, out: 0, gap: 0.018)
     }
 
     // MARK: Mei
 
-    private func mei(_ g0: GraphicsContext, _ t: Double, behind: Bool) {
+    private func mei(_ g0: GraphicsContext, _ t: Double) {
         let up = min(1.06, spring(t - Self.peep, 12, 9))
         guard up > 0.01 else { return }
         var eyes = "RigEyesOpen", mouth = "RigMouthSmall", sx = 1.0, sy = 1.0, turn = 0.0, lift = 0.0, wag = 3.4
         sy += 0.08 * wobble(t - Self.peep, 14, 7)
 
-        // The card comes: wide eyes, then a blink.
-        if t > Self.cardIn + 0.1, t < Self.cardIn + 0.7 { eyes = "RigEyesWow"; mouth = "RigMouthOpen" }
-        let blink = t - Self.cardIn - 0.8
-        if blink > 0, blink < 0.16 { eyes = blink > 0.05 && blink < 0.11 ? "RigEyesClosed" : "RigEyesHalf" }
-
-        // A small nod for every habit that lands, each one a little prouder.
-        for i in habits.indices {
-            let a = t - rowAt(i)
+        // Thinking: eyes down, a sway, a blink now and then, a happy squint at every new line.
+        if t > Self.peep + 0.4 { eyes = "RigEyesDown" }
+        turn += 2.2 * sin(t * 2.1) * part(t, 0.5, 1.0) * (1 - part(t, stamp - 0.3, stamp))
+        let blink = (t - 1.1).truncatingRemainder(dividingBy: 1.9)
+        if t > 1.1, blink < 0.16 { eyes = blink > 0.05 && blink < 0.11 ? "RigEyesClosed" : "RigEyesHalf" }
+        for at in Self.lineAt.dropFirst() {
+            let a = t - at
+            if a > 0, a < 0.3 { eyes = "RigEyesHappy" }
             sy -= 0.05 * sin(part(a, 0, 0.22) * .pi)
-            turn += (i % 2 == 0 ? 2.5 : -2.5) * sin(part(a, 0, 0.3) * .pi)
-            if a > 0, a < 0.18 { eyes = "RigEyesHappy" }
         }
-        if t > rowAt(1) + 0.2 { mouth = "RigMouthSmile" }
+        if t > 1.5 { mouth = "RigMouthSmile" }
 
-        // Crouch, jump, the paw boops the card, and land on top of the cloud.
-        var high = 0.0
-        let crouch = sin(part(t, jump - 0.22, jump + 0.02) * .pi)
-        sy -= 0.14 * crouch
-        sx += 0.08 * crouch
-        if t > jump - 0.22 { eyes = "RigEyesHappy" }
-        let air = part(t, jump, land)
-        if air > 0, air < 1 {
-            lift += 128 * sin(air * .pi)
-            sy += 0.08 * sin(air * .pi)
-            sx -= 0.05 * sin(air * .pi)
-            high = sin(part(t, jump, stamp + 0.12) * .pi / 2) * (1 - part(t, stamp + 0.1, land))
-            wag = 11
-        }
-        if t > stamp - 0.04, t < stamp + 0.16 { eyes = "RigEyesClosed" }
-        if t > stamp + 0.16 { eyes = "RigEyesWow"; mouth = "RigMouthOpen" }
+        // At 100%: wide eyes, a little hop.
+        let high = 0.0
+        if t > stamp - 0.04, t < stamp + 0.2 { eyes = "RigEyesWow"; mouth = "RigMouthOpen" }
+        let hop = part(t, stamp + 0.15, land)
+        if hop > 0, hop < 1 { lift += 40 * sin(hop * .pi); wag = 11 }
         let l = t - land
         var cheer = 0.0
         if l > 0 {
@@ -485,9 +375,9 @@ struct PlanScene {
         let reach = easeInOut(part(sh, -0.42, -0.18)) * (1 - easeInOut(part(sh, 0.04, 0.34)))
 
         var g = g0
-        let bob = 2 * sin(t * 1.5) + 9 * wobble(t - land, 15, 6)
-        if behind { g.clip(to: Path(CGRect(x: -200, y: -400, width: 1000, height: Self.ledge + 618))) }
-        g.translateBy(x: 201, y: Self.ledge + (behind ? 18 : 15) + 186 * (1 - up) - lift + bob)
+        let bob = 2.5 * sin(t * 1.5)
+        g.translateBy(x: 201, y: Self.feet + 60 * (1 - up) - lift + bob)
+        g.opacity = clamp(up * 1.5)
         g.rotate(by: .degrees(turn))
         g.scaleBy(x: Self.k * sx, y: Self.k * sy)
         g.translateBy(x: -258, y: -667)
