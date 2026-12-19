@@ -194,44 +194,70 @@ struct PaywallReveal<Card: View>: View {
     /// The light changes (owner's pick of three, 2026-12-19). One card lifts in tired; a band of light sweeps across it and leaves the
     /// calm picture behind (the same desk, colour back, a smile); then the card splits in two, the calm
     /// one moving right while the tired one slides out from under it to the left.
+    /// The pairs shown in turn: the desk, then the bedroom (owner, 2026-12-19: "when the others are
+    /// finished show those, and keep" going).
+    static var pairs: [(tired: String, calm: String)] {
+        [("paywall_before", "paywall_after"), ("paywall_before2", "paywall_after2")]
+    }
+    /// After the first reveal has settled, both cards change to the next pair with the same band of
+    /// light, the tired one first, then the calm one, and keep taking turns.
+    static var firstSwap: Double { 6.0 }
+    static var swapEvery: Double { 4.5 }
+
     @ViewBuilder private func change(_ t: Double, w: Double, h: Double, slot: Double) -> some View {
         let enter = spring(t - 0.1, 9, 6.5)
-        let p = ease(clamp((t - 1.25) / 0.95))                  // the sweep
+        let p = ease(clamp((t - 1.25) / 0.95))                  // the first sweep, on one card
         let split = spring(t - 2.45, 5.2, 4.4)          // a little slower, smooth (owner)
         let float = 3 * sin(t * 1.3) * clamp((t - 3.6) / 0.8)
         let zoomT = 1.12 - 0.12 * clamp(t / 2.4) + 0.015 * sin(t * 0.7)
-        card("paywall_before", true, zoomT)
-            .frame(width: w, height: h)
+        let pairs = Self.pairs, n = pairs.count
+        let k = t < Self.firstSwap ? 0 : Int((t - Self.firstSwap) / Self.swapEvery) + 1
+        let tk = Self.firstSwap + Double(max(0, k - 1)) * Self.swapEvery
+        let was = pairs[max(0, k - 1) % n], now = pairs[k % n]
+        let pl = k == 0 ? 0 : ease(clamp((t - tk) / 0.9))
+        let pr = k == 0 ? p : ease(clamp((t - tk - 0.35) / 0.9))
+        let bump = k == 0 ? 0.025 * wobble(t - 2.2, 14, 6) : 0.02 * wobble(t - tk - 1.25, 14, 6)
+        swept(was.tired, true, now.tired, true, pl, zoomT, w: w, h: h)
             .overlay(Color(hex: 0x6E7590).opacity(0.12 * split).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
-            .scaleEffect(mix(0.9, 1, split))
+            .scaleEffect(mix(0.9, 1, split) + (k == 0 ? 0 : 0.015 * wobble(t - tk - 0.9, 14, 6)))
             .rotation3DEffect(.degrees(-4 * split + 1.2 * sin(t * 0.9) * split), axis: (x: 0.35, y: 1, z: 0), perspective: 0.6)
             .rotationEffect(.degrees(-1.5 * split))
             .offset(x: -slot * split, y: 3 * sin(t * 1.3 + 2.2) * clamp((t - 3.6) / 0.8))
             .opacity(split > 0 ? clamp(split * 2) : 0)
             .shadow(color: Color(hex: 0x2A3B6E).opacity(0.16 * split), radius: 18, y: 12)
             .zIndex(0)
-        ZStack(alignment: .leading) {
-            card("paywall_before", true, zoomT)
-                .frame(width: w, height: h)
-            card("paywall_after", false, zoomT)
-                .frame(width: w, height: h)
-                .mask(alignment: .leading) { Rectangle().frame(width: max(0.1, (w + 60) * p)) }
-            LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
-                .frame(width: 70, height: h)
-                .offset(x: (w + 60) * p - 50)
-                .opacity(sin(p * .pi))
-                .blendMode(.plusLighter)
+        Group {
+            if k == 0 { swept(pairs[0].tired, true, pairs[0].calm, false, pr, zoomT, w: w, h: h) }
+            else { swept(was.calm, false, now.calm, false, pr, zoomT, w: w, h: h) }
         }
-        .frame(width: w, height: h)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay { sparkles(t - 1.75, w: w, h: h) }
-        .scaleEffect(mix(0.86, 1.06, enter) - 0.06 * split + 0.025 * wobble(t - 2.2, 14, 6))
+        .overlay { sparkles(k == 0 ? t - 1.75 : t - tk - 0.75, w: w, h: h) }
+        .scaleEffect(mix(0.86, 1.06, enter) - 0.06 * split + bump)
         .rotation3DEffect(.degrees(16 * (1 - enter) + 6 * split * (1 - split) * 2), axis: (x: 0.35, y: 1, z: 0), perspective: 0.6)
         .rotationEffect(.degrees(2 * (1 - enter)))
         .offset(x: slot * split, y: 40 * (1 - enter) + float)
         .opacity(clamp((t - 0.1) / 0.3))
         .shadow(color: (p > 0.5 ? Theme.action : Color(hex: 0x2A3B6E)).opacity(0.2 * enter), radius: 20, y: 12)
         .zIndex(1)
+    }
+
+    /// One card, `from` under `to`, with `to` uncovered left to right behind a band of light.
+    private func swept(_ from: String, _ fromDim: Bool, _ to: String, _ toDim: Bool, _ p: Double, _ zoom: Double, w: Double, h: Double) -> some View {
+        ZStack(alignment: .leading) {
+            card(from, fromDim, zoom)
+                .frame(width: w, height: h)
+            if p > 0 {
+                card(to, toDim, zoom)
+                    .frame(width: w, height: h)
+                    .mask(alignment: .leading) { Rectangle().frame(width: max(0.1, (w + 60) * p)) }
+                LinearGradient(colors: [.clear, .white.opacity(toDim ? 0.55 : 0.9), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 70, height: h)
+                    .offset(x: (w + 60) * p - 50)
+                    .opacity(sin(p * .pi))
+                    .blendMode(.plusLighter)
+            }
+        }
+        .frame(width: w, height: h)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func ease(_ x: Double) -> Double { x * x * (3 - 2 * x) }
