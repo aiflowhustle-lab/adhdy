@@ -7,6 +7,9 @@ import SwiftUI
 struct PaywallPreviewView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var plan: Plan = .yearly
+    @State private var firstIn = false
+    @State private var secondIn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Plan { case yearly, monthly }
 
@@ -36,8 +39,16 @@ struct PaywallPreviewView: View {
                 .padding(.top, 2)
 
             HStack(spacing: 12) {
-                picture("paywall_before", label: "Before", dim: true)
-                picture("paywall_after", label: "With \(MeiName.shown)", dim: false)
+                // The tired picture comes in first, then the calm one (owner, 2026-12-19: no words on them).
+                picture("paywall_before", dim: true)
+                    .opacity(firstIn ? 1 : 0)
+                    .offset(y: firstIn ? 0 : 24)
+                    .scaleEffect(firstIn ? 1 : 0.96)
+                picture("paywall_after", dim: false)
+                    .opacity(secondIn ? 1 : 0)
+                    .offset(x: secondIn ? 0 : 36)
+                    .scaleEffect(secondIn ? 1 : 0.92)
+                    .blur(radius: secondIn ? 0 : 8)
             }
             .padding(.horizontal, 20)
             .padding(.top, 18)
@@ -85,25 +96,22 @@ struct PaywallPreviewView: View {
                 .padding(.bottom, 6)
         }
         .background(Color.white.ignoresSafeArea())
+        .onAppear {
+            if reduceMotion { firstIn = true; secondIn = true; return }
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.85).delay(0.15)) { firstIn = true }
+            withAnimation(.spring(response: 0.9, dampingFraction: 0.8).delay(1.05)) { secondIn = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.15) { Haptics.typeTick() }
+        }
     }
 
-    private func picture(_ name: String, label: String, dim: Bool) -> some View {
+    private func picture(_ name: String, dim: Bool) -> some View {
         Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(Image(name).resizable().scaledToFill().saturation(dim ? 0.35 : 1))
+            .overlay(Image(name).resizable().scaledToFill().saturation(dim ? 0.55 : 1))
             .clipped()
-            .overlay(alignment: .bottom) {
-                Text(label)
-                    .font(Theme.font(13, .heavy, scales: false))
-                    .foregroundStyle(dim ? Color(hex: 0x5C6378) : Theme.action)
-                    .padding(.horizontal, 12)
-                    .frame(height: 28)
-                    .background(Capsule().fill(.white.opacity(0.92)))
-                    .padding(.bottom, 10)
-            }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .accessibilityElement()
-            .accessibilityLabel(dim ? "Before: tired at a messy desk" : "With Mei: calm at a tidy desk")
+            .accessibilityLabel(dim ? "Tired at a messy desk" : "Calm and smiling at a tidy desk")
     }
 
     private func planCard(_ p: Plan, title: String, price: String, per: String, note: String, tag: String? = nil) -> some View {
