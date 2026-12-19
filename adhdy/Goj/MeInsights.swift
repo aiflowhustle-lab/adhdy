@@ -66,7 +66,7 @@ struct MeInsightsEntry: View {
                     Text("Insights")
                         .font(Theme.font(18, .heavy))
                         .foregroundStyle(Theme.ink)
-                    Text(data.ticks == 0 ? "Your mood and goals" : "\(data.ticks) \(data.ticks == 1 ? "tick" : "ticks") this week")
+                    Text(data.ticks == 0 ? "Your mood and goals" : "\(data.ticks) \(data.ticks == 1 ? "goal" : "goals") done this week")
                         .font(Theme.font(14, .semibold))
                         .foregroundStyle(Theme.muted)
                 }
@@ -171,12 +171,12 @@ struct InsightsView: View {
                     .frame(minHeight: 44)
                 }
             }
-            Text("\(data.ticks) \(data.ticks == 1 ? "tick" : "ticks")")
+            Text("\(data.ticks) \(data.ticks == 1 ? "goal" : "goals") done")
                 .font(Theme.font(17, .semibold))
                 .foregroundStyle(Theme.muted)
 
             if data.kept.isEmpty {
-                Text("Tick a goal and it will show up here.")
+                Text("Finish a goal and it will show up here.")
                     .font(Theme.font(16, .semibold))
                     .foregroundStyle(Theme.muted)
                     .padding(.top, 22)
@@ -223,7 +223,7 @@ struct InsightsView: View {
 
 /// Thirteen weeks of ticks as a grid of dots, Monday on top, the week days on the right (owner,
 /// 2026-12-19: Me already has a mood calendar, so this one shows the days goals were ticked).
-/// A day with ticks is a blue circle, deeper with more ticks; any other day is a small grey dot.
+/// A day with goals done is a green circle (the app's done colour), deeper with more done; any other day is a small grey dot.
 struct TickDotCalendar: View {
     @EnvironmentObject private var store: HabitStore
     private let weeks = 13
@@ -286,10 +286,10 @@ struct TickDotCalendar: View {
             }
             .frame(height: row * 8)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Your days: goals ticked on \(ticks.count) days in the last three months")
+            .accessibilityLabel("Your days: goals done on \(ticks.count) days in the last three months")
 
             if ticks.isEmpty {
-                Text("Tick a goal and your days fill with colour.")
+                Text("Finish a goal and your days fill with colour.")
                     .font(Theme.font(15, .semibold))
                     .foregroundStyle(Theme.muted)
             } else {
@@ -297,7 +297,7 @@ struct TickDotCalendar: View {
                     ForEach([1, 2, 3], id: \.self) { n in
                         HStack(spacing: 6) {
                             Circle().fill(Self.shade(n)).frame(width: 14, height: 14)
-                            Text(n == 1 ? "1 tick" : n == 2 ? "2 ticks" : "3 or more")
+                            Text(n == 1 ? "1 done" : n == 2 ? "2 done" : "3 or more")
                                 .font(Theme.font(15, .semibold))
                                 .foregroundStyle(Theme.muted)
                         }
@@ -309,7 +309,7 @@ struct TickDotCalendar: View {
 
     @ViewBuilder
     static func shade(_ n: Int) -> Color {
-        n >= 3 ? Theme.action : n == 2 ? Color(hex: 0x7F97F4) : Color(hex: 0xBFCBFA)
+        n >= 3 ? Color(hex: 0x3CC47C) : n == 2 ? Color(hex: 0x8EDDB0) : Color(hex: 0xCDEFDA)
     }
 
     private func cell(_ d: Date, today: Date, n: Int, step: CGFloat) -> some View {
