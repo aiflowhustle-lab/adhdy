@@ -81,77 +81,81 @@ struct StarterFix: Identifiable, Equatable {
         let skip = Set((fixes + declined.compactMap { name in all.first { $0.image == name } }).map(\.habit))
         let rest = HabitStore.starterPlan(answers: answers, blockers: blockers).filter { !skip.contains($0.title) }
         // Three at most (review, 2026-12-19: six on the first day felt like being behind already).
-        return (fixes.map(\.asHabit) + rest).prefix(3).map { $0 }
+        // Up to four picks are kept; the quiz only fills up to three.
+        return (fixes.map(\.asHabit) + rest).prefix(max(3, min(fixes.count, 4))).map { $0 }
     }
 
     /// The cards picked when the screen opens: the first three, never meds (only someone who
     /// takes meds should pick that one, so it waits for their tap).
     static func prePicked(_ cards: [StarterFix]) -> [String] {
-        Array(cards.filter { $0.image != "fix_meds" }.prefix(3).map(\.id))
+        Array(cards.filter { $0.image != "fix_meds" }.prefix(4).map(\.id))
     }
 }
 
-/// "Mei's got you" and the first habits on one screen (onboarding review, 2026-12-19: up to seven
-/// Yes/No cards after five relate cards was too many). Each fix picture as a tile, three picked
-/// already, a tap picks or unpicks (three at most: a fourth pick lets go of the oldest).
+/// "Mei's got you" and the first habits on one screen (onboarding review, 2026-12-19). Only the
+/// habits picked for them show, up to four, laid out evenly (owner, same day: "just showing what
+/// selected", clean for 2, 3 or 4): one wide, two side by side, three as two and one centred,
+/// four as two rows. Nothing to tap; the plan screen after it lets them add their own.
 struct FirstHabitsScreen: View {
     var cards: [StarterFix]
-    var picked: [String]
-    var onToggle: (StarterFix) -> Void
     var onNext: () -> Void
     @State private var shown = false
+    private let gap: CGFloat = 12
 
     var body: some View {
         StoryLayout(title: "\(MeiName.shown)'s got you. Here's how we'll make it easier.", onNext: onNext) {
-            VStack(spacing: 16) {
-                Text("Pick up to 3. You can change them later.")
-                    .font(GojoFont.body(16))
-                    .foregroundStyle(GojoColor.inkSoft)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, -8)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    ForEach(cards.indices, id: \.self) { n in
-                        tile(cards[n], n)
+            VStack(spacing: 18) {
+                GeometryReader { geo in
+                    let w = cards.count == 1 ? min(geo.size.width, 240) : (geo.size.width - gap) / 2
+                    VStack(spacing: gap) {
+                        ForEach(rows, id: \.self) { row in
+                            HStack(spacing: gap) {
+                                ForEach(row, id: \.self) { n in tile(cards[n], n).frame(width: w) }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
                     }
                 }
+                .frame(height: height)
                 JoSays(mood: .happy, text: "You're not lazy. Your brain just needs a different setup.")
             }
         }
         .onAppear { shown = true }
     }
 
+    private var rows: [[Int]] {
+        stride(from: 0, to: cards.count, by: 2).map { Array($0..<min($0 + 2, cards.count)) }
+    }
+    private var tileHeight: CGFloat { (Phone.small ? 104 : 124) + 58 }
+    private var height: CGFloat {
+        let r = CGFloat(rows.count)
+        return r * tileHeight + (r - 1) * gap
+    }
+
     private func tile(_ fix: StarterFix, _ n: Int) -> some View {
-        let on = picked.contains(fix.id)
-        return Button {
-            Haptics.tap()
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { onToggle(fix) }
-        } label: {
-            VStack(spacing: 0) {
-                Color.clear
-                    .frame(height: Phone.small ? 104 : 124)
-                    .frame(maxWidth: .infinity)
-                    .overlay(alignment: .top) { Image(fix.image).resizable().scaledToFill() }
-                    .clipped()
-                    .accessibilityHidden(true)
-                Text(fix.habit)
-                    .font(Theme.font(15, .heavy, scales: false))
-                    .foregroundStyle(GojoColor.ink)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .padding(.horizontal, 8)
-            }
-            .background(on ? GojoColor.selected : .white)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(on ? GojoColor.orange : Color(hex: 0xEBEDF2), lineWidth: 2.5))
-            .scaleEffect(shown ? 1 : 0.9)
-            .opacity(shown ? 1 : 0)
-            .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.06), value: shown)
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: Phone.small ? 104 : 124)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .top) { Image(fix.image).resizable().scaledToFill() }
+                .clipped()
+                .accessibilityHidden(true)
+            Text(fix.habit)
+                .font(Theme.font(15, .heavy, scales: false))
+                .foregroundStyle(GojoColor.ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .frame(height: 58)
+                .padding(.horizontal, 8)
         }
-        .buttonStyle(PressScale())
-        .accessibilityLabel(fix.habit)
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .background(GojoColor.selected)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(GojoColor.orange, lineWidth: 2.5))
+        .scaleEffect(shown ? 1 : 0.9)
+        .opacity(shown ? 1 : 0)
+        .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.08), value: shown)
+        .accessibilityElement(children: .combine)
     }
 }

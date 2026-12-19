@@ -74,18 +74,8 @@ struct OnboardingFlowView: View {
     /// Habits typed on the plan screen.
     @State private var ownHabits: [String] = []
     /// "Here's where we start": the cards shown and the ones still picked (nil until it opens).
-    /// The first-habit cards picked, at most three, oldest first (nil until the screen opens).
-    @State private var fixPicks: [String]?
-    private var pickedFixes: [String] { fixPicks ?? StarterFix.prePicked(fixCards) }
-    private func toggleFix(_ fix: StarterFix) {
-        var picks = pickedFixes
-        if let i = picks.firstIndex(of: fix.id) { picks.remove(at: i) }
-        else {
-            if picks.count >= 3 { picks.removeFirst() }      // three at most: the oldest pick makes room
-            picks.append(fix.id)
-        }
-        fixPicks = picks
-    }
+    /// The first-habit cards shown and kept, at most four (meds never: only someone who takes them would pick it).
+    private var pickedFixes: [String] { StarterFix.prePicked(fixCards) }
     /// What Home will start with: the picks, then the quiz fills up to three.
     private var plannedHabits: [Habit] {
         let shown = fixCards.map(\.id)
@@ -318,10 +308,11 @@ struct OnboardingFlowView: View {
         case .hereForYou:
             HereForYouScreen(relate: relatePicked, onNext: next)
         case .firstHabits:
-            if fixCards.isEmpty {
+            let shownFixes = fixCards.filter { pickedFixes.contains($0.id) }
+            if shownFixes.isEmpty {
                 HereForYouScreen(relate: [], onNext: next)
             } else {
-                FirstHabitsScreen(cards: fixCards, picked: pickedFixes, onToggle: toggleFix, onNext: next)
+                FirstHabitsScreen(cards: shownFixes, onNext: next)
             }
         case .planBuilding:
             PlanBuildingScreen(onDone: next)
