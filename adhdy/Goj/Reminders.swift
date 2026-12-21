@@ -28,18 +28,22 @@ enum GojReminders {
     }
 
     /// Rebuilds the next days' reminders from the habits, if anything they depend on has changed.
-    static func sync(habits: [Habit], facts: MeiHello.Facts, breakUntil: Date? = nil, force: Bool = false) {
+    static func sync(habits: [Habit], facts: MeiHello.Facts, breakUntil: Date? = nil, force: Bool = false,
+                     isDue: (Habit, Date) -> Bool) {
         let cal = Calendar.current
         let now = Date()
         let today = cal.startOfDay(for: now)
         let timed = habits.filter { $0.remindAt != nil }
+        // The days each one comes on, worked out here because "3 times a week" depends on the ticks.
+        let week = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: today) }
+        let due = Dictionary(uniqueKeysWithValues: timed.map { h in (h.id, week.map { isDue(h, $0) }) })
         MeiHello.moveOldNudge()
         let hello = MeiHello.isOn && !habits.isEmpty
         let helloAt = MeiHello.minutes
 
         let signature = ([String(today.timeIntervalSinceReferenceDate), hello ? "\(helloAt) \(facts)" : "off",
                           "\(breakUntil?.timeIntervalSinceReferenceDate ?? 0) \(QuietHours.isOn) \(GojCoat.current.rawValue)"]
-            + timed.map { "\($0.id)|\($0.remindAt ?? 0)|\($0.title)|\($0.repeatRule.rawValue)|\($0.isDoneToday)|\($0.doneOn == nil)" })
+            + timed.map { "\($0.id)|\($0.remindAt ?? 0)|\($0.title)|\($0.repeatRule.rawValue)|\(due[$0.id] ?? [])|\($0.isDoneToday)|\($0.doneOn == nil)" })
             .joined(separator: ";")
         guard force || signature != lastSignature else { return }
         lastSignature = signature
@@ -89,11 +93,7 @@ enum GojReminders {
 
             for (i, habit) in timed.enumerated() {
                 guard let minutes = habit.remindAt else { continue }
-                switch habit.repeatRule {
-                case .daily: break
-                case .weekdays: if cal.isDateInWeekend(day) { continue }
-                case .once: if habit.doneOn != nil { continue }
-                }
+                guard due[habit.id]?[offset] == true else { continue }
                 if offset == 0, habit.isDoneToday { continue }
                 let line = habitLines[(dayNumber + i) % habitLines.count]
                 if let r = request(id: "\(habitPrefix)\(habit.id.uuidString).\(stamp)", on: day, minutes: minutes,
@@ -155,6 +155,7 @@ extension GojReminders {
 
 extension HabitStore {
     func syncReminders(force: Bool = false) {
-        GojReminders.sync(habits: habits, facts: helloFacts, breakUntil: breakUntil, force: force)
+        GojReminders.sync(habits: habits, facts: helloFacts, breakUntil: breakUntil, force: force,
+                          isDue: { [self] in isDue($0, on: $1) })
     }
 }

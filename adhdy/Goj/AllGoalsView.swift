@@ -103,7 +103,7 @@ struct AllGoalsView: View {
     }
 
     private func detail(_ habit: Habit) -> String {
-        var parts = [habit.repeatRule.rawValue]
+        var parts = [habit.repeatText]
         if let minutes = habit.remindAt {
             let date = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
             parts.append("Reminder " + date.formatted(date: .omitted, time: .shortened))

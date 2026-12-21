@@ -20,6 +20,7 @@ enum TimeOfDay: String, CaseIterable, Identifiable, Codable {
 
 enum RepeatRule: String, CaseIterable, Identifiable, Codable {
     case once = "Once", daily = "Every day", weekdays = "Weekdays"
+    case days = "Pick days", perWeek = "Times a week"      // 2026-12-21, see HabitDays.swift
     var id: String { rawValue }
 }
 
@@ -36,20 +37,14 @@ struct Habit: Identifiable, Codable, Equatable {
     var remindAt: Int? = nil             // minutes after midnight; nil = no reminder (added 2026-12-09)
     var stepsTaken: Int? = nil           // tiny steps done, in order, and the day they were (2026-12-21)
     var stepsOn: Date? = nil
+    var weekdays: [Int]? = nil           // for "Pick days": 1 = Sunday (2026-12-21)
+    var timesAWeek: Int? = nil           // for "Times a week"
 
     var tile: Color { Color(hex: tileHex) }
 
     var isDoneToday: Bool {
         guard let d = doneOn else { return false }
         return Calendar.current.isDateInToday(d)
-    }
-
-    var isDueToday: Bool {
-        switch repeatRule {
-        case .daily: return true
-        case .weekdays: return !Calendar.current.isDateInWeekend(Date())
-        case .once: return doneOn == nil || isDoneToday
-        }
     }
 }
 
@@ -190,11 +185,28 @@ final class HabitStore: ObservableObject {
 
     // MARK: Today
 
-    /// Today's habits, sorted by time of day (then the order they were added).
+    /// Today's habits. On a low energy day only the one picked, and any already ticked.
     var today: [Habit] {
+        let list = dueToday
+        guard let lowDay, Calendar.current.isDateInToday(lowDay.day),
+              list.contains(where: { $0.id == lowDay.habit }) else { return list }
+        return list.filter { $0.id == lowDay.habit || $0.isDoneToday }
+    }
+
+    /// The low energy day, if one was asked for (`LowEnergyDay.swift`).
+    @Published private(set) var lowDay: LowDay?
+    func setLowDay(_ low: LowDay?) {
+        lowDay = low
+        save()
+    }
+
+    /// Every habit due today, sorted by time of day (then the order they were added).
+    var dueToday: [Habit] { due(on: Date()) }
+
+    private func due(on day: Date) -> [Habit] {
         let order = TimeOfDay.allCases
         return habits.enumerated()
-            .filter { $0.element.isDueToday }
+            .filter { isDue($0.element, on: day) }
             .sorted {
                 let a = order.firstIndex(of: $0.element.time) ?? 0
                 let b = order.firstIndex(of: $1.element.time) ?? 0
@@ -229,7 +241,10 @@ final class HabitStore: ObservableObject {
     /// What Goj says when nothing is happening. Chill and cool.
     var idleLine: String {
         if isOnBreak(Date()) && doneTodayCount == 0 { return "You're on a break. Rest well. I'll be here." }
-        if today.isEmpty, isWeekendOff(Date()) { return "Nothing to do today. Enjoy your weekend." }
+        if lowHabit != nil { return allDoneToday ? "That was enough for today. Rest well." : "Low energy today. Just this one thing." }
+        if today.isEmpty, habits.contains(where: { $0.repeatRule != .once }) {
+            return Calendar.current.isDateInWeekend(Date()) ? "Nothing to do today. Enjoy your weekend." : "Nothing to do today. Enjoy the free day."
+        }
         if today.isEmpty { return "Add one tiny thing. I'll be here." }
         if allDoneToday { return "All done for today. Time to rest." }
         if currentBatch.allSatisfy(\.isDoneToday) { return "All three done. Take a break." }
@@ -265,23 +280,7 @@ final class HabitStore: ObservableObject {
     func habits(on day: Date) -> [Habit] {
         let cal = Calendar.current
         if cal.isDateInToday(day) { return today }
-        let past = cal.startOfDay(for: day) < cal.startOfDay(for: Date())
-        let order = TimeOfDay.allCases
-        return habits.enumerated()
-            .filter { pair in
-                let h = pair.element
-                switch h.repeatRule {
-                case .daily: return true
-                case .weekdays: return !cal.isDateInWeekend(day)
-                case .once: return past ? isDone(h, on: day) : h.doneOn == nil
-                }
-            }
-            .sorted {
-                let a = order.firstIndex(of: $0.element.time) ?? 0
-                let b = order.firstIndex(of: $1.element.time) ?? 0
-                return a == b ? $0.offset < $1.offset : a < b
-            }
-            .map { $0.element }
+        return due(on: day)
     }
 
     /// Whether a habit was ticked on that day.
@@ -497,6 +496,7 @@ final class HabitStore: ObservableObject {
     private struct History {
         let zone: TimeZone                  // a new time zone moves the midnights: count again
         var wins: [Date: Int] = [:]         // start of day -> ticks
+        var days: [UUID: Set<Date>] = [:]   // habit -> the days it was ticked
         var streak: [Date: Int] = [:]       // start of "now"'s day -> answer
         var longest: [Date: Int] = [:]
     }
@@ -510,7 +510,9 @@ final class HabitStore: ObservableObject {
         var day: DateInterval?              // ticks come in order, so most share the last one's day
         for c in completions {
             if day == nil || c.date < day!.start || c.date >= day!.end { day = cal.dateInterval(of: .day, for: c.date) }
-            h.wins[day?.start ?? cal.startOfDay(for: c.date), default: 0] += 1
+            let start = day?.start ?? cal.startOfDay(for: c.date)
+            h.wins[start, default: 0] += 1
+            h.days[c.habitID, default: []].insert(start)
         }
         history = h
     }
@@ -520,6 +522,12 @@ final class HabitStore: ObservableObject {
         return history?.wins[Calendar.current.startOfDay(for: day)] ?? 0
     }
 
+    /// Whether a habit has a tick on that day, from the kept counts.
+    func ticked(_ id: UUID, on day: Date) -> Bool {
+        ready()
+        return history?.days[id]?.contains(Calendar.current.startOfDay(for: day)) ?? false
+    }
+
     private func didWin(on day: Date) -> Bool { wins(on: day) > 0 }
 
     var winsThisWeek: Int {
@@ -527,12 +535,13 @@ final class HabitStore: ObservableObject {
         return completions.filter { week.contains($0.date) }.count
     }
 
-    // MARK: Weekends off
+    // MARK: Free days
 
     /// When every repeating habit is "Weekdays", Saturday and Sunday have nothing to tick, so they can't
     /// be missed: they are rest days and leave the weekly one alone (2026-12-16; before, such a
     /// streak broke every weekend). Kept as spans, so adding a daily habit later does not change
-    /// the weekends that were free.
+    /// the weekends that were free. Since 2026-12-21 a span can also free other weekdays, or a number
+    /// of days a week (`freeDaysNow`). The saved name is still `weekendsOff`.
     private(set) var weekendsOff: [DaySpan] = []
 
     // MARK: Taking a break (2026-12-18)
@@ -575,23 +584,28 @@ final class HabitStore: ObservableObject {
         syncReminders(force: true)
     }
 
-    func isWeekendOff(_ day: Date) -> Bool {
-        guard !weekendsOff.isEmpty, Calendar.current.isDateInWeekend(day) else { return false }
-        return weekendsOff.contains { $0.holds(day) }
+    /// A weekday with nothing to do.
+    func isDayOff(_ day: Date) -> Bool {
+        let cal = Calendar.current
+        return weekendsOff.contains { span in
+            guard span.holds(day) else { return false }
+            return span.weekdays.map { $0.contains(cal.component(.weekday, from: day)) } ?? cal.isDateInWeekend(day)
+        }
     }
 
     /// Opens or closes the span when the habits change. `start` is for an old save without spans.
     private func noteWeekends(from start: Date? = nil) {
-        let repeating = habits.filter { $0.repeatRule != .once }
-        let off = !repeating.isEmpty && repeating.allSatisfy { $0.repeatRule == .weekdays }
-        let open = weekendsOff.last.map { $0.to == nil } ?? false
-        guard off != open else { return }
+        let new = freeDaysNow
+        let open = weekendsOff.last.flatMap { $0.to == nil ? $0 : nil }
+        guard new?.weekdays != open?.weekdays || new?.free != open?.free || (new == nil) != (open == nil) else { return }
         let today = Calendar.current.startOfDay(for: Date())
-        if off {
-            weekendsOff.append(DaySpan(from: start ?? today))
-        } else {
+        if open != nil {
             weekendsOff[weekendsOff.count - 1].to = today
             weekendsOff.removeAll { span in span.to.map { $0 <= span.from } ?? false }
+        }
+        if var new {
+            new.from = start ?? today
+            weekendsOff.append(new)
         }
         history = nil
     }
@@ -601,17 +615,27 @@ final class HabitStore: ObservableObject {
     /// The rest day of the week that holds `day`: the first missed day of that week
     /// (between your first day and yesterday). Missing another day that week breaks the streak.
     func restDay(inWeekOf day: Date, asOf now: Date = Date()) -> Date? {
+        rests(inWeekOf: day, asOf: now).weekly
+    }
+
+    /// The days of that week without a tick that keep the streak: first the free ones a "3 times a week"
+    /// habit leaves, then the weekly rest day.
+    private func rests(inWeekOf day: Date, asOf now: Date) -> (free: [Date], weekly: Date?) {
         let cal = weekCalendar
-        guard let week = cal.dateInterval(of: .weekOfYear, for: day) else { return nil }
+        var free: [Date] = [], weekly: Date?
+        guard let week = cal.dateInterval(of: .weekOfYear, for: day) else { return (free, weekly) }
         let first = cal.startOfDay(for: startDate)
         let todayStart = cal.startOfDay(for: now)
         var d = week.start
         while d < week.end && d < todayStart {
-            if d >= first && !didWin(on: d) && !isWeekendOff(d) && !isOnBreak(d) { return d }
+            if d >= first && !didWin(on: d) && !isDayOff(d) && !isOnBreak(d) {
+                let allowed = weekendsOff.last { $0.holds(d) }?.free ?? 0
+                if free.count < allowed { free.append(d) } else if weekly == nil { weekly = d }
+            }
             guard let next = cal.date(byAdding: .day, value: 1, to: d) else { break }
             d = next
         }
-        return nil
+        return (free, weekly)
     }
 
     func status(of day: Date, asOf now: Date = Date()) -> DayStatus {
@@ -621,8 +645,9 @@ final class HabitStore: ObservableObject {
         if d == todayStart { return .today(wins(on: d)) }
         if d > todayStart || d < cal.startOfDay(for: startDate) { return .future }
         if didWin(on: d) { return .done }
-        if isWeekendOff(d) || isOnBreak(d) { return .rest }
-        if let rest = restDay(inWeekOf: d, asOf: now), cal.isDate(rest, inSameDayAs: d) { return .rest }
+        if isDayOff(d) || isOnBreak(d) { return .rest }
+        let rest = rests(inWeekOf: d, asOf: now)
+        if rest.weekly == d || rest.free.contains(d) { return .rest }
         return .missed
     }
 
@@ -1319,6 +1344,7 @@ final class HabitStore: ObservableObject {
         var weekendsOff: [DaySpan]?
         var goodThings: [GoodThing]?
         var breaks: [DaySpan]?
+        var lowDay: LowDay?
     }
 
     /// `replacing` is "Start over": the only fresh save allowed on top of real progress in iCloud.
@@ -1337,7 +1363,7 @@ final class HabitStore: ObservableObject {
                             ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone,
                             pawsEver: pawsEver, dotsFound: dotsFound,
                             streakShown: streakShown, streakShownOn: streakShownOn, giftStars: giftStars,
-                            weekendsOff: weekendsOff, goodThings: goodThings, breaks: breaks)
+                            weekendsOff: weekendsOff, goodThings: goodThings, breaks: breaks, lowDay: lowDay)
         let defaults = self.defaults, key = saveKey, live = self.live
         let young = isYoung, fresh = isFresh, total = pawsEver, start = startDate
         let write = {
@@ -1474,6 +1500,7 @@ final class HabitStore: ObservableObject {
         brainDump = s.brainDump ?? []
         goodThings = s.goodThings ?? []
         breaks = s.breaks ?? []
+        lowDay = s.lowDay
         funMenu = s.funMenu ?? Self.starterFunMenu
         windDown = s.windDown ?? Self.starterWindDown
         questClaims = s.questClaims ?? [:]
@@ -1584,7 +1611,7 @@ final class HabitStore: ObservableObject {
             FocusActivity.end()
         }
         loading = true
-        weekendsOff = []; breaks = []
+        weekendsOff = []; breaks = []; lowDay = nil
         completions = []; paws = 0; tripIndex = 0; giftsReady = 0; stars = 0
         streakShown = 0; streakShownOn = nil
         pawsEver = 0; dotsFound = 0; giftStars = 0; freshFind = nil

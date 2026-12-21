@@ -33,9 +33,11 @@ struct InsightData {
             let n = byHabit[h.id]?.count ?? 0
             guard n > 0 else { continue }
             var due = 0
-            for d in days where d >= start {
-                if h.repeatRule == .weekdays && cal.isDateInWeekend(d) { continue }
-                due += 1
+            let open = days.filter { $0 >= start }
+            if h.repeatRule == .perWeek {
+                due = Int((Double(open.count * h.weeklyGoal) / 7).rounded(.up))
+            } else {
+                due = open.filter { h.ownWeekdays?.contains(cal.component(.weekday, from: $0)) ?? true }.count
             }
             list.append((i, Kept(habit: h, days: n, due: max(n, due))))
         }

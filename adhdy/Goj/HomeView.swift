@@ -572,6 +572,8 @@ struct HomeView: View {
 
             Spacer(minLength: 8)
 
+            if isToday && (store.canGoLow || store.lowHabit != nil) { lowButton }
+
             // The mood check-in: Mei's face for today, or a quiet one with a dot until you pick.
             if isToday {
                 Button {
@@ -627,10 +629,55 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    // MARK: Low energy day (2026-12-21)
+
+    /// One tap leaves one tiny habit for today; a tap again brings the list back.
+    private var lowButton: some View {
+        let on = store.lowHabit != nil
+        return Button {
+            if on { endLow() } else {
+                Haptics.tap()
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.startLowDay() }
+                openSteps = nil
+                say("That's okay. Just this one. It counts as a full day.", face: .rest, for: 4)
+            }
+        } label: {
+            Image("icon-battery").resizable().scaledToFit()
+                .frame(width: 24, height: 24)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
+                .overlay { if on { Circle().strokeBorder(Theme.action, lineWidth: 3) } }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+        .allowsHitTesting(!cheering)
+        .accessibilityLabel(on ? "Low energy day is on. Show all of today" : "Low energy day. Show just one tiny habit")
+    }
+
+    private func endLow() {
+        Haptics.tap()
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.endLowDay() }
+    }
+
+    /// Mei says a few words with a face, then goes back to the usual line.
+    private func say(_ words: String, face: GojPet.Face, for seconds: Double = 2.6) {
+        celebrationID += 1
+        let cid = celebrationID
+        play([(face, min(seconds, 2.4))])
+        withAnimation(.easeInOut(duration: 0.25)) { cheer = words }
+        UIAccessibility.post(notification: .announcement, argument: words)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            guard cid == celebrationID else { return }
+            withAnimation(.easeInOut) { cheer = nil }
+        }
+    }
+
     // MARK: Cards
 
     private var board: some View {
         let later = isToday ? store.waitingForLater.count : 0
+        let low = isToday ? store.lowHabit : nil
         return VStack(alignment: .leading, spacing: 10) {
             if rows.isEmpty {
                 emptyState
@@ -639,7 +686,22 @@ struct HomeView: View {
             }
 
             if !isPast && !rows.isEmpty {
-                addGoalRow.padding(.top, 6)
+                if let low {
+                    // Nothing to add or look through on a low energy day.
+                    HStack(spacing: 10) {
+                        if !low.isDoneToday {
+                            quietPill("Another one", icon: "arrow.triangle.2.circlepath") {
+                                openSteps = nil
+                                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.swapLowHabit() }
+                            }
+                        }
+                        quietPill(low.isDoneToday ? "I want to do more" : "Show all", icon: "chevron.down") { endLow() }
+                    }
+                    .padding(.top, 6)
+                    .allowsHitTesting(!cheering)
+                } else {
+                    addGoalRow.padding(.top, 6)
+                }
                 if isToday && rows.contains(where: { !$0.isDoneToday }) { sitRow }
                 if isToday && store.asksForGoodThing && !cheering {
                     GoodThingRow { showGood = true }
@@ -647,7 +709,7 @@ struct HomeView: View {
                 }
             }
 
-            if isToday && store.offersYesterday() {
+            if low == nil && isToday && store.offersYesterday() {
                 quietPill("Did one yesterday? Tick it", icon: "chevron.right") {
                     if let y = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date())) { go(to: y) }
                 }
@@ -659,7 +721,7 @@ struct HomeView: View {
 
             // Under everything (owner, 2026-12-09), so the three habits get the room: a quiet
             // frosted pill, not a white one between the cards and "Add a goal".
-            if !store.habits.isEmpty {
+            if low == nil && !store.habits.isEmpty {
               HStack(spacing: 10) {
                if later > 0 {
                 Button {
@@ -753,7 +815,8 @@ struct HomeView: View {
                           kick: cardKicks[habit.id],
                           // Hold a card to change it (owner, 2026-12-19: straight to edit, no menu).
                           onHold: { editingHabit = habit },
-                          steps: stepsControl(habit)) {
+                          steps: stepsControl(habit),
+                          note: isToday || canFix ? store.weekLine(habit, on: day) : nil) {
                     kick(card: habit.id)
                     if i > 0 { kick(chain: list[i - 1].id) }
                     if i < list.count - 1 { kick(chain: habit.id) }
@@ -795,16 +858,7 @@ struct HomeView: View {
             return
         }
         guard !cheering, let left = store.habits.first(where: { $0.id == habit.id }).map({ $0.steps.count - $0.stepsDone() }) else { return }
-        celebrationID += 1
-        let cid = celebrationID
-        play([(.happy, 1.4)])
-        let words = left == 1 ? "Nice. One step left." : "Nice. \(left) steps left."
-        withAnimation(.easeInOut(duration: 0.25)) { cheer = words }
-        UIAccessibility.post(notification: .announcement, argument: words)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
-            guard cid == celebrationID else { return }
-            withAnimation(.easeInOut) { cheer = nil }
-        }
+        say(left == 1 ? "Nice. One step left." : "Nice. \(left) steps left.", face: .happy)
     }
 
     private func kick(card id: UUID) {
@@ -903,7 +957,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 VStack(spacing: 12) {
-                    Text("What's one tiny thing?")
+                    Text(store.habits.isEmpty ? "What's one tiny thing?" : "Nothing to do today. Enjoy it.")
                         .font(Theme.font(16, .heavy))
                         .foregroundStyle(Theme.ink)
                     Button("Add a goal") { showAdd = true }
@@ -984,7 +1038,8 @@ struct HomeView: View {
         // What this tick really earned: 5 for the habit, more when it also finished a daily bonus.
         let earned = store.pawsEver - totalBefore
         celebrate(from: habit.id, pawsBefore: before, tripBefore: tripBefore, earned: max(earned, store.pawsPerHabit),
-                  bigger: finishedTrip, then: after, big: big, late: postsDay)
+                  bigger: finishedTrip, then: after, big: big, late: postsDay,
+                  words: store.lowHabit?.id == habit.id ? "That's enough for today. It counts as a full day." : nil)
     }
 
     /// A habit done yesterday and ticked now: the usual cheer, and the streak it saved.
@@ -1178,6 +1233,8 @@ struct ChainCard: View {
     var onHold: (() -> Void)? = nil
     /// Only for a habit split into tiny steps and not done: a tap opens the card, the check ticks it all.
     var steps: Steps? = nil
+    /// "1 of 3 this week", for a habit done some times a week.
+    var note: String? = nil
     let onTap: () -> Void
 
     struct Steps {
@@ -1223,7 +1280,7 @@ struct ChainCard: View {
         pressable
             .modifier(KickRotation(kick: kick, keys: Keyframes.swing,
                                    duration: Keyframes.swingDuration, pivotY: -24))
-            .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)\(stepWords)")
+            .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)\(note.map { ", \($0)" } ?? "")\(stepWords)")
                                          : "\(habit.title), \(done ? "done" : "not done")")
             .onChange(of: done) { _, now in
                 guard now, !reduceMotion else { return }
@@ -1281,6 +1338,9 @@ struct ChainCard: View {
                 .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.82)   // one line beside the "+5" when it nearly fits
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+              if let note {
+                Text(note).font(Theme.font(13, .bold)).foregroundStyle(Theme.muted)
+              }
               if let steps {
                 HStack(spacing: 5) {
                     Text(habit.stepsLine).font(Theme.font(13, .bold))

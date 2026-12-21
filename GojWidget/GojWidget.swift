@@ -22,6 +22,7 @@ struct GojWidgetSnapshot: Codable, Equatable {
     var streak: Int
     var worn: [String]
     var coat: String?
+    var ahead: [[Item]]?
 
     static let group = "group.com.adhdy.app"
     static let key = "goj.widget.v2"
@@ -52,7 +53,9 @@ struct GojWidgetSnapshot: Codable, Equatable {
         let away = cal.dateComponents([.day], from: self.day, to: cal.startOfDay(for: day)).day ?? 0
         var s = self
         s.day = cal.startOfDay(for: day)
-        s.batch = fresh
+        s.batch = ahead.flatMap { $0.indices.contains(away - 1) ? $0[away - 1] : nil } ?? fresh
+        s.ahead = ahead.map { Array($0.dropFirst(max(0, away))) }
+        s.fresh = s.ahead?.first ?? fresh
         s.doneToday = 0
         if away > 1 { s.streak = 0 }      // not sure any more: say nothing rather than something wrong
         return s
@@ -65,6 +68,8 @@ struct GojWidgetSnapshot: Codable, Equatable {
 
     var allDone: Bool { !batch.isEmpty && batch.allSatisfy(\.done) }
     var next: Item? { batch.first { !$0.done } }
+    /// Nothing to do today, but there is on another day.
+    var freeDay: Bool { batch.isEmpty && ahead?.contains { !$0.isEmpty } == true }
 }
 
 /// Ticks one habit from the widget. Un-ticking stays in the app, so a stray tap can't undo anything.
@@ -193,12 +198,12 @@ private struct Headline: View {
     var body: some View {
         let done = snap?.doneToday ?? 0
         VStack(alignment: .leading, spacing: 0) {
-            Text(snap == nil ? "Hi." : done > 0 ? "\(done) done" : "One thing.")
+            Text(snap == nil ? "Hi." : done > 0 ? "\(done) done" : snap?.freeDay == true ? "Free day." : "One thing.")
                 .font(Look.font(size))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(snap == nil ? "Open Mei." : done > 0 ? "today" : "No rush.")
+            Text(snap == nil ? "Open Mei." : done > 0 ? "today" : snap?.freeDay == true ? "Enjoy it." : "No rush.")
                 .font(Look.font(12, "Bold"))
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
@@ -281,7 +286,7 @@ private struct MediumView: View {
                         }
                     }
                 } else {
-                    Text("Open Mei and pick one tiny habit.")
+                    Text(snap?.freeDay == true ? "Nothing to do today. Enjoy it." : "Open Mei and pick one tiny habit.")
                         .font(Look.font(14, "ExtraBold"))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -301,6 +306,7 @@ private struct LockView: View {
     private var done: Int { snap?.batch.filter(\.done).count ?? 0 }
     private var total: Int { max(1, snap?.batch.count ?? 3) }
     private var nextLine: String {
+        if snap?.freeDay == true { return "Nothing to do today" }
         guard let snap, !snap.batch.isEmpty else { return "Open Mei to start" }
         return snap.next?.title ?? "All done. So cool."
     }
@@ -325,7 +331,7 @@ private struct LockView: View {
                 Text(nextLine)
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .lineLimit(1)
-                Text(snap?.allDone == true ? "Rest easy." : "\(done) of \(total) done. No rush.")
+                Text(snap?.allDone == true ? "Rest easy." : snap?.freeDay == true ? "Enjoy it." : "\(done) of \(total) done. No rush.")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .opacity(0.8)
                     .lineLimit(1)

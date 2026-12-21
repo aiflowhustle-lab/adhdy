@@ -8,6 +8,8 @@ struct AddHabitView: View {
     @State private var icon = "icon-water"
     @State private var time: TimeOfDay = .morning
     @State private var repeatRule: RepeatRule = .daily
+    @State private var weekdays: Set<Int> = []
+    @State private var timesAWeek = 3
     @State private var split = false
     @State private var steps: [String] = ["", ""]
     @State private var duration = ""
@@ -45,6 +47,8 @@ struct AddHabitView: View {
         _icon = State(initialValue: habit.icon)
         _time = State(initialValue: habit.time)
         _repeatRule = State(initialValue: habit.repeatRule)
+        _weekdays = State(initialValue: Set(habit.weekdays ?? []))
+        _timesAWeek = State(initialValue: habit.weeklyGoal)
         _duration = State(initialValue: habit.duration)
         _remind = State(initialValue: habit.remindAt != nil)
         _remindMinutes = State(initialValue: habit.remindAt ?? 9 * 60)
@@ -312,15 +316,19 @@ struct AddHabitView: View {
                     }
                 }
             }
-            quietRow(.often, icon: "repeat", text: repeatRule.rawValue) {
+            quietRow(.often, icon: "repeat", text: Habit.repeatText(repeatRule, days: Array(weekdays), times: timesAWeek)) {
                 FlowLayout(spacing: 8) {
                     ForEach(RepeatRule.allCases) { r in
                         periPill(r.rawValue, selected: repeatRule == r) {
                             Haptics.tap()
-                            repeatRule = r
+                            // Picking days starts with today's, so there is always one.
+                            if r == .days, weekdays.isEmpty { weekdays = [Calendar.current.component(.weekday, from: Date())] }
+                            withAnimation(.easeInOut(duration: 0.2)) { repeatRule = r }
                         }
                     }
                 }
+                if repeatRule == .days { dayPicker }
+                if repeatRule == .perWeek { timesPicker }
             }
 
             remindBox
@@ -332,6 +340,69 @@ struct AddHabitView: View {
                 .fill(.white)
                 .shadow(color: Color(hex: 0x2F45A8, opacity: 0.22), radius: 16, x: 0, y: 8)
         )
+    }
+
+    /// The week as seven round buttons, Monday first. The last one picked stays picked.
+    private var dayPicker: some View {
+        HStack(spacing: 0) {
+            ForEach(Habit.weekOrder, id: \.self) { d in
+                let on = weekdays.contains(d)
+                Button {
+                    guard !(on && weekdays.count == 1) else { return }
+                    Haptics.tap()
+                    if on { weekdays.remove(d) } else { weekdays.insert(d) }
+                } label: {
+                    Text(Calendar.current.veryShortStandaloneWeekdaySymbols[d - 1])
+                        .font(Theme.font(15, .heavy, scales: false))
+                        .foregroundStyle(on ? .white : Theme.ink)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(on ? Theme.action : Theme.periWash))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(Calendar.current.standaloneWeekdaySymbols[d - 1])
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .transition(.opacity)
+    }
+
+    private var timesPicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 0) {
+                ForEach(1...6, id: \.self) { n in
+                    let on = timesAWeek == n
+                    Button {
+                        Haptics.tap()
+                        timesAWeek = n
+                    } label: {
+                        Text("\(n)")
+                            .font(Theme.font(16, .heavy, scales: false))
+                            .foregroundStyle(on ? .white : Theme.ink)
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(on ? Theme.action : Theme.periWash))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel(n == 1 ? "Once a week" : "\(n) times a week")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            Text("On any days you like.")
+                .font(Theme.font(14, .bold))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .transition(.opacity)
+    }
+
+    /// All seven days picked is simply every day.
+    private func setRepeat(_ habit: inout Habit) {
+        habit.repeatRule = repeatRule == .days && weekdays.count == 7 ? .daily : repeatRule
+        habit.weekdays = habit.repeatRule == .days ? weekdays.sorted() : nil
+        habit.timesAWeek = habit.repeatRule == .perWeek ? timesAWeek : nil
     }
 
     /// A row that says what is picked and opens its choices under itself.
@@ -645,7 +716,7 @@ struct AddHabitView: View {
             changed.duration = duration
             if changed.icon != icon { changed.icon = icon; changed.tileHex = tileFor }
             changed.time = time
-            changed.repeatRule = repeatRule
+            setRepeat(&changed)
             changed.steps = split ? steps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } : []
             changed.remindAt = remind ? remindMinutes : nil
             store.update(changed)
@@ -653,7 +724,8 @@ struct AddHabitView: View {
             dismiss()
             return
         }
-        var habit = Habit(title: trimmed, duration: duration, icon: icon, tileHex: tileFor, time: time, repeatRule: repeatRule)
+        var habit = Habit(title: trimmed, duration: duration, icon: icon, tileHex: tileFor, time: time)
+        setRepeat(&habit)
         if let idea = ideas.first(where: { $0.title == trimmed }) {
             habit.tileHex = idea.tile
         }

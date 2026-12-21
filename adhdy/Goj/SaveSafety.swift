@@ -49,6 +49,7 @@ extension HabitStore.Snapshot {
         sift("weekendsOff", DaySpan.self)
         sift("goodThings", GoodThing.self)
         sift("breaks", DaySpan.self)
+        check("lowDay", LowDay.self)
         check("wearing", OutfitID.self)
         check("focusSession", FocusSession.self)
         check("scratchCard", ScratchCard.self)
@@ -71,6 +72,9 @@ extension HabitStore.Snapshot {
 struct DaySpan: Codable, Equatable {
     var from: Date
     var to: Date?
+    /// Free days (2026-12-21): the weekdays with nothing to do (nil = the weekend), or how many a week.
+    var weekdays: [Int]?
+    var free: Int?
 
     func holds(_ day: Date) -> Bool { day >= from && (to.map { day < $0 } ?? true) }
 }

@@ -138,7 +138,7 @@ final class HabitStoreTests: XCTestCase {
     }
 
     func testNoMessageOnAFreeWeekend() {
-        let plan = MeiHello.plan(now: day(17, hour: 7), minutes: 9 * 60, facts: .init(weekendsOff: true))
+        let plan = MeiHello.plan(now: day(17, hour: 7), minutes: 9 * 60, facts: .init(emptyDays: [19, 20].map { cal.startOfDay(for: day($0)) }))
         XCTAssertEqual(plan.map { cal.component(.day, from: $0.day) }, [17, 18, 24])
     }
 
@@ -983,5 +983,107 @@ final class HabitStoreTests: XCTestCase {
         let s = HabitStore(defaults: defaults, live: false)
         s.toggleYesterday(h)
         XCTAssertEqual(HabitStore(defaults: defaults, live: false).wins(on: yesterday), 1)
+    }
+
+    // MARK: Choose your days (2026-12-21)
+
+    /// One habit with its own days, ticked on `days` of December 2026.
+    private func daysStore(_ habit: Habit, ticked days: [Int]) -> HabitStore {
+        let defaults = scratch()
+        let snap = HabitStore.Snapshot(habits: [habit], completions: days.map { Completion(habitID: habit.id, date: day($0)) },
+                                       paws: 0, tripIndex: 0, giftsReady: 0, startDate: day(1, hour: 8))
+        defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        return HabitStore(defaults: defaults, live: false)
+    }
+
+    func testPickedDaysAreTheOnlyDaysItIsDue() {
+        let h = Habit(title: "Laundry", repeatRule: .days, weekdays: [2, 5])      // Monday and Thursday
+        let s = daysStore(h, ticked: [])
+        XCTAssertEqual((7...13).filter { s.isDue(h, on: day($0)) || !s.habits(on: day($0)).isEmpty }, [7, 10])
+        XCTAssertEqual((28...34).filter { s.isDue(h, on: day($0)) }.count, 2, "coming weeks too")
+        XCTAssertTrue(h.repeatText.contains(", "))
+        XCTAssertEqual(Habit(title: "A", repeatRule: .days, weekdays: []).repeatText, "Every day")
+    }
+
+    func testDaysWithNothingToDoKeepTheStreak() {
+        let h = Habit(title: "Laundry", repeatRule: .days, weekdays: [2, 5])
+        let s = daysStore(h, ticked: [3, 7, 10, 14])                               // Thu, Mon, Thu, Mon
+        XCTAssertEqual(s.streak(asOf: now), 4)
+        XCTAssertEqual(s.status(of: day(9), asOf: now), .rest)
+        // One missed Monday is the week's rest day; missing the Thursday too ends it.
+        XCTAssertEqual(daysStore(h, ticked: [3, 10, 14]).streak(asOf: now), 3)
+        XCTAssertEqual(daysStore(h, ticked: [3, 14]).streak(asOf: now), 1)
+    }
+
+    func testTimesAWeekLeavesTheListOnceTheWeekHasThemAll() {
+        let h = Habit(title: "Walk", repeatRule: .perWeek, timesAWeek: 3)
+        let s = daysStore(h, ticked: [7, 8, 10])
+        XCTAssertEqual((7...14).filter { s.isDue(h, on: day($0)) }, [7, 8, 9, 10, 14], "Thursday was the third, Monday starts again")
+        XCTAssertEqual(s.timesDone(h, inWeekOf: day(13)), 3)
+        XCTAssertEqual(s.weekLine(h, on: day(12)), "3 of 3 this week")
+        XCTAssertEqual(s.weekLine(h, on: day(14)), "3 times this week", "never a zero")
+        XCTAssertEqual(h.repeatText, "3 times a week")
+    }
+
+    func testTimesAWeekKeepsTheStreak() {
+        let h = Habit(title: "Walk", repeatRule: .perWeek, timesAWeek: 3)
+        XCTAssertEqual(daysStore(h, ticked: [1, 3, 5, 7, 9, 11, 15]).streak(asOf: now), 7)
+        XCTAssertEqual(daysStore(h, ticked: [1, 3, 5, 15]).streak(asOf: now), 1, "a whole week without it ends the run")
+        // The free days do not use up the weekly rest day.
+        XCTAssertNil(daysStore(h, ticked: [7, 9, 11]).restDay(inWeekOf: day(8), asOf: now))
+        // With a daily habit next to it, nothing is free.
+        let s = daysStore(h, ticked: [1, 3, 5])
+        s.add(Habit(title: "Water"))
+        XCTAssertNil(s.freeDaysNow)
+    }
+
+    func testDaysSurviveASaveAndABrokenOneIsNotLost() {
+        let defaults = scratch()
+        let s = HabitStore(defaults: defaults, live: false)
+        s.add(Habit(title: "Laundry", repeatRule: .days, weekdays: [2, 5]))
+        s.add(Habit(title: "Walk", repeatRule: .perWeek, timesAWeek: 2))
+        let again = HabitStore(defaults: defaults, live: false)
+        XCTAssertEqual(again.habits.suffix(2).map(\.repeatRule), [.days, .perWeek])
+        XCTAssertEqual(again.habits.last?.weeklyGoal, 2)
+        XCTAssertEqual(again.habits.dropLast().last?.weekdays, [2, 5])
+    }
+
+    // MARK: Low energy day (2026-12-21)
+
+    func testALowEnergyDayIsOneTinyHabitAndAFullDay() {
+        let defaults = scratch()
+        let s = HabitStore(defaults: defaults, live: false)
+        XCTAssertTrue(s.canGoLow)
+        s.startLowDay()
+        XCTAssertEqual(s.today.map(\.duration), ["10 sec"], "the shortest one")
+        XCTAssertEqual(s.currentBatch.count, 1)
+        XCTAssertTrue(s.waitingForLater.isEmpty)
+        let first = s.lowHabit
+        s.swapLowHabit()
+        XCTAssertNotEqual(s.lowHabit, first)
+
+        let again = HabitStore(defaults: defaults, live: false)
+        XCTAssertEqual(again.lowHabit?.id, s.lowHabit?.id, "still on after a restart")
+        again.toggle(again.lowHabit!)
+        XCTAssertTrue(again.allDoneToday)
+        XCTAssertEqual(again.streak, 1)
+        XCTAssertEqual(again.pawsEver, 15, "5 for the habit and the full day's 10")
+        XCTAssertFalse(again.canGoLow)
+
+        again.endLowDay()
+        XCTAssertEqual(again.today.count, 7)
+        XCTAssertEqual(again.doneTodayCount, 1, "the tick stays")
+        XCTAssertFalse(again.canGoLow, "the day counts already")
+    }
+
+    func testALowEnergyDayEndsAtMidnightOrWithItsHabit() {
+        let s = HabitStore(defaults: scratch(), live: false)
+        s.setLowDay(LowDay(day: cal.startOfDay(for: Date().addingTimeInterval(-86_400)), habit: s.habits[0].id))
+        XCTAssertNil(s.lowHabit)
+        XCTAssertEqual(s.today.count, 7)
+        s.startLowDay()
+        s.delete(s.lowHabit!)
+        XCTAssertNil(s.lowHabit)
+        XCTAssertEqual(s.today.count, 6)
     }
 }

@@ -16,6 +16,7 @@ struct GojWidgetSnapshot: Codable, Equatable {
     var streak: Int
     var worn: [String]            // outfit layer pictures, in drawing order
     var coat: String?             // "" or nil = white, else "Black", "Orange", "Grey", "Pink"
+    var ahead: [[Item]]?          // the first three of each of the next 7 days (habits have their own days)
 
     static let group = "group.com.adhdy.app"
     static let key = "goj.widget.v2"
@@ -29,14 +30,18 @@ extension HabitStore {
     func publishWidget() {
         guard let shared = UserDefaults(suiteName: GojWidgetSnapshot.group) else { return }
         let list = today
+        let cal = Calendar.current
+        let ahead = (1...7).compactMap { cal.date(byAdding: .day, value: $0, to: cal.startOfDay(for: Date())) }
+            .map { day in habits(on: day).prefix(batchSize).map { GojWidgetSnapshot.Item(id: $0.id.uuidString, title: $0.title, done: false) } }
         let snap = GojWidgetSnapshot(
             day: Calendar.current.startOfDay(for: Date()),
             batch: currentBatch.map { .init(id: $0.id.uuidString, title: $0.title, done: $0.isDoneToday) },
-            fresh: list.prefix(batchSize).map { .init(id: $0.id.uuidString, title: $0.title, done: false) },
+            fresh: ahead.first ?? [],
             doneToday: list.filter(\.isDoneToday).count,
             streak: streak,
             worn: (worn.filter { $0.slot == .floor } + worn.filter { $0.slot != .floor }).map(\.layer),
-            coat: GojCoat.current.suffix
+            coat: GojCoat.current.suffix,
+            ahead: ahead
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys      // the same state always gives the same bytes
