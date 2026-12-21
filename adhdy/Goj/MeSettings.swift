@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import UserNotifications
 
@@ -30,6 +31,10 @@ struct MeSettingsCard: View {
     /// Testing builds only: opens the welcome again (a row under Other).
     var previewOnboarding: (() -> Void)? = nil
     @State private var showLab = false
+    @State private var showPlus = false
+    @State private var managePlus = false
+    @State private var wantsIsland = false      // asked for the island, sent to the paywall
+    @ObservedObject private var plus = MeiPlus.shared
     /// The first list's grey title ("General" on the Settings screen, whose own title is "Settings").
     var title = "Settings"
     @EnvironmentObject private var store: HabitStore
@@ -111,6 +116,14 @@ struct MeSettingsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if plus.onSale || plus.active {
+                plusRow
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .meSoftCard(radius: 36)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 18)
+            }
             MeSectionTitle(text: title)
             VStack(spacing: 0) {
                 MeRow(icon: "glossy-bell", title: "Message from Mei", note: "Once a day, only if nothing is ticked yet.") {
@@ -154,7 +167,7 @@ struct MeSettingsCard: View {
                 .accessibilityElement(children: .combine)
                 breakRow
                 MeRow(icon: "glossy-globe", title: "\(MeiName.shown)'s place", trailing: {
-                    Picker("\(MeiName.shown)'s place", selection: $place) {
+                    Picker("\(MeiName.shown)'s place", selection: Binding(get: { place }, set: pickPlace)) {
                         ForEach(HomePlace.allCases) { Text($0.title).tag($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
@@ -264,6 +277,43 @@ struct MeSettingsCard: View {
             let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
             blocked = reminderOn && status == .denied
         }
+    }
+
+    /// Mei Plus: opens the paywall, or Apple's own page to change or cancel once it is theirs.
+    private var plusRow: some View {
+        Button {
+            Haptics.tap()
+            if plus.active { managePlus = true } else { showPlus = true }
+        } label: {
+            MeRow(icon: "glossy-star", title: "Mei Plus", note: plusNote) {
+                if plus.active {
+                    Text("Manage").font(Theme.font(15, .heavy)).foregroundStyle(Theme.action)
+                } else {
+                    MeArrow()
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .manageSubscriptionsSheet(isPresented: $managePlus)
+        .fullScreenCover(isPresented: $showPlus, onDismiss: {
+            if wantsIsland, plus.active { place = HomePlace.island.rawValue }
+            wantsIsland = false
+        }) { PaywallView().environmentObject(store) }
+    }
+
+    private var plusNote: String {
+        guard plus.active else { return "More outfits, room pieces and the island." }
+        guard let until = plus.until else { return "It's yours. Thank you!" }
+        return (plus.renews ? "Renews on " : "Yours until ") + until.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    /// The island is part of Mei Plus once that is on sale.
+    private func pickPlace(_ new: String) {
+        guard new == HomePlace.island.rawValue, place != new, MeiPlus.locksIsland else { place = new; return }
+        Haptics.tap()
+        wantsIsland = true
+        showPlus = true
     }
 
     private func setReminder(_ on: Bool) {

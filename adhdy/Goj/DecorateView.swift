@@ -12,6 +12,8 @@ struct DecorateView: View {
     @State private var spot = Decor.Spot.wall
     @State private var trying: Decor?
     @State private var note: String?
+    @State private var showPlus = false
+    @ObservedObject private var plus = MeiPlus.shared
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
     private let part = DayPart.now
@@ -59,6 +61,8 @@ struct DecorateView: View {
         }
         .coordinateSpace(.named("room"))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .stageStops(covered: showPlus)
+        .fullScreenCover(isPresented: $showPlus, onDismiss: afterPlus) { PaywallView().environmentObject(store) }
         // Made a moment after opening, so the screen slides in without waiting for the picture.
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareFile = RoomShareCard.file(store: store) } }
         .onChange(of: store.roomDecor) { shareFile = RoomShareCard.file(store: store) }
@@ -166,15 +170,21 @@ struct DecorateView: View {
                         .font(Theme.font(16, .black, scales: false))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
-                    HStack(spacing: 3) {
-                        GlossyIcon(name: "glossy-star", size: 14)
-                        Text("\(piece.price)")
-                            .font(Theme.font(13, .heavy, scales: false))
-                            .foregroundStyle(Theme.muted)
+                    if MeiPlus.locks(piece) {
+                        PlusNote()
+                    } else {
+                        HStack(spacing: 3) {
+                            GlossyIcon(name: "glossy-star", size: 14)
+                            Text("\(piece.price)")
+                                .font(Theme.font(13, .heavy, scales: false))
+                                .foregroundStyle(Theme.muted)
+                        }
                     }
                 }
                 Spacer(minLength: 6)
-                if short > 0 {
+                if MeiPlus.locks(piece) {
+                    SeePlusButton { showPlus = true }
+                } else if short > 0 {
                     Text("\(short) more stars")
                         .font(Theme.font(14, .heavy, scales: false))
                         .foregroundStyle(Theme.muted)
@@ -311,7 +321,9 @@ struct DecorateView: View {
                     }
                 }
                 .overlay(alignment: .bottom) {
-                    if !owned {
+                    if MeiPlus.locks(piece) {
+                        PlusTag().offset(y: 7)
+                    } else if !owned {
                         HStack(spacing: 2) {
                             GlossyIcon(name: "glossy-star", size: 12)
                             Text("\(piece.price)")
@@ -329,12 +341,13 @@ struct DecorateView: View {
         .buttonStyle(PressScale())
         .accessibilityLabel(up ? "\(piece.name), up. Tap to take down."
                             : owned ? "\(piece.name), owned. Tap to put up."
+                            : MeiPlus.locks(piece) ? "\(piece.name), part of Mei Plus. Tap to try it."
                             : "\(piece.name), \(piece.price) stars. Tap to try it.")
     }
 
     private func tap(_ piece: Decor) {
         Haptics.tap()
-        if store.owns(piece) {
+        if store.owns(piece) || store.isPlaced(piece) {
             if store.isPlaced(piece) {
                 withAnimation(.easeOut(duration: 0.2)) { store.place(piece) }
                 note = "Taken down."
@@ -356,9 +369,19 @@ struct DecorateView: View {
             fly(piece, from: tileFrames[piece]) {
                 withAnimation(.easeOut(duration: 0.2)) { trying = piece }
                 react([(.point, .sparkle, false, 1.2)])
-                note = short > 0 ? "Just looking. \(short) more stars. No rush." : "Looks good there."
+                note = MeiPlus.locks(piece) ? "Just looking. It comes with Mei Plus." : short > 0 ? "Just looking. \(short) more stars. No rush." : "Looks good there."
             }
         }
+    }
+
+    /// Back from the paywall: with Mei Plus, the piece being tried goes up for real.
+    private func afterPlus() {
+        guard plus.active, let piece = trying, store.owns(piece) else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            trying = nil
+            if !store.isPlaced(piece) { store.place(piece) }
+        }
+        react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
     }
 
     private func buy(_ piece: Decor) {

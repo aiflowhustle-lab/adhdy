@@ -981,13 +981,13 @@ final class HabitStore: ObservableObject {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "debug.ownAll") { return true }   // try every outfit without stars
         #endif
-        return ownedOutfits.contains(outfit)
+        return ownedOutfits.contains(outfit) || (MeiPlus.unlocked && MeiPlus.outfits.contains(outfit))
     }
 
     /// Buys with stars. Returns false if there aren't enough.
     @discardableResult
     func buy(_ outfit: OutfitID) -> Bool {
-        guard !owns(outfit), stars >= outfit.price else { return false }
+        guard !owns(outfit), !MeiPlus.locks(outfit), stars >= outfit.price else { return false }
         stars -= outfit.price
         ownedOutfits.append(outfit)
         save()
@@ -1010,7 +1010,7 @@ final class HabitStore: ObservableObject {
     @discardableResult
     func buyRest(of set: OutfitSet) -> Bool {
         let rest = set.pieces.filter { !owns($0) }
-        guard !rest.isEmpty, stars >= cost(ofRest: set) else { return false }
+        guard !rest.isEmpty, !rest.contains(where: MeiPlus.locks), stars >= cost(ofRest: set) else { return false }
         for piece in rest { stars -= piece.price; ownedOutfits.append(piece) }
         save()
         return true
@@ -1033,7 +1033,7 @@ final class HabitStore: ObservableObject {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "debug.ownAll") { return true }
         #endif
-        return ownedDecor.contains(piece.rawValue)
+        return ownedDecor.contains(piece.rawValue) || (MeiPlus.unlocked && MeiPlus.decor.contains(piece))
     }
 
     func isPlaced(_ piece: Decor) -> Bool { placedDecor.contains(piece.rawValue) }
@@ -1044,7 +1044,7 @@ final class HabitStore: ObservableObject {
     /// Buys with stars and puts it up at once. Returns false if there aren't enough.
     @discardableResult
     func buy(_ piece: Decor) -> Bool {
-        guard !owns(piece), stars >= piece.price else { return false }
+        guard !owns(piece), !MeiPlus.locks(piece), stars >= piece.price else { return false }
         stars -= piece.price
         ownedDecor.append(piece.rawValue)
         place(piece)
@@ -1053,7 +1053,7 @@ final class HabitStore: ObservableObject {
 
     /// Puts it up (in place of whatever was in that spot), or takes it down if it is up.
     func place(_ piece: Decor) {
-        guard owns(piece) else { return }
+        guard owns(piece) || isPlaced(piece) else { return }     // after Mei Plus ends it stays up until taken down
         if isPlaced(piece) {
             placedDecor.removeAll { $0 == piece.rawValue }
         } else {
@@ -1079,7 +1079,7 @@ final class HabitStore: ObservableObject {
 
     /// Puts it on (in place of whatever was in that slot), or takes it off if he has it on.
     func wear(_ outfit: OutfitID) {
-        guard owns(outfit) else { return }
+        guard owns(outfit) || isWearing(outfit) else { return }     // after Mei Plus ends it stays on until taken off
         if isWearing(outfit) {
             worn.removeAll { $0 == outfit }
         } else {

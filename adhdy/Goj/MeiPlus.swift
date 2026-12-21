@@ -1,0 +1,290 @@
+import Combine
+import StoreKit
+import SwiftUI
+
+/// Mei Plus (owner, 2026-12-21: "add the paywall"): an optional subscription for extras only.
+/// Goals, steps, reminders, the streak, moods, Sit with Mei and the backup are free and must stay so.
+///
+/// Nothing is locked until Mei Plus can really be bought: `onSale` turns true the first time the App
+/// Store returns both products. Until then (no products in App Store Connect) the app is exactly
+/// the free app, with every piece bought with stars.
+@MainActor
+final class MeiPlus: ObservableObject {
+    static let shared = MeiPlus()
+
+    nonisolated static let yearlyID = "com.adhdy.app.plus.yearly"
+    nonisolated static let monthlyID = "com.adhdy.app.plus.monthly"
+    nonisolated static let ids: Set<String> = [yearlyID, monthlyID]
+
+    // MARK: What it holds
+
+    /// Six whole outfit sets; Snow day stays with the stars.
+    nonisolated static let outfits: Set<OutfitID> = Set(OutfitSet.all.filter { $0.id != "snow" }.flatMap(\.pieces))
+    /// Two pieces for each of the room's three spots.
+    nonisolated static let decor: Set<Decor> = [.wallMoon, .wallFish, .leftClock, .leftLights, .floorCatTree, .floorBeanbag]
+
+    /// Read by `HabitStore`, which is not tied to the main actor. Only written here, on the main thread.
+    nonisolated(unsafe) private(set) static var unlocked = false
+    nonisolated(unsafe) private(set) static var selling = UserDefaults.standard.bool(forKey: "goj.plus.onSale")
+
+    /// Part of Mei Plus and not open to this person right now.
+    nonisolated static func locks(_ piece: OutfitID) -> Bool { selling && !unlocked && outfits.contains(piece) }
+    nonisolated static func locks(_ piece: Decor) -> Bool { selling && !unlocked && decor.contains(piece) }
+    nonisolated static var locksIsland: Bool {
+        selling && !unlocked && !UserDefaults.standard.bool(forKey: islandKeptKey)
+    }
+    nonisolated private static let islandKeptKey = "goj.plus.islandKept"
+
+    // MARK: State
+
+    @Published private(set) var active = false { didSet { Self.unlocked = active } }
+    @Published private(set) var onSale = MeiPlus.selling { didSet { Self.selling = onSale } }
+    @Published private(set) var plans: [PlusPlan] = []
+    @Published private(set) var loading = false
+    /// When the paid time ends, and whether it renews then.
+    @Published private(set) var until: Date?
+    @Published private(set) var renews = true
+
+    enum Outcome: Equatable { case bought, cancelled, waiting, failed }
+
+    private var updates: Task<Void, Never>?
+
+    /// Called once at launch: listens for renewals, refunds, Ask to Buy and other devices.
+    func start() {
+        guard updates == nil else { return }
+        updates = Task { [weak self] in
+            for await update in Transaction.updates {
+                if case .verified(let t) = update { await t.finish() }
+                await self?.refresh()
+            }
+        }
+        Task {
+            await refresh()
+            try? await Task.sleep(for: .seconds(1.6))      // after the opening, like the other outside work
+            await load()
+        }
+    }
+
+    /// Asks the App Store for the two plans. Safe to call again: it does nothing once they are here.
+    func load() async {
+        if demo { useDemo(); return }
+        guard plans.isEmpty, !loading else { return }
+        loading = true
+        defer { loading = false }
+        guard let products = try? await Product.products(for: Self.ids),
+              let year = products.first(where: { $0.id == Self.yearlyID }),
+              let month = products.first(where: { $0.id == Self.monthlyID }) else { return }
+        plans = [await PlusPlan(month, yearly: false, against: nil),
+                 await PlusPlan(year, yearly: true, against: month)]
+        goOnSale()
+    }
+
+    /// From now on the extras belong to Mei Plus. Whoever already lives on the island keeps it, and
+    /// every piece bought with stars stays theirs (`HabitStore.owns`).
+    private func goOnSale() {
+        guard !onSale else { return }
+        let d = UserDefaults.standard
+        if !demo {
+            d.set(true, forKey: "goj.plus.onSale")
+            if d.string(forKey: HomePlace.key) == HomePlace.island.rawValue { d.set(true, forKey: Self.islandKeptKey) }
+        }
+        onSale = true
+    }
+
+    /// Looks up what this Apple account has paid for. Works without a connection.
+    func refresh() async {
+        if demo { useDemo(); return }
+        var found: StoreKit.Transaction?
+        for await result in StoreKit.Transaction.currentEntitlements {
+            if case .verified(let t) = result, Self.ids.contains(t.productID), t.revocationDate == nil { found = t }
+        }
+        until = found?.expirationDate
+        if active != (found != nil) { active = found != nil }
+        guard let group = found?.subscriptionGroupID,
+              let statuses = try? await Product.SubscriptionInfo.status(for: group) else { return }
+        for status in statuses {
+            if case .verified(let info) = status.renewalInfo, status.state != .expired, status.state != .revoked {
+                renews = info.willAutoRenew
+            }
+        }
+    }
+
+    func buy(_ plan: PlusPlan) async -> Outcome {
+        guard let product = plan.product else {
+            guard demo else { return .failed }
+            UserDefaults.standard.set(true, forKey: Self.demoOwnedKey)
+            useDemo()
+            return .bought
+        }
+        do {
+            switch try await product.purchase() {
+            case .success(.verified(let t)):
+                await t.finish()
+                await refresh()
+                return active ? .bought : .failed
+            case .success(.unverified): return .failed
+            case .pending: return .waiting
+            case .userCancelled: return .cancelled
+            @unknown default: return .failed
+            }
+        } catch StoreKitError.userCancelled {
+            return .cancelled
+        } catch {
+            return .failed
+        }
+    }
+
+    /// Only from the Restore button: it may ask for the Apple account's password.
+    func restore() async -> Outcome {
+        if demo { return active ? .bought : .failed }
+        do { try await AppStore.sync() } catch StoreKitError.userCancelled { return .cancelled } catch { return .failed }
+        await refresh()
+        return active ? .bought : .failed
+    }
+
+    // MARK: Trying it before the App Store has it
+
+    /// Testing builds only: a switch in "Test animations" that acts as if Mei Plus were on sale, with
+    /// sample prices and a purchase that charges nothing.
+    nonisolated static let demoKey = "goj.plus.demo"
+    nonisolated static let demoOwnedKey = "goj.plus.demoOwned"
+    var demo: Bool { BuildInfo.isTesting && UserDefaults.standard.bool(forKey: Self.demoKey) }
+
+    func setDemo(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: Self.demoKey)
+        UserDefaults.standard.set(false, forKey: Self.demoOwnedKey)
+        plans = []
+        active = false
+        until = nil
+        onSale = UserDefaults.standard.bool(forKey: "goj.plus.onSale")
+        Task { await refresh(); await load() }
+    }
+
+    private func useDemo() {
+        if plans.isEmpty { plans = PlusPlan.samples }
+        goOnSale()
+        let owned = UserDefaults.standard.bool(forKey: Self.demoOwnedKey)
+        if active != owned { active = owned }
+        until = owned ? Calendar.current.date(byAdding: .year, value: 1, to: Date()) : nil
+    }
+}
+
+// MARK: - A plan
+
+/// One plan as the paywall shows it. Every price comes from the App Store, in the person's own
+/// currency; nothing is written in the app except the samples.
+struct PlusPlan: Identifiable, Equatable {
+    let id: String
+    let yearly: Bool
+    let price: String
+    /// The year's price for one month, rounded up so it never looks cheaper than it is.
+    var perMonth: String?
+    var save: Int?
+    /// "7 days", when App Store Connect has a free trial and this person can still use it.
+    var trial: String?
+    var product: Product?
+
+    static let samples = [
+        PlusPlan(id: MeiPlus.monthlyID, yearly: false, price: "$4.99"),
+        PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$29.99", perMonth: "$2.50", save: 50),
+    ]
+
+    /// What is charged and when, in one line.
+    var terms: String {
+        let billed = "\(price) a \(yearly ? "year" : "month")"
+        return trial.map { "\($0) free, then \(billed)." } ?? "\(billed)."
+    }
+    var button: String { trial.map { "Start \($0) free" } ?? "Get Mei Plus" }
+
+    static func monthly(ofYear price: Decimal, digits: Int = 2) -> Decimal {
+        var twelfth = price / 12, up = Decimal()
+        NSDecimalRound(&up, &twelfth, digits, .up)
+        return up
+    }
+
+    /// How much less a year costs than twelve months, to the nearest percent. Nil when it saves nothing.
+    static func saving(year: Decimal, month: Decimal) -> Int? {
+        guard month > 0 else { return nil }
+        let part = 1 - NSDecimalNumber(decimal: year / (month * 12)).doubleValue
+        let percent = Int((part * 100).rounded())
+        return percent > 0 ? percent : nil
+    }
+}
+
+extension PlusPlan {
+    init(_ product: Product, yearly: Bool, against month: Product?) async {
+        self.init(id: product.id, yearly: yearly, price: product.displayPrice, product: product)
+        if yearly {
+            // Yen and the like have no cents: 2 digits only where the price itself is written with them.
+            let digits = product.priceFormatStyle.locale.currencyDigits(product.priceFormatStyle.currencyCode)
+            perMonth = Self.monthly(ofYear: product.price, digits: digits).formatted(product.priceFormatStyle)
+        }
+        if let month { save = Self.saving(year: product.price, month: month.price) }
+        if let sub = product.subscription, let offer = sub.introductoryOffer, offer.paymentMode == .freeTrial,
+           await sub.isEligibleForIntroOffer {
+            trial = Self.words(offer.period)
+        }
+    }
+
+    static func words(_ period: Product.SubscriptionPeriod) -> String {
+        let n = period.value
+        switch period.unit {
+        case .day: return n == 1 ? "1 day" : "\(n) days"
+        case .week: return "\(n * 7) days"
+        case .month: return n == 1 ? "1 month" : "\(n) months"
+        case .year: return n == 1 ? "1 year" : "\(n) years"
+        @unknown default: return "\(n) days"
+        }
+    }
+}
+
+private extension Locale {
+    func currencyDigits(_ code: String) -> Int {
+        let f = NumberFormatter()
+        f.locale = self
+        f.numberStyle = .currency
+        f.currencyCode = code
+        return f.maximumFractionDigits
+    }
+}
+
+// MARK: - When it shows by itself
+
+/// The paywall comes by itself at most twice in the app's life, only after a streak celebration (a
+/// good moment), never in the welcome, at launch, or on a hard day. Every other time the person
+/// opened it: a Plus piece in the shops, the island, or the row in Settings.
+enum PlusOffer {
+    static let countKey = "goj.plus.offers"
+    static let seenKey = "goj.plus.seen"
+
+    /// `hardDay`: a low energy day, a break, or Stressed or Sad picked today.
+    static func isDue(streak: Int, offers: Int, lastSeen: Date?, hardDay: Bool, now: Date = Date()) -> Bool {
+        guard !hardDay, streak >= 3 else { return false }
+        if let lastSeen, now.timeIntervalSince(lastSeen) < 30 * 86_400 { return false }
+        switch offers {
+        case 0: return true
+        case 1: return streak >= 30
+        default: return false
+        }
+    }
+
+    static func noteSeen(now: Date = Date()) {
+        UserDefaults.standard.set(now.timeIntervalSinceReferenceDate, forKey: seenKey)
+    }
+
+    @MainActor static func isDue(streak: Int, store: HabitStore) -> Bool {
+        let d = UserDefaults.standard
+        let plus = MeiPlus.shared
+        guard plus.onSale, !plus.active, !plus.plans.isEmpty else { return false }
+        let seen = d.object(forKey: seenKey) as? Double
+        let low = store.lowDay.map { Calendar.current.isDateInToday($0.day) } ?? false
+        let hard = low || store.breakUntil != nil || store.moodToday == .stressed || store.moodToday == .sad
+        return isDue(streak: streak, offers: d.integer(forKey: countKey),
+                     lastSeen: seen.map(Date.init(timeIntervalSinceReferenceDate:)), hardDay: hard)
+    }
+
+    static func countOffer() {
+        let d = UserDefaults.standard
+        d.set(d.integer(forKey: countKey) + 1, forKey: countKey)
+    }
+}

@@ -15,6 +15,8 @@ struct ClosetView: View {
     @State private var note: String?
     @State private var pop = false
     @State private var showRoom = false
+    @State private var showPlus = false
+    @ObservedObject private var plus = MeiPlus.shared
     @State private var reaction = ShopReaction()
     @State private var confetti = 0
     @State private var hearts = 0
@@ -68,8 +70,9 @@ struct ClosetView: View {
         }
         .coordinateSpace(.named("closet"))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .stageStops(covered: showRoom)
+        .stageStops(covered: showRoom || showPlus)
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showPlus, onDismiss: afterPlus) { PaywallView().environmentObject(store) }
     }
 
     // MARK: Top
@@ -204,15 +207,21 @@ struct ClosetView: View {
                         .font(Theme.font(16, .black, scales: false))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
-                    HStack(spacing: 3) {
-                        GlossyIcon(name: "glossy-star", size: 14)
-                        Text("\(piece.price)")
-                            .font(Theme.font(13, .heavy, scales: false))
-                            .foregroundStyle(Theme.muted)
+                    if MeiPlus.locks(piece) {
+                        PlusNote()
+                    } else {
+                        HStack(spacing: 3) {
+                            GlossyIcon(name: "glossy-star", size: 14)
+                            Text("\(piece.price)")
+                                .font(Theme.font(13, .heavy, scales: false))
+                                .foregroundStyle(Theme.muted)
+                        }
                     }
                 }
                 Spacer(minLength: 6)
-                if short > 0 {
+                if MeiPlus.locks(piece) {
+                    SeePlusButton { showPlus = true }
+                } else if short > 0 {
                     Text("\(short) more stars")
                         .font(Theme.font(14, .heavy, scales: false))
                         .foregroundStyle(Theme.muted)
@@ -352,6 +361,7 @@ struct ClosetView: View {
         let done = store.setsDone.contains(set.id)
         let rest = store.cost(ofRest: set)
         let tried = tryingSet == set
+        let locked = set.pieces.contains(where: MeiPlus.locks)
         return Button { trySet(set) } label: {
             HStack(spacing: 12) {
                 // Mei wearing the whole set, as a small still picture (cheaper than the moving rig).
@@ -379,7 +389,7 @@ struct ClosetView: View {
                                 .accessibilityLabel("done")
                         }
                     }
-                    Text(all ? "All yours" : "\(owned) of 3 · \(rest) to go")
+                    Text(all ? "All yours" : locked ? "Comes with Mei Plus" : "\(owned) of 3 · \(rest) to go")
                         .font(Theme.font(12, .heavy, scales: false))
                         .foregroundStyle(Theme.muted)
                         .lineLimit(1)
@@ -392,7 +402,9 @@ struct ClosetView: View {
                             .accessibilityLabel("Wear the \(set.name) set")
                     }
                 } else if tried {
-                    if store.stars >= rest {
+                    if locked {
+                        SeePlusButton { showPlus = true }
+                    } else if store.stars >= rest {
                         Button { buyRest(of: set) } label: { pill("Get it", filled: true) }
                             .buttonStyle(PressScale())
                             .accessibilityLabel("Buy the rest of the \(set.name) set for \(rest) stars")
@@ -472,6 +484,21 @@ struct ClosetView: View {
             hearts += 1
             react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
             note = set.line
+        }
+    }
+
+    /// Back from the paywall: with Mei Plus, what was being tried on goes on for real.
+    private func afterPlus() {
+        guard plus.active else { return }
+        if let set = tryingSet, set.pieces.allSatisfy({ store.owns($0) }) {
+            wearSet(set)
+        } else if let piece = trying, store.owns(piece) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                trying = nil
+                if !store.isWearing(piece) { store.wear(piece) }
+            }
+            showOff()
+            if !celebrateSet() { react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)]) }
         }
     }
 
@@ -605,7 +632,9 @@ struct ClosetView: View {
                     }
                 }
                 .overlay(alignment: .bottom) {
-                    if !owned {
+                    if MeiPlus.locks(piece) {
+                        PlusTag().offset(y: 7)
+                    } else if !owned {
                         HStack(spacing: 2) {
                             GlossyIcon(name: "glossy-star", size: 12)
                             Text("\(piece.price)")
@@ -627,6 +656,7 @@ struct ClosetView: View {
     private func label(_ piece: OutfitID, wearing: Bool, tried: Bool, owned: Bool) -> String {
         if wearing { return "\(piece.name), wearing. Tap to take off." }
         if owned { return "\(piece.name), owned. Tap to wear." }
+        if MeiPlus.locks(piece) { return "\(piece.name), part of Mei Plus. " + (tried ? "Trying on." : "Tap to try on.") }
         if tried { return "\(piece.name), trying on, \(piece.price) stars." }
         return "\(piece.name), \(piece.price) stars. Tap to try on."
     }
@@ -635,7 +665,7 @@ struct ClosetView: View {
 
     private func tap(_ piece: OutfitID) {
         Haptics.tap()
-        if store.owns(piece) {
+        if store.owns(piece) || store.isWearing(piece) {
             if !store.isWearing(piece) {
                 // Goes on: the piece flies from its tile onto Mei, then Mei shows it off.
                 fly([piece], from: tileFrames[piece]) {
@@ -668,7 +698,7 @@ struct ClosetView: View {
                 withAnimation(.easeOut(duration: 0.2)) { trying = piece }
                 bump()
                 react([(.surprised, .wide, false, 0.9), (.stand, .sparkle, false, 0.9)])
-                note = short > 0 ? "Just trying. \(short) more stars. No rush." : "How's this one?"
+                note = MeiPlus.locks(piece) ? "Just trying. It comes with Mei Plus." : short > 0 ? "Just trying. \(short) more stars. No rush." : "How's this one?"
             }
         }
     }

@@ -89,7 +89,7 @@ struct ProgressTab: View {
                     MeRow(icon: "tab-home-on", title: "\(MeiName.shown)'s room",
                           note: "Put up a poster, lights, a plant") {
                         HStack(spacing: 6) {
-                            Text("\(store.ownedDecor.count) of \(Decor.allCases.count)")
+                            Text("\(Decor.allCases.filter { store.owns($0) }.count) of \(Decor.allCases.count)")
                                 .font(Theme.font(16, .heavy))
                                 .foregroundStyle(Theme.muted)
                             Image(systemName: "chevron.right")

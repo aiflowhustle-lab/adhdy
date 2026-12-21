@@ -7,6 +7,8 @@ struct AnimationLabView: View {
     @EnvironmentObject var store: HabitStore
     @Environment(\.dismiss) private var dismiss
     @State private var playing: Item?
+    @ObservedObject private var plus = MeiPlus.shared
+    @AppStorage(MeiPlus.demoKey) private var plusDemo = false
 
     enum Item: String, Identifiable, CaseIterable {
         case firstTick, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
@@ -33,7 +35,7 @@ struct AnimationLabView: View {
             case .questDone: return "Quest done"
             case .questDoneGold: return "Quest done, all paws gold"
             case .questsAllDone: return "Third quest of the day"
-            case .paywall: return "Paywall (test)"
+            case .paywall: return "Mei Plus paywall"
             }
         }
         var note: String {
@@ -49,7 +51,7 @@ struct AnimationLabView: View {
             case .questDone: return "Tap \"I did it!\""
             case .questDoneGold: return "Tap \"I did it!\", just for fun"
             case .questsAllDone: return "Tap \"I did it!\" for All quests done"
-            case .paywall: return "Nothing is sold, prices are placeholders"
+            case .paywall: return "Needs the switch above, or the real plans"
             }
         }
     }
@@ -68,6 +70,19 @@ struct AnimationLabView: View {
                         .font(Theme.font(14, .semibold))
                         .foregroundStyle(Theme.muted)
                         .padding(.horizontal, 22)
+                    // Mei Plus as it will be once the App Store has it: Plus tags, the paywall, a purchase
+                    // that charges nothing. Off puts everything back.
+                    MeRow(icon: "glossy-star", title: "Try Mei Plus",
+                          note: "Sample prices. Nothing is charged.") {
+                        Toggle("Try Mei Plus", isOn: Binding(get: { plusDemo }, set: { plus.setDemo($0) }))
+                            .labelsHidden()
+                            .tint(Theme.action)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 10)
+                    .meSoftCard(radius: 36)
+                    .padding(.horizontal, 18)
                     VStack(spacing: 0) {
                         ForEach(Item.allCases) { item in
                             Button {
@@ -135,7 +150,7 @@ struct AnimationLabView: View {
         case .questDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 1, onClose: close)
         case .questDoneGold: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 3, onClose: close)
         case .questsAllDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 2, onClose: close)
-        case .paywall: PaywallPreviewView()
+        case .paywall: PaywallView()
         }
     }
 

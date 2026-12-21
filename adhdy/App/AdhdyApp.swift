@@ -6,6 +6,7 @@ struct AdhdyApp: App {
 
     init() {
         Theme.registerFonts()
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { MeiPlus.shared.start() }  // in tests the test store has to come first                  // what is paid for, and the two plans
         MeiNotifications.shared.register()      // Done and In 30 minutes on a habit reminder
     }
 

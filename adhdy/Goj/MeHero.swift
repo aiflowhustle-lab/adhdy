@@ -193,6 +193,7 @@ struct MeStreakBanner: View {
 /// Goj's closet as a row of round outfit badges; the ones not owned yet are grey and faint.
 struct MeClosetCard: View {
     @EnvironmentObject private var store: HabitStore
+    @ObservedObject private var plus = MeiPlus.shared      // its pieces count as owned
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -202,8 +203,8 @@ struct MeClosetCard: View {
             HStack(spacing: 0) {
                 HStack(spacing: -10) {
                     // Four badges: what he owns first, then the next ones to get.
-                    ForEach(Array((store.ownedOutfits.reversed() + OutfitID.inShop.filter { !store.owns($0) }).prefix(Phone.small ? 3 : 4))) { outfit in
-                        let owned = store.ownedOutfits.contains(outfit)
+                    ForEach(Array((store.ownedOutfits.reversed() + OutfitID.inShop.filter { store.owns($0) && !store.ownedOutfits.contains($0) } + OutfitID.inShop.filter { !store.owns($0) }).prefix(Phone.small ? 3 : 4))) { outfit in
+                        let owned = store.owns(outfit)
                         ZStack {
                             Circle().fill(owned ? Color.white : Color(hex: 0xEEF1FF))
                             // Not owned yet: the same icon, greyed and faint.
@@ -216,7 +217,7 @@ struct MeClosetCard: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(store.ownedOutfits.count) of \(OutfitID.inShop.count)")
+                    Text("\(OutfitID.inShop.filter { store.owns($0) }.count) of \(OutfitID.inShop.count)")
                         .font(Theme.font(16, .black))
                         .foregroundStyle(Theme.ink)
                     Text("\(store.stars) \(store.stars == 1 ? "star" : "stars")")
@@ -244,7 +245,7 @@ struct MeClosetCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(MeiName.shown)'s closet, \(store.ownedOutfits.count) of \(OutfitID.inShop.count) outfits, \(store.stars) stars")
+        .accessibilityLabel("\(MeiName.shown)'s closet, \(OutfitID.inShop.filter { store.owns($0) }.count) of \(OutfitID.inShop.count) outfits, \(store.stars) stars")
     }
 }
 

@@ -48,7 +48,7 @@ struct DebugScreen: View {
         case "add": AddHabitView()
         case "edit": if let h = store.today.first { AddHabitView(editing: h) }
         case "lab": AnimationLabView()
-        case "paywall": PaywallPreviewView()
+        case "paywall": PaywallView()
         case "insights": InsightsView()
         case "week": WeekRecapView(recap: store.weekSoFar, soFar: true)
         case "travels": SouvenirShelfView()

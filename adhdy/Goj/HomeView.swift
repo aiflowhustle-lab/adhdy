@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var showAllGoals = false
     @State private var showCloset = false
     @State private var showSettings = false
+    @State private var showPlus = false
     @State private var showJar = false
     @State private var showGood = false
     @State private var showMood = false
@@ -34,7 +35,7 @@ struct HomeView: View {
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
-            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil
+            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil || showPlus
     }
 
     // Goj and the celebration
@@ -140,6 +141,7 @@ struct HomeView: View {
             case .closet: ClosetView().environmentObject(store)
             }
         }
+        .fullScreenCover(isPresented: $showPlus) { PaywallView().environmentObject(store) }
         .fullScreenCover(item: $recap) { WeekRecapView(recap: $0) }
         .fullScreenCover(item: $dayDone) { show in
             DayDoneView(habits: show.habits) {
@@ -154,7 +156,10 @@ struct HomeView: View {
         .fullScreenCover(item: $moment) { m in
             GojMomentView(moment: m, openGift: { store.openGifts() }, done: {
                 moment = nil
-                if case .streak(let days) = m, days >= 7 { askForRating() }
+                if case .streak(let days) = m {
+                    // One ask at most: Apple's rating card, or Mei Plus, never both.
+                    if days >= 7, !ratingAsked { askForRating() } else { offerPlus(streak: days) }
+                }
             })
             .onAppear { if case .streak(let days) = m { store.streakWasShown(days) } }
         }
@@ -1156,6 +1161,18 @@ struct HomeView: View {
             guard let days = store.owedStreak(), isToday, !coverUp, shortcut == nil else { return }
             guard !cheering, cheer == nil, store.freshFind == nil else { return showWaitingStreak(after: 1.5) }
             moment = .streak(days)
+        }
+    }
+
+    /// Mei Plus shows itself at most twice, ever, after a streak celebration (`PlusOffer`). If anything
+    /// else has come up by then, it waits for another streak day.
+    private func offerPlus(streak: Int) {
+        guard PlusOffer.isDue(streak: streak, store: store) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            guard isToday, !coverUp, shortcut == nil, !showSouvenirs, store.owedStreak() == nil,
+                  UIApplication.shared.applicationState == .active else { return }
+            PlusOffer.countOffer()
+            showPlus = true
         }
     }
 
