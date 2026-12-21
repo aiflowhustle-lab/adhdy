@@ -105,7 +105,7 @@ struct RelateCardScreen: View {
         .padding(12)
         // Pale periwinkle paper, not white on a white page (owner, 2026-12-11: "too white").
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Self.paper))
-        .shadow(color: Color(hex: 0x3D5AD6).opacity(0.14), radius: 18, y: 10)
+        .shadow(color: Theme.action.opacity(0.14), radius: 18, y: 10)
         .rotationEffect(.degrees(-1.5))
     }
 

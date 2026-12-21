@@ -123,7 +123,7 @@ struct ChoresView: View {
             }
             .padding(.horizontal, 13)
             .frame(height: 32)
-            .background(Capsule().fill(Theme.action.opacity(0.6)))
+            .background(Capsule().fill(Theme.action.opacity(0.85)))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(left ? "\(paid) of \(all) quests that give paws done today" : "All \(all) done. More is just for fun.")
 

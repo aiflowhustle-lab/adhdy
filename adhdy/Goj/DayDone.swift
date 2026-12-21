@@ -390,7 +390,7 @@ private struct Mailbox: View {
             // Box with a round top.
             UnevenRoundedRectangle(topLeadingRadius: 80 * k, bottomLeadingRadius: 10 * k,
                                    bottomTrailingRadius: 10 * k, topTrailingRadius: 80 * k, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0x4A6AE0), Color(hex: 0x3D5AD6)], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [Color(hex: 0x6482F2), Theme.action], startPoint: .top, endPoint: .bottom))
                 .overlay(UnevenRoundedRectangle(topLeadingRadius: 80 * k, bottomLeadingRadius: 10 * k,
                                                 bottomTrailingRadius: 10 * k, topTrailingRadius: 80 * k, style: .continuous)
                     .strokeBorder(ink, lineWidth: 1.9))

@@ -12,10 +12,10 @@ enum WheelColors {
     static let button = Theme.action
     static let buttonOff = Color(hex: 0xAEBDF2)
     static let caption = Color(hex: 0x6E6E78)
-    static let badgeOuter = Color(hex: 0x3D5AD6)
+    static let badgeOuter = Theme.action
     static let badgeInner = Color(hex: 0x5873E3)
     static let resultBand = Color(hex: 0xE8EDFE)
-    static let resultIcon = Color(hex: 0x3D5AD6)
+    static let resultIcon = Theme.action
     static let card = Color.white
     static let cardIcon = Color(hex: 0x7F4AF5)
 
@@ -438,7 +438,7 @@ private struct WheelHub: View {
             Circle()
                 .fill(LinearGradient(colors: [Color(hex: 0xE3EAFF), .white], startPoint: .top, endPoint: .bottom))
                 .frame(width: 70, height: 70)
-                .overlay(Circle().strokeBorder(Color(hex: 0x3D5AD6), lineWidth: 1.6))
+                .overlay(Circle().strokeBorder(Theme.action, lineWidth: 1.6))
 
             GlossyPaw().frame(width: 50, height: 50)
         }
@@ -456,7 +456,7 @@ struct GlossyPaw: View {
     var body: some View {
         ZStack {
             SoftPaw().stroke(Color(hex: 0x2C409F), style: StrokeStyle(lineWidth: 2.6, lineJoin: .round))
-            SoftPaw().fill(Color(hex: 0x3D5AD6))
+            SoftPaw().fill(Theme.action)
             SoftPaw()
                 .fill(LinearGradient(colors: deep ? [Color(hex: 0x88A2FB), Color(hex: 0x5F7CEC), Color(hex: 0x4763DD)]
                                                     : [Color(hex: 0xA9BDFF), Color(hex: 0x7F9CFA), Color(hex: 0x5F7EEF)], startPoint: .top, endPoint: .bottom))

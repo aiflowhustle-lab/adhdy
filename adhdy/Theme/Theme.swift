@@ -52,7 +52,8 @@ enum Theme {
     /// Filled pieces on Me (tabs, notebook footers, the clip): a lighter, brighter periwinkle than
     /// `action`, which read as heavy there. White text on it must be 14 pt bold or bigger (3.3:1 at the top).
     static let periSoft = LinearGradient(colors: [Color(hex: 0x6B86F6), Color(hex: 0x5B74F0)], startPoint: .top, endPoint: .bottom)
-    static let action     = Color(hex: 0x3D5AD6)    // buttons, progress, selected (white text 5.7:1)
+    static let action     = Color(hex: 0x4F6FE8)    // buttons, progress, selected (owner, 2026-12-21: 0x3D5AD6 was too dark; white text 4.4:1, so keep it heavy)
+    static let quietIcon  = Color(hex: 0x8EA2F2)    // small row icons beside a label, so only the picked choice is strong
     static let paw        = Color(hex: 0xFFB43C)    // paws only
     static let doneGreen  = Color(hex: 0x2FBF71)    // ticked check
     static let checkWell  = Color(hex: 0xE2E7F8)    // empty check, pressed in

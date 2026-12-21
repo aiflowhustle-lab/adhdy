@@ -48,7 +48,7 @@ enum MeLook {
     static let section = Color(hex: 0x6B7594)        // grey section titles on the pale page (4.6:1)
     static let tileTop = Color(hex: 0xD6DEFF)
     static let tileBottom = Color(hex: 0xE9EDFF)
-    static let titleBlue = Color(hex: 0x3F4FC4)      // big type on the pale cards
+    static let titleBlue = Theme.action      // big type on the pale cards
 }
 
 /// The pale sky behind Me.

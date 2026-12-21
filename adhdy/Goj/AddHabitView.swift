@@ -281,9 +281,10 @@ struct AddHabitView: View {
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "pencil")
                             .font(.system(size: 10, weight: .black))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.action)
                             .frame(width: 22, height: 22)
-                            .background(Circle().fill(Theme.action))
+                            .background(Circle().fill(Theme.periWash))
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                             .offset(x: 5, y: 5)
                     }
             }
@@ -602,7 +603,7 @@ struct AddHabitView: View {
     private func rowMark(_ symbol: String) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 15, weight: .bold))
-            .foregroundStyle(Theme.action)
+            .foregroundStyle(Theme.quietIcon)
             .frame(width: 36, height: 36)
             .background(Circle().fill(Theme.periWash))
             .accessibilityHidden(true)
