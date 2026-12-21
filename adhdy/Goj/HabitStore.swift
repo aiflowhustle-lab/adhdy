@@ -34,6 +34,8 @@ struct Habit: Identifiable, Codable, Equatable {
     var steps: [String] = []
     var doneOn: Date? = nil
     var remindAt: Int? = nil             // minutes after midnight; nil = no reminder (added 2026-12-09)
+    var stepsTaken: Int? = nil           // tiny steps done, in order, and the day they were (2026-12-21)
+    var stepsOn: Date? = nil
 
     var tile: Color { Color(hex: tileHex) }
 
@@ -339,6 +341,60 @@ final class HabitStore: ObservableObject {
         return finishedTrip
     }
 
+    // MARK: Yesterday (2026-12-21)
+
+    /// Yesterday can still be ticked: doing it and forgetting to tap must not cost the streak. One day
+    /// back only, and never a day before the first one.
+    func canFix(_ day: Date, now: Date = Date()) -> Bool {
+        let cal = Calendar.current
+        guard let yesterday = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: now)) else { return false }
+        return cal.isDate(day, inSameDayAs: yesterday) && yesterday >= cal.startOfDay(for: startDate)
+    }
+
+    /// Home offers it only while yesterday has no tick at all, had something to do and was not a day off.
+    func offersYesterday(now: Date = Date()) -> Bool {
+        guard let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now), canFix(yesterday, now: now),
+              wins(on: yesterday) == 0, !isOnBreak(Calendar.current.startOfDay(for: yesterday)) else { return false }
+        return !habits(on: yesterday).isEmpty
+    }
+
+    /// Ticks or un-ticks a habit for yesterday, with the same paws as any tick. Today's own tick stays
+    /// as it is. Returns true if a trip finished.
+    @discardableResult
+    func toggleYesterday(_ habit: Habit, now: Date = Date()) -> Bool {
+        let cal = Calendar.current
+        guard let yesterday = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: now)), canFix(yesterday, now: now),
+              let i = habits.firstIndex(where: { $0.id == habit.id }) else { return false }
+        var finishedTrip = false
+        if let j = completions.lastIndex(where: { $0.habitID == habit.id && cal.isDate($0.date, inSameDayAs: yesterday) }) {
+            completions.remove(at: j)
+            if habits[i].repeatRule == .once { habits[i].doneOn = nil }
+            let back = min(paws, pawsPerHabit)
+            paws -= back
+            pawsEver -= back
+        } else {
+            let at = cal.date(bySettingHour: 12, minute: 0, second: 0, of: yesterday) ?? yesterday
+            if habits[i].repeatRule == .once { habits[i].doneOn = at }
+            let place = completions.lastIndex { $0.date <= at }.map { $0 + 1 } ?? 0    // ticks stay in order
+            completions.insert(Completion(habitID: habit.id, date: at), at: place)
+            finishedTrip = addPaws(pawsPerHabit)
+            // The run is whole again: the big days it had before yesterday were celebrated already.
+            if wins(on: yesterday) == 1 {
+                streakShown = max(streakShown, streak(asOf: now) - 1 - (didWin(on: now) ? 1 : 0))
+            }
+        }
+        save()
+        return finishedTrip
+    }
+
+    /// The tiny steps done on a habit (`takeStep` and `undoStep` in TinySteps.swift).
+    func setSteps(_ id: UUID, taken: Int, on now: Date) {
+        guard let i = habits.firstIndex(where: { $0.id == id }) else { return }
+        habits[i].stepsTaken = taken
+        habits[i].stepsOn = now
+        save()
+    }
+
     func add(_ habit: Habit) {
         habits.append(habit)
         save()
@@ -349,6 +405,10 @@ final class HabitStore: ObservableObject {
         guard let i = habits.firstIndex(where: { $0.id == habit.id }) else { return }
         var changed = habit
         changed.doneOn = habits[i].doneOn
+        // Steps already done stay done as long as they still read the same.
+        let same = zip(changed.steps, habits[i].steps).prefix { $0 == $1 }.count
+        changed.stepsTaken = habits[i].stepsTaken.map { min($0, same) }
+        changed.stepsOn = habits[i].stepsOn
         habits[i] = changed
         save()
     }

@@ -279,14 +279,20 @@ struct SitWithMeiView: View {
                                 .padding(.horizontal, 24)
                         }
                     }
-                    .frame(width: 210, height: 210)
+                    .frame(width: ringSize, height: ringSize)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(Int(ceil(left / 60))) minutes left. \(s.task)")
-                    Text(s.isPaused ? "Paused. Take your time." : workLine(left: left, total: s.total))
-                        .font(Theme.font(17, .heavy))
-                        .foregroundStyle(Theme.ink)
+                    if stepHabit == nil {
+                        Text(s.isPaused ? "Paused. Take your time." : workLine(left: left, total: s.total))
+                            .font(Theme.font(17, .heavy))
+                            .foregroundStyle(Theme.ink)
+                    }
                 }
                 .onChange(of: left <= 0, initial: true) { _, over in if over && finished == nil { finish(early: false) } }
+            }
+            // A split habit: the step to do now takes the place of Mei's line (2026-12-21).
+            if let habit = stepHabit {
+                StepBox(habit: habit, onDone: { stepDone(habit) }, onUndo: { store.undoStep(habit) })
             }
             HStack(spacing: 12) {
                 Button {
@@ -322,6 +328,18 @@ struct SitWithMeiView: View {
                 finish(early: false)
             }
         }
+    }
+
+    /// The running habit, when it has tiny steps still to do.
+    private var stepHabit: Habit? {
+        guard let id = session?.habitID else { return nil }
+        return store.habits.first { $0.id == id && $0.currentStep != nil }
+    }
+    private var ringSize: CGFloat { stepHabit == nil ? 210 : Phone.small ? 160 : 190 }
+
+    /// The last step is the whole thing done, the same as "I'm done".
+    private func stepDone(_ habit: Habit) {
+        if store.takeStep(habit) { smile(for: 1.4) } else { finish(early: false) }
     }
 
     private func workLine(left: TimeInterval, total: TimeInterval) -> String {

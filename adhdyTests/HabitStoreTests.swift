@@ -866,4 +866,122 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(StarterFix.plan(picked: [], declined: [], answers: [:], blockers: []).map(\.title),
                        Array(HabitStore.starterPlan(answers: [:], blockers: []).prefix(3)).map(\.title))
     }
+
+    // MARK: Tiny steps (2026-12-21)
+
+    private func splitHabit(_ rule: RepeatRule = .daily) -> (HabitStore, UUID) {
+        let s = HabitStore(defaults: scratch(), live: false)
+        let h = Habit(title: "Go for a walk", repeatRule: rule, steps: ["Shoes on", "Open the door", "Walk"])
+        s.add(h)
+        return (s, h.id)
+    }
+
+    func testStepsComeOneAtATimeAndTheLastTicksTheHabit() {
+        let (s, id) = splitHabit()
+        func h() -> Habit { s.habits.first { $0.id == id }! }
+        XCTAssertEqual(h().currentStep?.text, "Shoes on")
+        XCTAssertTrue(s.takeStep(h()))
+        XCTAssertTrue(s.takeStep(h()))
+        XCTAssertEqual(h().currentStep?.text, "Walk")
+        s.undoStep(h())
+        XCTAssertEqual(h().currentStep?.text, "Open the door")
+        XCTAssertTrue(s.takeStep(h()))
+        XCTAssertEqual(s.pawsEver, 0, "steps give no paws")
+        XCTAssertFalse(s.takeStep(h()), "the last step ticks the habit")
+        s.toggle(h())
+        XCTAssertNil(h().currentStep)
+        s.toggle(h())
+        XCTAssertEqual(h().currentStep?.text, "Walk", "un-ticked: back on the last step")
+    }
+
+    func testStepsBeginAgainTheNextDayButNotForAOneTimeHabit() {
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: Date())!
+        for (rule, left) in [(RepeatRule.daily, 0), (.once, 1)] {
+            let (s, id) = splitHabit(rule)
+            s.takeStep(s.habits.first { $0.id == id }!)
+            XCTAssertEqual(s.habits.first { $0.id == id }!.stepsDone(on: tomorrow), left)
+        }
+    }
+
+    func testEditingKeepsTheStepsThatReadTheSame() {
+        let (s, id) = splitHabit()
+        func h() -> Habit { s.habits.first { $0.id == id }! }
+        s.takeStep(h()); s.takeStep(h())
+        var changed = h()
+        changed.steps = ["Shoes on", "Take the keys", "Walk", "Home again"]
+        s.update(changed)
+        XCTAssertEqual(h().currentStep?.text, "Take the keys")
+        changed.steps = []
+        s.update(changed)
+        XCTAssertNil(h().currentStep)
+    }
+
+    func testAHabitFromAnOlderSaveHasNoStepsDone() throws {
+        let old = #"{"id":"\#(UUID().uuidString)","title":"Walk","duration":"","icon":"icon-star","tileHex":1,"time":"Anytime","repeatRule":"Every day","steps":["A","B"]}"#
+        XCTAssertEqual(try JSONDecoder().decode(Habit.self, from: Data(old.utf8)).currentStep?.text, "A")
+    }
+
+    // MARK: Yesterday (2026-12-21)
+
+    /// A daily habit ticked on each of the days that many days ago; the first day is the earliest one.
+    private func store(ago days: [Int], shown: Int? = nil, rule: RepeatRule = .daily) -> HabitStore {
+        let defaults = scratch(), h = Habit(title: "Water", repeatRule: rule)
+        let ticks = days.sorted(by: >).map { Completion(habitID: h.id, date: cal.date(byAdding: .day, value: -$0, to: Date())!) }
+        let snap = HabitStore.Snapshot(habits: [h], completions: ticks, paws: 0, tripIndex: 0, giftsReady: 0,
+                                       startDate: cal.date(byAdding: .day, value: -(days.max() ?? 0), to: Date())!,
+                                       pawsEver: 0, streakShown: shown)
+        defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        return HabitStore(defaults: defaults, live: false)
+    }
+    private var yesterday: Date { cal.date(byAdding: .day, value: -1, to: Date())! }
+
+    func testTickingYesterdaySavesTheStreak() {
+        let s = store(ago: [8, 7, 6, 5, 4, 3, 2])
+        XCTAssertTrue(s.offersYesterday())
+        s.toggleYesterday(s.habits[0])
+        XCTAssertEqual(s.streak, 8)
+        XCTAssertEqual(s.wins(on: yesterday), 1)
+        XCTAssertEqual(s.pawsEver, 5)
+        XCTAssertFalse(s.habits[0].isDoneToday, "today is still open")
+        XCTAssertFalse(s.offersYesterday())
+        s.toggle(s.habits[0])
+        XCTAssertEqual(s.streak, 9)
+        s.toggleYesterday(s.habits[0])
+        XCTAssertEqual(s.wins(on: yesterday), 0)
+        XCTAssertTrue(s.habits[0].isDoneToday, "today's tick stays")
+        XCTAssertEqual(s.pawsEver, 15, "today's 5 and its daily bonus of 10")
+    }
+
+    func testOnlyYesterdayCanBeFixed() {
+        let s = store(ago: [5])
+        XCTAssertTrue(s.canFix(yesterday))
+        for n in [0, 2, 3, -1] { XCTAssertFalse(s.canFix(cal.date(byAdding: .day, value: -n, to: Date())!)) }
+        let new = HabitStore(defaults: scratch(), live: false)
+        XCTAssertFalse(new.canFix(yesterday), "not a day before the first one")
+        new.toggleYesterday(new.habits[0])
+        XCTAssertTrue(new.completions.isEmpty)
+    }
+
+    func testARepairedStreakDoesNotCelebrateOldDaysAgain() {
+        // 10 days up to the day before yesterday; the lost streak was already noticed.
+        let s = store(ago: Array(2...11), shown: 0)
+        s.toggleYesterday(s.habits[0])
+        XCTAssertEqual(s.streak, 11)
+        XCTAssertNil(s.owedStreak(), "3 and 7 were celebrated before")
+        // Day 7 itself, reached by yesterday's tick, is new.
+        let t = store(ago: Array(2...7), shown: 0)
+        t.toggleYesterday(t.habits[0])
+        XCTAssertEqual(t.owedStreak(), 7)
+    }
+
+    func testYesterdayStaysAfterASave() {
+        let defaults = scratch()
+        let h = Habit(title: "Water")
+        let snap = HabitStore.Snapshot(habits: [h], completions: [], paws: 0, tripIndex: 0, giftsReady: 0,
+                                       startDate: cal.date(byAdding: .day, value: -4, to: Date())!)
+        defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        let s = HabitStore(defaults: defaults, live: false)
+        s.toggleYesterday(h)
+        XCTAssertEqual(HabitStore(defaults: defaults, live: false).wins(on: yesterday), 1)
+    }
 }

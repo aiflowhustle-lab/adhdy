@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var showMood = false
     @State private var showFocus = false
     @State private var focusHabit: Habit?
+    @State private var openSteps: UUID?          // the habit showing its tiny steps
     @Environment(\.requestReview) private var requestReview
     /// Asked once, after the 7-day streak moment closes: a good day, never in the middle of a task.
     @AppStorage("goj.rating.asked") private var ratingAsked = false
@@ -75,6 +76,8 @@ struct HomeView: View {
     private var cal: Calendar { Calendar.current }
     private var isToday: Bool { cal.isDateInToday(day) }
     private var isPast: Bool { day < cal.startOfDay(for: Date()) }
+    /// Yesterday can still be ticked (2026-12-21).
+    private var canFix: Bool { store.canFix(day) }
 
     var body: some View {
         ZStack {
@@ -185,6 +188,7 @@ struct HomeView: View {
             day = cal.startOfDay(for: Date())     // midnight: back to the new today
         }
         .onChange(of: store.currentBatch.map(\.id)) { showMore = false }
+        .onChange(of: day) { openSteps = nil }
         .onChange(of: coverUp) { if !coverUp { tellWaitingFind(); showWaitingStreak() } }
     }
 
@@ -523,6 +527,7 @@ struct HomeView: View {
         if isToday { return store.idleLine }
         let list = store.habits(on: day)
         if isPast {
+            if canFix, !list.isEmpty, store.wins(on: day) == 0 { return "Did you do one yesterday? Tap it. It still counts." }
             if store.status(of: day) == .rest { return "Rest day. That still counts." }
             if list.contains(where: { store.isDone($0, on: day) }) { return "Look at that day. You showed up." }
             return "That day's done. No need to fix it."
@@ -642,6 +647,16 @@ struct HomeView: View {
                 }
             }
 
+            if isToday && store.offersYesterday() {
+                quietPill("Did one yesterday? Tick it", icon: "chevron.right") {
+                    if let y = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date())) { go(to: y) }
+                }
+                .accessibilityHint("Shows yesterday, so you can tick what you did")
+                .allowsHitTesting(!cheering)
+            } else if !isToday {
+                quietPill("Back to today", icon: "chevron.right") { go(to: cal.startOfDay(for: Date())) }
+            }
+
             // Under everything (owner, 2026-12-09), so the three habits get the room: a quiet
             // frosted pill, not a white one between the cards and "Add a goal".
             if !store.habits.isEmpty {
@@ -697,6 +712,32 @@ struct HomeView: View {
         .animation(.spring(response: 0.45, dampingFraction: 0.85), value: rows.map(\.id))
     }
 
+    private func go(to d: Date) { withAnimation(.easeInOut(duration: 0.25)) { day = d } }
+
+    /// A quiet frosted pill on its own row, like "N more later".
+    private func quietPill(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Text(title).font(Theme.font(14, .heavy))
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .heavy))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(Color.white.opacity(0.18)))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+        .frame(maxWidth: .infinity)
+        .padding(.top, 2)
+    }
+
     /// The tilt pattern from the design: -2°, 1.5°, -1.5°, 2°, then repeat.
     /// Straight since 2026-12-09 (owner vs Finch: a calmer list); the design's were -2, 1.5, -1.5, 2.
     static let tilts: [Double] = [0, 0, 0, 0]
@@ -707,15 +748,16 @@ struct HomeView: View {
             ForEach(Array(list.enumerated()), id: \.element.id) { i, habit in
                 ChainCard(habit: habit,
                           done: store.isDone(habit, on: day),
-                          editable: isToday,
+                          editable: isToday || canFix,
                           tilt: Self.tilts[i % Self.tilts.count],
                           kick: cardKicks[habit.id],
                           // Hold a card to change it (owner, 2026-12-19: straight to edit, no menu).
-                          onHold: { editingHabit = habit }) {
+                          onHold: { editingHabit = habit },
+                          steps: stepsControl(habit)) {
                     kick(card: habit.id)
                     if i > 0 { kick(chain: list[i - 1].id) }
                     if i < list.count - 1 { kick(chain: habit.id) }
-                    if isToday { tick(habit) } else { Haptics.tap() }
+                    if isToday { tick(habit) } else if canFix { tickYesterday(habit) } else { Haptics.tap() }
                 }
                 .accessibilityAction(named: "Edit") { editingHabit = habit }
                 .zIndex(2)
@@ -733,6 +775,36 @@ struct HomeView: View {
         }
         .padding(.horizontal, 4)
         .padding(.top, 6)
+    }
+
+    /// A split habit on today's list: a tap opens it into its steps instead of ticking it.
+    private func stepsControl(_ habit: Habit) -> ChainCard.Steps? {
+        guard isToday, habit.currentStep != nil else { return nil }
+        return ChainCard.Steps(open: openSteps == habit.id, toggle: {
+            Haptics.tap()
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { openSteps = openSteps == habit.id ? nil : habit.id }
+        }, done: { stepDone(habit) }, undo: { store.undoStep(habit) })
+    }
+
+    /// One step is a small win: Mei looks happy and says how many are left. The last one ticks the habit.
+    private func stepDone(_ habit: Habit) {
+        guard store.takeStep(habit) else {
+            openSteps = nil
+            kick(card: habit.id)
+            tick(habit)
+            return
+        }
+        guard !cheering, let left = store.habits.first(where: { $0.id == habit.id }).map({ $0.steps.count - $0.stepsDone() }) else { return }
+        celebrationID += 1
+        let cid = celebrationID
+        play([(.happy, 1.4)])
+        let words = left == 1 ? "Nice. One step left." : "Nice. \(left) steps left."
+        withAnimation(.easeInOut(duration: 0.25)) { cheer = words }
+        UIAccessibility.post(notification: .announcement, argument: words)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
+            guard cid == celebrationID else { return }
+            withAnimation(.easeInOut) { cheer = nil }
+        }
     }
 
     private func kick(card id: UUID) {
@@ -915,8 +987,29 @@ struct HomeView: View {
                   bigger: finishedTrip, then: after, big: big, late: postsDay)
     }
 
+    /// A habit done yesterday and ticked now: the usual cheer, and the streak it saved.
+    private func tickYesterday(_ habit: Habit) {
+        let wasDone = store.isDone(habit, on: day)
+        let first = store.wins(on: day) == 0
+        let before = store.paws, tripBefore = store.tripIndex, totalBefore = store.pawsEver
+        if !wasDone {
+            shownPaws = before
+            shownTrip = tripBefore
+            if cheer == nil { cheer = line }
+        }
+        var finishedTrip = false
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { finishedTrip = store.toggleYesterday(habit) }
+        if wasDone { Haptics.tap(); return }
+        let days = store.streak
+        celebrate(from: habit.id, pawsBefore: before, tripBefore: tripBefore,
+                  earned: max(store.pawsEver - totalBefore, store.pawsPerHabit), bigger: finishedTrip,
+                  big: finishedTrip ? tripMoment() : store.owedStreak().map { .streak($0) },
+                  words: first && days > 1 ? "Got it. Your streak is \(days) days." : "Got it. That counts.")
+    }
+
     private func celebrate(from id: UUID, pawsBefore: Int, tripBefore: Int, earned: Int, bigger: Bool,
-                           then after: [(GojPet.Face, Double)] = [], big: GojMoment? = nil, late: Bool = false) {
+                           then after: [(GojPet.Face, Double)] = [], big: GojMoment? = nil, late: Bool = false,
+                           words: String? = nil) {
         // With "Day done" over Home, what follows the cheer waits until it has closed.
         let later = late ? 4.6 : 0.0
         celebrationID += 1
@@ -930,7 +1023,7 @@ struct HomeView: View {
             // A daily bonus is named, so the extra paws are felt and not a mystery.
             let bonus = earned - store.pawsPerHabit
             cheer = bigger ? "Trip done! A gift is waiting."
-                : bonus > 0 ? "Nice run. \(bonus) bonus paws." : store.cheerLine()
+                : words ?? (bonus > 0 ? "Nice run. \(bonus) bonus paws." : store.cheerLine())
         }
         cheerFace = [.cheer, .cheer2, .cheer3].filter { $0 != cheerFace }.randomElement() ?? .cheer
         cheering = true
@@ -1083,8 +1176,16 @@ struct ChainCard: View {
     let tilt: Double
     let kick: Kick?
     var onHold: (() -> Void)? = nil
+    /// Only for a habit split into tiny steps and not done: a tap opens the card, the check ticks it all.
+    var steps: Steps? = nil
     let onTap: () -> Void
 
+    struct Steps {
+        var open: Bool
+        var toggle: () -> Void
+        var done: () -> Void
+        var undo: () -> Void
+    }
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1098,7 +1199,7 @@ struct ChainCard: View {
                 .scaleEffect(!reduceMotion && pressed ? 0.95 : 1)
                 .animation(pressed ? .easeOut(duration: 0.12) : .spring(response: 0.3, dampingFraction: 0.55), value: pressed)
                 .contentShape(Rectangle())
-                .onTapGesture(perform: onTap)
+                .onTapGesture(perform: steps?.toggle ?? onTap)
                 .onLongPressGesture(minimumDuration: 0.45, perform: {
                     Haptics.typeTick()
                     onHold()
@@ -1106,6 +1207,12 @@ struct ChainCard: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { onTap() }
+                .accessibilityActions {
+                    if let steps {
+                        Button("Step done", action: steps.done)
+                        if habit.stepsDone() > 0 { Button("Back to the step before", action: steps.undo) }
+                    }
+                }
         } else {
             Button(action: onTap) { face }
                 .buttonStyle(CardPress(animate: !reduceMotion))
@@ -1116,7 +1223,7 @@ struct ChainCard: View {
         pressable
             .modifier(KickRotation(kick: kick, keys: Keyframes.swing,
                                    duration: Keyframes.swingDuration, pivotY: -24))
-            .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)")
+            .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)\(stepWords)")
                                          : "\(habit.title), \(done ? "done" : "not done")")
             .onChange(of: done) { _, now in
                 guard now, !reduceMotion else { return }
@@ -1128,7 +1235,33 @@ struct ChainCard: View {
             }
     }
 
+    private var stepWords: String {
+        guard steps != nil, let s = habit.currentStep else { return "" }
+        return ". Step \(s.index + 1) of \(habit.steps.count): \(s.text)"
+    }
+
     private var face: some View {
+        VStack(spacing: 10) {
+            row
+            if let steps, steps.open {
+                StepBox(habit: habit, onDone: steps.done, onUndo: steps.undo)
+                    .transition(.opacity)
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 14)
+        .padding(.top, 10)               // about 20% lower than the first 80 pt cards (owner, 2026-12-09)
+        .padding(.bottom, steps?.open == true ? 14 : 10)
+        .frame(minHeight: 44)
+        // A split card's shadow comes from the white shape alone, or the step box inside gets one too.
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white)
+            .shadow(color: steps == nil ? .clear : Theme.periShadow, radius: 12, x: 0, y: 6))
+        .shadow(color: steps == nil ? Theme.periShadow : .clear, radius: 12, x: 0, y: 6)
+        .rotationEffect(.degrees(tilt))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
                 Image(habit.icon)
@@ -1139,7 +1272,8 @@ struct ChainCard: View {
                     .background(Circle().fill(habit.tile))
                     .opacity(done ? 0.6 : 1)
             }
-            Text(habit.title)
+            VStack(alignment: .leading, spacing: 1) {
+              Text(habit.title)
                 .font(Theme.font(18, .heavy))
                 .strikethrough(done, color: Theme.muted)
                 .foregroundStyle(done ? Theme.muted : Theme.ink)
@@ -1147,6 +1281,16 @@ struct ChainCard: View {
                 .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.82)   // one line beside the "+5" when it nearly fits
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+              if let steps {
+                HStack(spacing: 5) {
+                    Text(habit.stepsLine).font(Theme.font(13, .bold))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .heavy))
+                        .rotationEffect(.degrees(steps.open ? 180 : 0))
+                }
+                .foregroundStyle(Theme.action)
+              }
+            }
             if !done, editable, !typeSize.isAccessibilitySize {
                 // What this tick earns, in the paws' gold.
                 HStack(spacing: 3) {
@@ -1159,16 +1303,11 @@ struct ChainCard: View {
                 }
                 .accessibilityHidden(true)
             }
-            check
+            if steps == nil { check } else {
+                Button(action: onTap) { check }      // the whole habit at once
+                    .buttonStyle(PressScale())
+            }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 14)
-        .padding(.vertical, 10)          // about 20% lower than the first 80 pt cards (owner, 2026-12-09)
-        .frame(minHeight: 44)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
-        .shadow(color: Theme.periShadow, radius: 12, x: 0, y: 6)
-        .rotationEffect(.degrees(tilt))
-        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private var check: some View {
