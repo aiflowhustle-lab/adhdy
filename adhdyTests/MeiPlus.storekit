@@ -21,7 +21,13 @@
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "6400000001",
-          "introductoryOffer": null,
+          "introductoryOffer": {
+            "displayPrice": "0.00",
+            "internalID": "6400000003",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P3D"
+          },
           "localizations": [
             {
               "description": "All Mei Plus extras, billed yearly",

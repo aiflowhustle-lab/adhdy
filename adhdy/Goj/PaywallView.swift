@@ -147,12 +147,12 @@ struct PaywallView: View {
             .padding(.top, Phone.small ? 10 : 16)
 
             // The full price again right under the button, in words that can be read.
-            Text(note ?? plan.map { "Extra outfits, room pieces and the cloud island.\n\($0.terms) Renews until you cancel in your Apple account." } ?? " ")
+            Text(note ?? plan.map { "Extra outfits, room pieces and the cloud island.\n\($0.terms) \($0.renewal)" } ?? " ")
                 .font(Theme.font(12, note == nil ? .semibold : .heavy, scales: false))
                 .foregroundStyle(note == nil ? Theme.muted : Theme.ink)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 32, alignment: .top)
+                .fixedSize(horizontal: false, vertical: true)       // after the frame, or three lines run into the links
                 .padding(.horizontal, 12)
                 .padding(.top, Phone.small ? 6 : 10)
 
@@ -216,8 +216,15 @@ struct PaywallView: View {
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                if let trial = p.trial {
+                    Text("\(trial) free first")
+                        .font(Theme.font(13, .black, scales: false))
+                        .foregroundStyle(Theme.action)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, 16)
             .padding(.vertical, Phone.small ? 11 : 15)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color(hex: 0xEEF2FF) : .white))

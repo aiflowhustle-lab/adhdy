@@ -29,7 +29,12 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertEqual(PlusPlan.saving(year: Decimal(string: "39.99")!, month: Decimal(string: "6.99")!), 52)
         XCTAssertNil(PlusPlan.saving(year: 60, month: 5), "no badge when a year saves nothing")
         var trial = PlusPlan.samples[1]
+        XCTAssertEqual(trial.terms, "3 days free, then $39.99 a year.")
+        XCTAssertTrue(trial.renewal.contains("you pay nothing"))
+        XCTAssertNil(PlusPlan.samples[0].trial, "only the yearly plan has a trial")
+        trial.trial = nil
         XCTAssertEqual(trial.terms, "$39.99 a year.")
+        XCTAssertEqual(trial.button, "Get Mei Plus")
         trial.trial = "14 days"
         XCTAssertEqual(trial.terms, "14 days free, then $39.99 a year.")
         XCTAssertEqual(trial.button, "Start 14 days free")
@@ -59,6 +64,7 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertEqual(plus.plans.map(\.price), ["$6.99", "$39.99"])
         XCTAssertEqual(plus.plans.last?.save, 52)
         XCTAssertEqual(plus.plans.last?.perMonth, "$3.34")
+        XCTAssertEqual(plus.plans.map(\.trial), [nil, "3 days"])
         XCTAssertTrue(plus.onSale)
         await plus.refresh()
         XCTAssertFalse(plus.active)
@@ -71,7 +77,10 @@ final class MeiPlusTests: XCTestCase {
         let outcome = await plus.buy(try XCTUnwrap(plus.plans.last))
         XCTAssertEqual(outcome, .bought)
         XCTAssertTrue(plus.active)
-        XCTAssertNotNil(plus.until)
+        XCTAssertTrue(plus.inTrial)
+        let left = try XCTUnwrap(plus.until).timeIntervalSinceNow
+        XCTAssertLessThan(left, 4 * 86_400, "the free days, not a whole year")
+        XCTAssertNil(plus.plans.last?.trial, "one trial per person")
         XCTAssertTrue(store.owns(.moonRug))
         XCTAssertTrue(store.owns(Decor.wallMoon))
         store.wear(.moonRug)

@@ -44,6 +44,8 @@ final class MeiPlus: ObservableObject {
     /// When the paid time ends, and whether it renews then.
     @Published private(set) var until: Date?
     @Published private(set) var renews = true
+    /// Still in the free days of a trial: nothing has been charged yet.
+    @Published private(set) var inTrial = false
 
     enum Outcome: Equatable { case bought, cancelled, waiting, failed }
 
@@ -99,6 +101,9 @@ final class MeiPlus: ObservableObject {
             if case .verified(let t) = result, Self.ids.contains(t.productID), t.revocationDate == nil { found = t }
         }
         until = found?.expirationDate
+        inTrial = found.map(Self.isTrial) ?? false
+        // Apple gives one trial per person: once it is used, the page must stop offering it.
+        if found != nil { for i in plans.indices { plans[i].trial = nil } }
         if active != (found != nil) { active = found != nil }
         guard let group = found?.subscriptionGroupID,
               let statuses = try? await Product.SubscriptionInfo.status(for: group) else { return }
@@ -109,10 +114,16 @@ final class MeiPlus: ObservableObject {
         }
     }
 
+    nonisolated private static func isTrial(_ t: StoreKit.Transaction) -> Bool {
+        if #available(iOS 17.2, *) { return t.offer?.type == .introductory && t.offer?.paymentMode == .freeTrial }
+        return t.offerType == .introductory          // the only introductory offer there is, is the free trial
+    }
+
     func buy(_ plan: PlusPlan) async -> Outcome {
         guard let product = plan.product else {
             guard demo else { return .failed }
             UserDefaults.standard.set(true, forKey: Self.demoOwnedKey)
+            demoTrial = plan.trial != nil
             useDemo()
             return .bought
         }
@@ -150,11 +161,14 @@ final class MeiPlus: ObservableObject {
     nonisolated static let demoOwnedKey = "goj.plus.demoOwned"
     var demo: Bool { BuildInfo.isTesting && UserDefaults.standard.bool(forKey: Self.demoKey) }
 
+    private var demoTrial = false
+
     func setDemo(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Self.demoKey)
         UserDefaults.standard.set(false, forKey: Self.demoOwnedKey)
         plans = []
         active = false
+        inTrial = false
         until = nil
         onSale = UserDefaults.standard.bool(forKey: "goj.plus.onSale")
         Task { await refresh(); await load() }
@@ -165,7 +179,8 @@ final class MeiPlus: ObservableObject {
         goOnSale()
         let owned = UserDefaults.standard.bool(forKey: Self.demoOwnedKey)
         if active != owned { active = owned }
-        until = owned ? Calendar.current.date(byAdding: .year, value: 1, to: Date()) : nil
+        inTrial = owned && demoTrial
+        until = owned ? Calendar.current.date(byAdding: inTrial ? .day : .year, value: inTrial ? 3 : 1, to: Date()) : nil
     }
 }
 
@@ -180,19 +195,24 @@ struct PlusPlan: Identifiable, Equatable {
     /// The year's price for one month, rounded up so it never looks cheaper than it is.
     var perMonth: String?
     var save: Int?
-    /// "7 days", when App Store Connect has a free trial and this person can still use it.
+    /// "3 days" (the yearly plan; owner, 2026-12-22), when App Store Connect has a free trial and this person can still use it.
     var trial: String?
     var product: Product?
 
     static let samples = [
         PlusPlan(id: MeiPlus.monthlyID, yearly: false, price: "$6.99"),
-        PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$39.99", perMonth: "$3.34", save: 52),
+        PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$39.99", perMonth: "$3.34", save: 52, trial: "3 days"),
     ]
 
     /// What is charged and when, in one line.
     var terms: String {
         let billed = "\(price) a \(yearly ? "year" : "month")"
         return trial.map { "\($0) free, then \(billed)." } ?? "\(billed)."
+    }
+    /// How it renews, and how to pay nothing (Apple charges up to a day before a trial ends).
+    var renewal: String {
+        trial == nil ? "Renews until you cancel in your Apple account."
+            : "Renews until you cancel.\nCancel a day before the trial ends and you pay nothing."
     }
     var button: String { trial.map { "Start \($0) free" } ?? "Get Mei Plus" }
 
