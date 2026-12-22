@@ -230,11 +230,9 @@ struct PlusPlan: Identifiable, Equatable {
         let billed = "\(price) a \(yearly ? "year" : "month")"
         return billed + (trial.map { " after \($0) free," } ?? "") + " until you cancel."
     }
-    /// Only the last page starts the trial, so only its button says "free", with the real length.
-    var button: String {
-        guard let trial, let gap = trial.firstIndex(of: " ") else { return "Get Mei Plus" }
-        return "Start my \(trial[..<gap]) free\(trial[gap...])"          // "3 days": "Start my 3 free days"
-    }
+    /// Only the last page starts the trial, so only its button says "free" (owner, 2026-12-22). How long
+    /// it lasts and the price after it stand right over the button (`terms`), as Apple asks.
+    var button: String { trial == nil ? "Get Mei Plus" : "Try for free" }
 
     static func monthly(ofYear price: Decimal, digits: Int = 2) -> Decimal {
         var twelfth = price / 12, up = Decimal()
@@ -370,6 +368,20 @@ enum PlusOffer {
         case 1: return streak >= 30
         default: return false
         }
+    }
+
+    /// Once ever, right after the welcome's last screen (owner: "yes", 2026-12-22). It counts as seen, so
+    /// the streak offers stay quiet for the next 30 days.
+    static let welcomeKey = "goj.plus.welcomeShown"
+    static func isDueAfterWelcome(selling: Bool, active: Bool, hasPlans: Bool, shown: Bool) -> Bool {
+        selling && !active && hasPlans && !shown
+    }
+    @MainActor static func takeWelcomeOffer() -> Bool {
+        let d = UserDefaults.standard, plus = MeiPlus.shared
+        guard isDueAfterWelcome(selling: plus.onSale, active: plus.active, hasPlans: !plus.plans.isEmpty,
+                                shown: d.bool(forKey: welcomeKey)) else { return false }
+        d.set(true, forKey: welcomeKey)
+        return true
     }
 
     static func noteSeen(now: Date = Date()) {

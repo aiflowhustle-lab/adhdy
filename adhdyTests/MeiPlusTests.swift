@@ -23,6 +23,18 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertFalse(due(100, offers: 2, daysAgo: 400), "never a third time")
     }
 
+    func testTheWelcomeShowsItOnceAndOnlyWhenItCanBeBought() {
+        func due(_ selling: Bool = true, active: Bool = false, plans: Bool = true, shown: Bool = false) -> Bool {
+            PlusOffer.isDueAfterWelcome(selling: selling, active: active, hasPlans: plans, shown: shown)
+        }
+        XCTAssertTrue(due())
+        XCTAssertFalse(due(false), "the free version never shows it")
+        XCTAssertFalse(due(active: true), "already bought")
+        XCTAssertFalse(due(plans: false), "no prices, no page")
+        XCTAssertFalse(due(shown: true), "once ever")
+        XCTAssertFalse(self.due(7, daysAgo: 4), "and then a month of quiet")
+    }
+
     func testThePricesNeverLookBetterThanTheyAre() {
         XCTAssertEqual(PlusPlan.monthly(ofYear: Decimal(string: "39.99")!), Decimal(string: "3.34")!)
         XCTAssertEqual(PlusPlan.monthly(ofYear: 4500, digits: 0), 375)
@@ -36,8 +48,8 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertEqual(trial.button, "Get Mei Plus")
         trial.trial = "14 days"
         XCTAssertEqual(trial.terms, "$39.99 a year after 14 days free, until you cancel.")
-        XCTAssertEqual(trial.button, "Start my 14 free days")
-        XCTAssertEqual(PlusPlan.samples[1].button, "Start my 3 free days")
+        XCTAssertEqual(trial.button, "Try for free")
+        XCTAssertEqual(PlusPlan.samples[1].button, "Try for free")
     }
 
     func testTheTrialReminderLeavesTimeToCancel() throws {

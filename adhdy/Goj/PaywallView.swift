@@ -11,6 +11,10 @@ import SwiftUI
 struct PaywallView: View {
     private enum Page { case pictures, compare, reminder, plans }
 
+    /// Set where the page is not a cover (the end of the welcome): what closing it does.
+    var onClose: (() -> Void)?
+    private func close() { if let onClose { onClose() } else { dismiss() } }
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var store: HabitStore
@@ -32,7 +36,7 @@ struct PaywallView: View {
             pages
                 .accessibilityHidden(done)
             if done {
-                PlusThanks { dismiss() }
+                PlusThanks { close() }
                     .transition(.opacity)
             }
         }
@@ -108,7 +112,7 @@ struct PaywallView: View {
 
     private var topBar: some View {
         HStack {
-            Button { Haptics.tap(); dismiss() } label: {
+            Button { Haptics.tap(); close() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 15, weight: .heavy))
                     .foregroundStyle(Theme.ink)
@@ -319,7 +323,11 @@ struct PaywallView: View {
                 // The system asks here, once, and whatever the answer the page goes on.
                 GojReminders.askPermission { ok in
                     canRemind = ok
-                    show(.plans)
+                    if page == .reminder { show(.plans) }
+                }
+                // The system's question makes the app inactive. If none came up, never wait for its answer.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    if page == .reminder, UIApplication.shared.applicationState == .active { show(.plans) }
                 }
             }
             .padding(.bottom, Phone.small ? 16 : 24)

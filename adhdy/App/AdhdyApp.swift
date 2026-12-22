@@ -25,9 +25,15 @@ struct AdhdyApp: App {
 struct RootView: View {
     @AppStorage("adhdy.didOnboard") private var didOnboard = false
     @EnvironmentObject private var habits: HabitStore
+    /// Mei Plus, once, between the welcome and Home. Home only starts when it closes, so its greeting
+    /// is not missed. Not saved: if the app is closed here, the next launch goes to Home.
+    @State private var showsPlus = false
 
     var body: some View {
-        if didOnboard {
+        if didOnboard, showsPlus {
+            PaywallView { withAnimation(.easeOut(duration: 0.3)) { showsPlus = false } }
+                .transition(.opacity)
+        } else if didOnboard {
             #if DEBUG
             if let name = DebugScreen.asked { DebugScreen(name: name) } else { GojRootView() }
             #else
@@ -46,6 +52,7 @@ struct RootView: View {
                 if let raw = UserDefaults.standard.string(forKey: "adhdy.starterOutfit"), let gift = OutfitID(rawValue: raw) {
                     habits.takeWelcomeGift(gift)
                 }
+                showsPlus = PlusOffer.takeWelcomeOffer()
                 didOnboard = true
             }
         }

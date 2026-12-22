@@ -85,6 +85,7 @@ struct PlanReadyScreen: View {
         .padding(24)
         .animation(.easeOut(duration: 0.25), value: typing)
         .onAppear { shown = true }
+        .filmed { n in if n == 1 { onStart() } }
         .task {
             for i in habits.indices {               // a bump as each one lands
                 try? await Task.sleep(nanoseconds: i == 0 ? 600_000_000 : 220_000_000)
