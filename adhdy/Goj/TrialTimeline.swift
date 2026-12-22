@@ -353,12 +353,9 @@ private struct TimelineScene: View {
         var nudge = 0.0
         if let u = Story.idle(t), u > 5.2 { nudge = 4 * exp(-5 * (u - 5.2)) * sin((u - 5.2) * 2 * .pi * 2.6) }
         return HStack(spacing: 11) {
-            Image(GojCoat.current.button)
+            Image("AppIconPicture")                  // the app's icon, as iOS puts it on a message
                 .resizable().scaledToFit()
-                .frame(width: 38, height: 38)
-                .offset(y: 4)
                 .frame(width: 42, height: 42)
-                .background(Theme.periWash)
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
