@@ -496,3 +496,16 @@ Every main screen and the welcome looked at on an iPhone SE (375 x 667) and the 
 - The "Today's quests" pill on Quests is a little more solid (85%) so its white words still read.
 - Dark blue left on purpose: soft shadows, thin outlines on the wheel's paw, the edge under chunky buttons, night skies.
 - Screens: `design/home/Brighter-blue-screens.png`. 91 tests pass. Checked on an iPhone 17 Pro Max simulator: Home, the wheel, a quest, Me, Sit with Mei, the closet, Settings, the streak screen, the mood check-in. Not checked: New goal on screen, the welcome, Day done, the paywall test, small phones, a real phone.
+
+## Everyday motion (owner: "back on polishing the app itself, especially animations", 2026-12-21)
+Recorded and looked at frame by frame; the big moments were left alone. This changes older lines about the check's pop, the straight "+5" flight and the confetti.
+- **Tick** (`CheckMark` in `HomeView.swift`): green fills the well from its middle, the white tick is drawn, eight small sparks (0.62 s, one number drives it). The strike-through is drawn from the left. A split card has the same check view as any other: two versions of it would swap by a fade and the tick could not be drawn. The "+5" on a card keeps its room once ticked so a two-line title does not jump.
+- **"+5"** (`PawFlight`): hops out of the tick, sweeps up in a curve and shrinks into the level bar; the bar's paw bumps, the gold flashes white, a light tap of vibration.
+- **Confetti** (`ConfettiPieces`, everywhere it is used): thrown up from the middle, turning and sinking, 1.5 s. Before, every piece waited on one line first, a coloured stripe across Mei's face. State that only a `Canvas` reads must also be read in `body`, or the canvas never sees it change.
+- **Words** (Mei's line on Home, the steps): the old ones are gone before the new ones come in, never two on top of each other.
+- **New cards** (`arrive`): rise into place one after another, 0.07 s apart, for the next three, another day and a low energy day.
+- **Tiny steps:** "Did it" turns into a green tick for 0.34 s, then the next step comes in. The box fades in once the card has room and out before it closes.
+- **Tab bar:** one tile slides from tab to tab, the picked icon ducks and hops; Me and Quests fade in over Home in 0.13 s (longer showed two pages of words). The blue bar stays under the white one, so it is never see-through.
+- Reduce Motion: no sparks, slide, hop, arc or stagger; the confetti is as before.
+- Filming (debug builds): launch with `-debug.play tick|steps|low|day|tabs`, start a recording, then `xcrun simctl spawn <device> notifyutil -p goj.play` (`FilmCue`).
+- 96 tests pass. Clip: `design/motion/Everyday-motion.mp4` (not in git). Checked on an iPhone 17 Pro simulator, in recorded frames: a tick, a split habit's three steps, a low energy day and back, Home to Me and Quests. Not checked: a real phone (smoothness, vibration), by eye at full speed, Reduce Motion, small phones, large text, VoiceOver, changing the day, the confetti in the closet, room, trip and paywall.

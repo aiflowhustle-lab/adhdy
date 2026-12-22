@@ -55,6 +55,7 @@ struct StepBox: View {
     let onDone: () -> Void
     let onUndo: () -> Void
 
+    @State private var justDid = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -65,8 +66,9 @@ struct StepBox: View {
                 HStack(spacing: 5) {
                     ForEach(0..<count, id: \.self) { i in
                         Capsule()
-                            .fill(i < step.index ? Theme.doneGreen : i == step.index ? Theme.action : Color(hex: 0xC9D3F5))
+                            .fill(i < step.index || (justDid && i == step.index) ? Theme.doneGreen : i == step.index ? Theme.action : Color(hex: 0xC9D3F5))
                             .frame(width: i == step.index ? 22 : 12, height: 6)
+                            .scaleEffect(y: justDid && i == step.index ? 1.7 : 1)
                     }
                     Text("Step \(step.index + 1) of \(count)")
                         .font(Theme.font(13, .bold))
@@ -101,17 +103,27 @@ struct StepBox: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .id(step.index)
                         .transition(reduceMotion ? .opacity
-                                    : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                                    : .asymmetric(insertion: .offset(x: 26).combined(with: .opacity)
+                                                    .animation(.spring(response: 0.34, dampingFraction: 0.85).delay(0.1)),
+                                                  removal: .opacity.animation(.easeOut(duration: 0.09))))
                     Button {
-                        Haptics.typeTick()
-                        move(onDone)
+                        didIt()
                     } label: {
                         Text("Did it")
                             .font(Theme.font(15, .heavy))
                             .foregroundStyle(.white)
+                            .opacity(justDid ? 0 : 1)
+                            .overlay {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 17, weight: .black))
+                                    .foregroundStyle(.white)
+                                    .scaleEffect(justDid ? 1 : 0.3)
+                                    .opacity(justDid ? 1 : 0)
+                            }
                             .padding(.horizontal, 16)
                             .frame(minHeight: 44)
-                            .background(Capsule().fill(Theme.action))
+                            .background(Capsule().fill(justDid ? Theme.doneGreen : Theme.action))
+                            .scaleEffect(justDid ? 1.07 : 1)
                     }
                     .buttonStyle(PressScale())
                     .accessibilityLabel("Step done: \(step.text)")
@@ -120,6 +132,26 @@ struct StepBox: View {
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.periWash))
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: Self.filmTap)) { _ in didIt() }
+            #endif
+        }
+    }
+
+    #if DEBUG
+    static let filmTap = Notification.Name("goj.debug.step")
+    #endif
+
+    /// The button turns into a green tick for a moment, then the next step comes in.
+    private func didIt() {
+        guard !justDid else { return }
+        Haptics.typeTick()
+        guard !reduceMotion else { return move(onDone) }
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.6)) { justDid = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) {
+            // After the last step the button stays a tick while the box goes.
+            let last = habit.stepsDone() + 1 >= habit.steps.count
+            move { if !last { justDid = false }; onDone() }
         }
     }
 

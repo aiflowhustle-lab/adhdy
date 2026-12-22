@@ -194,16 +194,20 @@ struct ConfettiBurst: View {
     }
 }
 
+/// Thrown up from behind the middle, turning as they come down (2026-12-21; before, every piece waited
+/// on one line first, which showed as a coloured stripe). A piece's place follows from the time alone.
 private struct ConfettiPieces: View {
     let size: CGSize
     let count: Int
-    @State private var fired = false
+    @State private var start = Date()
+    @State private var over = false
     @State private var pieces: [Piece] = []
+    private static let life = 1.5
 
-    struct Piece: Identifiable {
-        let id = UUID()
-        let startX: CGFloat, endX: CGFloat, endY: CGFloat
-        let spin: Double, delay: Double
+    struct Piece {
+        let x: CGFloat, y: CGFloat          // where it starts
+        let vx: CGFloat, vy: CGFloat        // points a second
+        let delay: Double, spin: Double, flip: Double, phase: Double
         let color: Color
         let w: CGFloat, h: CGFloat
     }
@@ -214,29 +218,41 @@ private struct ConfettiPieces: View {
     ]
 
     var body: some View {
-        ZStack {
-            ForEach(pieces) { p in
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(p.color)
-                    .frame(width: p.w, height: p.h)
-                    .rotationEffect(.degrees(fired ? p.spin : 0))
-                    .position(x: fired ? p.endX : p.startX, y: fired ? p.endY : size.height * 0.55)
-                    .opacity(fired ? 0 : 1)
-                    .animation(.easeOut(duration: 1.3).delay(p.delay), value: fired)
+        let thrown = pieces      // read here: a canvas alone does not notice when they are made
+        return TimelineView(Beat(fps: 60, paused: over)) { tl in
+            let now = tl.date.timeIntervalSince(start)
+            Canvas { ctx, sz in
+                for p in thrown {
+                    let t = now - p.delay
+                    guard t > 0, t < Self.life else { continue }
+                    // The air slows the throw; then the piece sinks.
+                    let drag = (1 - exp(-3.2 * t)) / 3.2
+                    let x = p.x + p.vx * drag + 7 * sin(t * 5 + p.phase)
+                    let y = p.y + p.vy * drag + size.height * 0.24 * t * t
+                    var c = ctx
+                    c.opacity = min(1, t / 0.06) * min(1, (Self.life - t) / 0.55)
+                    c.translateBy(x: x, y: y)
+                    c.rotate(by: .degrees(p.spin * t))
+                    let grow = min(1, 0.3 + t / 0.12)
+                    c.scaleBy(x: grow, y: grow * max(0.15, abs(cos(p.flip * t + p.phase))))
+                    c.fill(Path(roundedRect: CGRect(x: -p.w / 2, y: -p.h / 2, width: p.w, height: p.h), cornerRadius: 2),
+                           with: .color(p.color))
+                }
             }
         }
-        .onAppear {
+        .task {
             pieces = (0..<count).map { _ in
-                let start = size.width * CGFloat.random(in: 0.35...0.65)
-                return Piece(startX: start,
-                             endX: start + CGFloat.random(in: -size.width * 0.55...size.width * 0.55),
-                             endY: CGFloat.random(in: size.height * 0.05...size.height * 0.75),
-                             spin: Double.random(in: 180...720),
-                             delay: Double.random(in: 0...0.12),
-                             color: Self.colors.randomElement()!,
-                             w: CGFloat.random(in: 7...11), h: CGFloat.random(in: 5...8))
+                let angle = Double.random(in: -80...80) * .pi / 180          // from straight up
+                let force = size.height * CGFloat.random(in: 0.9...2.3)
+                return Piece(x: size.width * .random(in: 0.42...0.58), y: size.height * .random(in: 0.5...0.62),
+                             vx: sin(angle) * force * 1.25, vy: -cos(angle) * force,
+                             delay: .random(in: 0...0.1), spin: .random(in: -260...260), flip: .random(in: 5...10),
+                             phase: .random(in: 0...6.28), color: Self.colors.randomElement()!,
+                             w: .random(in: 7...11), h: .random(in: 5...8))
             }
-            DispatchQueue.main.async { fired = true }
+            start = Date()
+            try? await Task.sleep(for: .seconds(Self.life + 0.2))
+            over = true
         }
     }
 }

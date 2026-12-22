@@ -1,6 +1,21 @@
 #if DEBUG
 import SwiftUI
 
+/// Debug builds only: runs a filmed scene when `xcrun simctl spawn <device> notifyutil -p goj.play`
+/// is called, so a recording can start first and hold nothing but the motion.
+enum FilmCue {
+    private static var scene: (() -> Void)?
+    static var name: String? { UserDefaults.standard.string(forKey: "debug.play") }
+
+    static func wait(_ run: @escaping () -> Void) {
+        guard scene == nil else { return }
+        scene = run
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { FilmCue.scene?() }
+        }, "goj.play" as CFString, nil, .deliverImmediately)
+    }
+}
+
 /// Debug builds only: `-debug.open closet` opens one screen by itself, to check it on a small phone
 /// or with large text without tapping there. Names are the cases below.
 struct DebugScreen: View {

@@ -46,6 +46,7 @@ struct HomeView: View {
     @State private var shownPaws: Int?           // holds the old number until the "+5" lands
     @State private var shownTrip: Int?           // and the old trip, when that tick finished it
     @State private var flyers: [Flyer] = []
+    @State private var pawLanded = 0                  // each "+5" that reaches the level bar
     @State private var buttonFrames: [UUID: CGRect] = [:]
     @State private var counterFrame: CGRect = .zero
     @State private var celebrationID = 0
@@ -171,6 +172,7 @@ struct HomeView: View {
             reopenFocus()
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
+            playForCamera()
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
             case "first": moment = .firstHabit
             case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat", souvenir: Souvenir.all[0])
@@ -251,7 +253,9 @@ struct HomeView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 24)
                 .id(cheer ?? line)
-                .transition(.opacity)
+                // The old words are gone before the new ones show, so two lines never mix.
+                .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
+                                        removal: .opacity.animation(.easeOut(duration: 0.1))))
                 .accessibilityLabel("\(MeiName.shown) says: \(cheer ?? line)")
                 .padding(.bottom, 6)
         }
@@ -302,6 +306,15 @@ struct HomeView: View {
                         // Paws are the page's one warm colour: the bar fills in gold.
                         Capsule().fill(LinearGradient(colors: [Color(hex: 0xFFD27A), Theme.paw],
                                                       startPoint: .leading, endPoint: .trailing))
+                            .overlay {          // a flash of light as the paws land in it
+                                Capsule().fill(Color.white)
+                                    .keyframeAnimator(initialValue: 0.0, trigger: pawLanded) { light, glow in
+                                        light.opacity(glow)
+                                    } keyframes: { _ in
+                                        LinearKeyframe(0.75, duration: 0.08)
+                                        CubicKeyframe(0, duration: 0.5)
+                                    }
+                            }
                             .frame(width: max(10, g.size.width * fraction))
                             .opacity(fraction > 0 ? 1 : 0)
                     }
@@ -316,6 +329,12 @@ struct HomeView: View {
                     Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
                         .foregroundStyle(Theme.paw)
                         .frame(width: 15, height: 15)
+                        .keyframeAnimator(initialValue: 1.0, trigger: pawLanded) { paw, size in
+                            paw.scaleEffect(size)
+                        } keyframes: { _ in
+                            SpringKeyframe(1.7, duration: 0.14, spring: .snappy)
+                            SpringKeyframe(1.0, duration: 0.4, spring: .bouncy)
+                        }
                         .background(GeometryReader { p in
                             Color.clear.preference(key: CounterFrame.self, value: p.frame(in: .named(Self.space)))
                         })
@@ -829,6 +848,7 @@ struct HomeView: View {
                 }
                 .accessibilityAction(named: "Edit") { editingHabit = habit }
                 .zIndex(2)
+                .transition(arrive(i))
                 if i < list.count - 1 {
                     ChainLinks(kick: chainKicks[habit.id],
                                label: "Shake the chain under \(habit.title)") {
@@ -838,11 +858,23 @@ struct HomeView: View {
                         kick(card: list[i + 1].id)
                     }
                     .zIndex(1)
+                    .transition(reduceMotion ? .opacity
+                                : .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.16 + 0.07 * Double(i % 3))),
+                                              removal: .opacity.animation(.easeOut(duration: 0.12))))
                 }
             }
         }
         .padding(.horizontal, 4)
         .padding(.top, 6)
+    }
+
+    /// New cards rise into place one after another, from the top; old ones step aside at once.
+    private func arrive(_ i: Int) -> AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .asymmetric(
+            insertion: .offset(y: 26).combined(with: .scale(scale: 0.92, anchor: .top)).combined(with: .opacity)
+                .animation(.spring(response: 0.42, dampingFraction: 0.74).delay(0.07 * Double(i % 3))),
+            removal: .scale(scale: 0.96).combined(with: .opacity).animation(.easeOut(duration: 0.14)))
     }
 
     /// A split habit on today's list: a tap opens it into its steps instead of ticking it.
@@ -979,6 +1011,40 @@ struct HomeView: View {
 
     // MARK: Ticking + celebration
 
+    #if DEBUG
+    /// `-debug.play tick|steps|low|day`: does the taps by itself when `FilmCue` says so, to film the
+    /// motion (`tabs` is in `GojRootView`).
+    private func playForCamera() {
+        guard let name = FilmCue.name, name != "tabs" else { return }
+        FilmCue.wait {
+            func at(_ t: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: run) }
+            switch name {
+            case "tick":
+                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
+                at(1) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { kick(card: h.id); tick(h) } }
+            case "steps":
+                if var h = store.currentBatch.first {
+                    if h.isDoneToday { store.toggle(h) }
+                    h = store.habits.first { $0.id == h.id } ?? h
+                    h.steps = ["Find the glass", "Fill it up", "Drink it"]
+                    store.update(h)
+                    for _ in 0..<2 { store.undoStep(h) }
+                    at(0.5) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { openSteps = h.id } }
+                }
+                for i in 0..<3 { at(1.5 + Double(i) * 1.3) { NotificationCenter.default.post(name: StepBox.filmTap, object: nil) } }
+            case "low":
+                for h in store.habits where h.isDoneToday { store.toggle(h) }
+                at(0.5) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.startLowDay() } }
+                at(2) { endLow() }
+            case "day":
+                at(0.5) { go(to: cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date()))!) }
+                at(2) { go(to: cal.startOfDay(for: Date())) }
+            default: break
+            }
+        }
+    }
+    #endif
+
     private func tick(_ habit: Habit) {
         let wasDone = habit.isDoneToday
         let before = store.paws
@@ -1103,7 +1169,7 @@ struct HomeView: View {
                           to: CGPoint(x: counterFrame.midX, y: counterFrame.midY), amount: earned)
             flyers.append(f)
             DispatchQueue.main.async {
-                withAnimation(.easeInOut(duration: max(flight, 0.01))) {
+                withAnimation(.linear(duration: max(flight, 0.01))) {      // its curves are in `PawFlight`
                     if let i = flyers.firstIndex(where: { $0.id == f.id }) { flyers[i].landed = true }
                 }
             }
@@ -1114,6 +1180,9 @@ struct HomeView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + flight + 0.05) {
             guard cid == celebrationID else { return }
             withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
+            guard !reduceMotion else { return }
+            pawLanded += 1
+            Haptics.tap()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2 + later) {
             guard cid == celebrationID else { return }
@@ -1189,12 +1258,34 @@ struct HomeView: View {
                 .padding(.horizontal, 10)
                 .frame(height: 30)
                 .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
-                .scaleEffect(f.landed ? 0.7 : 1.1)
-                .position(f.landed ? f.to : f.from)
+                .modifier(PawFlight(t: f.landed ? 1 : 0, from: f.from, to: f.to))
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The "+5" hops out of the tick, then sweeps up and over into the level bar's paw.
+    private struct PawFlight: ViewModifier, Animatable {
+        var t: CGFloat
+        var from: CGPoint
+        var to: CGPoint
+        var animatableData: CGFloat { get { t } set { t = newValue } }
+
+        func body(content: Content) -> some View {
+            let hop = min(1, t / 0.3), out = 1 - (1 - hop) * (1 - hop)
+            let start = CGPoint(x: from.x - 6, y: from.y - 34)
+            let go = max(0, (t - 0.3) / 0.7), u = go * go * (1.6 - 0.6 * go), v = 1 - u      // gathers speed
+            let bend = CGPoint(x: start.x + 4, y: to.y - 26)
+            let p = t < 0.3 ? CGPoint(x: from.x + (start.x - from.x) * out, y: from.y + (start.y - from.y) * out)
+                : CGPoint(x: v * v * start.x + 2 * v * u * bend.x + u * u * to.x,
+                          y: v * v * start.y + 2 * v * u * bend.y + u * u * to.y)
+            content
+                .scaleEffect(t < 0.3 ? 0.3 + 0.85 * out : 1.15 - 0.65 * u)
+                .rotationEffect(.degrees(-10 * Double(sin(.pi * u))))
+                .opacity(t <= 0 ? 0 : 1)
+                .position(p)
+        }
     }
 
     struct Flyer: Identifiable {
@@ -1263,7 +1354,6 @@ struct ChainCard: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var popStart: Date?
     @State private var pressed = false
 
     /// A tap ticks; holding half a second opens the card to edit, with a tap of vibration.
@@ -1299,14 +1389,6 @@ struct ChainCard: View {
                                    duration: Keyframes.swingDuration, pivotY: -24))
             .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)\(note.map { ", \($0)" } ?? "")\(stepWords)")
                                          : "\(habit.title), \(done ? "done" : "not done")")
-            .onChange(of: done) { _, now in
-                guard now, !reduceMotion else { return }
-                let start = Date()
-                popStart = start
-                DispatchQueue.main.asyncAfter(deadline: .now() + Keyframes.popDuration + 0.05) {
-                    if popStart == start { popStart = nil }
-                }
-            }
     }
 
     private var stepWords: String {
@@ -1319,7 +1401,9 @@ struct ChainCard: View {
             row
             if let steps, steps.open {
                 StepBox(habit: habit, onDone: steps.done, onUndo: steps.undo)
-                    .transition(.opacity)
+                    // In once the card has room for it, out before the card closes: it never spills over.
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.14)),
+                                            removal: .opacity.animation(.easeOut(duration: 0.07))))
             }
         }
         .padding(.leading, 14)
@@ -1349,11 +1433,23 @@ struct ChainCard: View {
             VStack(alignment: .leading, spacing: 1) {
               Text(habit.title)
                 .font(Theme.font(18, .heavy))
-                .strikethrough(done, color: Theme.muted)
                 .foregroundStyle(done ? Theme.muted : Theme.ink)
                 .multilineTextAlignment(.leading)
                 .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.82)   // one line beside the "+5" when it nearly fits
                 .fixedSize(horizontal: false, vertical: true)
+                // The line is drawn through the words from the left, just after the tick.
+                .overlay(alignment: .topLeading) {
+                    Text(habit.title)
+                        .font(Theme.font(18, .heavy))
+                        .strikethrough(true, color: Theme.muted)
+                        .foregroundStyle(.clear)
+                        .multilineTextAlignment(.leading)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.82)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .mask(alignment: .leading) { Rectangle().scaleEffect(x: done ? 1 : 0, anchor: .leading) }
+                        .animation(reduceMotion ? nil : done ? .easeInOut(duration: 0.34).delay(0.16) : nil, value: done)
+                        .accessibilityHidden(true)
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
               if let note {
                 Text(note).font(Theme.font(13, .bold)).foregroundStyle(Theme.muted)
@@ -1368,8 +1464,9 @@ struct ChainCard: View {
                 .foregroundStyle(Theme.action)
               }
             }
-            if !done, editable, !typeSize.isAccessibilitySize {
-                // What this tick earns, in the paws' gold.
+            if editable, !typeSize.isAccessibilitySize {
+                // What this tick earns, in the paws' gold. Its room stays once ticked, or a title on two
+                // lines would jump to one while the line is drawn through it.
                 HStack(spacing: 3) {
                     Text("+5")
                         .font(Theme.font(14, .heavy, scales: false))
@@ -1378,45 +1475,88 @@ struct ChainCard: View {
                         .foregroundStyle(Theme.paw)
                         .frame(width: 14, height: 14)
                 }
+                .opacity(done ? 0 : 1)
                 .accessibilityHidden(true)
             }
-            if steps == nil { check } else {
-                Button(action: onTap) { check }      // the whole habit at once
-                    .buttonStyle(PressScale())
-            }
+            // One check in every state, or ticking a split habit would swap it for another and the tick
+            // could not be drawn. On a split card it has its own button: the whole habit at once.
+            check
+                .overlay {
+                    if steps != nil {
+                        Button(action: onTap) { Color.clear.contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                    }
+                }
         }
     }
 
     private var check: some View {
-        TimelineView(.animation(paused: popStart == nil)) { tl in
-            ZStack {
-                if done {
-                    Circle().fill(Theme.doneGreen.shadow(.inner(color: .black.opacity(0.2), radius: 2, x: 0, y: -2)))
-                    SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                        .frame(width: 20, height: 20)
-                } else {
-                    Circle().fill(Theme.checkWell.shadow(.inner(color: Color(hex: 0x2F45A8, opacity: 0.35), radius: 3, x: 0, y: 3)))
-                    // A faint tick, so the well reads as the button to press.
-                    SVGShape(d: "M5 12.5l4.5 4.5L19 7.5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                        .stroke(Color(hex: 0x6E82C9, opacity: 0.55), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                        .frame(width: 18, height: 18)
-                }
-            }
-            .frame(width: 40, height: 40)
-            .scaleEffect(popScale(at: tl.date))
-        }
-        .frame(width: 44, height: 44)
-        .background(GeometryReader { g in
-            Color.clear.preference(key: PawButtonFrames.self,
-                                   value: [habit.id: g.frame(in: .named(HomeView.space))])
-        })
+        CheckMark(p: done ? 1 : 0, done: done)
+            // Straight time: the curves are inside. Un-ticking is quick and quiet.
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .linear(duration: done ? CheckMark.duration : 0.16), value: done)
+            .frame(width: 44, height: 44)
+            .background(GeometryReader { g in
+                Color.clear.preference(key: PawButtonFrames.self,
+                                       value: [habit.id: g.frame(in: .named(HomeView.space))])
+            })
+    }
+}
+
+/// The well fills with green from its middle, the tick is drawn, and a few sparks leave it (2026-12-21;
+/// before, the finished green circle was simply there). One number drives it all, so it never flashes.
+private struct CheckMark: View, Animatable {
+    var p: Double
+    var done: Bool
+    static let duration = 0.62
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var animatableData: Double {
+        get { p }
+        set { p = newValue }
     }
 
-    private func popScale(at date: Date) -> CGFloat {
-        guard let start = popStart else { return 1 }
-        let t = date.timeIntervalSince(start) / Keyframes.popDuration
-        return CGFloat(Keyframes.value(t, Keyframes.pop))
+    private static let tick = "M5 12.5l4.5 4.5L19 7.5"
+    private static let box = CGRect(x: 0, y: 0, width: 24, height: 24)
+
+    /// 0...1 of the part between `a` and `b`, slowing down at its end.
+    private func part(_ a: Double, _ b: Double) -> Double {
+        let u = min(1, max(0, (p - a) / (b - a)))
+        return 1 - (1 - u) * (1 - u)
+    }
+
+    var body: some View {
+        let fill = Keyframes.value(p / 0.55, [(0, 0), (0.55, 1.16), (0.8, 0.96), (1, 1)])
+        ZStack {
+            Circle().fill(Theme.checkWell.shadow(.inner(color: Color(hex: 0x2F45A8, opacity: 0.35), radius: 3, x: 0, y: 3)))
+                .opacity(p < 1 ? 1 : 0)
+            // A faint tick, so the well reads as the button to press.
+            SVGShape(d: Self.tick, viewBox: Self.box)
+                .stroke(Color(hex: 0x6E82C9, opacity: 0.55), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .frame(width: 18, height: 18)
+                .opacity(1 - part(0, 0.15))
+            if done, p < 1, !reduceMotion { sparks }
+            Circle().fill(Theme.doneGreen.shadow(.inner(color: .black.opacity(0.2), radius: 2, x: 0, y: -2)))
+                .scaleEffect(max(0.001, fill))
+            SVGShape(d: Self.tick, viewBox: Self.box)
+                .trim(from: 0, to: part(0.24, 0.62))
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .frame(width: 20, height: 20)
+                .opacity(p > 0.24 ? 1 : 0)
+        }
+        .frame(width: 40, height: 40)
+    }
+
+    /// Eight short dashes, green and gold in turn, leaving the circle's edge.
+    private var sparks: some View {
+        let out = part(0.3, 1), fade = min(1, max(0, (p - 0.3) / 0.7))
+        return ForEach(0..<8, id: \.self) { i in
+            Capsule()
+                .fill(i.isMultiple(of: 2) ? Theme.doneGreen : Theme.paw)
+                .frame(width: 3.5, height: 9 * (1 - 0.6 * fade))
+                .offset(y: -(18 + 15 * out))
+                .rotationEffect(.degrees(Double(i) * 45 + 22.5))
+        }
+        .opacity(p < 0.3 ? 0 : 1 - fade * fade)
     }
 }
 
@@ -1433,14 +1573,12 @@ struct CardPress: ButtonStyle {
     }
 }
 
-/// Keyframes: the cards' swing, the chains' jiggle and the check pop here; Goj's hop and hearts in GojPet.
+/// Keyframes: the cards' swing and the chains' jiggle here; Goj's hop and hearts in GojPet.
 enum Keyframes {
     static let swing: [(Double, Double)] = [(0, 0), (0.2, 4), (0.45, -3), (0.7, 1.5), (1, 0)]
     static let swingDuration = 0.8
     static let jiggle: [(Double, Double)] = [(0, 0), (0.15, 10), (0.35, -8), (0.55, 5), (0.75, -2), (1, 0)]
     static let jiggleDuration = 0.9
-    static let pop: [(Double, Double)] = [(0, 0.4), (0.6, 1.25), (1, 1)]
-    static let popDuration = 0.35
 
     /// The value at progress t (0...1), eased out between keyframes like CSS keyframes with ease-out.
     static func value(_ t: Double, _ keys: [(Double, Double)]) -> Double {

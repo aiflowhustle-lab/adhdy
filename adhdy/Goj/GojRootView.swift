@@ -26,13 +26,25 @@ struct GojRootView: View {
 
     static let barTabs: [AppTab] = [.home, .wheel, .me]
 
+    private static let fade = 0.13          // short, or two pages of words show at once
+    /// Home keeps its place under the screen that fades in, then goes.
+    private static let stays = AnyTransition.modifier(active: Held(gone: 1), identity: Held(gone: 0))
+        .animation(.linear(duration: fade))
+    private struct Held: ViewModifier, Animatable {
+        var gone: Double
+        var animatableData: Double { get { gone } set { gone = newValue } }
+        func body(content: Content) -> some View { content.opacity(1 - gone * 0.001) }
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
-            Group {
+            // The other tabs fade in over Home and out again, so Home is never see-through and no
+            // white shows between two screens.
+            ZStack {
                 switch nav.tab {
-                case .home: HomeView()
-                case .wheel: ChoresView()
-                case .me: MeView()
+                case .home: HomeView().transition(.asymmetric(insertion: .identity, removal: Self.stays))
+                case .wheel: ChoresView().zIndex(1).transition(.opacity.animation(.easeOut(duration: Self.fade)))
+                case .me: MeView().zIndex(2).transition(.opacity.animation(.easeOut(duration: Self.fade)))
                 }
             }
             .environmentObject(nav)
@@ -52,6 +64,16 @@ struct GojRootView: View {
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .animation(.easeInOut(duration: 0.25), value: hideTabBar)
+        #if DEBUG
+        .onAppear {     // -debug.play tabs: Me, Home, Quests, Home, to film the change of screens
+            guard FilmCue.name == "tabs" else { return }
+            FilmCue.wait {
+                for (i, tab) in [AppTab.me, .home, .wheel, .home].enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + 1.2 * Double(i)) { nav.go(tab) }
+                }
+            }
+        }
+        #endif
     }
 }
 
@@ -59,6 +81,9 @@ struct GojRootView: View {
 /// Grey icons; the selected tab gets the blue icon on a pale tile. The raised middle button opens the Chore Wheel.
 struct GojTabBar: View {
     @Binding var selection: AppTab
+    @Namespace private var bar
+    @State private var hops: [AppTab: Int] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Height of the bar above the home indicator (about 96 with it).
     static let height: CGFloat = 64
@@ -69,17 +94,24 @@ struct GojTabBar: View {
                 tabButton(tab)
             }
         }
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(onPeri ? Color.white.opacity(0.24) : Theme.periWash)
+                .matchedGeometryEffect(id: selection, in: bar, isSource: false)
+                .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: selection)
+        }
+        .onChange(of: selection) { _, new in if !reduceMotion { hops[new, default: 0] += 1 } }
         .padding(.horizontal, 10)
         .frame(height: Self.height)
         .frame(maxWidth: .infinity)
         .background(
             ZStack {
-                if onPeri {
-                    // Home's bar is the page's own periwinkle, a touch lighter, so the screen is one
-                    // colour world (owner vs Finch, 2026-12-09). Me keeps the white bar.
-                    Theme.peri.overlay(Color.white.opacity(0.12))
-                        .shadow(color: Color(hex: 0x2F45A8, opacity: 0.18), radius: 14, x: 0, y: -4)
-                } else {
+                // Home's bar is the page's own periwinkle, a touch lighter, so the screen is one
+                // colour world (owner vs Finch, 2026-12-09). Me keeps the white bar, which fades in
+                // over the blue one: two half-clear bars would let the page show through.
+                Theme.peri.overlay(Color.white.opacity(0.12))
+                    .shadow(color: Color(hex: 0x2F45A8, opacity: 0.18), radius: 14, x: 0, y: -4)
+                if !onPeri {
                     Color.white
                         .shadow(color: Theme.accentBottom.opacity(0.10), radius: 16, x: 0, y: -4)
                 }
@@ -90,6 +122,12 @@ struct GojTabBar: View {
     }
 
     private var onPeri: Bool { selection == .home }
+
+    private struct Hop {
+        var tall = 1.0
+        var wide = 1.0
+        var up = 0.0
+    }
 
     private func tabButton(_ tab: AppTab) -> some View {
         let selected = selection == tab
@@ -106,6 +144,28 @@ struct GojTabBar: View {
                     .saturation(tab == .wheel && !selected ? 0.15 : 1)
                     .opacity(tab == .wheel && !selected ? 0.8 : 1)
                     .brightness(onPeri && !selected ? 0.35 : 0)      // pale on the periwinkle bar
+                    // A picked icon ducks and hops once.
+                    .keyframeAnimator(initialValue: Hop(), trigger: hops[tab, default: 0]) { icon, h in
+                        icon.scaleEffect(x: h.wide, y: h.tall, anchor: .bottom).offset(y: h.up)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.tall) {
+                            CubicKeyframe(0.82, duration: 0.08)
+                            CubicKeyframe(1.08, duration: 0.12)
+                            CubicKeyframe(0.95, duration: 0.14)
+                            SpringKeyframe(1, duration: 0.2)
+                        }
+                        KeyframeTrack(\.wide) {
+                            CubicKeyframe(1.1, duration: 0.08)
+                            CubicKeyframe(0.96, duration: 0.12)
+                            CubicKeyframe(1.04, duration: 0.14)
+                            SpringKeyframe(1, duration: 0.2)
+                        }
+                        KeyframeTrack(\.up) {
+                            CubicKeyframe(0, duration: 0.08)
+                            CubicKeyframe(-5, duration: 0.13)
+                            CubicKeyframe(0, duration: 0.13)
+                        }
+                    }
                 Text(tab.rawValue)
                     .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
                     .foregroundStyle(onPeri ? Color.white.opacity(selected ? 1 : 0.85)
@@ -115,12 +175,9 @@ struct GojTabBar: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 58)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill((onPeri ? Color.white.opacity(0.24) : Theme.periWash).opacity(selected ? 1 : 0))
-            )
+            // One tile that slides from tab to tab.
+            .matchedGeometryEffect(id: tab, in: bar)
             .contentShape(Rectangle())
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab == .wheel ? "Quests" : tab.rawValue)
