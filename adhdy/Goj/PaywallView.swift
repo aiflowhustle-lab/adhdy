@@ -196,7 +196,7 @@ struct PaywallView: View {
                 .layoutPriority(-1)              // the pictures give way first on a short phone
             Spacer(minLength: 20)
             Spacer(minLength: 0)
-            bigButton(trial == nil ? "Next" : "Try for free") {
+            bigButton("See what's inside") {
                 Haptics.typeTick()
                 show(.compare)
             }
@@ -272,7 +272,7 @@ struct PaywallView: View {
             .padding(.horizontal, 26)
             Spacer(minLength: 14)
             Spacer(minLength: 0)
-            bigButton(trial == nil ? "See the plans" : "Try for free") {
+            bigButton(trial == nil ? "See the plans" : "Continue") {
                 Haptics.typeTick()
                 next()
             }

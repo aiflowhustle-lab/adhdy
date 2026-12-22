@@ -230,7 +230,11 @@ struct PlusPlan: Identifiable, Equatable {
         let billed = "\(price) a \(yearly ? "year" : "month")"
         return billed + (trial.map { " after \($0) free," } ?? "") + " until you cancel."
     }
-    var button: String { trial == nil ? "Get Mei Plus" : "Try for free" }
+    /// Only the last page starts the trial, so only its button says "free", with the real length.
+    var button: String {
+        guard let trial, let gap = trial.firstIndex(of: " ") else { return "Get Mei Plus" }
+        return "Start my \(trial[..<gap]) free\(trial[gap...])"          // "3 days": "Start my 3 free days"
+    }
 
     static func monthly(ofYear price: Decimal, digits: Int = 2) -> Decimal {
         var twelfth = price / 12, up = Decimal()

@@ -36,7 +36,8 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertEqual(trial.button, "Get Mei Plus")
         trial.trial = "14 days"
         XCTAssertEqual(trial.terms, "$39.99 a year after 14 days free, until you cancel.")
-        XCTAssertEqual(trial.button, "Try for free")
+        XCTAssertEqual(trial.button, "Start my 14 free days")
+        XCTAssertEqual(PlusPlan.samples[1].button, "Start my 3 free days")
     }
 
     func testTheTrialReminderLeavesTimeToCancel() throws {
