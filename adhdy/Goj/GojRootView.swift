@@ -66,6 +66,7 @@ struct GojRootView: View {
         .animation(.easeInOut(duration: 0.25), value: hideTabBar)
         #if DEBUG
         .onAppear {     // -debug.play tabs: Me, Home, Quests, Home, to film the change of screens
+            if FilmCue.name == "me" { DispatchQueue.main.asyncAfter(deadline: .now() + 9) { nav.go(.me) } }
             guard FilmCue.name == "tabs" else { return }
             FilmCue.wait {
                 for (i, tab) in [AppTab.me, .home, .wheel, .home].enumerated() {

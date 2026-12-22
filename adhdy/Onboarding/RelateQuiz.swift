@@ -44,7 +44,7 @@ struct RelateStatement: Identifiable, Equatable {
 /// picture and the statement handwritten under it (the card's look after a reference the owner
 /// sent: a white frame with a soft shadow; our colours and words).
 /// The cards are a stack (2026-12-22): the next one waits underneath, an answer throws the top one
-/// off (Yes to the right, No to the left) and it can be swiped too. Mei peeks over the stack.
+/// off (Yes to the right, No to the left) and it can be swiped too. No Mei on this page (owner, same day).
 struct RelateCardScreen: View {
     var statement: RelateStatement
     /// The card under it, if there is one.
@@ -58,8 +58,6 @@ struct RelateCardScreen: View {
     @State private var thrown: (id: String, by: CGSize) = ("", .zero)
     @State private var answered = ""
     @State private var past = false                 // the drag is far enough to count
-    @State private var cue = WelcomeMei.Cue.hello
-    @State private var beat = 0
 
     private var by: CGSize { thrown.id == statement.id ? thrown.by : .zero }
     /// How far the top card is on its way out, 0...1: the one under it comes up by as much.
@@ -95,15 +93,8 @@ struct RelateCardScreen: View {
                 }
             }
             .gesture(swipe)
-            .background(alignment: .topTrailing) {
-                // Behind the cards; only the head shows. A small phone has no room for it.
-                if !Phone.small {
-                    WelcomeMei(width: 118, cue: cue, beat: beat).offset(x: -34, y: -80)
-                }
-            }
             .padding(.horizontal, 24)
-            .padding(.top, Phone.small ? 20 : 86)
-            .padding(.bottom, 20)
+            .padding(.vertical, 20)
             .frame(maxHeight: .infinity)
 
             YesNoButtons(no: "No", yes: "Yes", onAnswer: answer)
@@ -154,8 +145,6 @@ struct RelateCardScreen: View {
     private func answer(_ yes: Bool) {
         guard answered != statement.id else { return }
         answered = statement.id
-        cue = yes ? .yes : .no
-        beat += 1
         if reduceMotion { done(yes); return }
         if thrown.id != statement.id { thrown = (statement.id, .zero) }
         withAnimation(.easeIn(duration: 0.26)) {

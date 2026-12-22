@@ -14,6 +14,8 @@ struct GojPet: View {
     var cheerFace: Face = .cheer
     var playID = 0
     var playSteps: [(Face, Double)] = []
+    /// The scene starts with the petting hop (no hearts). A raised paw is hidden by a scarf; a hop never is.
+    var playHop = false
     var sleepy = false
     var resting = false
     var nudge = false
@@ -47,6 +49,7 @@ struct GojPet: View {
     @State private var faceTask: Task<Void, Never>?
     @State private var onScreen = false
     @State private var petStart: Date?       // drives the hop and the hearts
+    @State private var withHearts = true
 
     private var active: Bool { onScreen && scenePhase == .active && !covered }
     @State private var woke = false          // tapped or cheered awake tonight
@@ -130,6 +133,7 @@ struct GojPet: View {
         .onChange(of: playID) { _, _ in
             guard !playSteps.isEmpty, base != .sleep else { return }
             show(playSteps)
+            if playHop { hop(hearts: false) }
         }
         .onChange(of: cheering) { _, now in
             if now { woke = true; return }
@@ -211,8 +215,13 @@ struct GojPet: View {
         } else {
             show([(.happy, 1.5)])
         }
+        hop(hearts: true)
+    }
+
+    private func hop(hearts: Bool) {
         guard !reduceMotion else { return }
         let start = Date()
+        withHearts = hearts
         petStart = start           // restarts the hop and the hearts
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.65) {
             if petStart == start { petStart = nil }
@@ -253,7 +262,7 @@ struct GojPet: View {
 
     @ViewBuilder
     private func hearts(_ t: Double?, in size: CGSize) -> some View {
-        if let t {
+        if let t, withHearts {
             ForEach(Self.heartSpots.indices, id: \.self) { i in
                 let spot = Self.heartSpots[i]
                 let p = (t - spot.3) / 1.3

@@ -31,13 +31,54 @@ struct ProgressTab: View {
         showMood || showCloset || showRoom || showGood || showStreak || showJourney || showGoals || showWeek || showInsights || showOnboarding
     }
     @EnvironmentObject private var nav: GojNav
+    // Mei's part (`MeMotion.swift`): a wave on arrival, and a reaction to what changed while away.
+    @State private var playID = 0
+    @State private var steps: [(GojPet.Face, Double)] = []
+    @State private var beats = [0, 0, 0, 0, 0]        // quests, trip, mood, streak, closet
+    @State private var pulled = false
+    @State private var wornBefore: [OutfitID] = []
+    @State private var moodBefore: Mood?
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func play(_ new: [(GojPet.Face, Double)]) {
+        steps = new
+        playID += 1
+    }
+
+    /// Back from another screen: Mei shows off a new look, or is glad about the check-in.
+    private func cameBack() {
+        if store.worn != wornBefore {
+            if Set(store.worn).subtracting(wornBefore).isEmpty { play([(.surprised, 0.8), (.happy, 1.0)]) }
+            else { play([(.dance1, 1.5), (.proud, 1.6)]) }
+            beats[4] += 1
+        } else if let mood = store.moodToday, mood != moodBefore {
+            play(mood == .sad || mood == .stressed ? [(.miss, 2.0)] : [(.cheer, 1.5)])
+            beats[2] += 1
+        }
+    }
+
+    /// Every few seconds one thing on the page makes its small move, never two at once.
+    private func smallMoves() async {
+        guard !reduceMotion, !coverUp, !showName, scenePhase == .active else { return }
+        let order = [3, 0, 4, 1, 2]
+        var i = 0
+        try? await Task.sleep(nanoseconds: 1_300_000_000)
+        while !Task.isCancelled {
+            beats[order[i % order.count]] += 1
+            i += 1
+            try? await Task.sleep(nanoseconds: 2_800_000_000)
+        }
+    }
     @AppStorage("goj.profileName") private var name = ""
 
     var body: some View {
         let facts = MeFacts(store: store)
+        ScrollViewReader { page in
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Me")
+                    .id("top")
                     .font(Theme.font(40, .black))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -49,37 +90,40 @@ struct ProgressTab: View {
                         }
                     )
 
-                MeProfileCard(name: name) {
+                MeProfileCard(name: name, playID: playID, steps: steps) {
                     Haptics.tap()
                     showName = true
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)   // text sits beside art: capped so it fits
                 .padding(.horizontal, 18)
                 .padding(.top, 22)
+                .arrives(0, after: 0.02)
 
                 Button {
                     Haptics.tap()
                     showStreak = true
                 } label: {
-                    MeStreakBanner()
+                    MeStreakBanner(shine: beats[3])
                 }
                 .buttonStyle(PressScale())
                 .accessibilityHint("Opens your streak")
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
+                .arrives(1, after: 0.02)
 
                 Button {
                     Haptics.tap()
                     showCloset = true
                 } label: {
-                    MeClosetCard()
+                    MeClosetCard(beat: beats[4])
                 }
                 .buttonStyle(PressScale())
                 .accessibilityHint("Opens \(MeiName.shown)'s closet")
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
+                .arrives(2, after: 0.02)
 
                 // Decorate the room (pack 24, 2026-12-15).
                 Button {
@@ -105,6 +149,7 @@ struct ProgressTab: View {
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
+                .arrives(3, after: 0.02)
 
                 // One good thing a day (2026-12-18).
                 VStack(spacing: 4) {
@@ -134,32 +179,35 @@ struct ProgressTab: View {
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
+                .arrives(4, after: 0.02)
 
                 HStack(spacing: 10) {
                     Button {
                         Haptics.tap()
                         nav.go(.wheel)
                     } label: {
-                        MeTile(icon: "glossy-spark", title: "Quests", value: "\(facts.questsFound) of \(Chore.all.count)")
+                        MeTile(icon: "glossy-spark", title: "Quests", value: "\(facts.questsFound) of \(Chore.all.count)", move: .turn, beat: beats[0])
                     }
                     Button {
                         Haptics.tap()
                         showJourney = true
                     } label: {
-                        MeTile(icon: "glossy-paw", title: "Trip \(facts.level)", value: "\(store.paws)/\(store.pawsPerTrip)")
+                        MeTile(icon: "glossy-paw", title: "Trip \(facts.level)", value: "\(store.paws)/\(store.pawsPerTrip)", move: .stamp, beat: beats[1])
                     }
                     Button {
                         Haptics.tap()
                         showMood = true
                     } label: {
                         MeTile(icon: "glossy-heart", title: "Mood",
-                               value: store.moodToday?.label ?? "Check in", dot: store.moodToday == nil)
+                               value: store.moodToday?.label ?? "Check in", dot: store.moodToday == nil,
+                               face: store.moodToday, move: .heart, beat: beats[2])
                     }
                 }
                 .buttonStyle(PressScale())
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)   // three tiles in a row
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
+                .arrives(5, after: 0.02)
 
                 MeSectionTitle(text: "Your numbers")
                 MeInsightsEntry { showInsights = true }
@@ -169,10 +217,15 @@ struct ProgressTab: View {
                 MeSectionTitle(text: "Mood")
                 MoodMonthCard { showMood = true }
                     .padding(.horizontal, 18)
+                    .id("mood")
 
                 // Settings and the version line live behind Home's menu button since 2026-12-11 (`SettingsView`).
             }
             .padding(.bottom, 28)
+        }
+        #if DEBUG
+        .onAppear { film(page) }
+        #endif
         }
         .coordinateSpace(name: "me")
         .onPreferenceChange(MeScrollKey.self) { y in
@@ -180,7 +233,26 @@ struct ProgressTab: View {
             if now != scrolled { withAnimation(.easeOut(duration: 0.18)) { scrolled = now } }
             let passed = y < -150
             if passed != meiPassed { meiPassed = passed }
+            // Pulled well past the top: Mei is surprised, once per pull.
+            if y > 150, !pulled {
+                pulled = true
+                Haptics.tap()
+                play([(.surprised, 0.9), (.happy, 1.1)])
+            } else if y < 90, pulled { pulled = false }
         }
+        .onAppear {
+            wornBefore = store.worn
+            moodBefore = store.moodToday
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { play([(.happy, 1.0), (.wave, 1.2), (.wink, 0.7)]) }
+        }
+        .onChange(of: coverUp) { _, up in
+            if up { wornBefore = store.worn; moodBefore = store.moodToday; return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { cameBack() }
+        }
+        .onChange(of: name) { _, _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { play([(.cheer2, 1.5)]) }
+        }
+        .task(id: "\(coverUp)\(showName)\(scenePhase == .active)\(reduceMotion)") { await smallMoves() }
         .stageStops(covered: coverUp, passed: meiPassed)
         .background(MeSky())
         .overlay(alignment: .top) { MeStickyHeader(shown: scrolled) }
@@ -200,6 +272,28 @@ struct ProgressTab: View {
             OnboardingFlowView { showOnboarding = false }
         }
     }
+
+    #if DEBUG
+    /// `-debug.play me`: each cue is the next step, to film the page.
+    private func film(_ page: ScrollViewProxy) {
+        guard FilmCue.name == "me" else { return }
+        var n = 0
+        FilmCue.wait {
+            n += 1
+            switch n {
+            case 1: withAnimation(.easeInOut(duration: 1.1)) { page.scrollTo("mood", anchor: .bottom) }
+            case 2: withAnimation(.easeInOut(duration: 0.9)) { page.scrollTo("top", anchor: .top) }
+            case 3:
+                showCloset = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    store.wear(.strawHat); showCloset = false
+                }
+            case 4: name = "Samira"
+            default: showInsights = true
+            }
+        }
+    }
+    #endif
 
     static var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"

@@ -89,19 +89,25 @@ struct MeSectionTitle: View {
 struct MeProfileCard: View {
     @EnvironmentObject private var store: HabitStore
     var name: String
+    /// A new `playID` makes Mei act out `steps`.
+    var playID = 0
+    var steps: [(GojPet.Face, Double)] = []
     var action: () -> Void
 
     var body: some View {
         let facts = MeFacts(store: store)
         Button(action: action) {
             HStack(spacing: 16) {
-                Color.clear.frame(width: 94, height: 104)     // Goj stands here, drawn on top
+                Color.clear.frame(width: Phone.small ? 104 : 102, height: 104)     // Mei stands here, drawn on top; room for the swinging sunglasses
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name.isEmpty ? "Friend" : name)
                         .font(Theme.font(28, .black))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                        .id(name)
+                        .transition(.asymmetric(insertion: .scale(scale: 0.6, anchor: .leading).combined(with: .opacity), removal: .identity))
+                        .animation(.spring(response: 0.4, dampingFraction: 0.6), value: name)
                     HStack(spacing: 6) {
                         Text("Lv.\(facts.level)")
                             .font(Theme.font(13, .black))
@@ -132,7 +138,7 @@ struct MeProfileCard: View {
             // The whole Goj, in his coat and clothes, standing inside the card (owner, 2026-12-11:
             // no circle). He is Home's Goj: he blinks and looks around, and a tap pets him; the
             // rest of the card still opens the name sheet.
-            GojPet(cheering: false, wearing: store.worn)
+            GojPet(cheering: false, playID: playID, playSteps: steps, playHop: true, wearing: store.worn)
                 .frame(width: 100, height: 106)
                 .padding(.leading, 16)
                 .offset(y: 4)        // room above his ears, so his hop stays inside the card
@@ -157,12 +163,16 @@ struct MeArrow: View {
 /// him taken off (2026-12-11).
 struct MeStreakBanner: View {
     @EnvironmentObject private var store: HabitStore
+    var shine = 0
+    /// The streak this page last counted up to, so it runs only when there is something new.
+    private static var counted = 0
 
     var body: some View {
         HStack(spacing: 0) {
             Color.clear.frame(width: 26)
             VStack(alignment: .leading, spacing: 3) {
-                Text("\(store.streak) day streak")
+                CountingText(value: store.streak, from: min(Self.counted, store.streak), delay: 0.25) { "\($0) day streak" }
+                    .onDisappear { Self.counted = store.streak }
                     .font(Theme.font(26, .black))
                     .foregroundStyle(.white)
                     .lineLimit(1)
@@ -181,6 +191,7 @@ struct MeStreakBanner: View {
             LinearGradient(colors: [Color(hex: 0x7C8FF8), Color(hex: 0x6F7EF2), Color(hex: 0x9A8CF5)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
         )
+        .overlay { CardShine(beat: shine) }
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityElement(children: .ignore)
@@ -194,6 +205,8 @@ struct MeStreakBanner: View {
 struct MeClosetCard: View {
     @EnvironmentObject private var store: HabitStore
     @ObservedObject private var plus = MeiPlus.shared      // its pieces count as owned
+    var beat = 0
+    @State private var here = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -203,19 +216,22 @@ struct MeClosetCard: View {
             HStack(spacing: 0) {
                 HStack(spacing: -10) {
                     // Four badges: what he owns first, then the next ones to get.
-                    ForEach(Array((store.ownedOutfits.reversed() + OutfitID.inShop.filter { store.owns($0) && !store.ownedOutfits.contains($0) } + OutfitID.inShop.filter { !store.owns($0) }).prefix(Phone.small ? 3 : 4))) { outfit in
+                    ForEach(Array(Array((store.ownedOutfits.reversed() + OutfitID.inShop.filter { store.owns($0) && !store.ownedOutfits.contains($0) } + OutfitID.inShop.filter { !store.owns($0) }).prefix(Phone.small ? 3 : 4)).enumerated()), id: \.element) { i, outfit in
                         let owned = store.owns(outfit)
                         ZStack {
                             Circle().fill(owned ? Color.white : Color(hex: 0xEEF1FF))
                             // Not owned yet: the same icon, greyed and faint.
                             Image(outfit.icon).resizable().scaledToFit().frame(width: 32, height: 32)
+                                .iconMove(.sway, i == beat % 4 ? beat : 0)
                                 .saturation(owned ? 1 : 0)
                                 .opacity(owned ? 1 : 0.38)
                         }
                         .frame(width: 52, height: 52)
                         .overlay(Circle().strokeBorder(Color(hex: 0xE6EAFF), lineWidth: 3))
+                        .pops(here, i, step: 0.07)
                     }
                 }
+                .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { here = true } }
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(OutfitID.inShop.filter { store.owns($0) }.count) of \(OutfitID.inShop.count)")
                         .font(Theme.font(16, .black))
@@ -257,12 +273,19 @@ struct MeTile: View {
     var title: String
     var value: String
     var dot = false
+    /// Today's mood shows as Mei's face in place of the icon.
+    var face: Mood? = nil
+    var move = IconMove.Kind.turn
+    var beat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Spacer(minLength: 0)
-                GlossyIcon(name: icon, size: 38)
+                Group {
+                    if let face { MoodFace(mood: face, size: 38) } else { GlossyIcon(name: icon, size: 38) }
+                }
+                .iconMove(move, beat)
             }
             Spacer(minLength: 4)
             Text(title)
@@ -294,6 +317,7 @@ struct MeTile: View {
                 Circle().fill(Theme.badge)
                     .frame(width: 14, height: 14)
                     .overlay(Circle().strokeBorder(.white, lineWidth: 2.5))
+                    .iconMove(.heart, beat)
                     .offset(x: 10, y: 10)
             }
         }

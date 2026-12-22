@@ -6,7 +6,7 @@ import SwiftUI
 /// what the person just did, and a tap pets. Built on Home's Mei, in the picked coat.
 /// Reduce Motion: only the faces change.
 struct WelcomeMei: View {
-    enum Cue { case hello, letter, erased, glad, love, shy, morning, afternoon, evening, watch, yes, no }
+    enum Cue { case hello, letter, erased, glad, love, shy, morning, afternoon, evening, watch }
 
     var width: CGFloat
     var cue: Cue = .hello
@@ -107,11 +107,6 @@ struct WelcomeMei: View {
         case .watch:
             run([Step(eyes: .down, seconds: watching), Step(act: .surprised, eyes: .sparkle, seconds: 0.45),
                  Step(act: .cheer(1), eyes: .happy, blush: true, seconds: 1.6)])
-        case .yes:
-            hop = true
-            run([Step(eyes: .happy, blush: true, seconds: 1.1)])
-        case .no:
-            run([Step(eyes: .lookR, seconds: 0.5), Step(eyes: .open, seconds: 0.4)])
         }
         if hop && !reduceMotion { hops += 1 }
     }

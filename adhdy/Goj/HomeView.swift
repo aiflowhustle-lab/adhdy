@@ -1015,7 +1015,7 @@ struct HomeView: View {
     /// `-debug.play tick|steps|low|day`: does the taps by itself when `FilmCue` says so, to film the
     /// motion (`tabs` is in `GojRootView`).
     private func playForCamera() {
-        guard let name = FilmCue.name, name != "tabs" else { return }
+        guard let name = FilmCue.name, name != "tabs", name != "me" else { return }
         FilmCue.wait {
             func at(_ t: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: run) }
             switch name {

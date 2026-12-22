@@ -510,6 +510,7 @@ struct MoodMonthCard: View {
     @EnvironmentObject private var store: HabitStore
     var onCheckIn: () -> Void
     @State private var back = 0            // months before this one
+    @State private var here = false        // the faces pop in when the card is seen, and for each month
 
     private var cal: Calendar { store.weekCalendar }
     private var month: Date {
@@ -552,7 +553,7 @@ struct MoodMonthCard: View {
                         .accessibilityHidden(true)
                 }
                 ForEach(days.indices, id: \.self) { i in
-                    if let day = days[i] { cell(day, byDay[day]) } else { Color.clear.frame(height: 38).accessibilityHidden(true) }
+                    if let day = days[i] { cell(day, byDay[day], i) } else { Color.clear.frame(height: 38).accessibilityHidden(true) }
                 }
             }
 
@@ -593,6 +594,11 @@ struct MoodMonthCard: View {
         }
         .padding(20)
         .meSoftCard(radius: 36)
+        .whenSeen { here = true }
+        .onChange(of: back) { _, _ in
+            here = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { here = true }
+        }
     }
 
     private func arrow(_ symbol: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -613,11 +619,12 @@ struct MoodMonthCard: View {
     }
 
     @ViewBuilder
-    private func cell(_ day: Date, _ mood: Mood?) -> some View {
+    private func cell(_ day: Date, _ mood: Mood?, _ i: Int) -> some View {
         let today = cal.isDateInToday(day)
         let face = ZStack {
             if let mood {
                 MoodFace(mood: mood, size: 36)
+                    .pops(here, i / 7 + i % 7, step: 0.045)       // a wave from the top left corner
             } else {
                 Text("\(cal.component(.day, from: day))")
                     .font(Theme.font(14, today ? .black : .bold, scales: false))

@@ -173,7 +173,7 @@ struct InsightsView: View {
                     .frame(minHeight: 44)
                 }
             }
-            Text("\(data.ticks) \(data.ticks == 1 ? "goal" : "goals") done")
+            CountingText(value: data.ticks, delay: 0.35) { "\($0) \($0 == 1 ? "goal" : "goals") done" }
                 .font(Theme.font(17, .semibold))
                 .foregroundStyle(Theme.muted)
 
@@ -188,7 +188,7 @@ struct InsightsView: View {
                     .foregroundStyle(Self.faint)
                     .padding(.top, 22)
                     .padding(.bottom, 4)
-                ForEach(data.kept.prefix(3)) { k in
+                ForEach(Array(data.kept.prefix(3).enumerated()), id: \.element.id) { i, k in
                     HStack(spacing: 14) {
                         Image(k.habit.icon)
                             .resizable().scaledToFit()
@@ -206,6 +206,7 @@ struct InsightsView: View {
                     }
                     .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
+                    .arrives(i, after: 0.4)
                 }
             }
             Button { Haptics.tap(); openGoals() } label: {
@@ -231,6 +232,7 @@ struct TickDotCalendar: View {
     private let weeks = 13
     private let row: CGFloat = 26
     private let labelW: CGFloat = 42
+    @State private var here = false
 
     var body: some View {
         let cal = Calendar.current
@@ -256,7 +258,9 @@ struct TickDotCalendar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ZStack(alignment: .topLeading) {
                         ForEach(0..<weeks, id: \.self) { w in
-                            if w == 0 || cal.component(.day, from: cols[w][0]) <= 7 {
+                            // The first column's month steps aside when the next one starts right after it.
+                            if w == 0 ? (1...2).allSatisfy({ cal.component(.day, from: cols[$0][0]) > 7 }) || cal.component(.day, from: cols[0][0]) <= 7
+                                      : cal.component(.day, from: cols[w][0]) <= 7 {
                                 Text(cols[w][0].formatted(.dateTime.month(.abbreviated)))
                                     .font(Theme.font(15, .semibold, scales: false))
                                     .foregroundStyle(InsightsView.faint)
@@ -271,6 +275,7 @@ struct TickDotCalendar: View {
                             VStack(spacing: 0) {
                                 ForEach(0..<7, id: \.self) { r in
                                     cell(cols[w][r], today: today, n: ticks[cols[w][r]] ?? 0, step: step)
+                                        .pops(here || (ticks[cols[w][r]] ?? 0) == 0, w * 2 + r, step: 0.022)
                                 }
                             }
                         }
@@ -287,6 +292,7 @@ struct TickDotCalendar: View {
                 }
             }
             .frame(height: row * 8)
+            .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { here = true } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Your days: goals done on \(ticks.count) days in the last three months")
 
@@ -332,26 +338,30 @@ struct TickDotCalendar: View {
 struct MeNumberTiles: View {
     var openWeek: () -> Void = {}
     @EnvironmentObject private var store: HabitStore
+    @State private var seen = false
 
     var body: some View {
         let facts = MeFacts(store: store)
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                tile("glossy-paw", "\(facts.pawsEarned)", "Paws earned")
-                tile("glossy-star", "\(store.stars)", "Stars to spend")
+                tile("glossy-paw", "", "Paws earned", number: facts.pawsEarned)
+                tile("glossy-star", "", "Stars to spend", number: store.stars)
             }
             HStack(spacing: 12) {
-                tile("glossy-heart", "\(facts.daysWithGoj)", "Days with \(MeiName.shown)")
+                tile("glossy-heart", "", "Days with \(MeiName.shown)", number: facts.daysWithGoj)
                 tile("glossy-clock", facts.bestTime ?? "Not yet", "Best time")
             }
         }
+        .whenSeen { seen = true }
     }
 
-    private func tile(_ icon: String, _ value: String, _ label: String) -> some View {
+    private func tile(_ icon: String, _ value: String, _ label: String, number: Int? = nil) -> some View {
         HStack(spacing: 12) {
             Image(icon).resizable().scaledToFit().frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(value)
+                Group {
+                    if let number { CountingText(value: seen ? number : 0) { "\($0)" } } else { Text(value) }
+                }
                     .font(Theme.font(value.count > 6 ? 18 : 22, .black))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
