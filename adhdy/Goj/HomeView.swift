@@ -1563,9 +1563,9 @@ struct ChainCard: View {
     }
 
     private var check: some View {
-        CheckMark(p: done ? 1 : 0, done: done)
+        TickMark(p: done ? 1 : 0, done: done)
             // Straight time: the curves are inside. Un-ticking is quick and quiet.
-            .animation(reduceMotion ? .easeOut(duration: 0.15) : .linear(duration: done ? CheckMark.duration : 0.16), value: done)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .linear(duration: done ? TickMark.duration : 0.16), value: done)
             .frame(width: 44, height: 44)
             .background(GeometryReader { g in
                 Color.clear.preference(key: PawButtonFrames.self,
@@ -1576,7 +1576,7 @@ struct ChainCard: View {
 
 /// The well fills with green from its middle, the tick is drawn, and a few sparks leave it (2026-12-21;
 /// before, the finished green circle was simply there). One number drives it all, so it never flashes.
-private struct CheckMark: View, Animatable {
+struct TickMark: View, Animatable {
     var p: Double
     var done: Bool
     static let duration = 0.62

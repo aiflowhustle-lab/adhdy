@@ -56,6 +56,8 @@ struct GojHomeRig: View {
     var frown = false
     /// Warmer cheeks, fading in and out.
     var blush = false
+    /// Off when Mei is moved around by a scene that draws the shadow on the floor itself.
+    var shadow = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.stageCovered) private var covered
@@ -205,7 +207,7 @@ struct GojHomeRig: View {
         let coat = self.coat ?? GojCoat.current
         let fur = coat.suffix, face = coat.lightFace ? "Light" : ""
         return ZStack {
-            part("HomeRigShadow").scaleEffect(1 - hop / 120, anchor: at(215, 520))
+            if shadow { part("HomeRigShadow").scaleEffect(1 - hop / 120, anchor: at(215, 520)) }
             ZStack {
                 part("HomeRigTail" + fur).rotationEffect(.degrees(tailTurn), anchor: at(345, 440))
                 if let coin {

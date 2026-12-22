@@ -777,6 +777,11 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    #if DEBUG
+    /// For filming Sit with Mei: only this much time left.
+    func hurryFocus(left: TimeInterval) { focusSession?.endDate = Date().addingTimeInterval(left) }
+    #endif
+
     func pauseFocus() {
         guard var s = focusSession, !s.isPaused else { return }
         let now = Date()
