@@ -330,17 +330,14 @@ struct MeiPronounScreen: View {
         VStack(spacing: 0) {
             MeetTitle(title: "Is Mei a she or a he?", line: "So Mei's words sound right.")
             Spacer(minLength: 0)
-            GojHomeRig(act: picked == nil ? .stand : .cheer(cheer % 3), moving: true, autoBlink: true)
-                .frame(width: Phone.small ? 150 : 210, height: Phone.small ? 159 : 222)
-                .id(cheer)
-                .accessibilityHidden(true)
+            WelcomeMei(width: Phone.small ? 150 : 210, cue: cheer == 0 ? .hello : cheer % 2 == 1 ? .love : .glad, beat: cheer)
             Spacer(minLength: 0)
             VStack(spacing: 12) {
-                ForEach(MeiPronoun.allCases) { p in
+                ForEach(Array(MeiPronoun.allCases.enumerated()), id: \.element) { n, p in
                     let on = picked == p
                     Button {
                         Haptics.tap()
-                        raw = p.rawValue
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { raw = p.rawValue }
                         cheer += 1
                     } label: {
                         HStack(spacing: 14) {
@@ -354,7 +351,7 @@ struct MeiPronounScreen: View {
                             ZStack {
                                 Circle().strokeBorder(on ? GojoColor.orange : Color(hex: 0xD5DAE6), lineWidth: 2.5)
                                 if on {
-                                    Circle().fill(GojoColor.orange).padding(6)
+                                    Circle().fill(GojoColor.orange).padding(6).transition(.scale)
                                 }
                             }
                             .frame(width: 28, height: 28)
@@ -366,6 +363,7 @@ struct MeiPronounScreen: View {
                             .strokeBorder(on ? GojoColor.orange : Color(hex: 0xEBEDF2), lineWidth: 2.5))
                     }
                     .buttonStyle(PressScale())
+                    .arrives(n)
                     .accessibilityLabel(p.label)
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
@@ -376,7 +374,12 @@ struct MeiPronounScreen: View {
                 .padding(.top, 22)
                 .padding(.bottom, Phone.small ? 16 : 28)
         }
-        .padding(.top, Phone.small ? 16 : 64)
+        .padding(.top, Phone.small ? 46 : 64)          // under the back button on a small phone
+        .filmed { n in
+            if n > 2 { onNext(); return }
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { raw = n == 1 ? "she" : "he" }
+            cheer += 1
+        }
     }
 }
 
@@ -385,6 +388,8 @@ struct MeiPronounScreen: View {
 struct YourNameScreen: View {
     @Binding var name: String
     var onNext: () -> Void
+    @State private var cue = WelcomeMei.Cue.hello
+    @State private var beat = 0
     @FocusState private var typing: Bool
 
     private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -404,10 +409,8 @@ struct YourNameScreen: View {
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(GojoColor.option))
                 .padding(.horizontal, 24)
-            GojHomeRig(act: .wave, autoBlink: true)
-                .frame(width: Phone.small ? 56 : 132, height: Phone.small ? 60 : 140)
+            WelcomeMei(width: Phone.small ? 56 : 132, cue: cue, beat: beat)
                 .padding(.top, 10)
-                .accessibilityHidden(true)
             TextField("Your name", text: $name)
                 .font(Theme.font(20, .heavy, scales: false))
                 .foregroundStyle(GojoColor.ink)
@@ -418,7 +421,11 @@ struct YourNameScreen: View {
                 .submitLabel(.done)
                 .focused($typing)
                 .onSubmit { if !clean.isEmpty { onNext() } }
-                .onChange(of: name) { if name.count > 20 { name = String(name.prefix(20)) } }
+                .onChange(of: name) { old, new in
+                    if new.count > 20 { name = String(new.prefix(20)); return }
+                    cue = new.count > old.count ? .letter : .erased
+                    beat += 1
+                }
                 .frame(height: 60)
                 .padding(.horizontal, 18)
                 .background(ChunkyCard(fill: .white, edge: GojoColor.line, radius: 20))
@@ -441,6 +448,12 @@ struct YourNameScreen: View {
             Spacer(minLength: 0)
         }
         .padding(.top, Phone.small ? 46 : 64)
+        .filmed { n in
+            guard n == 1 else { typing = false; onNext(); return }
+            for (i, c) in "Sam".enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.22) { name.append(c) }
+            }
+        }
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { typing = true } }
     }
 }
@@ -453,7 +466,10 @@ struct MeiNicknameScreen: View {
     var onNext: () -> Void
     @AppStorage(MeiName.key) private var saved = ""
     @State private var text = ""
-    @State private var cheer = 0
+    @State private var cue = WelcomeMei.Cue.hello
+    @State private var beat = 0
+    /// Mei says the new name back for a moment before the next screen.
+    @State private var named = false
     @FocusState private var typing: Bool
 
     private var clean: String { MeiName.clean(text) }
@@ -461,12 +477,23 @@ struct MeiNicknameScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             MeetTitle(title: "Want to give Mei a nickname?",
-                      line: "Mei answers to it in the app. You can change it later.")
-            GojHomeRig(act: clean.isEmpty ? .stand : .cheer(cheer % 3), moving: true, autoBlink: true)
-                .frame(width: Phone.small ? 96 : 170, height: Phone.small ? 102 : 180)
-                .id(cheer)
+                      line: "You can change it later.")
+                .fixedSize(horizontal: false, vertical: true)      // it was cut off with the keyboard up
+                .opacity(named ? 0 : 1)
+                .animation(.easeOut(duration: 0.12), value: named)
+                .overlay {
+                    if named {
+                        Text("\(clean)!\nI love it.")
+                            .font(Theme.font(28, .black, scales: false))
+                            .foregroundStyle(GojoColor.ink)
+                            .multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.7)
+                            .transition(.scale(scale: 0.7).combined(with: .opacity)
+                                .animation(.spring(response: 0.4, dampingFraction: 0.62).delay(0.12)))
+                    }
+                }
+            WelcomeMei(width: meiWidth, cue: cue, beat: beat)
                 .padding(.top, Phone.small ? 4 : 18)
-                .accessibilityHidden(true)
             TextField("Mei", text: $text)
                 .font(Theme.font(20, .heavy, scales: false))
                 .foregroundStyle(GojoColor.ink)
@@ -477,10 +504,12 @@ struct MeiNicknameScreen: View {
                 .submitLabel(.done)
                 .focused($typing)
                 .onSubmit { typing = false }
-                .onChange(of: text) {
-                    if text.count > MeiName.maxLength { text = String(text.prefix(MeiName.maxLength)) }
+                .onChange(of: text) { old, new in
+                    if new.count > MeiName.maxLength { text = String(new.prefix(MeiName.maxLength)); return }
+                    guard typing else { return }            // the saved one filling in is not typing
+                    cue = new.count > old.count ? .letter : .erased
+                    beat += 1
                 }
-                .onChange(of: clean.isEmpty) { if !clean.isEmpty { cheer += 1; Haptics.tap() } }
                 .frame(height: 60)
                 .padding(.horizontal, 18)
                 .background(ChunkyCard(fill: .white, edge: GojoColor.line, radius: 20))
@@ -488,16 +517,35 @@ struct MeiNicknameScreen: View {
                 .padding(.top, Phone.small ? 6 : 14)
                 .accessibilityLabel("Nickname for Mei")
             Spacer(minLength: 0)
-            PrimaryButton(title: clean.isEmpty ? "Keep Mei" : buttonTitle) {
-                typing = false
-                saved = clean
-                onNext()
-            }
+            PrimaryButton(title: clean.isEmpty ? "Keep Mei" : buttonTitle, action: useIt)
             .padding(.horizontal, 24)
-            .padding(.bottom, Phone.small ? 16 : 28)
+            .padding(.bottom, Phone.small || typing ? 12 : 28)
         }
         .padding(.top, Phone.small ? 16 : 64)
+        .animation(.spring(response: 0.36, dampingFraction: 0.9), value: typing)     // Mei and the field together
+        .filmed { n in
+            guard n == 1 else { useIt(); return }
+            typing = true
+            for (i, c) in "Biscuit".enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7 + Double(i) * 0.2) { text.append(c) }
+            }
+        }
         .onAppear { text = saved }
+    }
+
+    /// Smaller while the keyboard is up, so everything fits above it.
+    private var meiWidth: CGFloat { Phone.small ? (typing ? 60 : 96) : (typing ? 118 : 170) }
+
+    private func useIt() {
+        guard !named else { return }
+        typing = false
+        saved = clean
+        guard !clean.isEmpty else { onNext(); return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.62)) { named = true }
+        cue = .love
+        beat += 1
+        Haptics.typeTick()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { onNext() }
     }
 
     private var buttonTitle: String {

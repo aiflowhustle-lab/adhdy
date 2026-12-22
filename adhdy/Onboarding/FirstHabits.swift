@@ -100,6 +100,9 @@ struct FirstHabitsScreen: View {
     var cards: [StarterFix]
     var onNext: () -> Void
     @State private var shown = false
+    /// How many cards have turned over from the problem to the fix (2026-12-22).
+    @State private var turned = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let gap: CGFloat = 12
 
     var body: some View {
@@ -120,7 +123,25 @@ struct FirstHabitsScreen: View {
                 JoSays(mood: .happy, text: "You're not lazy. Your brain just needs a different setup.")
             }
         }
+        .filmed { _ in onNext() }
         .onAppear { shown = true }
+        .task {
+            // Each picture they said Yes to turns over into what helps with it.
+            if reduceMotion { turned = cards.count; return }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            for n in cards.indices {
+                guard !Task.isCancelled else { return }
+                turned = n + 1
+                guard problem(cards[n]) != nil else { continue }
+                Haptics.typeTick()
+                try? await Task.sleep(nanoseconds: 380_000_000)
+            }
+        }
+    }
+
+    /// The relate picture this habit answers (none for the ones from the quiz).
+    private func problem(_ fix: StarterFix) -> RelateStatement? {
+        fix.answers.flatMap { name in RelateStatement.ready.first { $0.id == name } }
     }
 
     private var rows: [[Int]] {
@@ -133,16 +154,30 @@ struct FirstHabitsScreen: View {
     }
 
     private func tile(_ fix: StarterFix, _ n: Int) -> some View {
+        TurningCard(turn: turned > n || problem(fix) == nil ? 1 : 0) {
+            face(problem(fix)?.image ?? fix.image, problem(fix)?.short ?? fix.habit, fixed: false)
+        } back: {
+            face(fix.image, fix.habit, fixed: true)
+        }
+        .animation(.spring(response: 0.62, dampingFraction: 0.72), value: turned)
+        .scaleEffect(shown ? 1 : 0.9)
+        .opacity(shown ? 1 : 0)
+        .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.08), value: shown)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(fix.habit)
+    }
+
+    private func face(_ image: String, _ words: String, fixed: Bool) -> some View {
         VStack(spacing: 0) {
             Color.clear
                 .frame(height: Phone.small ? 104 : 124)
                 .frame(maxWidth: .infinity)
-                .overlay(alignment: .top) { Image(fix.image).resizable().scaledToFill() }
+                .overlay(alignment: .top) { Image(image).resizable().scaledToFill() }
                 .clipped()
                 .accessibilityHidden(true)
-            Text(fix.habit)
+            Text(words)
                 .font(Theme.font(15, .heavy, scales: false))
-                .foregroundStyle(GojoColor.ink)
+                .foregroundStyle(fixed ? GojoColor.ink : GojoColor.inkSoft)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
@@ -150,12 +185,8 @@ struct FirstHabitsScreen: View {
                 .frame(height: 58)
                 .padding(.horizontal, 8)
         }
-        .background(GojoColor.selected)
+        .background(fixed ? GojoColor.selected : GojoColor.option)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(GojoColor.orange, lineWidth: 2.5))
-        .scaleEffect(shown ? 1 : 0.9)
-        .opacity(shown ? 1 : 0)
-        .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(n) * 0.08), value: shown)
-        .accessibilityElement(children: .combine)
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(fixed ? GojoColor.orange : Color(hex: 0xEBEDF2), lineWidth: 2.5))
     }
 }

@@ -33,9 +33,9 @@ struct PlanReadyScreen: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
                     if !typing {
-                        GojHomeRig(act: .cheer(0), autoBlink: true)
-                            .frame(width: Phone.small ? 110 : 140, height: Phone.small ? 116 : 148)
-                            .accessibilityHidden(true)
+                        // Mei watches the plan land, then cheers.
+                        WelcomeMei(width: Phone.small ? 110 : 140, cue: own.isEmpty ? .watch : .love, beat: own.count,
+                                   watching: 0.45 + Double(habits.count) * 0.22)
                             .transition(.opacity)
                     }
                     Text(title)
@@ -53,9 +53,10 @@ struct PlanReadyScreen: View {
                             let h = habits[i]
                             row(icon: h.icon, tile: h.tile, title: h.title,
                                 sub: h.time == .anytime ? "Any time" : h.time.rawValue)
-                                .offset(y: shown ? 0 : 24)
+                                .offset(y: shown ? 0 : -34)
+                                .scaleEffect(shown ? 1 : 0.92)
                                 .opacity(shown ? 1 : 0)
-                                .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.2 + Double(i) * 0.12), value: shown)
+                                .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.35 + Double(i) * 0.22), value: shown)
                         }
                         ForEach(own.indices, id: \.self) { i in
                             row(icon: "icon-star", tile: Color(hex: 0xE8EDFE), title: own[i], sub: "Your own") {
@@ -84,6 +85,13 @@ struct PlanReadyScreen: View {
         .padding(24)
         .animation(.easeOut(duration: 0.25), value: typing)
         .onAppear { shown = true }
+        .task {
+            for i in habits.indices {               // a bump as each one lands
+                try? await Task.sleep(nanoseconds: i == 0 ? 600_000_000 : 220_000_000)
+                guard !Task.isCancelled else { return }
+                Haptics.typeTick()
+            }
+        }
     }
 
     @ViewBuilder private var addRow: some View {
@@ -134,7 +142,7 @@ struct PlanReadyScreen: View {
             }
             .buttonStyle(PressScale())
             .opacity(shown ? 1 : 0)
-            .animation(.easeOut(duration: 0.4).delay(0.6), value: shown)
+            .animation(.easeOut(duration: 0.4).delay(0.5 + Double(habits.count) * 0.22), value: shown)
         }
     }
 

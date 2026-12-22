@@ -65,6 +65,8 @@ struct AnswerCard: View {
             Image(option.emoji)
                 .resizable().scaledToFit()
                 .frame(width: 42, height: 42)
+                .scaleEffect(on ? 1.14 : 1)
+                .rotationEffect(.degrees(on ? -6 : 0))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(option.title)
@@ -114,11 +116,18 @@ struct ChunkyCard: View {
 private struct QuizTitle: View {
     var text: String
     var body: some View {
-        Text(BalancedLines.split(text, maxPerLine: 25))
-            .font(Theme.font(19, .black, scales: false))      // 15% smaller than the first 22 (owner, 2026-12-10)
-            .foregroundStyle(GojoColor.ink)
-            .multilineTextAlignment(.center)
-            .minimumScaleFactor(0.8)
+        ZStack {
+            // Mei's answer takes the question's place: the old words are gone before the new ones come.
+            Text(BalancedLines.split(text, maxPerLine: 25))
+                .font(Theme.font(19, .black, scales: false))      // 15% smaller than the first 22 (owner, 2026-12-10)
+                .foregroundStyle(GojoColor.ink)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.8)
+                .id(text)
+                .transition(.asymmetric(
+                    insertion: .scale(scale: 0.9).combined(with: .opacity).animation(.spring(response: 0.3, dampingFraction: 0.65).delay(0.1)),
+                    removal: .opacity.animation(.easeOut(duration: 0.09))))
+        }
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
             .frame(height: QuizLayout.bubbleHeight)
@@ -126,6 +135,12 @@ private struct QuizTitle: View {
             .background(
                 QuizBubbleShape(tail: QuizLayout.tail)
                     .fill(GojoColor.option)
+                    .keyframeAnimator(initialValue: 1.0, trigger: text) { view, k in
+                        view.scaleEffect(k, anchor: .bottom)
+                    } keyframes: { _ in
+                        CubicKeyframe(1.03, duration: 0.12)
+                        SpringKeyframe(1, duration: 0.4, spring: .init(response: 0.28, dampingRatio: 0.5))
+                    }
             )
             .padding(.horizontal, 6)
             .padding(.bottom, 4 + QuizLayout.catSize.height + 2)
@@ -175,6 +190,8 @@ struct QuestionScreen: View {
     var title: String
     var options: [Option]
     var selected: String?
+    /// Mei is answering the pick: the other cards step back.
+    var answering = false
     var onPick: (String) -> Void
 
     var body: some View {
@@ -182,7 +199,7 @@ struct QuestionScreen: View {
             QuizTitle(text: title)
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 10) {
-                    ForEach(options) { option in
+                    ForEach(Array(options.enumerated()), id: \.element.id) { n, option in
                         let on = selected == option.id
                         Button {
                             Haptics.tap()
@@ -191,6 +208,10 @@ struct QuestionScreen: View {
                             AnswerCard(option: option, on: on, minHeight: Phone.small ? 62 : 78)
                         }
                         .buttonStyle(PressableStyle())
+                        .opacity(answering && !on ? 0.4 : 1)
+                        .scaleEffect(answering && !on ? 0.97 : 1)
+                        .animation(.easeOut(duration: 0.22), value: answering)
+                        .arrives(n)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
@@ -199,6 +220,7 @@ struct QuestionScreen: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
             }
         }
+        .filmed { _ in onPick(options[1].id) }
     }
 }
 
@@ -216,7 +238,7 @@ struct MultiScreen: View {
             QuizTitle(text: title)
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 8) {
-                    ForEach(options) { option in
+                    ForEach(Array(options.enumerated()), id: \.element.id) { n, option in
                         let on = selected.contains(option.id)
                         Button {
                             Haptics.tap()
@@ -225,6 +247,7 @@ struct MultiScreen: View {
                             AnswerCard(option: option, on: on, minHeight: 62)
                         }
                         .buttonStyle(PressableStyle())
+                        .arrives(n)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
@@ -236,6 +259,7 @@ struct MultiScreen: View {
             PrimaryButton(title: "Continue", isEnabled: !selected.isEmpty, action: onNext)
                 .padding(.vertical, 14)
         }
+        .filmed { n in if n < 3 { onToggle(options[n - 1].id) } else { onNext() } }
     }
 }
 

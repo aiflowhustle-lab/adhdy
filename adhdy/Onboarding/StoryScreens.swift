@@ -129,10 +129,8 @@ struct HereForYouScreen: View {
             // Nobody said Yes (review, 2026-12-19): no cards the person never picked, just Mei.
             StoryLayout(title: "\(MeiName.shown)'s got you.", onNext: onNext) {
                 VStack(spacing: 18) {
-                    GojHomeRig(act: .wave, autoBlink: true)
-                        .frame(width: 190, height: 201)
+                    WelcomeMei(width: 190)
                         .padding(.top, 30)
-                        .accessibilityHidden(true)
                     Text("Every brain is different. Let's start simple.")
                         .font(GojoFont.body(19))
                         .foregroundStyle(GojoColor.inkSoft)

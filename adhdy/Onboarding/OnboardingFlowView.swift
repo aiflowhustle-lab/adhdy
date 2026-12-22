@@ -90,6 +90,8 @@ struct OnboardingFlowView: View {
     @State private var isAdvancing = false
     /// Mei's one-line answer, shown in the question's bubble for a moment after a pick.
     @State private var reply: String?
+    /// Goes up with every pick: the clipboard cat hops.
+    @State private var picks = 0
 
     /// The flow, with the "Do you relate?" slot filled in: one picture card per statement
     /// whose picture is in the app, or the two older screens when there are none.
@@ -159,6 +161,11 @@ struct OnboardingFlowView: View {
     private static let quizTotal = steps.filter(\.isQuiz).count
 
     private var step: JourneyStep { Self.steps[index] }
+    /// The "Do you relate?" cards are one page: only the cards move, the title and buttons stay.
+    private var pageKey: Int {
+        guard case .relateCard = step else { return index }
+        return Self.steps.firstIndex { if case .relateCard = $0 { return true } else { return false } } ?? index
+    }
     private var quizDone: Int { Self.steps.prefix(index + 1).filter(\.isQuiz).count }
 
     var body: some View {
@@ -166,7 +173,7 @@ struct OnboardingFlowView: View {
             GojoColor.cream.ignoresSafeArea()
 
             screen
-                .id(index)
+                .id(pageKey)
                 .transition(.asymmetric(
                     insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
                     removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
@@ -226,6 +233,21 @@ struct OnboardingFlowView: View {
                 // Goj from parts, stood here for a day. He has no coat pictures, so he is tinted.
                 JoClipboardHeader(jo: jo)
                     .frame(width: QuizLayout.catSize.width, height: QuizLayout.catSize.height)
+                    .keyframeAnimator(initialValue: CGSize(width: 0, height: 1), trigger: picks) { view, h in
+                        view.scaleEffect(x: 2 - h.height, y: h.height, anchor: .bottom).offset(y: -h.width)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.width) {
+                            LinearKeyframe(0, duration: 0.07)
+                            CubicKeyframe(UIAccessibility.isReduceMotionEnabled ? 0 : 11, duration: 0.14)
+                            CubicKeyframe(0, duration: 0.14)
+                        }
+                        KeyframeTrack(\.height) {
+                            CubicKeyframe(UIAccessibility.isReduceMotionEnabled ? 1 : 0.94, duration: 0.07)
+                            CubicKeyframe(1, duration: 0.28)
+                            CubicKeyframe(UIAccessibility.isReduceMotionEnabled ? 1 : 0.95, duration: 0.07)
+                            SpringKeyframe(1, duration: 0.35, spring: .init(response: 0.24, dampingRatio: 0.45))
+                        }
+                    }
                     .accessibilityHidden(true)
                     .transition(.identity)     // there at once: the intro's Goj lands exactly here
             }
@@ -252,10 +274,11 @@ struct OnboardingFlowView: View {
         case .intro:
             QuizIntroScreen(name: name, questions: Self.quizTotal, jo: jo, onNext: next)
         case let .question(id, title, options):
-            QuestionScreen(title: reply ?? title, options: options, selected: answers[id]) { picked in
+            QuestionScreen(title: reply ?? title, options: options, selected: answers[id], answering: reply != nil) { picked in
                 guard !isAdvancing else { return }   // ignore double taps while Jo writes
                 isAdvancing = true
                 answers[id] = picked
+                picks += 1
                 jo.play(.write)
                 // Mei answers in one line, so the answer visibly lands somewhere (review, 2026-12-19).
                 withAnimation(.easeOut(duration: 0.2)) { reply = MeiReply.line(question: id, answer: picked) }
@@ -281,6 +304,7 @@ struct OnboardingFlowView: View {
                     else if optionID == "nothing" { set = ["nothing"] }
                     else { set.remove("nothing"); set.insert(optionID) }
                     multiAnswers[id] = set
+                    picks += 1
                     jo.play(.write)
                 },
                 onNext: {
@@ -300,11 +324,10 @@ struct OnboardingFlowView: View {
         case .relateSlot:
             EmptyView()
         case let .relateCard(statement):
-            RelateCardScreen(statement: statement) { yes in
+            RelateCardScreen(statement: statement, after: nextStatement) { yes in
                 relateAnswers[statement.id] = yes
                 next()
             }
-            .id(statement.id)
         case .hereForYou:
             HereForYouScreen(relate: relatePicked, onNext: next)
         case .firstHabits:
@@ -323,6 +346,12 @@ struct OnboardingFlowView: View {
         case .ready:
             PlanReadyScreen(name: name, habits: plannedHabits, own: $ownHabits, onStart: finish)
         }
+    }
+
+    /// The card waiting under the one on screen.
+    private var nextStatement: RelateStatement? {
+        guard Self.steps.indices.contains(index + 1), case let .relateCard(s) = Self.steps[index + 1] else { return nil }
+        return s
     }
 
     // MARK: Navigation

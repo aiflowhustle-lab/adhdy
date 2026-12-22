@@ -853,31 +853,12 @@ private struct MeiPuppet: View {
             part("HomeRigArmL" + pose.armL + fur).rotationEffect(.degrees(pose.armLTurn), anchor: at(88, 338))
             part("HomeRigEarL" + fur).rotationEffect(.degrees(pose.earL), anchor: at(140, 172))
             part("HomeRigEarR" + fur).rotationEffect(.degrees(pose.earR), anchor: at(305, 174))
-            if pose.blush > 0 { Blush(k: pose.blush) }
+            if pose.blush > 0 { MeiBlush(k: pose.blush) }
             part("HomeRigEyes" + pose.eyes + face)
             part("HomeRigMouth" + pose.mouth + face)
             part("HomeRig" + pose.armR + fur)
                 .rotationEffect(.degrees(pose.armRTurn), anchor: pose.armR == "ArmHigh" ? at(352, 352) : at(368, 322))
         }
-    }
-}
-
-/// A warmer pink over the cheeks that are already drawn on the body.
-private struct Blush: View {
-    var k: Double
-    var body: some View {
-        GeometryReader { g in
-            let u = g.size.width / 510
-            ForEach([CGPoint(x: 137, y: 273), CGPoint(x: 297, y: 282)], id: \.x) { c in
-                Ellipse()
-                    .fill(RadialGradient(colors: [Color(hex: 0xFF6F91).opacity(0.75), Color(hex: 0xFF8FA8).opacity(0.45), Color(hex: 0xFF8FA8).opacity(0)],
-                                         center: .center, startRadius: 0, endRadius: 44 * u))
-                    .frame(width: 88 * u, height: 88 * u)
-                    .scaleEffect(x: 0.85 + 0.15 * k, y: (0.85 + 0.15 * k) * 0.62)
-                    .position(x: c.x * u, y: c.y * u)
-            }
-        }
-        .opacity(min(1, k))
     }
 }
 

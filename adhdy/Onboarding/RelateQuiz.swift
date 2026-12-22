@@ -43,11 +43,27 @@ struct RelateStatement: Identifiable, Equatable {
 /// One statement to answer Yes or No: the same title each time, then a white card with the
 /// picture and the statement handwritten under it (the card's look after a reference the owner
 /// sent: a white frame with a soft shadow; our colours and words).
+/// The cards are a stack (2026-12-22): the next one waits underneath, an answer throws the top one
+/// off (Yes to the right, No to the left) and it can be swiped too. Mei peeks over the stack.
 struct RelateCardScreen: View {
     var statement: RelateStatement
+    /// The card under it, if there is one.
+    var after: RelateStatement? = nil
     /// The question over the card (the first-habit cards ask their own).
     var title = "Do you relate to the\nstatement below?"
     var onAnswer: (Bool) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Where the top card is dragged or thrown. Kept with its card's id, so the next one starts at rest.
+    @State private var thrown: (id: String, by: CGSize) = ("", .zero)
+    @State private var answered = ""
+    @State private var past = false                 // the drag is far enough to count
+    @State private var cue = WelcomeMei.Cue.hello
+    @State private var beat = 0
+
+    private var by: CGSize { thrown.id == statement.id ? thrown.by : .zero }
+    /// How far the top card is on its way out, 0...1: the one under it comes up by as much.
+    private var gone: Double { min(1, abs(by.width) / 260) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -62,20 +78,101 @@ struct RelateCardScreen: View {
                 .padding(.top, 64)
                 .padding(.horizontal, 24)
 
-            card
-                .padding(.horizontal, 24)
-                .padding(.vertical, 20)
-                .frame(maxHeight: .infinity)
+            ZStack {
+                ForEach([statement] + (after.map { [$0] } ?? [])) { s in
+                    let top = s.id == statement.id
+                    card(s)
+                        .overlay(alignment: .top) { if top { verdict } }
+                        .rotationEffect(.degrees(top ? -1.5 + by.width / 20 : 3.4 - 4.9 * gone), anchor: top ? .bottom : .center)
+                        .scaleEffect(top ? 1 : 0.93 + 0.07 * gone)
+                        .offset(x: top ? by.width : 0, y: top ? by.height : 20 * (1 - gone))
+                        .zIndex(top ? 1 : 0)
+                        .allowsHitTesting(top)
+                        .accessibilityHidden(!top)
+                        // Going back, the earlier card slides in again from the side it left by.
+                        .transition(.asymmetric(insertion: top ? .offset(x: -460).combined(with: .opacity) : .opacity,
+                                                removal: .opacity))
+                }
+            }
+            .gesture(swipe)
+            .background(alignment: .topTrailing) {
+                // Behind the cards; only the head shows. A small phone has no room for it.
+                if !Phone.small {
+                    WelcomeMei(width: 118, cue: cue, beat: beat).offset(x: -34, y: -80)
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, Phone.small ? 20 : 86)
+            .padding(.bottom, 20)
+            .frame(maxHeight: .infinity)
 
-            YesNoButtons(no: "No", yes: "Yes", onAnswer: onAnswer)
+            YesNoButtons(no: "No", yes: "Yes", onAnswer: answer)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)
         }
+        .filmed { n in answer(n != 3) }
+    }
+
+    /// "Yes" or "No" on the card while it is dragged that way.
+    @ViewBuilder private var verdict: some View {
+        let k = min(1, max(0, (abs(by.width) - 20) / 70))
+        if k > 0 {
+            let yes = by.width > 0
+            Text(yes ? "Yes" : "No")
+                .font(Theme.font(22, .black, scales: false))
+                .foregroundStyle(yes ? .white : GojoColor.ink)
+                .padding(.horizontal, 22)
+                .frame(height: 46)
+                .background(Capsule().fill(yes ? GojoColor.orange : .white))
+                .scaleEffect(0.7 + 0.3 * k)
+                .opacity(k)
+                .padding(.top, 30)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { g in
+                guard answered != statement.id else { return }
+                thrown = (statement.id, CGSize(width: g.translation.width, height: g.translation.height * 0.25))
+                let far = abs(g.translation.width) > 110
+                if far != past { past = far; if far { Haptics.typeTick() } }
+            }
+            .onEnded { g in
+                guard answered != statement.id else { return }
+                past = false
+                let end = g.predictedEndTranslation.width
+                if abs(g.translation.width) > 110 || (abs(end) > 280 && abs(g.translation.width) > 40) {
+                    answer(g.translation.width > 0)
+                } else {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.65)) { thrown = (statement.id, .zero) }
+                }
+            }
+    }
+
+    private func answer(_ yes: Bool) {
+        guard answered != statement.id else { return }
+        answered = statement.id
+        cue = yes ? .yes : .no
+        beat += 1
+        if reduceMotion { done(yes); return }
+        if thrown.id != statement.id { thrown = (statement.id, .zero) }
+        withAnimation(.easeIn(duration: 0.26)) {
+            thrown.by = CGSize(width: yes ? 520 : -520, height: thrown.by.height - 30)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.27) { done(yes) }
+    }
+
+    private func done(_ yes: Bool) {
+        onAnswer(yes)
+        // Coming back to this card later, it can be answered again.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { answered = ""; thrown = ("", .zero) }
     }
 
     /// A white photo card: the picture inset at the top, the statement handwritten under it
     /// (owner, 2026-12-11, from a reference: the words at the bottom of the card, in Caveat).
-    private var card: some View {
+    private func card(_ statement: RelateStatement) -> some View {
         VStack(spacing: 0) {
             // Every card is the same size: a square for the picture; a narrower picture (the doorway)
             // sits in the middle of it on the pale blue. The whole picture always shows.
@@ -106,7 +203,6 @@ struct RelateCardScreen: View {
         // Pale periwinkle paper, not white on a white page (owner, 2026-12-11: "too white").
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Self.paper))
         .shadow(color: Theme.action.opacity(0.14), radius: 18, y: 10)
-        .rotationEffect(.degrees(-1.5))
     }
 
     private static let paper = Color(hex: 0xE4EBFF)

@@ -14,6 +14,15 @@ struct HelloTimeScreen: View {
     @State private var shown = false
     @State private var tap = 0
 
+    private var cue: WelcomeMei.Cue {
+        guard tap > 0 else { return .hello }
+        switch picked {
+        case .afternoon: return .afternoon
+        case .evening: return .evening
+        default: return .morning
+        }
+    }
+
     private var sample: String {
         switch picked {
         case .morning: return "Good morning. One small thing to start?"
@@ -38,18 +47,22 @@ struct HelloTimeScreen: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
-                    GojHomeRig(act: picked == nil ? .wave : .cheer(0), autoBlink: true)
-                        .frame(width: Phone.small ? 84 : 126, height: Phone.small ? 89 : 133)
-                        .scaleEffect(tap % 2 == 0 ? 1 : 1.04)
+                    // Mei acts out the time: a yawn and a stretch, a wink, a sleepy nod.
+                    WelcomeMei(width: Phone.small ? 84 : 126, cue: cue, beat: tap)
                         .padding(.top, 14)
-                        .accessibilityHidden(true)
 
                     banner
+                        .keyframeAnimator(initialValue: 0.0, trigger: tap) { view, k in
+                            view.scaleEffect(1 - 0.06 * k).offset(y: -14 * k)
+                        } keyframes: { _ in
+                            CubicKeyframe(reduceMotion ? 0 : 1, duration: 0.1)
+                            SpringKeyframe(0, duration: 0.5, spring: .init(response: 0.32, dampingRatio: 0.55))
+                        }
                         .padding(.top, -10)         // the message hangs on Mei's feet
                         .padding(.bottom, Phone.small ? 12 : 20)
 
                     VStack(spacing: 10) {
-                        ForEach(MeiHello.Time.allCases) { time in
+                        ForEach(Array(MeiHello.Time.allCases.enumerated()), id: \.element.id) { n, time in
                             let on = picked == time
                             Button {
                                 Haptics.tap()
@@ -62,6 +75,7 @@ struct HelloTimeScreen: View {
                                            on: on, minHeight: Phone.small ? 60 : 70)
                             }
                             .buttonStyle(PressableStyle())
+                            .arrives(n, after: 0.2)
                             .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
@@ -91,6 +105,10 @@ struct HelloTimeScreen: View {
             }
             .disabled(asking)
             .padding(.bottom, 8)
+        }
+        .filmed { n in
+            if n > 3 { onNext(); return }
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { picked = MeiHello.Time.allCases[n - 1]; tap += 1 }
         }
         .onAppear {
             if picked == nil {

@@ -77,6 +77,7 @@ struct QuizIntroScreen: View {
                 }
             }
         }
+        .filmed { _ in tap() }
         .onAppear { type() }
         .onDisappear { typing?.cancel() }
     }

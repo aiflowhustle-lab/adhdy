@@ -27,6 +27,8 @@ struct GojHomeRig: View {
         case stand, cheer(Int), dance, proud, streak, wave
         /// Pack 8 (owner's 12 parts, 2026-12-09): the poses that were whole pictures until then.
         case yawn, stretch, sleep, rest, surprised, point, miss
+        /// A paw at the mouth and a small rock (the welcome, 2026-12-22); goes with `blush`.
+        case shy
         var glad: Bool {
             switch self {
             case .cheer, .dance, .streak, .wave, .miss: return true
@@ -52,6 +54,8 @@ struct GojHomeRig: View {
     var breathes = false
     /// A small frown in place of the act's own mouth (the Stressed and Sad moods).
     var frown = false
+    /// Warmer cheeks, fading in and out.
+    var blush = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.stageCovered) private var covered
@@ -60,6 +64,7 @@ struct GojHomeRig: View {
     @State private var happyAt: Date?       // when the happy wag began
     @State private var calmAt: Date?        // when it ended
     @State private var actAt: Date?         // when the act began
+    @State private var blushAt: Date?       // when the blush came or went
 
     private var live: Bool { moving && !reduceMotion && !covered }
     private var glad: Bool { happy || act.glad }
@@ -76,6 +81,7 @@ struct GojHomeRig: View {
             if on { happyAt = Date(); calmAt = nil } else { calmAt = Date() }
         }
         .onChange(of: act) { _, _ in actAt = Date() }
+        .onChange(of: blush) { _, _ in blushAt = Date() }
         .onAppear { start = Date(); if glad { happyAt = Date() } }
     }
 
@@ -154,6 +160,11 @@ struct GojHomeRig: View {
             left = "Yawn"; mouth = "Yawn"; armOverFace = true
             leftTurn = (1 - rise) * 38 + k * 2 * wave(u, 0.8)
             tall = 1 + 0.03 * rise * (live ? max(0, 1 - max(0, u - 0.9) / 0.6) : 0)
+        case .shy:
+            left = "Yawn"; mouth = "W"; armOverFace = true
+            leftTurn = (1 - rise) * -38 + k * 2 * wave(u, 0.6)
+            tilt = k * (2 + 3 * wave(u, 1.2)) * min(1, u / 0.4)
+            tall = 1 - 0.02 * rise
         case .stretch:
             left = "Up"; mouth = "O"
             leftTurn = (1 - rise) * -60 + k * 5 * wave(u, 0.7)
@@ -185,6 +196,8 @@ struct GojHomeRig: View {
         }
         if breathes { tall *= 1 + 0.01 * (1 - cos(t / 4.8 * 2 * .pi)) }
         let tailTurn = tail * calm
+        let blushed = live ? min(1, (blushAt.map { now.timeIntervalSince($0) } ?? 10) / 0.35) : 1
+        let pink = blush ? blushed : 1 - blushed
         if right == "Arm" { rightTurn *= calm }
 
         // His coat (owner's pictures, 2026-12-10): fur parts have one picture per coat, and the
@@ -210,6 +223,7 @@ struct GojHomeRig: View {
                 }
                 part("HomeRigEarL" + fur).rotationEffect(.degrees(ear), anchor: at(140, 172))
                 part("HomeRigEarR" + fur).rotationEffect(.degrees(-ear * 0.35), anchor: at(305, 174))
+                if pink > 0 { MeiBlush(k: pink) }
                 part("HomeRigEyes" + shownEyes(t).rawValue + face)
                 part("HomeRigMouth" + (frown ? "Sad" : mouth) + face)
                 if let bubble { part("HomeRigBubble").scaleEffect(bubble, anchor: at(232, 282)) }
