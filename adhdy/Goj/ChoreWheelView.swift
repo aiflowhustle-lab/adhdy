@@ -1116,9 +1116,10 @@ enum BuildInfo {
         // Store screenshots: `-debug.noTestingTools YES` hides the testing tools in a debug build.
         return !UserDefaults.standard.bool(forKey: "debug.noTestingTools")
         #else
-        // TestFlight builds show the testing tools by themselves (owner asked five times for the
-        // Quests reset arrow on their phone, 2026-12-09). App Store installs never do.
-        return isTestFlight || UserDefaults.standard.bool(forKey: ownerKey)
+        // Only the owner's hidden switch (hold Settings' version line 1.5 s, or five quick taps).
+        // TestFlight no longer turns them on by itself: App Review runs with the same sandbox
+        // receipt, so a reviewer would see them (2026-12-21, for the review build).
+        return UserDefaults.standard.bool(forKey: ownerKey)
         #endif
     }
 }

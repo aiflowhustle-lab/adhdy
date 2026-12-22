@@ -137,6 +137,17 @@ final class HabitStoreTests: XCTestCase {
         if cal.startOfDay(for: Date()) > day(13) { XCTAssertEqual(s.streak(asOf: now), 12) }
     }
 
+    func testANewHabitIsNotMissedOnTheDaysBeforeIt() {
+        let s = HabitStore(defaults: scratch(), live: false)
+        let yesterday = cal.date(byAdding: .day, value: -1, to: Date())!
+        let old = s.habits(on: yesterday).count
+        s.add(Habit(title: "Water the plant"))
+        XCTAssertEqual(s.habits(on: yesterday).count, old, "not listed before the day it was added")
+        XCTAssertTrue(s.today.contains { $0.title == "Water the plant" })
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: Date())!
+        XCTAssertTrue(s.habits(on: tomorrow).contains { $0.title == "Water the plant" })
+    }
+
     func testNoMessageOnAFreeWeekend() {
         let plan = MeiHello.plan(now: day(17, hour: 7), minutes: 9 * 60, facts: .init(emptyDays: [19, 20].map { cal.startOfDay(for: day($0)) }))
         XCTAssertEqual(plan.map { cal.component(.day, from: $0.day) }, [17, 18, 24])

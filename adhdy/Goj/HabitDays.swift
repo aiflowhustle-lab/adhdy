@@ -50,6 +50,8 @@ extension HabitStore {
         let cal = Calendar.current
         let today = cal.isDateInToday(day)
         if today ? habit.isDoneToday : ticked(habit.id, on: day) { return true }
+        // A habit added later does not belong to the days before it, so it never looks missed there.
+        if let added = habit.addedOn, cal.startOfDay(for: day) < cal.startOfDay(for: added) { return false }
         switch habit.repeatRule {
         case .once:
             return habit.doneOn == nil && (today || cal.startOfDay(for: day) > cal.startOfDay(for: Date()))

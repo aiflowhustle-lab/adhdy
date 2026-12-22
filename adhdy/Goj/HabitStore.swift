@@ -39,6 +39,7 @@ struct Habit: Identifiable, Codable, Equatable {
     var stepsOn: Date? = nil
     var weekdays: [Int]? = nil           // for "Pick days": 1 = Sunday (2026-12-21)
     var timesAWeek: Int? = nil           // for "Times a week"
+    var addedOn: Date? = nil             // the day it was added; days before it never list it (2026-12-21)
 
     var tile: Color { Color(hex: tileHex) }
 
@@ -395,6 +396,8 @@ final class HabitStore: ObservableObject {
     }
 
     func add(_ habit: Habit) {
+        var habit = habit
+        if habit.addedOn == nil { habit.addedOn = Date() }
         habits.append(habit)
         save()
     }
@@ -408,6 +411,7 @@ final class HabitStore: ObservableObject {
         let same = zip(changed.steps, habits[i].steps).prefix { $0 == $1 }.count
         changed.stepsTaken = habits[i].stepsTaken.map { min($0, same) }
         changed.stepsOn = habits[i].stepsOn
+        changed.addedOn = habits[i].addedOn
         habits[i] = changed
         save()
     }
@@ -1370,10 +1374,15 @@ final class HabitStore: ObservableObject {
             guard let data = try? JSONEncoder().encode(snap) else { return }
             defaults.set(data, forKey: key)
             guard live else { return }
+            // Moods stay on this phone: Apple's rule 5.1.3 keeps health information out of iCloud
+            // (2026-12-21, before the first review). The copy carries everything else.
+            var cloudSnap = snap
+            cloudSnap.moods = nil
+            guard let cloudData = try? JSONEncoder().encode(cloudSnap) else { return }
             // In a phone's first days, an older life in iCloud is waiting to be taken in, not replaced.
             if young, !replacing, let old = CloudBackup.saved.flatMap({ Snapshot.read($0)?.save }),
                old.hasProgress, fresh || Self.belongs(old, ahead: total, since: start, defaults: defaults) { return }
-            CloudBackup.push(data)
+            CloudBackup.push(cloudData)
         }
         guard live else { return write() }
         // Off the main thread, in order, so a tick never waits for the disk (2026-12-15).
@@ -1439,12 +1448,14 @@ final class HabitStore: ObservableObject {
         if let erased = defaults.object(forKey: Self.startedOverKey) as? Date, let first = s.firstDay, first < erased { return false }
         guard fresh || (isYoung && Self.belongs(s, ahead: pawsEver, since: startDate, defaults: defaults)) else { return false }
         let ownTicks = completions, ownPaws = pawsEver, ownHabits = habits
-        let ownOutfits = ownedOutfits, ownDecor = ownedDecor
+        let ownOutfits = ownedOutfits, ownDecor = ownedDecor, ownMoods = moods
         defaults.set(data, forKey: saveKey)
         let was = loading
         loading = true
         _ = load()
         loading = was
+        // The iCloud copy holds no moods, so this phone's own stay.
+        if moods.isEmpty { moods = ownMoods }
         guard !fresh else { return true }
         completions = (completions + ownTicks).sorted { $0.date < $1.date }
         for done in ownHabits where done.doneOn != nil {
