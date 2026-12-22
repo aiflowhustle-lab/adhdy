@@ -101,13 +101,14 @@ struct GojDressed: View {
     var eyes: GojHomeRig.Eyes = .open
     var happy = false
     var frown = false
+    var blush = false
 
     var body: some View {
         ZStack {
             ForEach(wearing.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit().transition(.opacity) }
             // Clothes go into the rig, so they tilt and hop with Mei's reactions.
             GojHomeRig(eyes: eyes, act: act, wear: wearing.filter { $0.slot != .floor }.map(\.layer),
-                       happy: happy, autoBlink: eyes == .open, frown: frown)
+                       happy: happy, autoBlink: eyes == .open, frown: frown, blush: blush)
         }
         // One picture for whoever adds a shadow: without this every part (ears, arms, clothes)
         // casts its own shadow onto his body, which showed as grey marks on his face (owner, 2026-12-11).

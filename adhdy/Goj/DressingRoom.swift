@@ -35,6 +35,12 @@ struct ClosetView: View {
     @State private var shownStars: Int?
     @State private var newItem: NewItem?          // the "New!" card after a buy
     @State private var bought: OutfitID?
+    // Shop motion (ShopMotion.swift).
+    @Namespace private var tabs
+    @State private var open = false              // the panel is up and the tiles have come in
+    @State private var starBeat = 0
+    @State private var buyBeat = 0
+    @State private var tabFrames: [OutfitID.Slot: CGRect] = [:]
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
@@ -71,6 +77,28 @@ struct ClosetView: View {
         .coordinateSpace(.named("closet"))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .stageStops(covered: showRoom || showPlus)
+        .onAppear {
+            guard !open else { return }
+            open = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                bump()
+                react([(.wave, .happy, true, 1.4)])
+            }
+            #if DEBUG
+            film()
+            #endif
+        }
+        .task(id: showRoom || showPlus || newItem != nil) {
+            guard !showRoom, !showPlus, newItem == nil else { return }
+            await ShopIdle.run(choosing: { trying != nil || tryingSet != nil },
+                               resting: { reaction.act == .stand && reaction.eyes == .open && flights.isEmpty }) { react($0) }
+        }
+        // One nudge from Buy once the person has had a look, not a blinking button.
+        .task(id: trying) {
+            guard trying != nil else { return }
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            if !Task.isCancelled { buyBeat += 1 }
+        }
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
         .fullScreenCover(isPresented: $showPlus, onDismiss: afterPlus) { PaywallView().environmentObject(store) }
     }
@@ -95,6 +123,7 @@ struct ClosetView: View {
             Spacer()
             HStack(spacing: 5) {
                 GlossyIcon(name: "glossy-star", size: 20)
+                    .iconMove(.turn, starBeat)
                 Text("\(shownStars ?? store.stars)")
                     .font(Theme.font(16, .black, scales: false))
                     .foregroundStyle(Theme.ink)
@@ -123,7 +152,7 @@ struct ClosetView: View {
                     .frame(width: 152, height: 16)
                     .offset(y: -6)
                 Button(action: pet) {
-                    GojDressed(wearing: look, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy)
+                    GojDressed(wearing: look, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy, blush: reaction.blush)
                         .frame(width: Phone.small ? 151 : 189, height: Phone.small ? 160 : 200)      // 20% smaller than the first 236 x 250 (owner, 2026-12-10)
                         .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
                         .scaleEffect(pop ? 1.05 : 1, anchor: .bottom)
@@ -163,6 +192,7 @@ struct ClosetView: View {
                 if !store.worn.isEmpty || trying != nil || tryingSet != nil {
                     Button {
                         Haptics.tap()
+                        flyBack(look)
                         withAnimation(.easeOut(duration: 0.2)) {
                             trying = nil
                             tryingSet = nil
@@ -236,6 +266,7 @@ struct ClosetView: View {
                             .padding(.horizontal, 24)
                             .frame(height: 40)
                             .background(Capsule().fill(Theme.action))
+                            .iconMove(.heart, buyBeat)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -248,7 +279,7 @@ struct ClosetView: View {
             .frame(height: 58)
             .background(Capsule().fill(.white))
             .padding(.horizontal, 18)
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            .transition(.shopBar)
         } else {
             Color.clear
         }
@@ -267,7 +298,7 @@ struct ClosetView: View {
             ScrollView(showsIndicators: false) {
                 if onSets {
                     VStack(spacing: 10) {
-                        ForEach(OutfitSet.available) { setCard($0) }
+                        ForEach(Array(OutfitSet.available.enumerated()), id: \.element.id) { i, set in setCard(set).arrives(min(i, 5), after: 0) }
                         Text("Wear a whole set for \(OutfitSet.all[0].bonus) bonus stars, once per set.")
                             .font(Theme.font(13, .heavy, scales: false))
                             .foregroundStyle(Theme.muted)
@@ -277,21 +308,28 @@ struct ClosetView: View {
                     .padding(.bottom, 24)
                 } else {
                     LazyVGrid(columns: columns, spacing: 10) {
-                        noneTile
-                        ForEach(slot.outfits) { tile($0) }
+                        noneTile.pops(open, 0)
+                        ForEach(Array(slot.outfits.enumerated()), id: \.element) { i, piece in
+                            tile(piece).pops(open, shopStep(i + 1))
+                        }
                     }
+                    .id(slot)            // a new row of tiles comes in with each tab
+                    .transition(.identity)
                     .padding(.horizontal, 14)
                     .padding(.bottom, 24)
                 }
             }
         }
         .frame(height: Phone.small ? 318 : 356)
+        .animation(.spring(response: 0.34, dampingFraction: 0.8), value: onSets ? -1 : OutfitID.Slot.allCases.firstIndex(of: slot))
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0,
                                    bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous)
                 .fill(.white)
+                .padding(.bottom, -140)          // more white below, for the spring past its place
                 .ignoresSafeArea(edges: .bottom)
         )
+        .risesUp(open)
     }
 
     private func tab(_ s: OutfitID.Slot) -> some View {
@@ -319,12 +357,20 @@ struct ClosetView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Theme.periWash : Color.clear))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.clear))
+            .background { if on { tabTile } }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("closet")) } action: { tabFrames[s] = $0 }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(s.title), \(have) of \(s.outfits.count) owned")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// The pale tile behind the picked tab; it slides from tab to tab.
+    private var tabTile: some View {
+        RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.periWash)
+            .matchedGeometryEffect(id: "tab", in: tabs)
     }
 
     // MARK: Sets
@@ -346,7 +392,8 @@ struct ClosetView: View {
                     .foregroundStyle(onSets ? Theme.action : Theme.muted)
             }
             .frame(width: 62, height: 50)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(onSets ? Theme.periWash : Color.clear))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.clear))
+            .background { if onSets { tabTile } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -510,6 +557,7 @@ struct ClosetView: View {
         guard !reduceMotion, let source, meiFrame != .zero, !pieces.isEmpty else { then(); return }
         let duration = 0.5
         var last = 0.0
+        react([(.stand, source.midY > meiFrame.maxY ? .down : .wide, false, 0.8)])      // Mei sees it coming
         for (i, piece) in pieces.enumerated() {
             let delay = Double(i) * 0.12
             let to = CGPoint(x: meiFrame.minX + meiFrame.width * piece.slot.landing.x,
@@ -527,6 +575,22 @@ struct ClosetView: View {
             last = delay + duration
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + last, execute: then)
+    }
+
+    /// What comes off flies back to its tile, or to its tab when the tile is not on screen.
+    private func flyBack(_ pieces: [OutfitID]) {
+        guard !reduceMotion, meiFrame != .zero else { return }
+        let bottom = UIScreen.main.bounds.height - 40
+        for (i, piece) in pieces.enumerated() {
+            let tile = !onSets && piece.slot == slot ? tileFrames[piece] : nil
+            guard let home = tile.flatMap({ $0.midY < bottom ? $0 : nil }) ?? tabFrames[piece.slot] else { continue }
+            let from = CGPoint(x: meiFrame.minX + meiFrame.width * piece.slot.landing.x,
+                               y: meiFrame.minY + meiFrame.height * piece.slot.landing.y)
+            let f = ShopFlight(image: piece.icon, from: from, to: CGPoint(x: home.midX, y: home.midY),
+                               size: 60, endScale: tile == nil ? 0.4 : 0.8, duration: 0.42, delay: Double(i) * 0.07)
+            flights.append(f)
+            DispatchQueue.main.asyncAfter(deadline: .now() + f.duration + f.delay) { flights.removeAll { $0.id == f.id } }
+        }
     }
 
     /// Stars fly out of the counter into Mei while the number ticks down from `before`.
@@ -552,6 +616,7 @@ struct ClosetView: View {
                 withAnimation(.snappy(duration: 0.08)) {
                     shownStars = step == 10 ? nil : before - (before - after) * step / 10
                 }
+                if step == 10 { starBeat += 1 }
             }
         }
     }
@@ -583,6 +648,7 @@ struct ClosetView: View {
         let empty = !look.contains { $0.slot == slot }
         return Button {
             Haptics.tap()
+            flyBack(look.filter { $0.slot == slot })
             withAnimation(.easeOut(duration: 0.2)) {
                 if trying?.slot == slot { trying = nil }
                 if let on = store.worn.first(where: { $0.slot == slot }) { store.wear(on) }
@@ -629,6 +695,7 @@ struct ClosetView: View {
                             .frame(width: 20, height: 20)
                             .background(Circle().fill(Theme.action))
                             .offset(x: 4, y: -4)
+                            .tickPops()
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -671,7 +738,7 @@ struct ClosetView: View {
                 fly([piece], from: tileFrames[piece]) {
                     withAnimation(.easeOut(duration: 0.2)) {
                         if trying?.slot == piece.slot { trying = nil }
-                        store.wear(piece)
+                        if !store.isWearing(piece) { store.wear(piece) }      // a quick second tap must not take it off again
                     }
                     showOff()
                     if !celebrateSet() {
@@ -681,6 +748,7 @@ struct ClosetView: View {
                 }
                 return
             }
+            flyBack([piece])
             withAnimation(.easeOut(duration: 0.2)) {
                 if trying?.slot == piece.slot { trying = nil }
                 store.wear(piece)
@@ -690,13 +758,15 @@ struct ClosetView: View {
                 note = "Back to basics."
             }
         } else if trying == piece {
+            flyBack([piece])
             withAnimation(.easeOut(duration: 0.2)) { trying = nil }
             note = nil
         } else {
             let short = piece.price - store.stars
             fly([piece], from: tileFrames[piece]) {
-                withAnimation(.easeOut(duration: 0.2)) { trying = piece }
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) { trying = piece }
                 bump()
+                if short > 0, !MeiPlus.locks(piece) { starBeat += 1 }
                 react([(.surprised, .wide, false, 0.9), (.stand, .sparkle, false, 0.9)])
                 note = MeiPlus.locks(piece) ? "Just trying. It comes with Mei Plus." : short > 0 ? "Just trying. \(short) more stars. No rush." : "How's this one?"
             }
@@ -732,6 +802,29 @@ struct ClosetView: View {
             }
         }
     }
+
+    #if DEBUG
+    /// `-debug.open closet -debug.play shop`: each cue is the next step, to film the shop.
+    private func film() {
+        guard FilmCue.name == "shop" else { return }
+        var n = 0
+        FilmCue.wait {
+            n += 1
+            switch n {
+            case 1: tap(.cap)
+            case 2: buy(.cap)
+            case 3: newItem = nil; putOnBought(.cap, from: CGPoint(x: 201, y: 400))
+            case 4: tap(.cap)
+            case 5: slot = .neck
+            case 6: tap(.bandana)
+            case 7: onSets = true; trying = nil
+            case 8: trySet(OutfitSet.available[0])
+            case 9: pet()
+            default: showRoom = true
+            }
+        }
+    }
+    #endif
 
     /// A tap on Mei: happy eyes or a wink, and hearts.
     private func pet() {

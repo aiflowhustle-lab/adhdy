@@ -142,7 +142,8 @@ struct NewItemCard: View {
     var done: (CGPoint) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
-    @State private var turn = 0.0
+    @State private var landed = false      // the piece itself, a beat after the card
+    @State private var sway = 0
     @State private var centre: CGPoint = .zero
 
     var body: some View {
@@ -158,25 +159,35 @@ struct NewItemCard: View {
                     .frame(height: 30)
                     .background(Capsule().fill(Color(hex: 0xFFB43C)))
                     .rotationEffect(.degrees(-4))
+                    .pops(landed, 2)
                 ZStack {
                     // Soft rays turning behind the piece.
-                    ForEach(0..<12, id: \.self) { i in
-                        Capsule()
-                            .fill(Theme.peri.opacity(0.16))
-                            .frame(width: 18, height: 150)
-                            .rotationEffect(.degrees(Double(i) * 30 + turn))
+                    TimelineView(Beat(fps: 15, paused: reduceMotion)) { tl in
+                        ZStack {
+                            ForEach(0..<12, id: \.self) { i in
+                                Capsule()
+                                    .fill(Theme.peri.opacity(0.16))
+                                    .frame(width: 18, height: 150)
+                                    .rotationEffect(.degrees(Double(i) * 30))
+                            }
+                        }
+                        .rotationEffect(.degrees(reduceMotion ? 0 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 14) / 14 * 360))
                     }
                     Circle().fill(Theme.periWash).frame(width: 120, height: 120)
                     Image(item.image).resizable().scaledToFit()
                         .frame(width: 104, height: 104)
-                        .scaleEffect(shown ? 1 : 0.3)
+                        .rotationEffect(.degrees(landed || reduceMotion ? 0 : -24))
+                        .scaleEffect(landed || reduceMotion ? 1 : 0.2)
+                        .iconMove(.sway, sway)
                     Image(systemName: "sparkle")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Color(hex: 0xFFD35C))
+                        .pops(landed, 4)
                         .offset(x: 58, y: -50)
                     Image(systemName: "sparkle")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Theme.peri)
+                        .pops(landed, 8)
                         .offset(x: -60, y: 44)
                 }
                 .frame(width: 170, height: 160)
@@ -215,7 +226,8 @@ struct NewItemCard: View {
         .onAppear {
             Haptics.success()
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.62)) { shown = true }
-            if !reduceMotion { withAnimation(.linear(duration: 14).repeatForever(autoreverses: false)) { turn = 360 } }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.5).delay(0.14)) { landed = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { sway += 1 }
         }
     }
 

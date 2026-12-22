@@ -30,10 +30,19 @@ struct DecorateView: View {
     @State private var shownStars: Int?
     @State private var newItem: NewItem?
     @State private var bought: Decor?
+    // Shop motion (ShopMotion.swift).
+    @Namespace private var tabs
+    @State private var open = false              // the panel is up and the tiles have come in
+    @State private var starBeat = 0
+    @State private var buyBeat = 0
+    @State private var jiggles: [Decor: Int] = [:]
+    @State private var hearts = 0
+    @State private var pets = 0
 
     /// What the room shows: what is up, with the piece being tried in its spot.
     private var look: [Decor] {
-        guard let t = trying else { return store.roomDecor }
+        // Just bought: it goes up when it has flown out of the "New!" card.
+        guard let t = trying else { return store.roomDecor.filter { $0 != bought } }
         return store.roomDecor.filter { $0.spot != t.spot } + [t]
     }
 
@@ -62,6 +71,27 @@ struct DecorateView: View {
         .coordinateSpace(.named("room"))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .stageStops(covered: showPlus)
+        .onAppear {
+            guard !open else { return }
+            open = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { react([(.wave, .happy, true, 1.4)]) }
+            #if DEBUG
+            film()
+            #endif
+        }
+        .task(id: showPlus || newItem != nil) {
+            guard !showPlus, newItem == nil else { return }
+            await ShopIdle.run(choosing: { false },
+                               resting: { reaction.act == .stand && reaction.eyes == .open && flights.isEmpty }) { steps in
+                // With something being tried, Mei looks over at it.
+                if let t = trying { react([(.stand, glance(at: t), false, 1.4), (.stand, .sparkle, false, 0.8)]) } else { react(steps) }
+            }
+        }
+        .task(id: trying) {
+            guard trying != nil else { return }
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            if !Task.isCancelled { buyBeat += 1 }
+        }
         .fullScreenCover(isPresented: $showPlus, onDismiss: afterPlus) { PaywallView().environmentObject(store) }
         // Made a moment after opening, so the screen slides in without waiting for the picture.
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareFile = RoomShareCard.file(store: store) } }
@@ -96,6 +126,7 @@ struct DecorateView: View {
             }
             HStack(spacing: 5) {
                 GlossyIcon(name: "glossy-star", size: 20)
+                    .iconMove(.turn, starBeat)
                 Text("\(shownStars ?? store.stars)")
                     .font(Theme.font(16, .black, scales: false))
                     .foregroundStyle(Theme.ink)
@@ -121,8 +152,8 @@ struct DecorateView: View {
             GeometryReader { geo in
                 let k = geo.size.width / 1206
                 ZStack(alignment: .topLeading) {
-                    StillRoom(pieces: look, part: part, k: k)
-                    GojDressed(wearing: store.worn, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy)
+                    StillRoom(pieces: look, part: part, k: k, beats: jiggles)
+                    GojDressed(wearing: store.worn, act: reaction.act, eyes: reaction.eyes, happy: reaction.happy, blush: reaction.blush)
                         .frame(width: 510 * k * 1.06, height: 540 * k * 1.06)
                         .offset(x: (603 - 270) * k, y: 1350 * k)
                 }
@@ -136,6 +167,14 @@ struct DecorateView: View {
             // again for every frame Mei moved in it.
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.peri)
                 .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8))
+            // The room can be touched: Mei is petted, a piece that is up swings.
+            .overlay {
+                Color.clear.contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .gesture(SpatialTapGesture().onEnded { touch($0.location) })
+            }
+            .overlay { RisingHearts(trigger: hearts) }
+            .scaleEffect(open || reduceMotionShop ? 1 : 0.92)
+            .animation(.spring(response: 0.5, dampingFraction: 0.72), value: open)
             .overlay { ConfettiBurst(trigger: confetti).allowsHitTesting(false) }
             .padding(.horizontal, 18)
             .accessibilityElement(children: .ignore)
@@ -199,6 +238,7 @@ struct DecorateView: View {
                             .padding(.horizontal, 24)
                             .frame(height: 40)
                             .background(Capsule().fill(Theme.action))
+                            .iconMove(.heart, buyBeat)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -211,7 +251,7 @@ struct DecorateView: View {
             .frame(height: 58)
             .background(Capsule().fill(.white))
             .padding(.horizontal, 18)
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            .transition(.shopBar)
         } else {
             Color.clear
         }
@@ -228,20 +268,27 @@ struct DecorateView: View {
             .padding(.top, 14)
             ScrollView(showsIndicators: false) {
                 LazyVGrid(columns: columns, spacing: 10) {
-                    noneTile
-                    ForEach(spot.pieces) { tile($0) }
+                    noneTile.pops(open, 0)
+                    ForEach(Array(spot.pieces.enumerated()), id: \.element) { i, piece in
+                        tile(piece).pops(open, shopStep(i + 1))
+                    }
                 }
+                .id(spot)            // a new row of tiles comes in with each tab
+                    .transition(.identity)
                 .padding(.horizontal, 14)
                 .padding(.bottom, 24)
             }
         }
         .frame(height: 250)
+        .animation(.spring(response: 0.34, dampingFraction: 0.8), value: spot)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0,
                                    bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous)
                 .fill(.white)
+                .padding(.bottom, -140)          // more white below, for the spring past its place
                 .ignoresSafeArea(edges: .bottom)
         )
+        .risesUp(open)
     }
 
     private func tab(_ s: Decor.Spot) -> some View {
@@ -263,7 +310,13 @@ struct DecorateView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Theme.periWash : Color.clear))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.clear))
+            .background {
+                if on {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.periWash)
+                        .matchedGeometryEffect(id: "tab", in: tabs)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -275,6 +328,7 @@ struct DecorateView: View {
         let empty = !look.contains { $0.spot == spot }
         return Button {
             Haptics.tap()
+            flyBack(look.filter { $0.spot == spot })
             withAnimation(.easeOut(duration: 0.2)) {
                 if trying?.spot == spot { trying = nil }
                 store.clear(spot)
@@ -305,7 +359,7 @@ struct DecorateView: View {
             Image(piece.rawValue).resizable().scaledToFit()
                 .padding(12)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("room")) } action: { tileFrames[piece] = $0 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)      // a wide picture still gets a square tile
                 .aspectRatio(1, contentMode: .fit)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.periWash))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -318,6 +372,7 @@ struct DecorateView: View {
                             .frame(width: 20, height: 20)
                             .background(Circle().fill(Theme.action))
                             .offset(x: 4, y: -4)
+                            .tickPops()
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -349,6 +404,8 @@ struct DecorateView: View {
         Haptics.tap()
         if store.owns(piece) || store.isPlaced(piece) {
             if store.isPlaced(piece) {
+                flyBack([piece])
+                react([(.stand, .squint, false, 0.8)])
                 withAnimation(.easeOut(duration: 0.2)) { store.place(piece) }
                 note = "Taken down."
                 return
@@ -356,18 +413,22 @@ struct DecorateView: View {
             fly(piece, from: tileFrames[piece]) {
                 withAnimation(.easeOut(duration: 0.2)) {
                     if trying?.spot == piece.spot { trying = nil }
-                    store.place(piece)
+                    if !store.isPlaced(piece) { store.place(piece) }      // a quick second tap must not take it down again
                 }
+                jiggles[piece, default: 0] += 1
                 note = "Cosy."
                 react([(.cheer(1), .happy, true, 1.3)])
             }
         } else if trying == piece {
+            flyBack([piece])
             withAnimation(.easeOut(duration: 0.2)) { trying = nil }
             note = nil
         } else {
             let short = piece.price - store.stars
             fly(piece, from: tileFrames[piece]) {
-                withAnimation(.easeOut(duration: 0.2)) { trying = piece }
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) { trying = piece }
+                jiggles[piece, default: 0] += 1
+                if short > 0, !MeiPlus.locks(piece) { starBeat += 1 }
                 react([(.point, .sparkle, false, 1.2)])
                 note = MeiPlus.locks(piece) ? "Just looking. It comes with Mei Plus." : short > 0 ? "Just looking. \(short) more stars. No rush." : "Looks good there."
             }
@@ -398,11 +459,12 @@ struct DecorateView: View {
 
     /// After the "New!" card: the piece flies from the card to its place in the room, then the party.
     private func putUpBought(_ piece: Decor, from: CGPoint) {
-        bought = nil
         fly(piece, from: CGRect(x: from.x - 40, y: from.y - 40, width: 80, height: 80)) {
             withAnimation(.easeOut(duration: 0.2)) {
+                bought = nil
                 if !store.isPlaced(piece) { store.place(piece) }
             }
+            jiggles[piece, default: 0] += 1
             confetti += 1
             react([(.dance, .happy, true, 1.5), (.proud, .half, true, 1.4)])
             note = "Home sweet home."
@@ -418,11 +480,66 @@ struct DecorateView: View {
         return CGPoint(x: roomFrame.minX + (b.x + b.w / 2) * k, y: roomFrame.minY + (b.y + b.h / 2 - 960) * k)
     }
 
+    /// Mei's eyes toward a piece: the window side and the floor are on the left, the wall on the right.
+    private func glance(at piece: Decor) -> GojHomeRig.Eyes { piece.box.x < 603 ? .lookL : .lookR }
+
+    /// What comes down flies back to its tile.
+    private func flyBack(_ pieces: [Decor]) {
+        guard !reduceMotionShop, roomFrame != .zero else { return }
+        for piece in pieces where piece.spot == spot {
+            guard let home = tileFrames[piece], home.midY < UIScreen.main.bounds.height - 30 else { continue }
+            let f = ShopFlight(image: piece.rawValue, from: landing(piece), to: CGPoint(x: home.midX, y: home.midY),
+                               size: 60, endScale: 0.8, duration: 0.42)
+            flights.append(f)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { flights.removeAll { $0.id == f.id } }
+        }
+    }
+
+    /// A touch in the room, in the card's own points.
+    private func touch(_ at: CGPoint) {
+        let k = roomFrame.width / 1206
+        guard k > 0 else { return }
+        let p = CGPoint(x: at.x / k, y: at.y / k + 960)
+        if let piece = look.last(where: { let b = $0.box
+            return CGRect(x: b.x, y: b.y, width: b.w, height: b.h).insetBy(dx: -30, dy: -30).contains(p) }) {
+            Haptics.tap()
+            jiggles[piece, default: 0] += 1
+            react([(.stand, glance(at: piece), false, 1.0)])
+        } else if CGRect(x: 380, y: 1370, width: 450, height: 540).contains(p) {
+            Haptics.purr()
+            pets += 1
+            hearts += 1
+            react([(.stand, pets % 3 == 0 ? .wink : .happy, true, 1.2)])
+        }
+    }
+
+    #if DEBUG
+    /// `-debug.open room -debug.play shop`: each cue is the next step, to film the shop.
+    private func film() {
+        guard FilmCue.name == "shop" else { return }
+        var n = 0
+        FilmCue.wait {
+            n += 1
+            switch n {
+            case 1: tap(.wallPhoto)
+            case 2: buy(.wallPhoto)
+            case 3: newItem = nil; putUpBought(.wallPhoto, from: CGPoint(x: 201, y: 400))
+            case 4: spot = .floor
+            case 5: tap(.floorPlant)
+            case 6: touch(CGPoint(x: roomFrame.width * 0.8, y: roomFrame.width * 0.28))
+            case 7: touch(CGPoint(x: roomFrame.width * 0.5, y: roomFrame.width * 0.55))
+            default: tap(.floorPlant)
+            }
+        }
+    }
+    #endif
+
     /// The piece arcs from `source` to its place in the room, a poof where it lands, then `then`.
     private func fly(_ piece: Decor, from source: CGRect?, then: @escaping () -> Void) {
         guard !reduceMotionShop, let source, roomFrame != .zero else { then(); return }
         let to = landing(piece)
         let k = roomFrame.width / 1206
+        react([(.stand, glance(at: piece), false, 0.8)])      // Mei follows it
         let endSize = max(piece.box.w, piece.box.h) * k
         let size = min(source.width, 70)
         let f = ShopFlight(image: piece.rawValue, from: CGPoint(x: source.midX, y: source.midY), to: to,
@@ -460,6 +577,7 @@ struct DecorateView: View {
                 withAnimation(.snappy(duration: 0.08)) {
                     shownStars = step == 10 ? nil : before - (before - after) * step / 10
                 }
+                if step == 10 { starBeat += 1 }
             }
         }
     }

@@ -9,6 +9,7 @@ struct ShopReaction {
     var act: GojHomeRig.Act = .stand
     var eyes: GojHomeRig.Eyes = .open
     var happy = false
+    var blush: Bool { act == .shy }
     var id = 0                       // bumps on every new reaction, so an old timer can't undo a new one
 
     mutating func set(_ act: GojHomeRig.Act, _ eyes: GojHomeRig.Eyes, happy: Bool = false) {

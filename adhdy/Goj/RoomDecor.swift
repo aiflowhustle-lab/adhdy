@@ -94,21 +94,36 @@ struct RoomDecorLayer: View {
     var pieces: [Decor]
     var part: DayPart
     var k: CGFloat
+    /// The room shop: a piece's number going up makes it swing or squash. Nil keeps the pieces still.
+    var beats: [Decor: Int]? = nil
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(pieces) { piece in
                 let b = piece.box
-                Image(piece.rawValue).resizable()
-                    .frame(width: b.w * k, height: b.h * k)
-                    .colorMultiply(Decor.light(part))
+                Group {
+                    if let beats {
+                        picture(piece).modifier(RoomJiggle(stands: piece.spot == .floor, beat: beats[piece] ?? 0))
+                    } else {
+                        picture(piece)
+                    }
+                }
                     .offset(x: b.x * k, y: b.y * k)
-                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                    .transition(.asymmetric(insertion: beats == nil ? .opacity.combined(with: .scale(scale: 0.85)) : .identity,      // in the shop it has just flown in
+                                            removal: beats == nil ? .opacity : .offset(y: 26).combined(with: .opacity)))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+private extension RoomDecorLayer {
+    func picture(_ piece: Decor) -> some View {
+        Image(piece.rawValue).resizable()
+            .frame(width: piece.box.w * k, height: piece.box.h * k)
+            .colorMultiply(Decor.light(part))
     }
 }
 
@@ -122,6 +137,7 @@ struct StillRoom: View {
     var pieces: [Decor]
     var part: DayPart
     var k: CGFloat
+    var beats: [Decor: Int]? = nil
 
     private var name: String { "GojRoom" + part.rawValue.capitalized }
 
@@ -129,7 +145,7 @@ struct StillRoom: View {
         ZStack(alignment: .topLeading) {
             Image(name + "Base").resizable()
                 .frame(width: 1206 * k, height: 2400 * k)
-            RoomDecorLayer(pieces: pieces, part: part, k: k)
+            RoomDecorLayer(pieces: pieces, part: part, k: k, beats: beats)
                 .animation(.easeOut(duration: 0.25), value: pieces)
             Image(name + "Clouds").resizable()
                 .frame(width: 672 * k, height: 224 * k)
