@@ -28,6 +28,14 @@ final class MeiPlus: ObservableObject {
     nonisolated(unsafe) private(set) static var unlocked = false
     nonisolated(unsafe) private(set) static var selling = UserDefaults.standard.bool(forKey: "goj.plus.onSale")
 
+    /// Stars from a trip's gift and from the finds on the road count twice with Mei Plus.
+    nonisolated static var starTimes: Int { unlocked ? 2 : 1 }
+    /// Sit with Mei: 5, 10 and 25 minutes are free. The long ones are never shown before Mei Plus is on
+    /// sale, so nobody loses something they had.
+    nonisolated static let longFocus = [45, 60]
+    nonisolated static var showsLongFocus: Bool { selling || unlocked }
+    nonisolated static func locksFocus(_ minutes: Int) -> Bool { !unlocked && longFocus.contains(minutes) }
+
     /// Part of Mei Plus and not open to this person right now.
     nonisolated static func locks(_ piece: OutfitID) -> Bool { selling && !unlocked && outfits.contains(piece) }
     nonisolated static func locks(_ piece: Decor) -> Bool { selling && !unlocked && decor.contains(piece) }
@@ -200,6 +208,8 @@ struct PlusPlan: Identifiable, Equatable {
     var save: Int?
     /// "3 days" (the yearly plan; owner, 2026-12-22), when App Store Connect has a free trial and this person can still use it.
     var trial: String?
+    /// The same length in days, for the timeline and its dates.
+    var trialDays = 3
     var product: Product?
 
     static let samples = [
@@ -242,6 +252,16 @@ extension PlusPlan {
         if let sub = product.subscription, let offer = sub.introductoryOffer, offer.paymentMode == .freeTrial,
            await sub.isEligibleForIntroOffer {
             trial = Self.words(offer.period)
+            trialDays = Self.days(offer.period)
+        }
+    }
+
+    static func days(_ period: Product.SubscriptionPeriod) -> Int {
+        switch period.unit {
+        case .week: return period.value * 7
+        case .month: return period.value * 30
+        case .year: return period.value * 365
+        default: return period.value
         }
     }
 

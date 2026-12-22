@@ -70,6 +70,24 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertFalse(MeiPlus.outfits.contains(.beanie), "Snow day stays with the stars")
     }
 
+    func testTheDailyDealIsOneFairPieceADay() throws {
+        let store = HabitStore(defaults: UserDefaults(suiteName: "goj.tests.\(UUID().uuidString)")!, live: false)
+        XCTAssertNil(store.outfitDeal(plus: false), "only with Mei Plus")
+        XCTAssertNil(store.decorDeal(plus: false))
+        var outfits: Set<OutfitID> = [], decor: Set<Decor> = []
+        for n in 0..<30 {
+            let day = now.addingTimeInterval(Double(n) * 86_400)
+            let piece = try XCTUnwrap(store.outfitDeal(on: day, plus: true)), room = try XCTUnwrap(store.decorDeal(on: day, plus: true))
+            XCTAssertEqual(piece, store.outfitDeal(on: day, plus: true), "the same all day")
+            XCTAssertFalse(MeiPlus.outfits.contains(piece), "those come with Mei Plus already")
+            XCTAssertFalse(MeiPlus.decor.contains(room))
+            outfits.insert(piece); decor.insert(room)
+        }
+        XCTAssertGreaterThan(outfits.count, 10, "something else on most days")
+        XCTAssertGreaterThan(decor.count, 3)
+        XCTAssertEqual(ShopDeal.half(25), 13)
+    }
+
     func testBuyingOpensItAndARefundClosesIt() async throws {
         let session = try SKTestSession(configurationFileNamed: "MeiPlus")
         session.resetToDefaultState()
@@ -92,6 +110,8 @@ final class MeiPlusTests: XCTestCase {
         let name = "goj.tests.\(UUID().uuidString)"
         let store = HabitStore(defaults: UserDefaults(suiteName: name)!, live: false)
         XCTAssertFalse(store.owns(.moonRug))
+        XCTAssertEqual(MeiPlus.starTimes, 1)
+        XCTAssertTrue(MeiPlus.showsLongFocus && MeiPlus.locksFocus(45) && !MeiPlus.locksFocus(25))
         let outcome = await plus.buy(try XCTUnwrap(plus.plans.last))
         XCTAssertEqual(outcome, .bought)
         XCTAssertTrue(plus.active)
@@ -103,6 +123,16 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertTrue(store.owns(Decor.wallMoon))
         store.wear(.moonRug)
         XCTAssertTrue(store.isWearing(.moonRug))
+
+        XCTAssertFalse(MeiPlus.locksFocus(60))
+        store.addPaws(25)
+        XCTAssertEqual(store.giftStars, 2 * (Trip.stars(0) + Trip.dots), "double stars")
+        store.addPaws(400)
+        let deal = try XCTUnwrap(store.outfitDeal()), had = store.stars
+        XCTAssertTrue(store.buy(deal))
+        XCTAssertEqual(had - store.stars, ShopDeal.half(deal.price), "half price")
+        XCTAssertNil(store.outfitDeal(), "one a day")
+        XCTAssertNotNil(store.decorDeal(), "the room has its own")
 
         let bought = try XCTUnwrap(session.allTransactions().first)
         try session.refundTransaction(identifier: UInt(bought.identifier))

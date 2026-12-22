@@ -198,7 +198,7 @@ struct DecorateView: View {
     @ViewBuilder
     private var buyBar: some View {
         if let piece = trying {
-            let short = piece.price - store.stars
+            let short = store.price(of: piece) - store.stars
             HStack(spacing: 10) {
                 Image(piece.rawValue).resizable().scaledToFit()
                     .frame(width: 32, height: 32)
@@ -214,7 +214,7 @@ struct DecorateView: View {
                     } else {
                         HStack(spacing: 3) {
                             GlossyIcon(name: "glossy-star", size: 14)
-                            Text("\(piece.price)")
+                            Text("\(store.price(of: piece))")
                                 .font(Theme.font(13, .heavy, scales: false))
                                 .foregroundStyle(Theme.muted)
                         }
@@ -243,7 +243,7 @@ struct DecorateView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
-                    .accessibilityLabel("Buy the \(piece.name.lowercased()) for \(piece.price) stars")
+                    .accessibilityLabel("Buy the \(piece.name.lowercased()) for \(store.price(of: piece)) stars")
                 }
             }
             .padding(.leading, 8)
@@ -252,6 +252,8 @@ struct DecorateView: View {
             .background(Capsule().fill(.white))
             .padding(.horizontal, 18)
             .transition(.shopBar)
+        } else if newItem == nil, bought == nil, let deal = store.decorDeal() {
+            DealBar(image: deal.rawValue, tile: Theme.periWash, name: deal.name, price: deal.price) { tryDeal(deal) }
         } else {
             Color.clear
         }
@@ -381,7 +383,7 @@ struct DecorateView: View {
                     } else if !owned {
                         HStack(spacing: 2) {
                             GlossyIcon(name: "glossy-star", size: 12)
-                            Text("\(piece.price)")
+                            Text("\(store.price(of: piece))")
                                 .font(Theme.font(12, .black, scales: false))
                                 .foregroundStyle(Theme.ink)
                         }
@@ -397,7 +399,14 @@ struct DecorateView: View {
         .accessibilityLabel(up ? "\(piece.name), up. Tap to take down."
                             : owned ? "\(piece.name), owned. Tap to put up."
                             : MeiPlus.locks(piece) ? "\(piece.name), part of Mei Plus. Tap to try it."
-                            : "\(piece.name), \(piece.price) stars. Tap to try it.")
+                            : "\(piece.name), \(store.price(of: piece)) stars. Tap to try it.")
+    }
+
+    /// Today's deal: its tab opens and the piece flies from the bar into the room.
+    private func tryDeal(_ piece: Decor) {
+        spot = piece.spot
+        tileFrames[piece] = CGRect(x: roomFrame.minX + 8, y: roomFrame.maxY + 16, width: 42, height: 42)
+        tap(piece)
     }
 
     private func tap(_ piece: Decor) {
@@ -424,7 +433,7 @@ struct DecorateView: View {
             withAnimation(.easeOut(duration: 0.2)) { trying = nil }
             note = nil
         } else {
-            let short = piece.price - store.stars
+            let short = store.price(of: piece) - store.stars
             fly(piece, from: tileFrames[piece]) {
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) { trying = piece }
                 jiggles[piece, default: 0] += 1

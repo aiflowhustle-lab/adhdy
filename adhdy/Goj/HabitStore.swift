@@ -453,7 +453,7 @@ final class HabitStore: ObservableObject {
         while paws >= pawsPerTrip {
             // Dots jumped over on the way in: their stars go into the gift.
             let jumped = max(0, (tripIndex < Trip.costs.count ? Trip.dots : 0) - dotsFound)
-            let gift = Trip.stars(tripIndex) + jumped * (pawsPerTrip / 25)
+            let gift = (Trip.stars(tripIndex) + jumped * (pawsPerTrip / 25)) * MeiPlus.starTimes
             paws -= pawsPerTrip
             tripIndex += 1
             dotsFound = 0
@@ -465,7 +465,7 @@ final class HabitStore: ObservableObject {
         }
         let reached = Trip.dotsPassed(paws: paws, trip: tripIndex)
         while dotsFound < reached {
-            let find = RoadFind(trip: tripIndex, dot: dotsFound)
+            let find = RoadFind(trip: tripIndex, dot: dotsFound, times: MeiPlus.starTimes)
             stars += find.stars
             freshFind = find
             dotsFound += 1
@@ -993,12 +993,34 @@ final class HabitStore: ObservableObject {
         return ownedOutfits.contains(outfit) || (MeiPlus.unlocked && MeiPlus.outfits.contains(outfit))
     }
 
+    // MARK: Today's deal (Mei Plus, `ShopDeal`)
+
+    func outfitDeal(on now: Date = Date(), plus: Bool = MeiPlus.unlocked) -> OutfitID? {
+        let day = Self.dayKey(now)
+        guard plus, defaults.string(forKey: ShopDeal.closetKey) != day else { return nil }
+        return ShopDeal.pick(OutfitID.inShop.filter { !MeiPlus.outfits.contains($0) && !owns($0) }, id: \.rawValue, day: day)
+    }
+    func decorDeal(on now: Date = Date(), plus: Bool = MeiPlus.unlocked) -> Decor? {
+        let day = Self.dayKey(now)
+        guard plus, defaults.string(forKey: ShopDeal.roomKey) != day else { return nil }
+        return ShopDeal.pick(Decor.allCases.filter { !MeiPlus.decor.contains($0) && !owns($0) }, id: \.rawValue, day: day)
+    }
+    /// What a piece costs right now.
+    func price(of outfit: OutfitID) -> Int { outfitDeal() == outfit ? ShopDeal.half(outfit.price) : outfit.price }
+    func price(of piece: Decor) -> Int { decorDeal() == piece ? ShopDeal.half(piece.price) : piece.price }
+
+    private func pay(for outfit: OutfitID) {
+        let price = price(of: outfit)
+        if price != outfit.price { defaults.set(Self.dayKey(Date()), forKey: ShopDeal.closetKey) }
+        stars -= price
+        ownedOutfits.append(outfit)
+    }
+
     /// Buys with stars. Returns false if there aren't enough.
     @discardableResult
     func buy(_ outfit: OutfitID) -> Bool {
-        guard !owns(outfit), !MeiPlus.locks(outfit), stars >= outfit.price else { return false }
-        stars -= outfit.price
-        ownedOutfits.append(outfit)
+        guard !owns(outfit), !MeiPlus.locks(outfit), stars >= price(of: outfit) else { return false }
+        pay(for: outfit)
         save()
         return true
     }
@@ -1013,14 +1035,14 @@ final class HabitStore: ObservableObject {
     }
 
     /// Stars still needed for the pieces of a set not owned yet.
-    func cost(ofRest set: OutfitSet) -> Int { set.pieces.filter { !owns($0) }.reduce(0) { $0 + $1.price } }
+    func cost(ofRest set: OutfitSet) -> Int { set.pieces.filter { !owns($0) }.reduce(0) { $0 + price(of: $1) } }
 
     /// Buys the pieces of a set not owned yet, if there are stars for all of them.
     @discardableResult
     func buyRest(of set: OutfitSet) -> Bool {
         let rest = set.pieces.filter { !owns($0) }
         guard !rest.isEmpty, !rest.contains(where: MeiPlus.locks), stars >= cost(ofRest: set) else { return false }
-        for piece in rest { stars -= piece.price; ownedOutfits.append(piece) }
+        for piece in rest { pay(for: piece) }
         save()
         return true
     }
@@ -1053,8 +1075,10 @@ final class HabitStore: ObservableObject {
     /// Buys with stars and puts it up at once. Returns false if there aren't enough.
     @discardableResult
     func buy(_ piece: Decor) -> Bool {
-        guard !owns(piece), !MeiPlus.locks(piece), stars >= piece.price else { return false }
-        stars -= piece.price
+        guard !owns(piece), !MeiPlus.locks(piece), stars >= price(of: piece) else { return false }
+        let price = price(of: piece)
+        if price != piece.price { defaults.set(Self.dayKey(Date()), forKey: ShopDeal.roomKey) }
+        stars -= price
         ownedDecor.append(piece.rawValue)
         place(piece)
         return true
@@ -1621,6 +1645,8 @@ final class HabitStore: ObservableObject {
         defaults.removeObject(forKey: saveKey)
         defaults.removeObject(forKey: Self.unreadableKey)
         defaults.removeObject(forKey: Self.firstDayLineKey)
+        defaults.removeObject(forKey: ShopDeal.closetKey)
+        defaults.removeObject(forKey: ShopDeal.roomKey)
         defaults.set(Date(), forKey: Self.startedOverKey)
         if live {
             UserDefaults(suiteName: GojWidgetSnapshot.group)?.removeObject(forKey: GojWidgetSnapshot.ticksKey)

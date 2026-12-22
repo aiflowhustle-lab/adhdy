@@ -226,7 +226,7 @@ struct ClosetView: View {
     @ViewBuilder
     private var buyBar: some View {
         if let piece = trying {
-            let short = piece.price - store.stars
+            let short = store.price(of: piece) - store.stars
             HStack(spacing: 10) {
                 Image(piece.icon).resizable().scaledToFit()
                     .frame(width: 30, height: 30)
@@ -242,7 +242,7 @@ struct ClosetView: View {
                     } else {
                         HStack(spacing: 3) {
                             GlossyIcon(name: "glossy-star", size: 14)
-                            Text("\(piece.price)")
+                            Text("\(store.price(of: piece))")
                                 .font(Theme.font(13, .heavy, scales: false))
                                 .foregroundStyle(Theme.muted)
                         }
@@ -271,7 +271,7 @@ struct ClosetView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
-                    .accessibilityLabel("Buy the \(piece.name.lowercased()) for \(piece.price) stars")
+                    .accessibilityLabel("Buy the \(piece.name.lowercased()) for \(store.price(of: piece)) stars")
                 }
             }
             .padding(.leading, 8)
@@ -280,6 +280,8 @@ struct ClosetView: View {
             .background(Capsule().fill(.white))
             .padding(.horizontal, 18)
             .transition(.shopBar)
+        } else if tryingSet == nil, newItem == nil, bought == nil, let deal = store.outfitDeal() {
+            DealBar(image: deal.icon, tile: deal.tile, name: deal.name, price: deal.price) { tryDeal(deal) }
         } else {
             Color.clear
         }
@@ -704,7 +706,7 @@ struct ClosetView: View {
                     } else if !owned {
                         HStack(spacing: 2) {
                             GlossyIcon(name: "glossy-star", size: 12)
-                            Text("\(piece.price)")
+                            Text("\(store.price(of: piece))")
                                 .font(Theme.font(12, .black, scales: false))
                                 .foregroundStyle(Theme.ink)
                         }
@@ -724,11 +726,19 @@ struct ClosetView: View {
         if wearing { return "\(piece.name), wearing. Tap to take off." }
         if owned { return "\(piece.name), owned. Tap to wear." }
         if MeiPlus.locks(piece) { return "\(piece.name), part of Mei Plus. " + (tried ? "Trying on." : "Tap to try on.") }
-        if tried { return "\(piece.name), trying on, \(piece.price) stars." }
-        return "\(piece.name), \(piece.price) stars. Tap to try on."
+        if tried { return "\(piece.name), trying on, \(store.price(of: piece)) stars." }
+        return "\(piece.name), \(store.price(of: piece)) stars. Tap to try on."
     }
 
     // MARK: Actions
+
+    /// Today's deal: its tab opens and the piece flies from the bar onto Mei.
+    private func tryDeal(_ piece: OutfitID) {
+        slot = piece.slot
+        onSets = false
+        tileFrames[piece] = CGRect(x: meiFrame.midX - 150, y: meiFrame.maxY + 20, width: 42, height: 42)
+        tap(piece)
+    }
 
     private func tap(_ piece: OutfitID) {
         Haptics.tap()
@@ -762,7 +772,7 @@ struct ClosetView: View {
             withAnimation(.easeOut(duration: 0.2)) { trying = nil }
             note = nil
         } else {
-            let short = piece.price - store.stars
+            let short = store.price(of: piece) - store.stars
             fly([piece], from: tileFrames[piece]) {
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) { trying = piece }
                 bump()
@@ -811,6 +821,8 @@ struct ClosetView: View {
         FilmCue.wait {
             n += 1
             switch n {
+            case 1 where UserDefaults.standard.bool(forKey: "debug.deal"): if let d = store.outfitDeal() { tryDeal(d) }
+            case 2 where UserDefaults.standard.bool(forKey: "debug.deal"): if let d = trying { buy(d) }
             case 1: tap(.cap)
             case 2: buy(.cap)
             case 3: newItem = nil; putOnBought(.cap, from: CGPoint(x: 201, y: 400))

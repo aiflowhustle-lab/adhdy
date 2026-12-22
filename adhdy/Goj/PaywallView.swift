@@ -206,25 +206,32 @@ struct PaywallView: View {
 
     // MARK: 2. Free and Plus
 
-    /// What stays free comes first and is ticked on both sides (owner asked for this page, 2026-12-22).
-    private static let rows: [(name: String, free: Bool)] = [
-        ("Goals and reminders", true), ("Streak and trips", true), ("Focus time with Mei", true),
-        ("6 extra outfit sets", false), ("6 extra room pieces", false), ("The cloud island", false),
+    /// What stays free comes first and is ticked on both sides (owner asked for this page, and sent
+    /// Finch's as the idea, 2026-12-22). Only what is really in the app; counts are tested.
+    private struct Row { var name: String; var icon: String; var free = false }
+    private static let rows = [
+        Row(name: "Goals, streak and moods", icon: "icon-checklist", free: true),
+        Row(name: "Double stars on trips", icon: "icon-star"),
+        Row(name: "A shop deal every day", icon: "icon-shop"),
+        Row(name: "45 and 60 min focus", icon: "icon-hourglass"),
+        Row(name: "6 extra outfit sets", icon: "icon-strawberrybonnet"),
+        Row(name: "6 extra room pieces", icon: "DecorLeftClock"),
+        Row(name: "The cloud island", icon: "StopCloudGarden"),
     ]
 
     private var comparePage: some View {
-        let tall: CGFloat = Phone.small ? 50 : 62, side: CGFloat = 76
+        let tall: CGFloat = Phone.small ? 49 : 62, side: CGFloat = Phone.small ? 64 : 70, free: CGFloat = 46
         return VStack(spacing: 0) {
             Spacer(minLength: 8)
-            title("More fun with ", blue: "Plus")
+            title("More Mei with ", blue: "Plus")
             Spacer(minLength: 14)
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     Spacer()
                     Text("Free")
-                        .font(Theme.font(16, .heavy, scales: false))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: side)
+                        .font(Theme.font(15, .heavy, scales: false))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: free)
                     Text("Plus")
                         .font(Theme.font(15, .black, scales: false))
                         .foregroundStyle(Theme.action)
@@ -233,30 +240,39 @@ struct PaywallView: View {
                         .background(Capsule().fill(.white))
                         .frame(width: side)
                 }
-                .frame(height: tall)
+                .frame(height: Phone.small ? 44 : 54)
                 .accessibilityHidden(true)
                 ForEach(Array(Self.rows.enumerated()), id: \.offset) { n, row in
                     HStack(spacing: 0) {
+                        Image(row.icon).resizable().scaledToFit()
+                            .frame(width: Phone.small ? 26 : 30, height: Phone.small ? 26 : 30)
+                            .frame(width: Phone.small ? 38 : 44, height: Phone.small ? 38 : 44)
+                            .background(Circle().fill(.white))
+                            .padding(.trailing, 11)
                         Text(row.name)
-                            .font(Theme.font(17, .heavy, scales: false))
+                            .font(Theme.font(16, .heavy, scales: false))
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                            .minimumScaleFactor(0.72)
                         Spacer(minLength: 4)
-                        mark(row.free, Theme.action).frame(width: side)
-                        mark(true, .white).frame(width: side)
+                        mark(row.free, Theme.action).frame(width: free)
+                        PlusTick(turn: n).frame(width: side)
                     }
                     .frame(height: tall)
-                    .overlay(alignment: .top) { Rectangle().fill(Theme.ink.opacity(0.1)).frame(height: 1) }
                     .arrives(n)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(row.name): \(row.free ? "free, and in Plus" : "only in Plus")")
                 }
             }
+            .padding(.bottom, 8)
             .background(alignment: .trailing) {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.periSoft).frame(width: side)
+                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.periSoft)
+                    .overlay { PlusGlints() }
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .frame(width: side)
             }
-            .padding(.horizontal, 24)
+            .padding(.leading, 20)
+            .padding(.trailing, 18)
             Spacer(minLength: 14)
             Spacer(minLength: 0)
             bigButton(trial == nil ? "See the plans" : "Try for free") {
@@ -279,7 +295,7 @@ struct PaywallView: View {
     // MARK: 3. Mei's promise
 
     private var reminderPage: some View {
-        let end = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
+        let end = Calendar.current.date(byAdding: .day, value: plus.plans.first { $0.trial != nil }?.trialDays ?? 3, to: Date()) ?? Date()
         let day = canRemind ? TrialReminder.date(end: end) : nil
         let last = TrialReminder.cancelBy(end: end)
         let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day(), long = Date.FormatStyle.dateTime.weekday(.wide)
@@ -318,7 +334,7 @@ struct PaywallView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 8)
             title("Pick ", blue: "your plan")
-            line("Extra outfits, room pieces\nand the cloud island.")
+            line("Double stars, daily deals, longer focus,\noutfits, room pieces and the island.")
                 .padding(.top, 8)
             Spacer(minLength: 16)
             if plus.plans.isEmpty {
@@ -699,6 +715,58 @@ enum PaywallTiming {
 // MARK: - Small Plus pieces for the shops
 
 /// "Plus" on a tile, where the price in stars would be.
+/// A tick in the Plus column: it pops in after its row has landed.
+private struct PlusTick: View {
+    var turn: Int
+    @State private var here = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 19, weight: .black))
+            .foregroundStyle(.white)
+            .scaleEffect(here || reduceMotion ? 1 : 0.2)
+            .opacity(here || reduceMotion ? 1 : 0)
+            .onAppear {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.5).delay(0.5 + Double(turn) * 0.09)) { here = true }
+            }
+    }
+}
+
+/// Paws and light in the Plus column: small white paws glow and fade in turn, and a band of light
+/// passes every few seconds.
+private struct PlusGlints: View {
+    @State private var beat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let paws: [(x: Double, y: Double, size: Double, turn: Double)] = [
+        (0.18, 0.17, 13, -14), (0.84, 0.30, 11, 18), (0.15, 0.46, 11, 10), (0.86, 0.59, 14, -12), (0.17, 0.75, 13, 16), (0.84, 0.90, 11, -8),
+    ]
+    var body: some View {
+        GeometryReader { g in
+            TimelineView(Beat(fps: 15, paused: reduceMotion)) { line in
+                let t = line.date.timeIntervalSinceReferenceDate
+                ForEach(0..<Self.paws.count, id: \.self) { i in
+                    let p = Self.paws[i]
+                    SoftPaw()
+                        .fill(.white)
+                        .frame(width: p.size, height: p.size)
+                        .rotationEffect(.degrees(p.turn))
+                        .opacity(reduceMotion ? 0.25 : 0.12 + 0.28 * pow(max(0, sin(t * 1.1 + Double(i) * 1.05)), 2))
+                        .position(x: g.size.width * p.x, y: g.size.height * p.y)
+                }
+            }
+        }
+        .overlay { CardShine(beat: beat) }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(beat == 0 ? 1.5 : 4))
+                if !Task.isCancelled { beat += 1 }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct PlusTag: View {
     var body: some View {
         Text("Plus")

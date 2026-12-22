@@ -45,7 +45,10 @@ struct SitWithMeiView: View {
     @State private var breakBegan = Date()
     @State private var breakOver = false
 
-    private static let choices = [5, 10, 25]
+    private var choices: [Int] { [5, 10, 25] + (MeiPlus.showsLongFocus ? MeiPlus.longFocus : []) }
+    @ObservedObject private var plus = MeiPlus.shared
+    @State private var showPlus = false
+    @State private var wanted: Int?            // the long time tapped before Mei Plus
     private var open: [Habit] { store.today.filter { !$0.isDoneToday } }
     private var session: FocusSession? { store.focusSession }
     private var moment: DeskMoment {
@@ -76,6 +79,11 @@ struct SitWithMeiView: View {
             }
         }
         .overlay { ConfettiBurst(trigger: cheers).ignoresSafeArea() }
+        .stageStops(covered: showPlus)
+        .fullScreenCover(isPresented: $showPlus, onDismiss: {
+            if plus.active, let wanted { minutes = wanted; smile(for: 0.8) }
+            wanted = nil
+        }) { PaywallView().environmentObject(store) }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onAppear {
             pickedID = startWith?.id ?? open.first?.id
@@ -226,8 +234,8 @@ struct SitWithMeiView: View {
             .arrives(3)
 
             label("For how long?").arrives(4)
-            HStack(spacing: 10) {
-                ForEach(Self.choices, id: \.self) { m in timeCard(m) }
+            HStack(spacing: choices.count > 3 ? 7 : 10) {
+                ForEach(choices, id: \.self) { m in timeCard(m) }
             }
             .padding(.horizontal, 22)
             .arrives(5)
@@ -290,22 +298,29 @@ struct SitWithMeiView: View {
     }
 
     private func timeCard(_ m: Int) -> some View {
-        let on = minutes == m
+        let on = minutes == m, locked = MeiPlus.locksFocus(m), five = choices.count > 3
         return Button {
             Haptics.tap()
+            if locked { wanted = m; showPlus = true; return }
             withAnimation(.easeInOut(duration: 0.18)) { minutes = m }
             smile(for: 0.8)
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            let words = Group {
                 Text("\(m)").font(Theme.font(22, .black))
-                Text("min").font(Theme.font(14, .heavy))
+                Text("min").font(Theme.font(five ? 13 : 14, .heavy))
             }
+            Group {
+                if five { VStack(spacing: -3) { words } } else { HStack(alignment: .firstTextBaseline, spacing: 4) { words } }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .foregroundStyle(on ? .white : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Theme.action : Theme.periWash))
+            .overlay(alignment: .top) { if locked { PlusTag().scaleEffect(0.88).offset(y: -14) } }
         }
         .buttonStyle(PressScale())
-        .accessibilityLabel("\(m) minutes")
+        .accessibilityLabel("\(m) minutes" + (locked ? ", part of Mei Plus" : ""))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

@@ -30,7 +30,9 @@ struct RoadFind: Equatable, Identifiable {
     var id: Int { trip * Trip.dots + dot }
 
     var thing: String { Self.things[trip][dot] }
-    var stars: Int { Trip.cost(trip) / 25 }
+    /// 2 when it was found with Mei Plus.
+    var times = 1
+    var stars: Int { Trip.cost(trip) / 25 * times }
     var line: String { "\(MeiName.shown) found \(thing). +\(stars) \(stars == 1 ? "star" : "stars")" }
 
     /// In the order of `Souvenir.all`. Nothing here is something sold in the shops.
