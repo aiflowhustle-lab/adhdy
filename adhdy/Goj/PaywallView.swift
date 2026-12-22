@@ -12,7 +12,6 @@ struct PaywallView: View {
     @ObservedObject private var plus = MeiPlus.shared
     @State private var pick = MeiPlus.yearlyID
     @State private var start = Date.distantFuture
-    @State private var shown = false             // the page's parts have come in
     @State private var busy = false
     @State private var note: String?
     @State private var done = false
@@ -41,9 +40,7 @@ struct PaywallView: View {
     private func play() async {
         let wait = 0.3 + UserDefaults.standard.double(forKey: "debug.paywallDelay")   // debug: wait out the opening logo in recordings
         start = Date().addingTimeInterval(wait)
-        guard !reduceMotion else { shown = true; return }
-        try? await Task.sleep(for: .seconds(max(0, wait - 0.2)))
-        shown = true
+        guard !reduceMotion else { return }
         for at in PaywallTiming.taps {
             let left = start.addingTimeInterval(at).timeIntervalSinceNow
             if left > 0 { try? await Task.sleep(for: .seconds(left)) }
@@ -57,8 +54,9 @@ struct PaywallView: View {
     private var page: some View {
         VStack(spacing: 0) {
             topBar
+            Spacer(minLength: 0).frame(maxHeight: 28)
             Text("Less chaos.\(Phone.small ? " " : "\n")More you.")
-                .font(Theme.font(Phone.small ? 25 : 31, .black, scales: false))
+                .font(Theme.font(Phone.small ? 27 : 36, .black, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)
                 .lineSpacing(-4)
@@ -68,15 +66,11 @@ struct PaywallView: View {
 
             PaywallReveal(start: start, still: reduceMotion) { name, dim, zoom in picture(name, dim: dim, zoom: zoom) }
                 .padding(.horizontal, 24)
-                .padding(.top, Phone.small ? 8 : 14)
-                .frame(maxHeight: 380)
+                .padding(.top, Phone.small ? 12 : 24)
+                .frame(maxHeight: 430)
                 .layoutPriority(-1)              // the pictures give way first on a short phone
 
-            perks
-                .padding(.top, Phone.small ? 12 : 22)
-                .padding(.horizontal, 28)
-
-            Spacer(minLength: 0)
+            Spacer(minLength: Phone.small ? 12 : 20)
 
             bottom
         }
@@ -120,40 +114,6 @@ struct PaywallView: View {
         .padding(.trailing, 28)                 // in line with the list, as the X is
     }
 
-    /// What you get, by name and number (3.1.2(c)), and what never costs anything.
-    private var perks: some View {
-        VStack(alignment: .leading, spacing: Phone.small ? 5 : 9) {
-            perk(0, OutfitID.strawberryBonnet.icon, "\(MeiPlus.outfits.count / 3) full outfit sets for \(MeiName.shown)")
-            perk(1, Decor.floorCatTree.rawValue, "\(MeiPlus.decor.count) more pieces for \(MeiName.shown)'s room")
-            perk(2, "PlusIsland", "The cloud island, a second home", fills: true)
-            Text("Your goals, streak and reminders stay free.")
-                .font(Theme.font(14, .bold, scales: false))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
-                .modifier(ComesIn(shown: shown, order: 3))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func perk(_ order: Int, _ icon: String, _ text: String, fills: Bool = false) -> some View {
-        let tile: CGFloat = Phone.small ? 28 : 38
-        return HStack(spacing: 12) {
-            Image(icon).resizable().scaledToFit()
-                .frame(width: fills ? tile : tile * 0.74, height: fills ? tile : tile * 0.74)
-                .frame(width: tile, height: tile)
-                .background(Theme.periWash)
-                .clipShape(RoundedRectangle(cornerRadius: tile * 0.32, style: .continuous))
-                .accessibilityHidden(true)
-            Text(text)
-                .font(Theme.font(16, .heavy, scales: false))
-                .foregroundStyle(GojoColor.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .modifier(ComesIn(shown: shown, order: order))
-    }
-
     // MARK: Plans and the button
 
     @ViewBuilder private var bottom: some View {
@@ -187,7 +147,7 @@ struct PaywallView: View {
             .padding(.top, Phone.small ? 10 : 16)
 
             // The full price again right under the button, in words that can be read.
-            Text(note ?? plan.map { "\($0.terms) Renews by itself until you cancel. Cancel anytime in your Apple account." } ?? " ")
+            Text(note ?? plan.map { "Extra outfits, room pieces and the cloud island.\n\($0.terms) Renews until you cancel in your Apple account." } ?? " ")
                 .font(Theme.font(12, note == nil ? .semibold : .heavy, scales: false))
                 .foregroundStyle(note == nil ? Theme.muted : Theme.ink)
                 .multilineTextAlignment(.center)
@@ -335,20 +295,6 @@ struct PaywallView: View {
     private func finish() {
         Haptics.success()
         withAnimation(.easeInOut(duration: reduceMotion ? 0.2 : 0.35)) { done = true }
-    }
-}
-
-/// The page's parts rise in one after another, quickly; they can be read and tapped the whole time.
-private struct ComesIn: ViewModifier {
-    var shown: Bool
-    var order: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown || reduceMotion ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 10)
-            .animation(.spring(response: 0.45, dampingFraction: 0.85).delay(0.12 + Double(order) * 0.08), value: shown)
     }
 }
 
