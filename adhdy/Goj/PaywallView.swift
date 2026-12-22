@@ -209,8 +209,9 @@ struct PaywallView: View {
     /// Five rows and no icons (owner, 2026-12-22, after Finch's page). The split is one rule: looking
     /// after yourself is free, more of Mei is Plus. Only what is really in the app.
     private static let rows: [(name: String, free: Bool)] = [
-        ("No ads", true), ("Longer focus time", false), ("Double stars", false),
-        ("Daily shop deals", false), ("Extra outfits\nand rooms", false),
+        // Our own words in our own order: Finch's page has "No ads" first, "Double rewards", "Daily shop deals".
+        ("Goals, streak\nand moods", true), ("Extra outfits\nand rooms", false), ("Twice the stars", false),
+        ("One piece at half\nprice every day", false), ("45 and 60 minute\nfocus with Mei", false),
     ]
 
     private var comparePage: some View {
@@ -322,7 +323,7 @@ struct PaywallView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 8)
             title("Pick ", blue: "your plan")
-            line("Longer focus, double stars, daily deals,\nextra outfits and rooms.")
+            line("Extra outfits and rooms, twice the stars,\nhalf price pieces and longer focus.")
                 .padding(.top, 8)
             Spacer(minLength: 16)
             if plus.plans.isEmpty {

@@ -303,7 +303,7 @@ struct MeSettingsCard: View {
     }
 
     private var plusNote: String {
-        guard plus.active else { return "Double stars, daily deals, outfits and more." }
+        guard plus.active else { return "Outfits, rooms, twice the stars and more." }
         guard let until = plus.until else { return "It's yours. Thank you!" }
         if plus.inTrial {
             let day = until.formatted(date: .abbreviated, time: .omitted)

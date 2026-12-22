@@ -39,7 +39,7 @@ struct DealBar: View {
                     .frame(width: 42, height: 42)
                     .background(Circle().fill(tile))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Today's deal")
+                    Text("Half price today")
                         .font(Theme.font(13, .heavy, scales: false))
                         .foregroundStyle(Theme.action)
                     Text(name)
@@ -72,6 +72,6 @@ struct DealBar: View {
         .buttonStyle(PressScale())
         .padding(.horizontal, 18)
         .transition(.shopBar)
-        .accessibilityLabel("Today's deal: \(name), \(ShopDeal.half(price)) stars instead of \(price). Tap to try it.")
+        .accessibilityLabel("Half price today: \(name), \(ShopDeal.half(price)) stars instead of \(price). Tap to try it.")
     }
 }
