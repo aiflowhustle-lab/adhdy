@@ -4,10 +4,12 @@ import SwiftUI
 /// is where a person sees all of them, changes one, deletes one, or moves it up and down.
 struct AllGoalsView: View {
     @EnvironmentObject private var store: HabitStore
+    @ObservedObject private var plus = MeiPlus.shared      // redraws the "Plus" tag when it changes
     @Environment(\.dismiss) private var dismiss
 
     @State private var editing: Habit?
     @State private var adding = false
+    @State private var showPlus = false
     @State private var sorting = false
 
     private var groups: [(time: TimeOfDay, habits: [Habit])] {
@@ -56,6 +58,9 @@ struct AllGoalsView: View {
         .presentationCornerRadius(34)
         .fullScreenCover(item: $editing) { AddHabitView(editing: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $adding) { AddHabitView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showPlus, onDismiss: { if !store.goalsFull { adding = true } }) {
+            PaywallView().environmentObject(store)
+        }
     }
 
     private var header: some View {
@@ -202,11 +207,12 @@ struct AllGoalsView: View {
     private var addButton: some View {
         Button {
             Haptics.tap()
-            adding = true
+            if store.goalsFull { showPlus = true } else { adding = true }
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.system(size: 16, weight: .black))
                 Text("Add a goal").font(Theme.font(18, .black))
+                if store.goalsFull { PlusTag() }
             }
             .foregroundStyle(Theme.action)
             .frame(maxWidth: .infinity, minHeight: 58)

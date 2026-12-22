@@ -210,7 +210,8 @@ struct PaywallView: View {
     /// after yourself is free, more of Mei is Plus. Only what is really in the app.
     private static let rows: [(name: String, free: Bool)] = [
         // Our own words in our own order: Finch's page has "No ads" first, "Double rewards", "Daily shop deals".
-        ("Goals, streak\nand moods", true), ("Extra outfits\nand rooms", false), ("Twice the stars", false),
+        // The first row is about goals: 5 against no limit (owner, 2026-12-22), so it has no tick of its own.
+        ("Goals", true), ("Extra outfits\nand rooms", false), ("Twice the stars", false),
         ("One piece at half\nprice every day", false), ("45 and 60 minute\nfocus with Mei", false),
     ]
 
@@ -245,14 +246,21 @@ struct PaywallView: View {
                             .lineSpacing(-2)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
-                        mark(row.free, Theme.action).frame(width: free)
-                        PlusTick(turn: n).frame(width: side)
+                        if n == 0 {
+                            Text("\(MeiPlus.freeGoals)")
+                                .font(Theme.font(23, .black, scales: false))
+                                .foregroundStyle(Theme.action)
+                                .frame(width: free)
+                        } else {
+                            mark(row.free, Theme.action).frame(width: free)
+                        }
+                        PlusTick(turn: n, symbol: n == 0 ? "infinity" : "checkmark").frame(width: side)
                     }
                     .frame(height: tall)
                     .overlay(alignment: .top) { Rectangle().fill(Theme.ink.opacity(0.09)).frame(height: 1) }
                     .arrives(n)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(row.name.replacingOccurrences(of: "\n", with: " ")): \(row.free ? "free, and in Plus" : "only in Plus")")
+                    .accessibilityLabel(n == 0 ? "Goals: \(MeiPlus.freeGoals) for free, no limit in Plus" : "\(row.name.replacingOccurrences(of: "\n", with: " ")): \(row.free ? "free, and in Plus" : "only in Plus")")
                 }
             }
             .background(alignment: .trailing) {
@@ -323,7 +331,7 @@ struct PaywallView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 8)
             title("Pick ", blue: "your plan")
-            line("Extra outfits and rooms, twice the stars,\nhalf price pieces and longer focus.")
+            line("No limit on goals, extra outfits and rooms,\ntwice the stars and longer focus.")
                 .padding(.top, 8)
             Spacer(minLength: 16)
             if plus.plans.isEmpty {
@@ -707,10 +715,11 @@ enum PaywallTiming {
 /// A tick in the Plus column: it pops in after its row has landed.
 private struct PlusTick: View {
     var turn: Int
+    var symbol = "checkmark"
     @State private var here = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        Image(systemName: "checkmark")
+        Image(systemName: symbol)
             .font(.system(size: 22, weight: .black))
             .foregroundStyle(.white)
             .scaleEffect(here || reduceMotion ? 1 : 0.2)
@@ -757,13 +766,14 @@ private struct PlusGlints: View {
 }
 
 struct PlusTag: View {
+    var onBlue = false          // white on Home's blue rows, or it can't be seen
     var body: some View {
         Text("Plus")
             .font(Theme.font(12, .black, scales: false))
-            .foregroundStyle(.white)
+            .foregroundStyle(onBlue ? Theme.action : .white)
             .padding(.horizontal, 9)
             .frame(height: 20)
-            .background(Capsule().fill(Theme.action))
+            .background(Capsule().fill(onBlue ? .white : Theme.action))
     }
 }
 

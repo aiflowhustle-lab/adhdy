@@ -395,6 +395,11 @@ final class HabitStore: ObservableObject {
         save()
     }
 
+    /// No room for another goal without Mei Plus. A one-time goal that is done no longer takes a place.
+    var goalsFull: Bool {
+        MeiPlus.goalsFull(habits.filter { $0.repeatRule != .once || $0.doneOn == nil }.count)
+    }
+
     func add(_ habit: Habit) {
         var habit = habit
         if habit.addedOn == nil { habit.addedOn = Date() }

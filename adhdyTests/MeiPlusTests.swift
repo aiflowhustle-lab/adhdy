@@ -70,6 +70,14 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertFalse(MeiPlus.outfits.contains(.beanie), "Snow day stays with the stars")
     }
 
+    func testFiveGoalsAreFreeAndNoneIsEverLost() {
+        XCTAssertFalse(MeiPlus.goalsFull(4, selling: true, unlocked: false))
+        XCTAssertTrue(MeiPlus.goalsFull(5, selling: true, unlocked: false))
+        XCTAssertTrue(MeiPlus.goalsFull(9, selling: true, unlocked: false), "they keep the nine, only adding stops")
+        XCTAssertFalse(MeiPlus.goalsFull(9, selling: true, unlocked: true))
+        XCTAssertFalse(MeiPlus.goalsFull(9, selling: false, unlocked: false), "no limit before Plus can be bought")
+    }
+
     func testTheDailyDealIsOneFairPieceADay() throws {
         let store = HabitStore(defaults: UserDefaults(suiteName: "goj.tests.\(UUID().uuidString)")!, live: false)
         XCTAssertNil(store.outfitDeal(plus: false), "only with Mei Plus")
@@ -111,11 +119,23 @@ final class MeiPlusTests: XCTestCase {
         let store = HabitStore(defaults: UserDefaults(suiteName: name)!, live: false)
         XCTAssertFalse(store.owns(.moonRug))
         XCTAssertEqual(MeiPlus.starTimes, 1)
+        let goals = HabitStore(defaults: UserDefaults(suiteName: name + ".goals")!, live: false)     // its tick must not touch the stars below
+        for h in goals.habits { goals.delete(h) }
+        for n in 1...4 { goals.add(Habit(title: "Goal \(n)")) }
+        let once = Habit(title: "Post the letter", repeatRule: .once)
+        goals.add(once)
+        XCTAssertTrue(goals.goalsFull)
+        goals.toggle(once)
+        XCTAssertFalse(goals.goalsFull, "a one-time goal that is done gives its place back")
+        goals.add(Habit(title: "Goal 5"))
+        XCTAssertTrue(goals.goalsFull)
         XCTAssertTrue(MeiPlus.showsLongFocus && MeiPlus.locksFocus(45) && !MeiPlus.locksFocus(25))
         let outcome = await plus.buy(try XCTUnwrap(plus.plans.last))
         XCTAssertEqual(outcome, .bought)
         XCTAssertTrue(plus.active)
         XCTAssertTrue(plus.inTrial)
+        XCTAssertFalse(goals.goalsFull)
+        for n in 6...8 { goals.add(Habit(title: "Goal \(n)")) }
         let left = try XCTUnwrap(plus.until).timeIntervalSinceNow
         XCTAssertLessThan(left, 4 * 86_400, "the free days, not a whole year")
         XCTAssertNil(plus.plans.last?.trial, "one trial per person")
@@ -142,6 +162,8 @@ final class MeiPlusTests: XCTestCase {
             if !plus.active { print("REFUND seen after", Double(n) * 0.25) }
         }
         XCTAssertFalse(plus.active)
+        XCTAssertTrue(goals.goalsFull)
+        XCTAssertEqual(goals.habits.count, 9, "every goal stays when Mei Plus ends")
         XCTAssertFalse(store.owns(.moonRug))
         XCTAssertTrue(store.isWearing(.moonRug), "what is on stays on")
         store.wear(.moonRug)

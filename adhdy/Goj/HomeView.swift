@@ -6,6 +6,7 @@ import SwiftUI
 /// time of day, each with a chunky check that turns green and "+5 paws". "Add a goal" ends the list.
 struct HomeView: View {
     @EnvironmentObject private var store: HabitStore
+    @ObservedObject private var plus = MeiPlus.shared      // redraws the "Plus" tag when it changes
     @EnvironmentObject private var nav: GojNav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -22,6 +23,7 @@ struct HomeView: View {
     @State private var showCloset = false
     @State private var showSettings = false
     @State private var showPlus = false
+    @State private var wantsGoal = false        // the paywall was opened by "Add a goal"
     @State private var showJar = false
     @State private var showGood = false
     @State private var showMood = false
@@ -152,7 +154,11 @@ struct HomeView: View {
             case .closet: ClosetView().environmentObject(store)
             }
         }
-        .fullScreenCover(isPresented: $showPlus) { PaywallView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showPlus, onDismiss: {
+            // Came for one more goal and got Plus: straight on to it.
+            if wantsGoal, !store.goalsFull { showAdd = true }
+            wantsGoal = false
+        }) { PaywallView().environmentObject(store) }
         .fullScreenCover(item: $recap) { WeekRecapView(recap: $0) }
         .fullScreenCover(item: $dayDone) { show in
             DayDoneView(habits: show.habits) {
@@ -1023,11 +1029,16 @@ struct HomeView: View {
         .accessibilityLabel("Sit with \(MeiName.shown). Focus together")
     }
 
+    /// With the free goals all in use this opens Mei Plus instead (the row says so with its tag).
+    private func addTapped() {
+        if store.goalsFull { wantsGoal = true; showPlus = true } else { showAdd = true }
+    }
+
     /// The last row of the list: a pressed-in row on the page that opens Quick add.
     private var addGoalRow: some View {
         Button {
             Haptics.tap()
-            showAdd = true
+            addTapped()
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: "plus")
@@ -1040,6 +1051,7 @@ struct HomeView: View {
                     .font(Theme.font(17, .heavy))
                     .foregroundStyle(.white)
                 Spacer(minLength: 0)
+                if store.goalsFull { PlusTag(onBlue: true).padding(.trailing, 4) }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
@@ -1048,7 +1060,7 @@ struct HomeView: View {
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(CardPress(animate: !reduceMotion))
-        .accessibilityLabel("Add a goal")
+        .accessibilityLabel(store.goalsFull ? "Add a goal. More than \(MeiPlus.freeGoals) goals come with Mei Plus" : "Add a goal")
     }
 
     @ViewBuilder
@@ -1064,7 +1076,7 @@ struct HomeView: View {
                     Text(store.habits.isEmpty ? "What's one tiny thing?" : "Nothing to do today. Enjoy it.")
                         .font(Theme.font(16, .heavy))
                         .foregroundStyle(Theme.ink)
-                    Button("Add a goal") { showAdd = true }
+                    Button("Add a goal") { addTapped() }
                         .buttonStyle(PrimaryPill())
                 }
                 .padding(.vertical, 12)
@@ -1107,7 +1119,7 @@ struct HomeView: View {
             case "goal":        // each cue is a step: open, another area, an idea, "Add"
                 let step = filmStep % 4
                 filmStep += 1
-                if step == 0 { showAdd = true } else { NotificationCenter.default.post(name: AddHabitView.filmTap, object: step) }
+                if step == 0 { addTapped() } else { NotificationCenter.default.post(name: AddHabitView.filmTap, object: step) }
             case "day":
                 at(0.5) { go(to: cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date()))!) }
                 at(2) { go(to: cal.startOfDay(for: Date())) }

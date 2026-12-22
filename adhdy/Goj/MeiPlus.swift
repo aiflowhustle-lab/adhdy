@@ -4,7 +4,7 @@ import SwiftUI
 import UserNotifications
 
 /// Mei Plus (owner, 2026-12-21: "add the paywall"): an optional subscription for extras only.
-/// Goals, steps, reminders, the streak, moods, Sit with Mei and the backup are free and must stay so.
+/// Five goals, steps, reminders, the streak, moods, Sit with Mei and the backup are free and must stay so.
 ///
 /// Nothing is locked until Mei Plus can really be bought: `onSale` turns true the first time the App
 /// Store returns both products. Until then (no products in App Store Connect) the app is exactly
@@ -35,6 +35,13 @@ final class MeiPlus: ObservableObject {
     nonisolated static let longFocus = [45, 60]
     nonisolated static var showsLongFocus: Bool { selling || unlocked }
     nonisolated static func locksFocus(_ minutes: Int) -> Bool { !unlocked && longFocus.contains(minutes) }
+
+    /// Free holds five goals, Mei Plus as many as you like (owner, 2026-12-22). Only adding is limited:
+    /// goals someone already has always stay and work, also when Mei Plus ends.
+    nonisolated static let freeGoals = 5
+    nonisolated static func goalsFull(_ count: Int, selling: Bool = selling, unlocked: Bool = unlocked) -> Bool {
+        selling && !unlocked && count >= freeGoals
+    }
 
     /// Part of Mei Plus and not open to this person right now.
     nonisolated static func locks(_ piece: OutfitID) -> Bool { selling && !unlocked && outfits.contains(piece) }

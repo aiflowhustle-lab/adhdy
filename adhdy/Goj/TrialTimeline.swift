@@ -92,7 +92,7 @@ struct TrialTimelineWarmUp: View {
         let names = ["Tail", "BodyNoArm", "EarL", "EarR", "Arm", "ArmLDown", "ArmLUp", "ArmLYawn"].map { "HomeRig" + $0 + fur }
             + ["EyesOpen", "EyesHalf", "EyesClosed", "EyesLookR", "EyesDown", "EyesHappy", "EyesWide", "EyesWink",
                "MouthSmall", "MouthOpen", "MouthW", "MouthO"].map { "HomeRig" + $0 + face }
-        ZStack { ForEach(names, id: \.self) { Image($0).resizable().scaledToFit() } }
+        ZStack { ForEach(names, id: \.self) { Image(decorative: $0).resizable().scaledToFit() } }
             .frame(width: 36, height: 38)        // put it behind something solid: together they show a little
             .opacity(0.02)
             .allowsHitTesting(false)

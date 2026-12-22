@@ -8,6 +8,7 @@ import SwiftUI
 /// on the jar in the room. Uses `HabitStore.brainDump` (saved since the first version).
 struct MeiJarView: View {
     @EnvironmentObject private var store: HabitStore
+    @ObservedObject private var plus = MeiPlus.shared      // redraws the "Plus" tag when it changes
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -30,6 +31,8 @@ struct MeiJarView: View {
     @State private var filmed = 0
     #endif
     @State private var habitFrom: ListItem?
+    @State private var showPlus = false
+    @State private var waiting: ListItem?       // the note that asked for Mei Plus
 
     private var notes: [ListItem] { store.brainDump.reversed().filter { !notListed.contains($0.id) } }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -62,6 +65,10 @@ struct MeiJarView: View {
             AddHabitView(prefill: note.text) { store.letGo(note) }
                 .environmentObject(store)
         }
+        .fullScreenCover(isPresented: $showPlus, onDismiss: {
+            if !store.goalsFull { habitFrom = waiting }
+            waiting = nil
+        }) { PaywallView().environmentObject(store) }
     }
 
     // MARK: Pieces
@@ -189,7 +196,11 @@ struct MeiJarView: View {
             }
             ForEach(notes) { note in
                 NoteRow(note: note,
-                        onHabit: { Haptics.tap(); habitFrom = note },
+                        full: store.goalsFull,
+                        onHabit: {
+                            Haptics.tap()
+                            if store.goalsFull { waiting = note; showPlus = true } else { habitFrom = note }
+                        },
                         onLetGo: { letGo(note) })
                     .remembers(note.id.uuidString, in: places)
                     .transition(.asymmetric(insertion: reduceMotion ? .opacity : .offset(y: -24).combined(with: .scale(scale: 0.94)).combined(with: .opacity),
@@ -288,6 +299,7 @@ struct MeiJarView: View {
 /// One note in the jar: the words, then "Make it a habit" and "Let it go".
 private struct NoteRow: View {
     let note: ListItem
+    var full = false
     var onHabit: () -> Void
     var onLetGo: () -> Void
 
@@ -307,6 +319,8 @@ private struct NoteRow: View {
                         .background(Capsule().fill(Theme.periWash))
                 }
                 .buttonStyle(PressScale())
+                .overlay(alignment: .topTrailing) { if full { PlusTag().scaleEffect(0.88).offset(x: 6, y: -11) } }
+                .accessibilityLabel(full ? "Make it a habit. More than \(MeiPlus.freeGoals) goals come with Mei Plus" : "Make it a habit")
                 Button { onLetGo() } label: {
                     Text("Let it go")
                         .font(Theme.font(14, .heavy))
