@@ -185,8 +185,8 @@ struct PlusPlan: Identifiable, Equatable {
     var product: Product?
 
     static let samples = [
-        PlusPlan(id: MeiPlus.monthlyID, yearly: false, price: "$4.99"),
-        PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$29.99", perMonth: "$2.50", save: 50),
+        PlusPlan(id: MeiPlus.monthlyID, yearly: false, price: "$6.99"),
+        PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$39.99", perMonth: "$3.34", save: 52),
     ]
 
     /// What is charged and when, in one line.

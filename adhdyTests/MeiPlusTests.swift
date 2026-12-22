@@ -24,14 +24,14 @@ final class MeiPlusTests: XCTestCase {
     }
 
     func testThePricesNeverLookBetterThanTheyAre() {
-        XCTAssertEqual(PlusPlan.monthly(ofYear: Decimal(string: "29.99")!), Decimal(string: "2.50")!)
+        XCTAssertEqual(PlusPlan.monthly(ofYear: Decimal(string: "39.99")!), Decimal(string: "3.34")!)
         XCTAssertEqual(PlusPlan.monthly(ofYear: 4500, digits: 0), 375)
-        XCTAssertEqual(PlusPlan.saving(year: Decimal(string: "29.99")!, month: Decimal(string: "4.99")!), 50)
+        XCTAssertEqual(PlusPlan.saving(year: Decimal(string: "39.99")!, month: Decimal(string: "6.99")!), 52)
         XCTAssertNil(PlusPlan.saving(year: 60, month: 5), "no badge when a year saves nothing")
         var trial = PlusPlan.samples[1]
-        XCTAssertEqual(trial.terms, "$29.99 a year.")
+        XCTAssertEqual(trial.terms, "$39.99 a year.")
         trial.trial = "14 days"
-        XCTAssertEqual(trial.terms, "14 days free, then $29.99 a year.")
+        XCTAssertEqual(trial.terms, "14 days free, then $39.99 a year.")
         XCTAssertEqual(trial.button, "Start 14 days free")
     }
 
@@ -56,9 +56,9 @@ final class MeiPlusTests: XCTestCase {
         let plus = MeiPlus()
         await plus.load()
         try XCTSkipIf(plus.plans.isEmpty, "the test store did not answer")
-        XCTAssertEqual(plus.plans.map(\.price), ["$4.99", "$29.99"])
-        XCTAssertEqual(plus.plans.last?.save, 50)
-        XCTAssertEqual(plus.plans.last?.perMonth, "$2.50")
+        XCTAssertEqual(plus.plans.map(\.price), ["$6.99", "$39.99"])
+        XCTAssertEqual(plus.plans.last?.save, 52)
+        XCTAssertEqual(plus.plans.last?.perMonth, "$3.34")
         XCTAssertTrue(plus.onSale)
         await plus.refresh()
         XCTAssertFalse(plus.active)
