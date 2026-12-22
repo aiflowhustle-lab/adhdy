@@ -209,10 +209,11 @@ struct PlusPlan: Identifiable, Equatable {
 
     /// What is charged, when, and that it goes on: the one line over the button.
     var terms: String {
-        let billed = "\(price) a \(yearly ? "year" : "month") until you cancel."
-        return trial.map { "\($0) free, then \(billed)" } ?? billed
+        // The price comes first: App Review turns pages down where the trial stands out more than what is billed.
+        let billed = "\(price) a \(yearly ? "year" : "month")"
+        return billed + (trial.map { " after \($0) free," } ?? "") + " until you cancel."
     }
-    var button: String { trial.map { "Start \($0) free" } ?? "Get Mei Plus" }
+    var button: String { trial == nil ? "Get Mei Plus" : "Try for free" }
 
     static func monthly(ofYear price: Decimal, digits: Int = 2) -> Decimal {
         var twelfth = price / 12, up = Decimal()

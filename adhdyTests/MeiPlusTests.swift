@@ -29,14 +29,14 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertEqual(PlusPlan.saving(year: Decimal(string: "39.99")!, month: Decimal(string: "6.99")!), 52)
         XCTAssertNil(PlusPlan.saving(year: 60, month: 5), "no badge when a year saves nothing")
         var trial = PlusPlan.samples[1]
-        XCTAssertEqual(trial.terms, "3 days free, then $39.99 a year until you cancel.")
+        XCTAssertEqual(trial.terms, "$39.99 a year after 3 days free, until you cancel.")
         XCTAssertNil(PlusPlan.samples[0].trial, "only the yearly plan has a trial")
         trial.trial = nil
         XCTAssertEqual(trial.terms, "$39.99 a year until you cancel.")
         XCTAssertEqual(trial.button, "Get Mei Plus")
         trial.trial = "14 days"
-        XCTAssertEqual(trial.terms, "14 days free, then $39.99 a year until you cancel.")
-        XCTAssertEqual(trial.button, "Start 14 days free")
+        XCTAssertEqual(trial.terms, "$39.99 a year after 14 days free, until you cancel.")
+        XCTAssertEqual(trial.button, "Try for free")
     }
 
     func testTheTrialReminderLeavesTimeToCancel() throws {
@@ -51,6 +51,11 @@ final class MeiPlusTests: XCTestCase {
             XCTAssertTrue([10, 18].contains(cal.component(.hour, from: at)), "never at night")
         }
         XCTAssertNil(TrialReminder.date(end: now.addingTimeInterval(180), now: now), "a test trial of three minutes has no reminder")
+    }
+
+    func testTheFreeAndPlusPageCountsRight() {
+        XCTAssertEqual(MeiPlus.outfits.count, 6 * 3, "6 extra outfit sets")
+        XCTAssertEqual(MeiPlus.decor.count, 6, "6 extra room pieces")
     }
 
     func testPlusHoldsWhatThePageSays() {
