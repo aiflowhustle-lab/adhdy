@@ -6,6 +6,9 @@ import XCTest
 /// own scratch save, so the app's real progress on the simulator is never touched.
 @MainActor
 final class HabitStoreTests: XCTestCase {
+    /// A gift opened by hand on this simulator would double the stars here.
+    override func setUp() async throws { await MeiPlus.shared.forgetTaste() }
+
 
     // MARK: Helpers
 

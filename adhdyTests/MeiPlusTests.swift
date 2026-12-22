@@ -7,6 +7,9 @@ import XCTest
 /// and a purchase really opens it (Apple's test store, `MeiPlus.storekit`; nothing is charged).
 @MainActor
 final class MeiPlusTests: XCTestCase {
+    /// A gift opened by hand on this simulator would double the stars here.
+    override func setUp() async throws { await MeiPlus.shared.forgetTaste() }
+
     private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
     private func due(_ streak: Int, offers: Int = 0, daysAgo: Double? = nil, hard: Bool = false) -> Bool {
         PlusOffer.isDue(streak: streak, offers: offers, lastSeen: daysAgo.map { now.addingTimeInterval(-$0 * 86_400) },
@@ -35,13 +38,54 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertFalse(self.due(7, daysAgo: 4), "and then a month of quiet")
     }
 
+    func testMeisGiftComesOnceOnTheThirdDayAndEndsByItself() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        func at(_ d: Int, _ h: Int) -> Date { cal.date(from: DateComponents(year: 2027, month: 3, day: d, hour: h))! }     // the clocks change on the 14th
+        func due(_ now: Date, ticked: Bool = true, selling: Bool = true, active: Bool = false, end: Date? = nil, hard: Bool = false) -> Bool {
+            PlusTaste.isDue(start: at(12, 22), ticked: ticked, selling: selling, active: active, end: end, hardDay: hard, now: now, calendar: cal)
+        }
+        XCTAssertFalse(due(at(13, 23)))
+        XCTAssertTrue(due(at(14, 8)))
+        XCTAssertTrue(due(at(30, 8)), "later is fine too")
+        XCTAssertFalse(due(at(14, 8), ticked: false))
+        XCTAssertFalse(due(at(14, 8), selling: false), "nothing to give while everything is free")
+        XCTAssertFalse(due(at(14, 8), active: true))
+        XCTAssertFalse(due(at(14, 8), hard: true))
+        let end = PlusTaste.end(from: at(13, 21), calendar: cal)
+        XCTAssertEqual(end, at(16, 0), "tonight and two whole days, over the clock change")
+        XCTAssertFalse(due(at(20, 8), end: end), "once ever")
+        XCTAssertFalse(PlusTaste.isJustOver(end: end, active: false, now: at(15, 23)))
+        XCTAssertTrue(PlusTaste.isJustOver(end: end, active: false, now: at(16, 9)))
+        XCTAssertFalse(PlusTaste.isJustOver(end: end, active: true, now: at(16, 9)))
+        XCTAssertFalse(PlusTaste.isJustOver(end: end, active: false, now: at(18, 9)), "one day, then quiet")
+    }
+
+    func testMeisGiftOpensTheExtrasAndClosesThem() {
+        let plus = MeiPlus.shared
+        plus.forgetTaste()
+        defer { plus.forgetTaste() }
+        let store = HabitStore(defaults: UserDefaults(suiteName: "goj.tests.\(UUID().uuidString)")!, live: false)
+        XCTAssertFalse(store.owns(.moonRug))
+        plus.startTaste()
+        XCTAssertTrue(MeiPlus.unlocked)
+        XCTAssertFalse(plus.active, "it is not a purchase")
+        XCTAssertTrue(store.owns(.moonRug))
+        XCTAssertEqual(MeiPlus.starTimes, 2)
+        store.wear(.moonRug)
+        plus.startTaste(now: Date().addingTimeInterval(-4 * 86_400))
+        XCTAssertFalse(MeiPlus.unlocked)
+        XCTAssertFalse(store.owns(.moonRug))
+        XCTAssertTrue(store.isWearing(.moonRug), "what Mei wears stays on")
+    }
+
     func testThePricesNeverLookBetterThanTheyAre() {
         XCTAssertEqual(PlusPlan.monthly(ofYear: Decimal(string: "39.99")!), Decimal(string: "3.34")!)
         XCTAssertEqual(PlusPlan.monthly(ofYear: 4500, digits: 0), 375)
         XCTAssertEqual(PlusPlan.saving(year: Decimal(string: "39.99")!, month: Decimal(string: "6.99")!), 52)
         XCTAssertNil(PlusPlan.saving(year: 60, month: 5), "no badge when a year saves nothing")
         var trial = PlusPlan.samples[1]
-        XCTAssertEqual(trial.terms, "$39.99 a year after 3 days free, until you cancel.")
+        XCTAssertEqual(trial.terms, "$39.99 a year after 7 days free, until you cancel.")
         XCTAssertNil(PlusPlan.samples[0].trial, "only the yearly plan has a trial")
         trial.trial = nil
         XCTAssertEqual(trial.terms, "$39.99 a year until you cancel.")
@@ -142,13 +186,14 @@ final class MeiPlusTests: XCTestCase {
         session.clearTransactions()
         session.disableDialogs = true
         defer { session.clearTransactions() }
+        MeiPlus.shared.forgetTaste()
         let plus = MeiPlus()
         await plus.load()
         try XCTSkipIf(plus.plans.isEmpty, "the test store did not answer")
         XCTAssertEqual(plus.plans.map(\.price), ["$6.99", "$39.99"])
         XCTAssertEqual(plus.plans.last?.save, 52)
         XCTAssertEqual(plus.plans.last?.perMonth, "$3.34")
-        XCTAssertEqual(plus.plans.map(\.trial), [nil, "3 days"])
+        XCTAssertEqual(plus.plans.map(\.trial), [nil, "7 days"])
         XCTAssertTrue(plus.onSale)
         await plus.refresh()
         XCTAssertFalse(plus.active)
@@ -177,7 +222,7 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertFalse(goals.goalsFull)
         for n in 6...8 { goals.add(Habit(title: "Goal \(n)")) }
         let left = try XCTUnwrap(plus.until).timeIntervalSinceNow
-        XCTAssertLessThan(left, 4 * 86_400, "the free days, not a whole year")
+        XCTAssertLessThan(left, 8 * 86_400, "the free days, not a whole year")
         XCTAssertNil(plus.plans.last?.trial, "one trial per person")
         XCTAssertTrue(store.owns(.moonRug))
         XCTAssertTrue(store.owns(Decor.wallMoon))

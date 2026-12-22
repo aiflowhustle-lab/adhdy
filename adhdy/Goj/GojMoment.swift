@@ -96,7 +96,7 @@ private func after(_ seconds: Double, _ work: @escaping () -> Void) {
 }
 
 /// Soft white rays that turn slowly behind the picture.
-private struct MomentRays: View {
+struct MomentRays: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var turning = false
 
@@ -130,7 +130,7 @@ private struct MomentRays: View {
 }
 
 /// A few twinkling sparkles around the picture.
-private struct MomentSparkles: View {
+struct MomentSparkles: View {
     private let spots: [(x: CGFloat, y: CGFloat, size: CGFloat, delay: Double)] = [
         (-150, -120, 16, 0), (148, -96, 20, 0.5), (-128, 70, 12, 0.9), (156, 60, 14, 0.3), (-40, -168, 10, 1.2), (92, -176, 12, 0.7),
     ]
@@ -150,7 +150,7 @@ private struct MomentSparkles: View {
 }
 
 /// A white ring that bursts outward once.
-private struct BurstRing: View {
+struct BurstRing: View {
     var fired: Bool
     var body: some View {
         Circle()
@@ -165,11 +165,11 @@ private struct BurstRing: View {
 }
 
 /// A button that looks the same when pressed: Goj squashes by himself.
-private struct QuietPress: ButtonStyle {
+struct QuietPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
-private struct MomentButton: View {
+struct MomentButton: View {
     var title: String
     var action: () -> Void
     var body: some View {
@@ -187,7 +187,7 @@ private struct MomentButton: View {
     }
 }
 
-private var momentBackground: some View {
+var momentBackground: some View {
     LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
 }
 

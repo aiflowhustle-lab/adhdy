@@ -297,7 +297,7 @@ struct PaywallView: View {
     // MARK: 3. Mei's promise
 
     private var reminderPage: some View {
-        let end = Calendar.current.date(byAdding: .day, value: plus.plans.first { $0.trial != nil }?.trialDays ?? 3, to: Date()) ?? Date()
+        let end = Calendar.current.date(byAdding: .day, value: plus.plans.first { $0.trial != nil }?.trialDays ?? 7, to: Date()) ?? Date()
         let day = canRemind ? TrialReminder.date(end: end) : nil
         let last = TrialReminder.cancelBy(end: end)
         let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day(), long = Date.FormatStyle.dateTime.weekday(.wide)

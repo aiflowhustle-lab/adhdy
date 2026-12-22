@@ -303,6 +303,7 @@ struct MeSettingsCard: View {
     }
 
     private var plusNote: String {
+        if MeiPlus.tasting, let end = MeiPlus.tasteEnd { return "A gift, yours until \(PlusTaste.lastDay(end)) night" }
         guard plus.active else { return "More goals, outfits, rooms and stars." }
         guard let until = plus.until else { return "It's yours. Thank you!" }
         if plus.inTrial {

@@ -5,6 +5,8 @@ import SwiftUI
 /// the layout idea only, in our colours and with our own art). Tap a piece you own to wear it or
 /// take it off. Tap one you don't own to try it on him first; the bar that appears buys it.
 struct ClosetView: View {
+    /// Opens on the Sets tab (from Mei's gift).
+    var startsOnSets = false
     @EnvironmentObject private var store: HabitStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -81,6 +83,7 @@ struct ClosetView: View {
         .onAppear {
             guard !open else { return }
             open = true
+            if startsOnSets { onSets = true; seenSet = OutfitSet.ofMonth()?.id ?? seenSet }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 bump()
                 react([(.wave, .happy, true, 1.4)])

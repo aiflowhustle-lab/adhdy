@@ -25,7 +25,12 @@ final class MeiPlus: ObservableObject {
     nonisolated static let decor: Set<Decor> = [.wallMoon, .wallFish, .leftClock, .leftLights, .floorCatTree, .floorBeanbag]
 
     /// Read by `HabitStore`, which is not tied to the main actor. Only written here, on the main thread.
-    nonisolated(unsafe) private(set) static var unlocked = false
+    nonisolated(unsafe) private(set) static var paid = false
+    /// Mei's gift of two free days (`PlusTaste`), if it was opened: it ends by itself at this time.
+    nonisolated(unsafe) private(set) static var tasteEnd = PlusTaste.end
+    nonisolated static var tasting: Bool { !paid && (tasteEnd.map { $0 > Date() } ?? false) }
+    /// The extras are open: paid for, or in the gift's days.
+    nonisolated static var unlocked: Bool { paid || tasting }
     nonisolated(unsafe) private(set) static var selling = UserDefaults.standard.bool(forKey: "goj.plus.onSale")
 
     /// Every star earned counts twice with Mei Plus: a trip's gift, the finds on the road, a whole set worn.
@@ -53,7 +58,7 @@ final class MeiPlus: ObservableObject {
 
     // MARK: State
 
-    @Published private(set) var active = false { didSet { Self.unlocked = active } }
+    @Published private(set) var active = false { didSet { Self.paid = active } }
     @Published private(set) var onSale = MeiPlus.selling { didSet { Self.selling = onSale } }
     @Published private(set) var plans: [PlusPlan] = []
     @Published private(set) var loading = false
@@ -63,6 +68,33 @@ final class MeiPlus: ObservableObject {
     /// Still in the free days of a trial: nothing has been charged yet.
     @Published private(set) var inTrial = false
 
+    /// Mei's gift was opened: two days from now on, once ever.
+    @discardableResult
+    func startTaste(now: Date = Date()) -> Date {
+        let end = PlusTaste.end(from: now)
+        UserDefaults.standard.set(end.timeIntervalSinceReferenceDate, forKey: PlusTaste.endKey)
+        objectWillChange.send()
+        Self.tasteEnd = end
+        watchTaste()
+        return end
+    }
+
+    /// Redraws the locks at the moment the gift ends, if the app is open then.
+    private func watchTaste() {
+        guard Self.tasting, let end = Self.tasteEnd else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 1))
+            self?.objectWillChange.send()
+        }
+    }
+
+    /// Testing only: as if the gift had never come.
+    func forgetTaste() {
+        UserDefaults.standard.removeObject(forKey: PlusTaste.endKey)
+        objectWillChange.send()
+        Self.tasteEnd = nil
+    }
+
     enum Outcome: Equatable { case bought, cancelled, waiting, failed }
 
     private var updates: Task<Void, Never>?
@@ -70,6 +102,7 @@ final class MeiPlus: ObservableObject {
     /// Called once at launch: listens for renewals, refunds, Ask to Buy and other devices.
     func start() {
         guard updates == nil else { return }
+        watchTaste()
         updates = Task { [weak self] in
             for await update in Transaction.updates {
                 if case .verified(let t) = update { await t.finish() }
@@ -184,6 +217,7 @@ final class MeiPlus: ObservableObject {
     func setDemo(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Self.demoKey)
         UserDefaults.standard.set(false, forKey: Self.demoOwnedKey)
+        forgetTaste()
         plans = []
         active = false
         inTrial = false
@@ -198,7 +232,7 @@ final class MeiPlus: ObservableObject {
         let owned = UserDefaults.standard.bool(forKey: Self.demoOwnedKey)
         if active != owned { active = owned }
         inTrial = owned && demoTrial
-        until = owned ? Calendar.current.date(byAdding: inTrial ? .day : .year, value: inTrial ? 3 : 1, to: Date()) : nil
+        until = owned ? Calendar.current.date(byAdding: inTrial ? .day : .year, value: inTrial ? 7 : 1, to: Date()) : nil
     }
 }
 
@@ -213,15 +247,15 @@ struct PlusPlan: Identifiable, Equatable {
     /// The year's price for one month, rounded up so it never looks cheaper than it is.
     var perMonth: String?
     var save: Int?
-    /// "3 days" (the yearly plan; owner, 2026-12-22), when App Store Connect has a free trial and this person can still use it.
+    /// "7 days" (the yearly plan; owner, 2026-12-22, 3 before), when App Store Connect has a free trial and this person can still use it.
     var trial: String?
     /// The same length in days, for the timeline and its dates.
-    var trialDays = 3
+    var trialDays = 7
     var product: Product?
 
     static let samples = [
         PlusPlan(id: MeiPlus.monthlyID, yearly: false, price: "$6.99"),
-        PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$39.99", perMonth: "$3.34", save: 52, trial: "3 days"),
+        PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$39.99", perMonth: "$3.34", save: 52, trial: "7 days", trialDays: 7),
     ]
 
     /// What is charged, when, and that it goes on: the one line over the button.
@@ -392,11 +426,15 @@ enum PlusOffer {
         let d = UserDefaults.standard
         let plus = MeiPlus.shared
         guard plus.onSale, !plus.active, !plus.plans.isEmpty else { return false }
+        guard !MeiPlus.tasting else { return false }
         let seen = d.object(forKey: seenKey) as? Double
-        let low = store.lowDay.map { Calendar.current.isDateInToday($0.day) } ?? false
-        let hard = low || store.breakUntil != nil || store.moodToday == .stressed || store.moodToday == .sad
         return isDue(streak: streak, offers: d.integer(forKey: countKey),
-                     lastSeen: seen.map(Date.init(timeIntervalSinceReferenceDate:)), hardDay: hard)
+                     lastSeen: seen.map(Date.init(timeIntervalSinceReferenceDate:)), hardDay: isHardDay(store))
+    }
+
+    @MainActor static func isHardDay(_ store: HabitStore) -> Bool {
+        let low = store.lowDay.map { Calendar.current.isDateInToday($0.day) } ?? false
+        return low || store.breakUntil != nil || store.moodToday == .stressed || store.moodToday == .sad
     }
 
     static func countOffer() {

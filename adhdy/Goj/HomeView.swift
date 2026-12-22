@@ -23,6 +23,8 @@ struct HomeView: View {
     @State private var showCloset = false
     @State private var showSettings = false
     @State private var showPlus = false
+    @State private var showTaste = false            // Mei's gift of two days of Plus
+    @State private var closetOnSets = false
     @AppStorage(OutfitSet.seenKey) private var seenSet = ""
     @State private var wantsGoal = false        // the paywall was opened by "Add a goal"
     @State private var showJar = false
@@ -41,7 +43,7 @@ struct HomeView: View {
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
-            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil || showPlus
+            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil || showPlus || showTaste
     }
 
     // Goj and the celebration
@@ -142,7 +144,11 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }
-        .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showCloset) { ClosetView(startsOnSets: closetOnSets).environmentObject(store) }
+        .fullScreenCover(isPresented: $showTaste, onDismiss: { if closetOnSets { showCloset = true } }) {
+            PlusTasteView(open: { plus.startTaste() }, toCloset: { closetOnSets = true; showTaste = false }, done: { showTaste = false })
+        }
+        .onChange(of: showCloset) { if !showCloset { closetOnSets = false } }
         .fullScreenCover(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
         .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
@@ -186,6 +192,7 @@ struct HomeView: View {
             offerRecap()
             tellWaitingFind()
             showWaitingStreak()
+            giveTaste()
             reopenFocus()
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
@@ -206,6 +213,7 @@ struct HomeView: View {
             offerRecap()
             tellWaitingFind()
             showWaitingStreak()
+            giveTaste()
             withAnimation(.easeInOut(duration: 0.6)) { dayPart = .now }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
@@ -213,7 +221,8 @@ struct HomeView: View {
         }
         .onChange(of: store.currentBatch.map(\.id)) { showMore = false }
         .onChange(of: day) { openSteps = nil }
-        .onChange(of: coverUp) { if !coverUp { tellWaitingFind(); showWaitingStreak() } }
+        .onChange(of: plus.onSale) { giveTaste() }      // the prices can arrive after Home did
+        .onChange(of: coverUp) { if !coverUp { tellWaitingFind(); showWaitingStreak(); giveTaste(after: 2.5) } }
     }
 
     // MARK: Top: status card, scene
@@ -753,6 +762,10 @@ struct HomeView: View {
                 }
             }
 
+            if isToday, plus.onSale, PlusTaste.isJustOver(end: MeiPlus.tasteEnd, active: plus.active) {
+                quietPill("My gift is over. Keep Plus?", icon: "chevron.right") { showPlus = true }
+                    .allowsHitTesting(!cheering)
+            }
             if low == nil && isToday && store.offersYesterday() {
                 quietPill("Did one yesterday? Tick it", icon: "chevron.right") {
                     if let y = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date())) { go(to: y) }
@@ -1099,7 +1112,7 @@ struct HomeView: View {
     /// motion (`tabs` is in `GojRootView`).
     @State private var filmStep = 0
     private func playForCamera() {
-        guard let name = FilmCue.name, name != "tabs", name != "me" else { return }
+        guard let name = FilmCue.name, name != "tabs", name != "me", name != "taste" else { return }
         FilmCue.wait {
             func at(_ t: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: run) }
             switch name {
@@ -1318,6 +1331,18 @@ struct HomeView: View {
             guard let days = store.owedStreak(), isToday, !coverUp, shortcut == nil else { return }
             guard !cheering, cheer == nil, store.freshFind == nil else { return showWaitingStreak(after: 1.5) }
             moment = .streak(days)
+        }
+    }
+
+    /// Mei's gift comes when nothing else is on its way: after the greeting, a find, a trip, a streak or
+    /// the week. If something is, it waits for the next quiet moment (`coverUp`) or the next opening.
+    private func giveTaste(after wait: Double = 6) {
+        guard PlusTaste.isDue(store: store) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            guard PlusTaste.isDue(store: store), isToday, !coverUp, shortcut == nil, !showSouvenirs, !cheering, cheer == nil,
+                  store.freshFind == nil, store.owedStreak() == nil, store.giftsReady == 0, store.recapDue == nil,
+                  store.focusSession == nil, UIApplication.shared.applicationState == .active else { return }
+            showTaste = true
         }
     }
 
