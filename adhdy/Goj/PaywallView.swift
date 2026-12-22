@@ -1,26 +1,36 @@
 import SwiftUI
 
-/// The Mei Plus paywall (test page 2026-12-19, real since 2026-12-21; the layout idea from another
-/// app's paywall, our pictures, words and colours). Apple's rules it follows (guideline 3.1.2 and the
-/// subscriptions page): the name, length, price and what you get are on the page, the billed amount
-/// is the biggest price, Restore, the terms and the privacy policy work, nothing hides the X, there is
-/// no trial switch, no countdown and no made-up discount.
+/// The Mei Plus paywall (test page 2026-12-19, real since 2026-12-21). Three calm pages since
+/// 2026-12-22, one thing on each (the owner found the small print under the button ugly and sent
+/// another app's paywall; the idea of the steps only): the pictures, Mei's promise to remind you before
+/// the free days end (only with a trial), then the plans with one line under them.
+/// Apple's rules it follows (guideline 3.1.2 and the subscriptions page): where you pay, the name,
+/// length, price and what you get are on the page, the billed amount is the biggest price, Restore, the
+/// terms and the privacy policy work, nothing hides the X, there is no trial switch, no countdown and
+/// no made-up discount.
 struct PaywallView: View {
+    private enum Page { case pictures, reminder, plans }
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var store: HabitStore
     @ObservedObject private var plus = MeiPlus.shared
+    @State private var page = Page.pictures
     @State private var pick = MeiPlus.yearlyID
     @State private var start = Date.distantFuture
     @State private var busy = false
     @State private var note: String?
     @State private var done = false
+    /// False when the phone has Mei's notifications off: then no reminder is promised.
+    @State private var canRemind = true
+    @State private var picks = 0
 
     private var plan: PlusPlan? { plus.plans.first { $0.id == pick } }
+    private var trial: String? { plus.plans.first { $0.trial != nil }?.trial }
 
     var body: some View {
         ZStack {
-            page
+            pages
                 .accessibilityHidden(done)
             if done {
                 PlusThanks { dismiss() }
@@ -30,13 +40,26 @@ struct PaywallView: View {
         .interactiveDismissDisabled(busy)
         .task {
             PlusOffer.noteSeen()
+            canRemind = await TrialReminder.possible()
             await plus.load()
         }
         .task { await play() }
+        #if DEBUG
+        .onAppear {
+            guard FilmCue.name == "paywall" else { return }
+            FilmCue.wait {
+                switch page {
+                case .pictures: next()
+                case .reminder: show(.plans)
+                case .plans: choose(plus.plans.first { $0.id != pick }?.id ?? pick)
+                }
+            }
+        }
+        #endif
     }
 
     /// Starts the pictures once the page has slid in, with a tap of vibration on each beat. Closing
-    /// the page stops it.
+    /// the page or going on stops it.
     private func play() async {
         let wait = 0.3 + UserDefaults.standard.double(forKey: "debug.paywallDelay")   // debug: wait out the opening logo in recordings
         start = Date().addingTimeInterval(wait)
@@ -44,48 +67,52 @@ struct PaywallView: View {
         for at in PaywallTiming.taps {
             let left = start.addingTimeInterval(at).timeIntervalSinceNow
             if left > 0 { try? await Task.sleep(for: .seconds(left)) }
-            guard !Task.isCancelled, !done else { return }
+            guard !Task.isCancelled, !done, page == .pictures else { return }
             Haptics.typeTick()
         }
     }
 
-    // MARK: The page
+    // MARK: The pages
 
-    private var page: some View {
+    private var pages: some View {
         VStack(spacing: 0) {
             topBar
-            Spacer(minLength: 0).frame(maxHeight: 28)
-            Text("Less chaos.\(Phone.small ? " " : "\n")More you.")
-                .font(Theme.font(Phone.small ? 27 : 36, .black, scales: false))
-                .foregroundStyle(GojoColor.ink)
-                .multilineTextAlignment(.center)
-                .lineSpacing(-4)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityLabel("Mei Plus. Less chaos. More you.")
-
-            PaywallReveal(start: start, still: reduceMotion) { name, dim, zoom in picture(name, dim: dim, zoom: zoom) }
-                .padding(.horizontal, 24)
-                .padding(.top, Phone.small ? 12 : 24)
-                .frame(maxHeight: 430)
-                .layoutPriority(-1)              // the pictures give way first on a short phone
-
-            Spacer(minLength: Phone.small ? 12 : 20)
-
-            bottom
+            ZStack {
+                switch page {
+                case .pictures: picturesPage.transition(turn)
+                case .reminder: reminderPage.transition(turn)
+                case .plans: plansPage.transition(turn)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
-        .background(Color.white.ignoresSafeArea())
+        .background(LinearGradient(colors: [Theme.peri, Theme.action], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
+
+    private var turn: AnyTransition {
+        reduceMotion ? .opacity
+            : .asymmetric(insertion: .offset(x: 60).combined(with: .opacity)
+                            .animation(.spring(response: 0.42, dampingFraction: 0.86).delay(0.13)),
+                          removal: .offset(x: -40).combined(with: .opacity).animation(.easeIn(duration: 0.14)))
+    }
+
+    private func show(_ to: Page) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.86)) { page = to }
+    }
+
+    private func next() { show(trial == nil ? .plans : .reminder) }
 
     private var topBar: some View {
         HStack {
             Button { Haptics.tap(); dismiss() } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .heavy))
-                    .foregroundStyle(Theme.muted)
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(.white.opacity(0.2)))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -93,8 +120,8 @@ struct PaywallView: View {
             Spacer()
             Button(action: restore) {
                 Text("Restore")
-                    .font(Theme.font(15, .bold, scales: false))
-                    .foregroundStyle(Theme.muted)
+                    .font(Theme.font(15, .heavy, scales: false))
+                    .foregroundStyle(.white)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -106,78 +133,161 @@ struct PaywallView: View {
                 .foregroundStyle(Theme.action)
                 .padding(.horizontal, 14)
                 .frame(height: 30)
-                .background(Capsule().fill(Theme.periWash))
+                .background(Capsule().fill(.white))
                 .accessibilityHidden(true)       // read with the title
         }
         .disabled(busy)
         .padding(.leading, 14)
-        .padding(.trailing, 28)                 // in line with the list, as the X is
+        .padding(.trailing, 24)
     }
 
-    // MARK: Plans and the button
+    private func title(_ text: String, read: String? = nil) -> some View {
+        Text(text)
+            .font(Theme.font(Phone.small ? 27 : 34, .black, scales: false))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .lineSpacing(-3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 20)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(read ?? text)
+    }
 
-    @ViewBuilder private var bottom: some View {
+    private func line(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.font(16, .heavy, scales: false))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24)
+    }
+
+    private func bigButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack {
+                Text(label).opacity(busy ? 0 : 1)
+                if busy { ProgressView().tint(Theme.action) }
+            }
+            .font(Theme.font(18, .black, scales: false))
+            .foregroundStyle(Theme.action)
+            .frame(maxWidth: .infinity)
+            .frame(height: Phone.small ? 54 : 60)
+            .background(Capsule().fill(.white))
+            .shadow(color: Theme.periShadow, radius: 12, y: 6)
+        }
+        .buttonStyle(PressScale())
+        .disabled(busy)
+        .accessibilityLabel(busy ? "One moment" : label)
+        .padding(.horizontal, 20)
+    }
+
+    // MARK: 1. The pictures
+
+    private var picturesPage: some View {
         VStack(spacing: 0) {
+            Spacer(minLength: 8)
+            title("Less chaos.\(Phone.small ? " " : "\n")More you.", read: "Mei Plus. Less chaos. More you.")
+            PaywallReveal(start: start, still: reduceMotion) { name, dim, zoom in picture(name, dim: dim, zoom: zoom) }
+                .padding(.horizontal, 24)
+                .padding(.top, Phone.small ? 16 : 30)
+                .frame(maxHeight: Phone.small ? 360 : 450)
+                .layoutPriority(-1)              // the pictures give way first on a short phone
+            Spacer(minLength: 20)
+            Spacer(minLength: 0)
+            bigButton(trial.map { "Try \($0) free" } ?? "See the plans") {
+                Haptics.typeTick()
+                next()
+            }
+            .padding(.bottom, Phone.small ? 16 : 24)
+        }
+    }
+
+    // MARK: 2. Mei's promise
+
+    private var reminderPage: some View {
+        let end = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
+        let day = (canRemind ? TrialReminder.date(end: end) : nil)?.formatted(.dateTime.weekday(.wide).month().day())
+        let last = TrialReminder.cancelBy(end: end).formatted(.dateTime.weekday(.wide).month().day())
+        return VStack(spacing: 0) {
+            Spacer(minLength: 8)
+            title(day == nil ? "Try it first.\nPay later, or never." : "I'll remind you before\nyour free days end")
+            line(day.map { "You'll get a message from me\non \($0)." } ?? "Cancel before \(last)\nand you pay nothing.")
+                .padding(.top, 14)
+            Spacer(minLength: 16)
+            WelcomeMei(width: Phone.small ? 190 : 240)
+                .background(alignment: .bottom) {
+                    Ellipse().fill(Color.white.opacity(0.16)).frame(width: 230, height: 34).offset(y: 14)
+                }
+            Spacer(minLength: 16)
+            Spacer(minLength: 0)
+            bigButton(day == nil ? "See the plans" : "Remind me") {
+                Haptics.typeTick()
+                guard day != nil else { show(.plans); return }
+                // The system asks here, once, and whatever the answer the page goes on.
+                GojReminders.askPermission { ok in
+                    canRemind = ok
+                    show(.plans)
+                }
+            }
+            .padding(.bottom, Phone.small ? 16 : 24)
+        }
+    }
+
+    // MARK: 3. The plans
+
+    private var plansPage: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 8)
+            title("Pick your plan")
+            line("Extra outfits, room pieces\nand the cloud island.")
+                .padding(.top, 8)
+            Spacer(minLength: 10)
             if plus.plans.isEmpty {
                 noPrices
-                    .frame(height: 104)
+                    .frame(height: 200)
             } else {
-                HStack(spacing: 12) {
-                    ForEach(plus.plans) { planCard($0) }
+                WelcomeMei(width: Phone.small ? 104 : 164, cue: picks == 0 ? .hello : .glad, beat: picks)
+                    .padding(.bottom, Phone.small ? -8 : -12)     // stands on the first card, feet behind its edge
+                VStack(spacing: 12) {
+                    ForEach(plus.plans.sorted { $0.yearly && !$1.yearly }) { planCard($0) }
                 }
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
             }
+            Spacer(minLength: 14)
 
-            Button(action: buy) {
-                ZStack {
-                    Text(plan?.button ?? "Get Mei Plus").opacity(busy ? 0 : 1)
-                    if busy { ProgressView().tint(.white) }
-                }
-                .font(Theme.font(18, .black, scales: false))
+            // The whole deal in one line, right over the button (3.1.2).
+            Text(note ?? plan?.terms ?? " ")
+                .font(Theme.font(14, .heavy, scales: false))
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: Phone.small ? 52 : 58)
-                .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0x6480F2), Theme.action], startPoint: .top, endPoint: .bottom)))
-                .shadow(color: Theme.action.opacity(0.28), radius: 12, y: 6)
-                .opacity(plan == nil ? 0.45 : 1)
-            }
-            .buttonStyle(PressScale())
-            .disabled(busy || plan == nil)
-            .accessibilityLabel(busy ? "One moment" : plan?.button ?? "Get Mei Plus")
-            .padding(.top, Phone.small ? 10 : 16)
-
-            // The full price again right under the button, in words that can be read.
-            Text(note ?? plan.map { "Extra outfits, room pieces and the cloud island.\n\($0.terms) \($0.renewal)" } ?? " ")
-                .font(Theme.font(12, note == nil ? .semibold : .heavy, scales: false))
-                .foregroundStyle(note == nil ? Theme.muted : Theme.ink)
                 .multilineTextAlignment(.center)
-                .frame(minHeight: 32, alignment: .top)
-                .fixedSize(horizontal: false, vertical: true)       // after the frame, or three lines run into the links
-                .padding(.horizontal, 12)
-                .padding(.top, Phone.small ? 6 : 10)
+                .lineLimit(note == nil ? 1 : 2)
+                .minimumScaleFactor(0.75)
+                .frame(minHeight: 20)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+
+            bigButton(plan?.button ?? "Get Mei Plus", action: buy)
+                .opacity(plan == nil ? 0.5 : 1)
+                .disabled(plan == nil)
 
             HStack(spacing: 22) {
-                Link("Terms of use", destination: MeiLinks.terms).frame(minHeight: 44).contentShape(Rectangle())
-                Link("Privacy policy", destination: MeiLinks.privacy).frame(minHeight: 44).contentShape(Rectangle())
+                Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                Link("Privacy", destination: MeiLinks.privacy).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
-            .font(Theme.font(12, .heavy, scales: false))
-            .foregroundStyle(Theme.muted)
-            .frame(height: Phone.small ? 30 : 36)
+            .font(Theme.font(13, .heavy, scales: false))
+            .foregroundStyle(.white)
+            .frame(height: Phone.small ? 36 : 44)
+            .padding(.top, 2)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, Phone.small ? 16 : 20)   // room for the "Save" pill under the free line
-        .padding(.bottom, 2)
     }
 
     /// No prices, nothing to buy: say so and offer to try again, never a made-up price.
     private var noPrices: some View {
         VStack(spacing: 6) {
             if plus.loading {
-                ProgressView().tint(Theme.action)
+                ProgressView().tint(.white)
             } else {
-                Text("The App Store isn't answering right now.")
-                    .font(Theme.font(15, .bold, scales: false))
-                    .foregroundStyle(Theme.muted)
+                line("The App Store isn't answering right now.")
                 Button {
                     Haptics.tap()
                     Task { await plus.load() }
@@ -185,7 +295,9 @@ struct PaywallView: View {
                     Text("Try again")
                         .font(Theme.font(16, .black, scales: false))
                         .foregroundStyle(Theme.action)
-                        .frame(minWidth: 88, minHeight: 44)
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(.white))
                         .contentShape(Rectangle())
                 }
             }
@@ -193,60 +305,61 @@ struct PaywallView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func choose(_ id: String) {
+        Haptics.tap()
+        note = nil
+        guard id != pick else { return }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.75)) { pick = id }
+        picks += 1
+    }
+
+    /// A wide card: how long on the left, what is billed big on the right. The picked one is white.
     private func planCard(_ p: PlusPlan) -> some View {
         let on = pick == p.id
-        return Button {
-            Haptics.tap()
-            note = nil
-            withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.75)) { pick = p.id }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(p.yearly ? "12 months" : "1 month")
-                    .font(Theme.font(15, .heavy, scales: false))
-                    .foregroundStyle(GojoColor.ink)
-                // 3.1.2: the amount that is billed is the biggest price on the page.
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(p.price).font(Theme.font(24, .black, scales: false)).foregroundStyle(on ? Theme.action : GojoColor.ink)
-                    Text(p.yearly ? "a year" : "a month").font(Theme.font(12, .bold, scales: false)).foregroundStyle(Theme.muted)
+        let small = p.trial.map { "\($0) free first" } ?? (p.yearly ? "Billed once a year" : "Billed every month")
+        return Button { choose(p.id) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(on ? Theme.action : .white.opacity(0.7))
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text(p.yearly ? "12 months" : "1 month")
+                            .font(Theme.font(18, .black, scales: false))
+                            .foregroundStyle(on ? GojoColor.ink : .white)
+                        if let save = p.save {
+                            Text("Save \(save)%")
+                                .font(Theme.font(11, .black, scales: false))
+                                .foregroundStyle(on ? .white : Theme.action)
+                                .padding(.horizontal, 8)
+                                .frame(height: 20)
+                                .background(Capsule().fill(on ? Theme.action : .white))
+                        }
+                    }
+                    Text(small)
+                        .font(Theme.font(14, .heavy, scales: false))
+                        .foregroundStyle(on ? Theme.action : .white)
+                }
+                .lineLimit(1)
+                .fixedSize()
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 1) {
+                    // 3.1.2: the amount that is billed is the biggest price on the page.
+                    Text(p.price)
+                        .font(Theme.font(22, .black, scales: false))
+                        .foregroundStyle(on ? GojoColor.ink : .white)
+                    Text(p.yearly ? "a year" : "a month")
+                        .font(Theme.font(13, .bold, scales: false))
+                        .foregroundStyle(on ? Theme.muted : .white)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                Text(p.perMonth.map { "\($0) a month" } ?? "Billed monthly")
-                    .font(Theme.font(12, .semibold, scales: false))
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                if let trial = p.trial {
-                    Text("\(trial) free first")
-                        .font(Theme.font(13, .black, scales: false))
-                        .foregroundStyle(Theme.action)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, 16)
-            .padding(.vertical, Phone.small ? 11 : 15)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color(hex: 0xEEF2FF) : .white))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(on ? Theme.action : Color(hex: 0xE3E7F0), lineWidth: on ? 2.5 : 1.5))
-            .overlay(alignment: .topTrailing) {
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(on ? Theme.action : Color(hex: 0xD3D8E4))
-                    .padding(12)
-            }
-            .overlay(alignment: .top) {
-                if let save = p.save {
-                    Text("Save \(save)%")
-                        .font(Theme.font(12, .black, scales: false))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .frame(height: 24)
-                        .background(Capsule().fill(Theme.action))
-                        .offset(y: -12)
-                }
-            }
+            .frame(height: Phone.small ? 72 : 84)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(on ? Color.white : Color(hex: 0x6F8AF3)))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(on ? 0 : 0.3), lineWidth: 1.5))
+            .shadow(color: on ? Theme.periShadow : .clear, radius: 12, y: 6)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
@@ -294,7 +407,9 @@ struct PaywallView: View {
             switch outcome {
             case .bought: finish()
             case .cancelled, .waiting: break
-            case .failed: note = "No Mei Plus found on this Apple account."
+            case .failed:
+                note = "No Mei Plus found on this Apple account."
+                show(.plans)                      // where the note is read
             }
         }
     }

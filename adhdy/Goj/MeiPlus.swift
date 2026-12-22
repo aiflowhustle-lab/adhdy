@@ -1,6 +1,7 @@
 import Combine
 import StoreKit
 import SwiftUI
+import UserNotifications
 
 /// Mei Plus (owner, 2026-12-21: "add the paywall"): an optional subscription for extras only.
 /// Goals, steps, reminders, the streak, moods, Sit with Mei and the backup are free and must stay so.
@@ -103,6 +104,7 @@ final class MeiPlus: ObservableObject {
         until = found?.expirationDate
         inTrial = found.map(Self.isTrial) ?? false
         // Apple gives one trial per person: once it is used, the page must stop offering it.
+        TrialReminder.set(end: inTrial ? until : nil)
         if found != nil { for i in plans.indices { plans[i].trial = nil } }
         if active != (found != nil) { active = found != nil }
         guard let group = found?.subscriptionGroupID,
@@ -110,6 +112,7 @@ final class MeiPlus: ObservableObject {
         for status in statuses {
             if case .verified(let info) = status.renewalInfo, status.state != .expired, status.state != .revoked {
                 renews = info.willAutoRenew
+                if !renews { TrialReminder.set(end: nil) }       // already cancelled: nothing to remind of
             }
         }
     }
@@ -204,15 +207,10 @@ struct PlusPlan: Identifiable, Equatable {
         PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$39.99", perMonth: "$3.34", save: 52, trial: "3 days"),
     ]
 
-    /// What is charged and when, in one line.
+    /// What is charged, when, and that it goes on: the one line over the button.
     var terms: String {
-        let billed = "\(price) a \(yearly ? "year" : "month")"
-        return trial.map { "\($0) free, then \(billed)." } ?? "\(billed)."
-    }
-    /// How it renews, and how to pay nothing (Apple charges up to a day before a trial ends).
-    var renewal: String {
-        trial == nil ? "Renews until you cancel in your Apple account."
-            : "Renews until you cancel.\nCancel a day before the trial ends and you pay nothing."
+        let billed = "\(price) a \(yearly ? "year" : "month") until you cancel."
+        return trial.map { "\($0) free, then \(billed)" } ?? billed
     }
     var button: String { trial.map { "Start \($0) free" } ?? "Get Mei Plus" }
 
@@ -265,6 +263,60 @@ private extension Locale {
         f.numberStyle = .currency
         f.currencyCode = code
         return f.maximumFractionDigits
+    }
+}
+
+// MARK: - Mei's reminder before a trial ends
+
+/// One message before the free days end, early enough to cancel and pay nothing (Apple wants a
+/// cancellation a day ahead). Promised on the paywall, set the moment the trial starts, taken back
+/// when the trial is over or was cancelled.
+enum TrialReminder {
+    private static let id = "goj.trial.end"
+    /// Setting and taking back wait for the system, so never on the main thread (see Sit with Mei).
+    private static let queue = DispatchQueue(label: "goj.trial")
+
+    static func cancelBy(end: Date) -> Date { end.addingTimeInterval(-24 * 3600) }
+
+    /// The last 10 in the morning or 6 in the evening that leaves two hours or more to cancel.
+    static func date(end: Date, now: Date = Date(), calendar cal: Calendar = .current) -> Date? {
+        let latest = cancelBy(end: end).addingTimeInterval(-2 * 3600)
+        let day = cal.startOfDay(for: latest)
+        for back in 0...1 {
+            guard let d = cal.date(byAdding: .day, value: -back, to: day) else { continue }
+            for hour in [18, 10] {
+                if let at = cal.date(bySettingHour: hour, minute: 0, second: 0, of: d), at <= latest { return at > now ? at : nil }
+            }
+        }
+        return nil
+    }
+
+    static func body(end: Date) -> String {
+        let style = Date.FormatStyle.dateTime.weekday(.wide)
+        return "Your free days end on \(end.formatted(style)). To pay nothing, cancel before "
+            + "\(cancelBy(end: end).formatted(style.hour().minute()))."
+    }
+
+    static func possible() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .denied
+    }
+
+    static func set(end: Date?) {
+        queue.async {
+            let center = UNUserNotificationCenter.current()
+            guard let end, let at = date(end: end) else {
+                center.removePendingNotificationRequests(withIdentifiers: [id])
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = "Mei"
+            content.body = body(end: end)
+            content.sound = .default
+            if let face = MeiFace.attachment() { content.attachments = [face] }
+            let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            center.add(UNNotificationRequest(identifier: id, content: content,
+                                             trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+        }
     }
 }
 

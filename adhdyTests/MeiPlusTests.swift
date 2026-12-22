@@ -29,15 +29,28 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertEqual(PlusPlan.saving(year: Decimal(string: "39.99")!, month: Decimal(string: "6.99")!), 52)
         XCTAssertNil(PlusPlan.saving(year: 60, month: 5), "no badge when a year saves nothing")
         var trial = PlusPlan.samples[1]
-        XCTAssertEqual(trial.terms, "3 days free, then $39.99 a year.")
-        XCTAssertTrue(trial.renewal.contains("you pay nothing"))
+        XCTAssertEqual(trial.terms, "3 days free, then $39.99 a year until you cancel.")
         XCTAssertNil(PlusPlan.samples[0].trial, "only the yearly plan has a trial")
         trial.trial = nil
-        XCTAssertEqual(trial.terms, "$39.99 a year.")
+        XCTAssertEqual(trial.terms, "$39.99 a year until you cancel.")
         XCTAssertEqual(trial.button, "Get Mei Plus")
         trial.trial = "14 days"
-        XCTAssertEqual(trial.terms, "14 days free, then $39.99 a year.")
+        XCTAssertEqual(trial.terms, "14 days free, then $39.99 a year until you cancel.")
         XCTAssertEqual(trial.button, "Start 14 days free")
+    }
+
+    func testTheTrialReminderLeavesTimeToCancel() throws {
+        let cal = Calendar.current
+        let day = cal.startOfDay(for: now)
+        for hour in 0..<24 {
+            let bought = try XCTUnwrap(cal.date(bySettingHour: hour, minute: 30, second: 0, of: day))
+            let end = try XCTUnwrap(cal.date(byAdding: .day, value: 3, to: bought))
+            let at = try XCTUnwrap(TrialReminder.date(end: end, now: bought))
+            XCTAssertGreaterThan(at, bought)
+            XCTAssertGreaterThanOrEqual(TrialReminder.cancelBy(end: end).timeIntervalSince(at), 2 * 3600)
+            XCTAssertTrue([10, 18].contains(cal.component(.hour, from: at)), "never at night")
+        }
+        XCTAssertNil(TrialReminder.date(end: now.addingTimeInterval(180), now: now), "a test trial of three minutes has no reminder")
     }
 
     func testPlusHoldsWhatThePageSays() {
