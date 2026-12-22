@@ -29,7 +29,7 @@
               "locale": "en_US"
             }
           ],
-          "productID": "com.adhdy.app.plus.yearly",
+          "productID": "mei.plus.yearly",
           "recurringSubscriptionPeriod": "P1Y",
           "referenceName": "Mei Plus Yearly",
           "subscriptionGroupID": "21000001",
@@ -50,7 +50,7 @@
               "locale": "en_US"
             }
           ],
-          "productID": "com.adhdy.app.plus.monthly",
+          "productID": "mei.plus.monthly",
           "recurringSubscriptionPeriod": "P1M",
           "referenceName": "Mei Plus Monthly",
           "subscriptionGroupID": "21000001",

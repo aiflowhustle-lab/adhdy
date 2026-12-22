@@ -12,8 +12,8 @@ import SwiftUI
 final class MeiPlus: ObservableObject {
     static let shared = MeiPlus()
 
-    nonisolated static let yearlyID = "com.adhdy.app.plus.yearly"
-    nonisolated static let monthlyID = "com.adhdy.app.plus.monthly"
+    nonisolated static let yearlyID = "mei.plus.yearly"
+    nonisolated static let monthlyID = "mei.plus.monthly"
     nonisolated static let ids: Set<String> = [yearlyID, monthlyID]
 
     // MARK: What it holds
