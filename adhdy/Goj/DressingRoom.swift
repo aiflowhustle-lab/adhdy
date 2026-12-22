@@ -22,6 +22,7 @@ struct ClosetView: View {
     @State private var hearts = 0
     @State private var pets = 0
     @State private var onSets = false            // the Sets tab
+    @AppStorage(OutfitSet.seenKey) private var seenSet = ""
     @State private var tryingSet: OutfitSet?     // a whole set tried on, not all owned
     // Shop animations (ShopFX.swift): where things are, and what is flying.
     @State private var tileFrames: [OutfitID: CGRect] = [:]
@@ -300,7 +301,10 @@ struct ClosetView: View {
             ScrollView(showsIndicators: false) {
                 if onSets {
                     VStack(spacing: 10) {
-                        ForEach(Array(OutfitSet.available.enumerated()), id: \.element.id) { i, set in setCard(set).arrives(min(i, 5), after: 0) }
+                        let sets = OutfitSet.available, new = OutfitSet.ofMonth(), next = OutfitSet.next()
+                        if let new { setCard(new).arrives(0, after: 0) }
+                        if let next { comingCard(next).arrives(new == nil ? 0 : 1, after: 0) }
+                        ForEach(Array(sets.filter { $0 != new }.enumerated()), id: \.element.id) { i, set in setCard(set).arrives(min(i + 1, 5), after: 0) }
                         Text("Wear a whole set for \(OutfitSet.all[0].bonus * MeiPlus.starTimes) bonus stars, once per set.")
                             .font(Theme.font(13, .heavy, scales: false))
                             .foregroundStyle(Theme.muted)
@@ -382,6 +386,7 @@ struct ClosetView: View {
         return Button {
             Haptics.tap()
             onSets = true
+            seenSet = OutfitSet.ofMonth()?.id ?? seenSet
             withAnimation(.easeOut(duration: 0.2)) { trying = nil }
         } label: {
             VStack(spacing: -1) {
@@ -396,10 +401,15 @@ struct ClosetView: View {
             .frame(width: 62, height: 50)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.clear))
             .background { if onSets { tabTile } }
+            .overlay(alignment: .topTrailing) {
+                if let new = OutfitSet.ofMonth(), new.id != seenSet {
+                    Circle().fill(Theme.badge).frame(width: 9, height: 9).offset(x: -11, y: 5)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Outfit sets, \(done) of \(OutfitSet.available.count) done")
+        .accessibilityLabel("\(OutfitSet.ofMonth().map { $0.id == seenSet ? "" : "New: \($0.name). " } ?? "")Outfit sets, \(done) of \(OutfitSet.available.count) done")
         .accessibilityAddTraits(onSets ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -438,10 +448,16 @@ struct ClosetView: View {
                                 .accessibilityLabel("done")
                         }
                     }
-                    Text(all ? "All yours" : locked ? "Comes with Mei Plus" : "\(owned) of 3 · \(rest) to go")
-                        .font(Theme.font(12, .heavy, scales: false))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
+                    let new = set == OutfitSet.ofMonth()
+                    HStack(spacing: 6) {
+                        if new, let day = set.opens { monthTag(day) }
+                        if !(new && tried && !all) {         // no room for both beside a button
+                            Text(all ? "All yours" : locked ? (new ? "With Mei Plus" : "Comes with Mei Plus") : "\(owned) of 3 · \(rest) to go")
+                                .font(Theme.font(12, .heavy, scales: false))
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                        }
+                    }
                 }
                 Spacer(minLength: 4)
                 if all {
@@ -470,6 +486,45 @@ struct ClosetView: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(tried ? "" : "Tap to try the set on")
+    }
+
+    private func monthTag(_ day: Date) -> some View {
+        Text(day.formatted(.dateTime.month(.wide)))
+            .font(Theme.font(11, .black, scales: false))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .frame(height: 19)
+            .background(Capsule().fill(Theme.action))
+            .fixedSize()
+    }
+
+    /// The next monthly set, not open yet: its clothes are only pale shapes, with the day they come.
+    private func comingCard(_ set: OutfitSet) -> some View {
+        HStack(spacing: 12) {
+            ZStack {
+                ForEach(set.pieces.filter { $0.slot == .floor }) { Image($0.layer).renderingMode(.template).resizable().scaledToFit() }
+                CoatImage("GojHomeIdle")
+                ForEach(set.pieces.filter { $0.slot != .floor }) { Image($0.layer).renderingMode(.template).resizable().scaledToFit() }
+            }
+            .foregroundStyle(Theme.periSoft)
+            .frame(width: 58, height: 61)
+            .padding(.top, 4)
+            .frame(width: 70, height: 70)
+            .background(Circle().fill(Theme.periWash))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(set.name)
+                    .font(Theme.font(16, .black, scales: false))
+                    .foregroundStyle(Theme.ink)
+                Text("Opens \((set.opens ?? Date()).formatted(.dateTime.month(.wide).day()))")
+                    .font(Theme.font(12, .heavy, scales: false))
+                    .foregroundStyle(Theme.action)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(hex: 0xF5F7FD)))
+        .accessibilityElement(children: .combine)
     }
 
     private func pill(_ title: String, filled: Bool) -> some View {
@@ -821,6 +876,8 @@ struct ClosetView: View {
         FilmCue.wait {
             n += 1
             switch n {
+            case 1 where UserDefaults.standard.bool(forKey: "debug.sets"): onSets = true
+            case 2 where UserDefaults.standard.bool(forKey: "debug.sets"): trySet(OutfitSet.available[0])
             case 1 where UserDefaults.standard.bool(forKey: "debug.deal"): if let d = store.outfitDeal() { tryDeal(d) }
             case 2 where UserDefaults.standard.bool(forKey: "debug.deal"): if let d = trying { buy(d) }
             case 1: tap(.cap)

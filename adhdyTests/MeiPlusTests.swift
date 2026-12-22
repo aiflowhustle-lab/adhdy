@@ -55,12 +55,12 @@ final class MeiPlusTests: XCTestCase {
     }
 
     func testTheFreeAndPlusPageCountsRight() {
-        XCTAssertEqual(MeiPlus.outfits.count, 6 * 3, "6 extra outfit sets")
+        XCTAssertEqual(MeiPlus.outfits.filter { OutfitSet.openings[$0] == nil }.count, 6 * 3, "6 extra outfit sets")
         XCTAssertEqual(MeiPlus.decor.count, 6, "6 extra room pieces")
     }
 
     func testPlusHoldsWhatThePageSays() {
-        XCTAssertEqual(MeiPlus.outfits.count, 18, "six sets of three")
+        XCTAssertEqual(MeiPlus.outfits.count, 18 + OutfitSet.openings.count, "six sets of three and the monthly ones")
         XCTAssertEqual(MeiPlus.decor.count, 6)
         for spot in Decor.Spot.allCases {
             XCTAssertEqual(spot.pieces.filter { !MeiPlus.decor.contains($0) }.count, 2, "two free pieces in every spot")
@@ -77,6 +77,33 @@ final class MeiPlusTests: XCTestCase {
         XCTAssertTrue(MeiPlus.goalsFull(9, selling: true, unlocked: false), "they keep the nine, only adding stops")
         XCTAssertFalse(MeiPlus.goalsFull(9, selling: true, unlocked: true))
         XCTAssertFalse(MeiPlus.goalsFull(9, selling: false, unlocked: false), "no limit before Plus can be bought")
+    }
+
+    func testEveryMonthlySetOpensOnTheFirstAndStays() throws {
+        let cal = OutfitSet.calendar
+        XCTAssertEqual(cal.identifier, .gregorian, "whatever the phone uses")
+        func day(_ y: Int, _ m: Int, _ d: Int) -> Date { cal.date(from: DateComponents(year: y, month: m, day: d, hour: 12))! }
+        let monthly = OutfitSet.all.filter { $0.month != nil }, days = monthly.compactMap(\.opens)
+        XCTAssertEqual(days.count, monthly.count)
+        XCTAssertEqual(days, days.sorted(), "in order of time")
+        XCTAssertEqual(Set(days).count, days.count, "one a month")
+        for set in monthly {
+            let opens = try XCTUnwrap(set.opens)
+            XCTAssertEqual(cal.component(.day, from: opens), 1)
+            XCTAssertEqual(set.pieces.map(\.slot), [.head, .neck, .floor])
+            for piece in set.pieces {
+                XCTAssertNotNil(UIImage(named: piece.layer), piece.layer)
+                XCTAssertNotNil(UIImage(named: piece.icon), piece.icon)
+                XCTAssertFalse(piece.isOpen(on: opens.addingTimeInterval(-1)))
+                XCTAssertTrue(piece.isOpen(on: opens))
+                XCTAssertTrue(piece.isOpen(on: opens.addingTimeInterval(400 * 86_400)), "it stays after its month")
+            }
+        }
+        XCTAssertNil(OutfitSet.ofMonth(day(2026, 12, 22)))
+        XCTAssertEqual(OutfitSet.next(after: day(2026, 12, 22))?.id, "cocoa")
+        XCTAssertEqual(OutfitSet.ofMonth(day(2027, 2, 28))?.id, "letter")
+        XCTAssertEqual(OutfitSet.next(after: day(2027, 2, 1))?.id, "garden")
+        XCTAssertTrue(OutfitID.beanie.isOpen(on: .distantPast))
     }
 
     func testTheDailyDealIsOneFairPieceADay() throws {

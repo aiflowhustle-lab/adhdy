@@ -231,10 +231,16 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
     case sakuraClip, sakuraRibbon, petalMat
     case lemonVisor, lemonCharm, lemonTowel
     case mapleHat, plaidScarf, leafPile
+    // Pack 30, the first monthly sets (2026-12-22): each opens in its month (`OutfitSet.month`).
+    case cocoaHat, cocoaMitts, cocoaBlanket
+    case letterHat, letterBow, letterRug
+    case sproutPot, sproutScarf, gardenPatch
     var id: String { rawValue }
 
-    /// The pieces the shop shows: those whose picture is in the app.
-    static let inShop: [OutfitID] = allCases.filter { UIImage(named: $0.layer) != nil }
+    private static let drawn: [OutfitID] = allCases.filter { UIImage(named: $0.layer) != nil }
+    /// The pieces the shop shows: those whose picture is in the app and whose month has come.
+    static var inShop: [OutfitID] { drawn.filter { $0.isOpen() } }
+    func isOpen(on now: Date = OutfitSet.now) -> Bool { OutfitSet.openings[self].map { $0 <= now } ?? true }
 
     enum Slot: String, CaseIterable {
         case head, neck, floor
@@ -257,6 +263,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .necktie, .pearls, .lei, .medal, .ruff, .heartLocket, .sailorCollar, .winterScarf: return .neck
         case .cloudCushion, .grassPatch, .starRug, .picnicBlanket, .puddle, .lilyPad: return .floor
         case .strawberryBonnet, .moonNightcap, .matchaBeret, .sakuraClip, .lemonVisor, .mapleHat: return .head
+        case .cocoaHat, .letterHat, .sproutPot: return .head
+        case .cocoaMitts, .letterBow, .sproutScarf: return .neck
+        case .cocoaBlanket, .letterRug, .gardenPatch: return .floor
         case .ginghamKerchief, .moonPendant, .latteBib, .sakuraRibbon, .lemonCharm, .plaidScarf: return .neck
         case .strawberryPicnic, .moonRug, .cafeMat, .petalMat, .lemonTowel, .leafPile: return .floor
         }
@@ -318,6 +327,15 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .mapleHat: return "Maple hat"
         case .plaidScarf: return "Plaid scarf"
         case .leafPile: return "Leaf pile"
+        case .cocoaHat: return "Cocoa hat"
+        case .cocoaMitts: return "Cocoa mittens"
+        case .cocoaBlanket: return "Cocoa blanket"
+        case .letterHat: return "Paper hat"
+        case .letterBow: return "Letter bow"
+        case .letterRug: return "Letter rug"
+        case .sproutPot: return "Flower pot"
+        case .sproutScarf: return "Sprout scarf"
+        case .gardenPatch: return "Garden patch"
         }
     }
 
@@ -375,6 +393,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .matchaBeret, .latteBib, .cafeMat: return Theme.tileMint
         case .sakuraClip, .sakuraRibbon, .petalMat: return Theme.tileCoral
         case .lemonVisor, .lemonCharm, .lemonTowel: return Theme.tileButter
+        case .cocoaHat, .cocoaMitts, .cocoaBlanket: return Theme.tileCoral
+        case .letterHat, .letterBow, .letterRug: return Theme.tileLavender
+        case .sproutPot, .sproutScarf, .gardenPatch: return Theme.tileMint
         }
     }
 
@@ -418,6 +439,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .puddle: return 50
         case .lilyPad: return 70
         case .strawberryBonnet, .moonNightcap, .matchaBeret, .sakuraClip, .lemonVisor, .mapleHat: return 55
+        case .cocoaHat, .letterHat, .sproutPot: return 55
+        case .cocoaMitts, .letterBow, .sproutScarf: return 45
+        case .cocoaBlanket, .letterRug, .gardenPatch: return 70
         case .ginghamKerchief, .moonPendant, .latteBib, .sakuraRibbon, .lemonCharm, .plaidScarf: return 45
         case .strawberryPicnic, .moonRug, .cafeMat, .petalMat, .lemonTowel, .leafPile: return 70
         }

@@ -995,7 +995,7 @@ final class HabitStore: ObservableObject {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "debug.ownAll") { return true }   // try every outfit without stars
         #endif
-        return ownedOutfits.contains(outfit) || (MeiPlus.unlocked && MeiPlus.outfits.contains(outfit))
+        return ownedOutfits.contains(outfit) || (MeiPlus.unlocked && MeiPlus.outfits.contains(outfit) && outfit.isOpen())
     }
 
     // MARK: Today's deal (Mei Plus, `ShopDeal`)
@@ -1652,6 +1652,7 @@ final class HabitStore: ObservableObject {
         defaults.removeObject(forKey: Self.firstDayLineKey)
         defaults.removeObject(forKey: ShopDeal.closetKey)
         defaults.removeObject(forKey: ShopDeal.roomKey)
+        defaults.removeObject(forKey: OutfitSet.seenKey)
         defaults.set(Date(), forKey: Self.startedOverKey)
         if live {
             UserDefaults(suiteName: GojWidgetSnapshot.group)?.removeObject(forKey: GojWidgetSnapshot.ticksKey)

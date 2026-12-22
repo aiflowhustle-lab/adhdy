@@ -9,6 +9,8 @@ struct OutfitSet: Identifiable, Equatable {
     let name: String
     let line: String               // what Mei says when the set goes on
     let pieces: [OutfitID]         // head, neck, floor
+    /// A monthly set (owner, 2026-12-22): it opens on the first of this month and stays from then on.
+    var month: DateComponents? = nil
     var bonus: Int { 20 }
 
     static let all: [OutfitSet] = [
@@ -27,8 +29,45 @@ struct OutfitSet: Identifiable, Equatable {
                   pieces: [.lemonVisor, .lemonCharm, .lemonTowel]),
         OutfitSet(id: "maple", name: "Maple", line: "Cozy season. Crunchy leaves.",
                   pieces: [.mapleHat, .plaidScarf, .leafPile]),
+        // Pack 30, one a month. Add new ones at the end, in order of time, with their month.
+        OutfitSet(id: "cocoa", name: "Cocoa", line: "Warm paws. Slow start. Perfect.",
+                  pieces: [.cocoaHat, .cocoaMitts, .cocoaBlanket], month: DateComponents(year: 2027, month: 1)),
+        OutfitSet(id: "letter", name: "Love letter", line: "A little note: I like you.",
+                  pieces: [.letterHat, .letterBow, .letterRug], month: DateComponents(year: 2027, month: 2)),
+        OutfitSet(id: "garden", name: "Little garden", line: "Small things grow. So do you.",
+                  pieces: [.sproutPot, .sproutScarf, .gardenPatch], month: DateComponents(year: 2027, month: 3)),
     ]
 
     /// Sets whose pieces are all in the shop.
-    static var available: [OutfitSet] { all.filter { $0.pieces.allSatisfy(OutfitID.inShop.contains) } }
+    static var available: [OutfitSet] {
+        let shop = Set(OutfitID.inShop), open = all.filter { $0.pieces.allSatisfy(shop.contains) }
+        guard let new = ofMonth() else { return open }
+        return open.filter { $0 == new } + open.filter { $0 != new }          // this month's comes first
+    }
+
+    // MARK: A new set every month
+
+    var opens: Date? { month.flatMap { Self.calendar.date(from: $0) } }
+    /// Always this one: "2027" is another year in the Buddhist or Islamic calendar a phone can be set to.
+    static let calendar = Calendar(identifier: .gregorian)
+    static let openings: [OutfitID: Date] = Dictionary(uniqueKeysWithValues:
+        all.flatMap { set in set.opens.map { day in set.pieces.map { ($0, day) } } ?? [] })
+
+    /// The set that opened this month, and the next one to come.
+    static func ofMonth(_ now: Date = now) -> OutfitSet? {
+        all.last { $0.opens.map { calendar.isDate($0, equalTo: now, toGranularity: .month) } ?? false }
+    }
+    static func next(after now: Date = now) -> OutfitSet? { all.first { ($0.opens ?? .distantPast) > now } }
+
+    /// The id of the month's set whose tab was last looked at: the closet's dot goes away with it.
+    static let seenKey = "goj.monthSet.seen"
+
+    /// Debug: `-debug.month 2027-02-10` opens the closet as on that day.
+    static var now: Date {
+        #if DEBUG
+        if let day = UserDefaults.standard.string(forKey: "debug.month"),
+           let date = try? Date(day, strategy: .iso8601.year().month().day()) { return date.addingTimeInterval(86_400) }
+        #endif
+        return Date()
+    }
 }

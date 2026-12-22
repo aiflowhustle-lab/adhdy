@@ -19,7 +19,7 @@ final class MeiPlus: ObservableObject {
 
     // MARK: What it holds
 
-    /// Six whole outfit sets; Snow day stays with the stars.
+    /// Six whole outfit sets and the monthly ones; Snow day stays with the stars.
     nonisolated static let outfits: Set<OutfitID> = Set(OutfitSet.all.filter { $0.id != "snow" }.flatMap(\.pieces))
     /// Two pieces for each of the room's three spots.
     nonisolated static let decor: Set<Decor> = [.wallMoon, .wallFish, .leftClock, .leftLights, .floorCatTree, .floorBeanbag]

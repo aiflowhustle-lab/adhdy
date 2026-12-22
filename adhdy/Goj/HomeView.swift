@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var showCloset = false
     @State private var showSettings = false
     @State private var showPlus = false
+    @AppStorage(OutfitSet.seenKey) private var seenSet = ""
     @State private var wantsGoal = false        // the paywall was opened by "Add a goal"
     @State private var showJar = false
     @State private var showGood = false
@@ -389,7 +390,7 @@ struct HomeView: View {
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Color.white.opacity(0.92)))
                     .overlay(alignment: .topTrailing) {
-                        if store.giftsReady > 0 {
+                        if store.giftsReady > 0 || newSet != nil {
                             Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: 1, y: -1)
                         }
                     }
@@ -398,10 +399,13 @@ struct HomeView: View {
                     .padding(-2)
             }
             .buttonStyle(PressScale())
-            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: \(MeiName.shown)'s closet")
+            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: \(MeiName.shown)'s closet\(newSet.map { ". New outfit: \($0.name)" } ?? "")")
         }
         .frame(width: 330)
     }
+
+    /// This month's outfit, until its tab in the closet was looked at once.
+    private var newSet: OutfitSet? { OutfitSet.ofMonth().flatMap { $0.id == seenSet ? nil : $0 } }
 
     // MARK: Scene
 

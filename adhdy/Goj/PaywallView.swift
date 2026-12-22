@@ -208,10 +208,11 @@ struct PaywallView: View {
 
     /// Five rows and no icons (owner, 2026-12-22, after Finch's page). The split is one rule: looking
     /// after yourself is free, more of Mei is Plus. Only what is really in the app.
+    /// "New every month" is only said while another monthly set is on its way (`OutfitSet.next`).
     private static let rows: [(name: String, free: Bool)] = [
         // Our own words in our own order: Finch's page has "No ads" first, "Double rewards", "Daily shop deals".
         // The first row is about goals: 5 against no limit (owner, 2026-12-22), so it has no tick of its own.
-        ("Goals", true), ("Extra outfits\nand rooms", false), ("Twice the stars", false),
+        ("Goals", true), (OutfitSet.next() == nil ? "Extra outfits\nand rooms" : "Extra outfits,\nnew every month", false), ("Twice the stars", false),
         ("One piece at half\nprice every day", false), ("45 and 60 minute\nfocus with Mei", false),
     ]
 
