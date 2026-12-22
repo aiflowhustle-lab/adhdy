@@ -6,7 +6,9 @@ import SwiftUI
 /// what the person just did, and a tap pets. Built on Home's Mei, in the picked coat.
 /// Reduce Motion: only the faces change.
 struct WelcomeMei: View {
-    enum Cue { case hello, letter, erased, glad, love, shy, morning, afternoon, evening, watch }
+    enum Cue { case hello, letter, erased, glad, love, shy, morning, afternoon, evening, watch
+        /// Mei's jar: eyes follow a paper over to the jar; a wave to one that drifts away; a look at the jar.
+        case toss, bye, jar }
 
     var width: CGFloat
     var cue: Cue = .hello
@@ -104,6 +106,14 @@ struct WelcomeMei: View {
         case .evening:
             run([Step(act: .rest, eyes: .half, seconds: 1.0), Step(act: .rest, eyes: .closed, seconds: 1.0),
                  Step(eyes: .half, seconds: 0.3)])
+        case .toss:
+            run([Step(eyes: .down, seconds: 0.45), Step(act: .point, eyes: .lookR, seconds: 0.72),
+                 Step(act: .cheer(0), eyes: .happy, blush: true, seconds: 1.5)])
+        case .bye:
+            run([Step(act: .surprised, eyes: .wide, seconds: 0.4), Step(act: .wave, eyes: .open, seconds: 1.1),
+                 Step(act: .wave, eyes: .happy, blush: true, seconds: 1.0)])
+        case .jar:
+            run([Step(act: .surprised, eyes: .lookR, seconds: 0.6), Step(act: .shy, eyes: .happy, blush: true, seconds: 1.3)])
         case .watch:
             run([Step(eyes: .down, seconds: watching), Step(act: .surprised, eyes: .sparkle, seconds: 0.45),
                  Step(act: .cheer(1), eyes: .happy, blush: true, seconds: 1.6)])

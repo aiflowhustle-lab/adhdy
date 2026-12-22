@@ -13,12 +13,25 @@ struct MeiJarView: View {
 
     @State private var text = ""
     @FocusState private var typing: Bool
-    @State private var line = "Something on your mind? Drop it in. Back to it later."
-    @State private var happy = false
-    @State private var jarBump = false
+    @State private var line = "Something on your mind? Drop it in."
+    @State private var cue: WelcomeMei.Cue = .hello
+    @State private var beat = 0
+    // The jar and the papers on their way (JarScene.swift, 2026-12-22)
+    @State private var places = FrameBox()
+    @State private var flights: [NoteFlight] = []
+    @State private var inAir: Set<UUID> = []       // saved, but not in the jar on screen yet
+    @State private var notListed: Set<UUID> = []   // the same for the list below
+    @State private var lidOpen = false
+    @State private var lidID = 0
+    @State private var rock = 0
+    @State private var land = 0
+    @State private var here = false
+    #if DEBUG
+    @State private var filmed = 0
+    #endif
     @State private var habitFrom: ListItem?
 
-    private var notes: [ListItem] { store.brainDump.reversed() }
+    private var notes: [ListItem] { store.brainDump.reversed().filter { !notListed.contains($0.id) } }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -36,7 +49,14 @@ struct MeiJarView: View {
                 .padding(.bottom, 40)
             }
             .scrollDismissesKeyboard(.interactively)
+            ForEach(flights) { NoteFlightView(flight: $0) }
         }
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { here = true } }
+        .onChange(of: text) { old, now in if now.count > old.count { tell(.letter) } }
+        #if DEBUG
+        .onAppear { if FilmCue.name == "jar" { FilmCue.wait { NotificationCenter.default.post(name: .init("goj.film"), object: nil) } } }
+        .onReceive(NotificationCenter.default.publisher(for: .init("goj.film"))) { _ in film() }
+        #endif
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .fullScreenCover(item: $habitFrom) { note in
             AddHabitView(prefill: note.text) { store.letGo(note) }
@@ -65,42 +85,62 @@ struct MeiJarView: View {
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            ZStack(alignment: .topTrailing) {
-                Image("icon-jar").resizable().scaledToFit().frame(width: 34, height: 34)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color.white))
-                    .scaleEffect(jarBump ? 1.22 : 1)
-                if !store.brainDump.isEmpty {
-                    Text("\(store.brainDump.count)")
-                        .font(Theme.font(11, .black, scales: false))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .frame(minWidth: 18, minHeight: 18)
-                        .background(Capsule().fill(Theme.action))
-                        .offset(x: 4, y: -4)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(store.brainDump.count) notes in the jar")
+            Color.clear.frame(width: 44, height: 44)        // keeps the title in the middle
         }
         .padding(.top, 8)
     }
 
     private var mei: some View {
         VStack(spacing: 6) {
-            GojHomeRig(eyes: happy ? .happy : .open, happy: happy, autoBlink: !happy)
-                .frame(width: 140, height: 148)
-                .compositingGroup()
-                .shadow(color: Color.black.opacity(0.08), radius: 8, y: 6)
-                .accessibilityHidden(true)
+            HStack(alignment: .bottom, spacing: 2) {
+                WelcomeMei(width: 140, cue: cue, beat: beat)
+                jar
+            }
             Text(line)
                 .font(Theme.font(16, .heavy))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .id(line)
-                .transition(.opacity)
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: reduceMotion ? 0 : 8)).animation(.easeOut(duration: 0.25).delay(0.13)),
+                                        removal: .opacity.animation(.easeIn(duration: 0.1))))
         }
+    }
+
+    private var jarWidth: CGFloat { 118 }
+    private var jar: some View {
+        JarView(notes: store.brainDump.map(\.id).filter { !inAir.contains($0) },
+                open: lidOpen, rock: rock, land: land, here: here, width: jarWidth)
+            .remembers("jar", in: places)
+            .overlay(alignment: .topTrailing) {
+                let n = store.brainDump.count - inAir.count
+                if n > 0 {
+                    Text("\(n)")
+                        .font(Theme.font(13, .black, scales: false))
+                        .contentTransition(.numericText())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .frame(minWidth: 26, minHeight: 26)
+                        .background(Capsule().fill(Theme.action))
+                        .overlay(Capsule().stroke(.white, lineWidth: 2))
+                        .offset(x: -4, y: 14)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                Haptics.tap()
+                rock += 1
+                land += 1
+                tell(.jar)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(store.brainDump.count == 1 ? "1 note in the jar" : "\(store.brainDump.count) notes in the jar")
+    }
+
+    private func tell(_ cue: WelcomeMei.Cue) {
+        self.cue = cue
+        beat += 1
     }
 
     private var dropCard: some View {
@@ -112,6 +152,7 @@ struct MeiJarView: View {
                 .focused($typing)
                 .submitLabel(.done)
                 .onSubmit(drop)
+                .remembers("field", in: places)
             HStack {
                 Text("Only you can see this.")
                     .font(Theme.font(12, .semibold))
@@ -150,8 +191,9 @@ struct MeiJarView: View {
                 NoteRow(note: note,
                         onHabit: { Haptics.tap(); habitFrom = note },
                         onLetGo: { letGo(note) })
-                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity),
-                                            removal: .scale(scale: 0.6).combined(with: .opacity)))
+                    .remembers(note.id.uuidString, in: places)
+                    .transition(.asymmetric(insertion: reduceMotion ? .opacity : .offset(y: -24).combined(with: .scale(scale: 0.94)).combined(with: .opacity),
+                                            removal: reduceMotion ? .opacity : .identity))      // the paper takes over from the row
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,33 +202,87 @@ struct MeiJarView: View {
 
     // MARK: Actions
 
+    /// The words fold up, fly over and fall in. The note is saved at once, whatever happens on screen.
     private func drop() {
         guard !trimmed.isEmpty else { return }
         let words = trimmed
-        Haptics.success()
-        withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.7)) {
-            store.dropInJar(words)
-            text = ""
-            happy = true
-            jarBump = true
-            line = ["Safe in the jar. Back to what you were doing.", "Got it. Your head can let go now.",
-                    "In it goes. No need to hold it."][store.brainDump.count % 3]
+        let safe = ["Safe in the jar. Back to what you were doing.", "Got it. Your head can let go now.",
+                    "In it goes. No need to hold it."][(store.brainDump.count + 1) % 3]
+        guard !reduceMotion, let field = places["field"], let jar = places["jar"], jar.maxY > 60 else {
+            Haptics.success()
+            withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.7)) {
+                store.dropInJar(words)
+                text = ""
+                line = safe
+            }
+            tell(.glad)
+            return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { jarBump = false }
+        Haptics.tap()
+        let n = store.brainDump.count, unit = jarWidth / 96
+        store.dropInJar(words)
+        guard let id = store.brainDump.last?.id else { return }
+        inAir.insert(id)
+        notListed.insert(id)
+        text = ""
+        tell(.toss)
+        let flight = NoteFlight(text: words, from: field.insetBy(dx: -10, dy: -10),
+                                way: .jar(CGPoint(x: jar.minX + 48 * unit, y: jar.minY + 14 * unit), unit: unit, turn: JarView.turn(n)))
+        flights.append(flight)
+        lidID += 1
+        let lid = lidID
+        after(0.5) { withAnimation(.spring(response: 0.26, dampingFraction: 0.55)) { lidOpen = true } }
+        after(NoteFlight.mouth) {
+            withAnimation(.timingCurve(0.5, 0, 0.9, 0.6, duration: 0.17)) { _ = inAir.remove(id) }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-            withAnimation(.easeInOut(duration: 0.3)) { happy = false }
+        after(NoteFlight.mouth + 0.17) {
+            Haptics.typeTick()
+            land += 1
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
+                _ = notListed.remove(id)
+                line = safe
+            }
+        }
+        after(NoteFlight.mouth + 0.42) {
+            flights.removeAll { $0.id == flight.id }
+            guard lid == lidID else { return }          // another one is on its way
+            Haptics.tap()
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.6)) { lidOpen = false }
         }
     }
 
     private func letGo(_ note: ListItem) {
         Haptics.tap()
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+        if !reduceMotion, let row = places[note.id.uuidString] {
+            let flight = NoteFlight(text: note.text, from: row, way: .away)
+            flights.append(flight)
+            after(0.4) { Haptics.slice() }
+            after(NoteFlight.gone + 0.1) { flights.removeAll { $0.id == flight.id } }
+        }
+        tell(.bye)
+        withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.82)) {
             store.letGo(note)
             line = "Let go. That's allowed."
         }
     }
+
+    private func after(_ seconds: Double, _ run: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: run)
+    }
+
+    #if DEBUG
+    /// `-debug.play jar`: each cue drops a note in, then lets one go, then taps the jar.
+    private func film() {
+        filmed += 1
+        switch filmed {
+        case 1...3:
+            text = ["Call the dentist", "Did I lock the door?", "Birthday present for Lea"][filmed - 1]
+            after(0.7) { drop() }
+        case 4: if let n = notes.dropFirst().first { letGo(n) }
+        default: rock += 1; land += 1; tell(.jar)
+        }
+    }
+    #endif
 }
 
 /// One note in the jar: the words, then "Make it a habit" and "Let it go".
