@@ -11,6 +11,9 @@ struct HomeView: View {
 
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var showAdd = false
+    @State private var landing: UUID?                // a new goal whose card is still on its way here
+    @State private var spots = FrameBox()
+    @State private var pillBeat: [String: Int] = [:]
     @State private var editingHabit: Habit?
     @State private var showStreak = false
     @State private var showJourney = false
@@ -82,7 +85,7 @@ struct HomeView: View {
     private var canFix: Bool { store.canFix(day) }
 
     var body: some View {
-        ZStack {
+        ScrollViewReader { page in
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     topSection
@@ -98,6 +101,11 @@ struct HomeView: View {
                     Color.clear.preference(key: HomeScroll.self, value: g.frame(in: .named(Self.space)).minY)
                 })
             }
+            // The place a new goal goes to is brought into view while the New goal page clears.
+            .onChange(of: landing) {
+                guard let id = landing else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { bringIntoView(id, page: page) }
+            }
         }
         .coordinateSpace(name: Self.space)
         .onPreferenceChange(HomeScroll.self) { y in
@@ -106,7 +114,8 @@ struct HomeView: View {
             let passed = y < -560
             if passed != scenePassed { scenePassed = passed }
         }
-        .stageStops(covered: coverUp, passed: scenePassed)
+        .stageStops(covered: coverUp && landing == nil,      // Mei looks on while a new goal flies in
+                    passed: scenePassed)
         .background(HomeBackground(top: place.top(dayPart)).ignoresSafeArea())
         // The picture runs up under the clock, so the cover only comes in once the page is scrolled.
         .overlay(alignment: .top) {
@@ -119,7 +128,8 @@ struct HomeView: View {
         .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
         .fullScreenCover(isPresented: $showAdd) {
             // "Can't pick?" closes the sheet and opens Quests (the wheel or the Lucky Paw card).
-            AddHabitView(onSpin: { nav.go(.wheel) }).environmentObject(store)
+            AddHabitView(onSpin: { nav.go(.wheel) }, home: .init(add: addGoal, place: place, landed: goalLanded)).environmentObject(store)
+                .presentationBackground(.clear)         // Home shows through as the page clears
         }
         .fullScreenCover(isPresented: $showAllGoals) { AllGoalsView().environmentObject(store) }
         .fullScreenCover(item: $editingHabit) { AddHabitView(editing: $0).environmentObject(store) }
@@ -768,6 +778,9 @@ struct HomeView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
+                .modifier(GoalPop(beat: pillBeat["later"] ?? 0))
+                .remembers("later", in: spots)
+                .id("later")
                }
                 // Every goal in one place: Home only shows three at a time.
                 Button {
@@ -788,6 +801,9 @@ struct HomeView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
+                .modifier(GoalPop(beat: pillBeat["all"] ?? 0))
+                .remembers("all", in: spots)
+                .id("all")
                 .accessibilityHint("Shows every goal, to change, delete or reorder")
               }
               .frame(maxWidth: .infinity)
@@ -796,6 +812,54 @@ struct HomeView: View {
 
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.85), value: rows.map(\.id))
+    }
+
+    // MARK: A new goal comes home (`GoalFlight.swift`)
+
+    private func spot(of id: UUID) -> GoalSpot {
+        if rows.contains(where: { $0.id == id }) { return .card }
+        return isToday && store.waitingForLater.contains { $0.id == id } ? .later : .all
+    }
+
+    /// "Add" was tapped: the goal is saved at once, and the list opens a place for its card.
+    private func addGoal(_ habit: Habit) {
+        guard !reduceMotion else {
+            store.add(habit)
+            say(spot(of: habit.id).words, face: .happy)
+            return
+        }
+        landing = habit.id
+        play([(.lookDown, GoalGather.seconds + GoalFlightView.seconds + 0.2)])
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { store.add(habit) }
+    }
+
+    private func bringIntoView(_ id: UUID, page: ScrollViewProxy) {
+        let spot = spot(of: id)
+        let frame = spots[spot == .card ? id.uuidString : spot.key]
+        let screen = UIScreen.main.bounds.height
+        if let frame, frame.minY > 110, frame.maxY < screen - 120 { return }
+        withAnimation(.easeInOut(duration: 0.26)) {
+            if spot == .card { page.scrollTo(id, anchor: .center) } else { page.scrollTo(spot.key, anchor: .center) }
+        }
+    }
+
+    private func place(for habit: Habit) -> (at: CGPoint, spot: GoalSpot)? {
+        let spot = spot(of: habit.id)
+        return spots[spot == .card ? habit.id.uuidString : spot.key].map { (CGPoint(x: $0.midX, y: $0.midY), spot) }
+    }
+
+    /// The card is there: Home's own takes over and the clear New goal page goes.
+    private func goalLanded(_ habit: Habit) {
+        let spot = spot(of: habit.id)
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            landing = nil
+            showAdd = false
+        }
+        Haptics.typeTick()
+        if spot == .card { kick(card: habit.id) } else { pillBeat[spot.key, default: 0] += 1 }
+        if !cheering { say(spot.words, face: .happy) }
     }
 
     private func go(to d: Date) { withAnimation(.easeInOut(duration: 0.25)) { day = d } }
@@ -848,7 +912,10 @@ struct HomeView: View {
                 }
                 .accessibilityAction(named: "Edit") { editingHabit = habit }
                 .zIndex(2)
-                .transition(arrive(i))
+                .opacity(landing == habit.id ? 0 : 1)
+                .remembers(habit.id.uuidString, in: spots)
+                .id(habit.id)
+                .transition(landing == habit.id ? .identity : arrive(i))
                 if i < list.count - 1 {
                     ChainLinks(kick: chainKicks[habit.id],
                                label: "Shake the chain under \(habit.title)") {
@@ -1012,8 +1079,9 @@ struct HomeView: View {
     // MARK: Ticking + celebration
 
     #if DEBUG
-    /// `-debug.play tick|steps|low|day`: does the taps by itself when `FilmCue` says so, to film the
+    /// `-debug.play tick|steps|low|day|goal`: does the taps by itself when `FilmCue` says so, to film the
     /// motion (`tabs` is in `GojRootView`).
+    @State private var filmStep = 0
     private func playForCamera() {
         guard let name = FilmCue.name, name != "tabs", name != "me" else { return }
         FilmCue.wait {
@@ -1036,6 +1104,10 @@ struct HomeView: View {
                 for h in store.habits where h.isDoneToday { store.toggle(h) }
                 at(0.5) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.startLowDay() } }
                 at(2) { endLow() }
+            case "goal":        // each cue is a step: open, another area, an idea, "Add"
+                let step = filmStep % 4
+                filmStep += 1
+                if step == 0 { showAdd = true } else { NotificationCenter.default.post(name: AddHabitView.filmTap, object: step) }
             case "day":
                 at(0.5) { go(to: cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date()))!) }
                 at(2) { go(to: cal.startOfDay(for: Date())) }

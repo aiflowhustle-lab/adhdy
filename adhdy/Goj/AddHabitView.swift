@@ -24,12 +24,30 @@ struct AddHabitView: View {
     private var onSpin: (() -> Void)? = nil
     /// Runs after a new habit is added (Mei's jar removes the note it came from).
     private var onSaved: (() -> Void)? = nil
+    /// From Home: `add` saves the goal and opens a place for it, `place` says where that is, and
+    /// `landed` runs when its card has flown there.
+    struct Home {
+        var add: (Habit) -> Void
+        var place: (Habit) -> (at: CGPoint, spot: GoalSpot)?
+        var landed: (Habit) -> Void
+    }
+    private var home: Home? = nil
     @State private var confirmDelete = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var box = FrameBox()
+    @State private var leaving: (habit: Habit, from: CGRect)?
+    @State private var flight: GoalFlight?
+    @State private var flown = false            // nothing is left on this page: it slides away unseen
+    @State private var iconFlights: [ShopFlight] = []
+    @State private var iconBeat = 0
+    @State private var addBeat = 0
 
     /// Brain tools' "Task feels huge" opens this with Split it up already on.
-    init(startSplit: Bool = false, onSpin: (() -> Void)? = nil) {
+    init(startSplit: Bool = false, onSpin: (() -> Void)? = nil,
+         home: Home? = nil) {
         editing = nil
         self.onSpin = onSpin
+        self.home = home
         _split = State(initialValue: startSplit)
     }
 
@@ -190,10 +208,97 @@ struct AddHabitView: View {
     }
 
     var body: some View {
+        ScrollViewReader { page in form(page) }
+            .background(
+                LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+                    .opacity(leaving == nil ? 1 : 0)
+            )
+            .overlay {
+                GeometryReader { g in
+                    let zero = g.frame(in: .global).origin
+                    ForEach(iconFlights) { ShopFlightView(flight: $0) }
+                        .offset(x: -zero.x, y: -zero.y)
+                }
+                .allowsHitTesting(false)
+            }
+            .overlay {
+                if flown {
+                    EmptyView()
+                } else if let flight {
+                    GoalFlightView(flight: flight)
+                } else if let leaving {
+                    GoalGather(habit: leaving.habit, from: leaving.from).transition(.identity)
+                }
+            }
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(34)
+            .fullScreenCover(isPresented: $showIcons) {
+                IconPickerView(current: icon) { picked, tile in
+                    icon = picked
+                    pickedTile = tile
+                    iconBeat += 1
+                }
+            }
+            .onChange(of: trimmed.isEmpty) { if !trimmed.isEmpty { addBeat += 1 } }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: Self.filmTap)) { film($0.object as? Int ?? 0) }
+            #endif
+    }
+
+    #if DEBUG
+    static let filmTap = Notification.Name("goj.film.goal")
+    /// `-debug.play goal`: 1 picks another area, 2 an idea, 3 taps "Add".
+    private func film(_ step: Int) {
+        switch step {
+        case 1: withAnimation(.easeInOut(duration: 0.2)) { group = .move }
+        case 2:
+            if let idea = ideaGroups[group]?[1] { pick(idea, page: nil) }
+            switch UserDefaults.standard.string(forKey: "debug.goalFor") {
+            case "later": time = .evening
+            case "otherday": repeatRule = .days; weekdays = [Calendar.current.component(.weekday, from: Date()) % 7 + 1]
+            default: break
+            }
+        default: save()
+        }
+    }
+    #endif
+
+    /// An idea's icon hops from its row onto the card. When the card is scrolled away the page goes
+    /// back up to it instead, so you always see what the tap did.
+    private func pick(_ idea: Idea, page: ScrollViewProxy?) {
+        Haptics.tap()
+        titleFocused = false
+        let away = (box["card"]?.minY ?? 0) < 30
+        if away { withAnimation(.easeInOut(duration: 0.35)) { page?.scrollTo("top", anchor: .top) } }
+        func fill() {
+            title = idea.title
+            icon = idea.icon
+            pickedTile = idea.tile
+            duration = idea.duration
+            iconBeat += 1
+        }
+        guard !reduceMotion, !away, let from = box[idea.title], let to = box["icon"] else { return fill() }
+        let flight = ShopFlight(image: idea.icon, from: CGPoint(x: from.minX + 35, y: from.midY),
+                                to: CGPoint(x: to.midX, y: to.midY), size: 34, endScale: 1.1, duration: 0.42)
+        iconFlights.append(flight)
+        DispatchQueue.main.asyncAfter(deadline: .now() + flight.duration) {
+            iconFlights.removeAll { $0.id == flight.id }
+            fill()
+            Haptics.tap()
+        }
+    }
+
+    private func form(_ page: ScrollViewProxy) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 header.padding(.bottom, 16)
+                    .id("top")
+                    .opacity(leaving == nil ? 1 : 0)
                 goalCard
+                    .remembers("card", in: box)
+                    .opacity(leaving == nil ? 1 : 0)
+                    .animation(nil, value: leaving == nil)      // `GoalGather` takes its place at once
 
                 if editing != nil {
                     Button {
@@ -218,7 +323,8 @@ struct AddHabitView: View {
                         Text("Your paws and streak stay.")
                     }
                 } else {
-                    ideasSection.padding(.top, 22)
+                    ideasSection(page).padding(.top, 22)
+                        .opacity(leaving == nil ? 1 : 0)
                 }
             }
             .padding(.horizontal, 18)
@@ -226,18 +332,7 @@ struct AddHabitView: View {
             .padding(.bottom, 40)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        )
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(34)
-        .fullScreenCover(isPresented: $showIcons) {
-            IconPickerView(current: icon) { picked, tile in
-                icon = picked
-                pickedTile = tile
-            }
-        }
+        .allowsHitTesting(leaving == nil)
     }
 
     private var header: some View {
@@ -278,6 +373,8 @@ struct AddHabitView: View {
                 showIcons = true
             } label: {
                 IconTile(icon: icon, tile: Color(hex: tileFor), size: 60)
+                    .remembers("icon", in: box)
+                    .modifier(GoalPop(beat: iconBeat))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "pencil")
                             .font(.system(size: 10, weight: .black))
@@ -291,7 +388,7 @@ struct AddHabitView: View {
             .buttonStyle(PressScale())
             .accessibilityLabel("Change the icon")
             Spacer(minLength: 0)
-            addButton
+            addButton.modifier(GoalPop(beat: addBeat))
           }
 
             TextField("One tiny thing...", text: $title, axis: .vertical)
@@ -437,7 +534,7 @@ struct AddHabitView: View {
         }
     }
 
-    private var ideasSection: some View {
+    private func ideasSection(_ page: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("IDEAS FROM MEI")
                 .font(Theme.font(13, .black))
@@ -481,13 +578,9 @@ struct AddHabitView: View {
                 .buttonStyle(PressScale())
                 .accessibilityLabel("Can't pick? Let \(MeiName.shown) surprise you. Opens Quests.")
             }
-            ForEach(ideaGroups[group] ?? []) { idea in
+            ForEach(Array((ideaGroups[group] ?? []).enumerated()), id: \.element.title) { n, idea in
                 Button {
-                    Haptics.tap()
-                    title = idea.title
-                    icon = idea.icon
-                    duration = idea.duration
-                    titleFocused = false
+                    pick(idea, page: page)
                 } label: {
                     HStack(spacing: 12) {
                         Image(idea.icon).resizable().frame(width: 34, height: 34)
@@ -508,6 +601,9 @@ struct AddHabitView: View {
                     .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.white.opacity(0.18)))
                 }
                 .buttonStyle(PressScale())
+                .remembers(idea.title, in: box)
+                .arrives(n, after: 0.03)            // again for every area picked
+                .transition(.identity)
             }
         }
     }
@@ -734,10 +830,55 @@ struct AddHabitView: View {
             habit.steps = steps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
         habit.remindAt = remind ? remindMinutes : nil
+        if let home {
+            guard leaving == nil else { return }
+            Haptics.success()
+            home.add(habit)
+            guard !reduceMotion, let from = box["card"] else { return dismiss() }
+            titleFocused = false
+            withAnimation(.easeOut(duration: 0.24)) { leaving = (habit, from) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + GoalGather.seconds) {
+                func land() {
+                    var quiet = Transaction()
+                    quiet.disablesAnimations = true
+                    withTransaction(quiet) { flown = true }
+                    home.landed(habit)
+                }
+                guard let place = home.place(habit) else { return land() }
+                flight = GoalFlight(habit: habit, from: CGPoint(x: from.midX, y: from.midY), to: place.at, spot: place.spot)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+                    withAnimation(.linear(duration: GoalFlightView.seconds)) { flight?.gone = true }      // its curve is inside
+                }
+                // Home's page may still have been moving when the card left: steer to where it settled.
+                for t in [0.14, 0.28, 0.42] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + t) {
+                        guard let now = home.place(habit)?.at, let to = flight?.to, hypot(now.x - to.x, now.y - to.y) > 1 else { return }
+                        withAnimation(.easeOut(duration: 0.16)) { flight?.to = now }
+                    }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.03 + GoalFlightView.seconds) { land() }
+            }
+            return
+        }
         store.add(habit)
         Haptics.success()
         onSaved?()
         dismiss()
+    }
+}
+
+/// A small bounce in place each time `beat` goes up.
+struct GoalPop: ViewModifier {
+    var beat: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 1.0, trigger: reduceMotion ? 0 : beat) { view, s in
+            view.scaleEffect(s)
+        } keyframes: { _ in
+            CubicKeyframe(1.16, duration: 0.12)
+            CubicKeyframe(0.95, duration: 0.12)
+            SpringKeyframe(1, duration: 0.35, spring: .bouncy)
+        }
     }
 }
 
