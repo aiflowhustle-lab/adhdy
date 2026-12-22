@@ -263,6 +263,7 @@ struct PaywallView: View {
                 Haptics.typeTick()
                 next()
             }
+            .background { if trial != nil && !reduceMotion { TrialTimelineWarmUp() } }      // unseen behind the button
             .padding(.bottom, Phone.small ? 16 : 24)
         }
     }
@@ -279,33 +280,24 @@ struct PaywallView: View {
 
     private var reminderPage: some View {
         let end = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
-        let style = Date.FormatStyle.dateTime.weekday(.wide).month().day()
-        let day = (canRemind ? TrialReminder.date(end: end) : nil)?.formatted(style)
+        let day = canRemind ? TrialReminder.date(end: end) : nil
+        let last = TrialReminder.cancelBy(end: end)
+        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day(), long = Date.FormatStyle.dateTime.weekday(.wide)
+        let price = plus.plans.first { $0.trial != nil }?.price
         return VStack(spacing: 0) {
             Spacer(minLength: 8)
             title(day == nil ? "Try it first.\n" : "I'll remind you\n", blue: day == nil ? "Pay later, or never." : "before you pay")
-            HStack(spacing: 8) {
-                Image(systemName: day == nil ? "calendar" : "bell.fill")
-                    .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(Theme.action)
-                Text(day ?? "Cancel before \(TrialReminder.cancelBy(end: end).formatted(style))")
-                    .font(Theme.font(16, .heavy, scales: false))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(.horizontal, 18)
-            .frame(height: 42)
-            .background(Capsule().fill(.white))
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 16)
-            WelcomeMei(width: Phone.small ? 130 : 160)
-                .background(alignment: .bottom) {
-                    Ellipse().fill(Theme.action.opacity(0.1)).frame(width: 160, height: 24).offset(y: 9)
-                }
-            Spacer(minLength: 16)
+            Spacer(minLength: 12)
+            TrialTimeline(stops: [.init(day: "Today", note: "Free days start"),
+                                  .init(day: (day ?? last).formatted(short), note: day == nil ? "Cancel by then" : "I message you"),
+                                  .init(day: end.formatted(short), note: price.map { "\($0) a year" } ?? "Free days end")],
+                          message: day == nil ? "Cancel by \(last.formatted(long)) and pay nothing."
+                                              : "Your free days end on \(end.formatted(long)).",
+                          bell: day != nil)
+                .frame(maxWidth: .infinity)
+                .frame(height: Phone.small ? 316 : 380)
+                .padding(.horizontal, 6)
+            Spacer(minLength: 12)
             Spacer(minLength: 0)
             bigButton(day == nil ? "See the plans" : "Remind me") {
                 Haptics.typeTick()
