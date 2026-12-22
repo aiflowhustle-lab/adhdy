@@ -47,7 +47,8 @@ struct MeiChosenView: View {
     /// The person ticks the card themselves (review, 2026-12-19): the clock waits at `holdAt`,
     /// with the card floating in front of Mei, until they tap; then it goes on from the boop.
     @State private var ticked = false
-    @State private var heldSince: Date?
+    /// How long it waited, kept from the tap on.
+    @State private var waited = 0.0
 
     static let end = 8.8
     static let holdAt = 3.38
@@ -62,7 +63,8 @@ struct MeiChosenView: View {
             TimelineView(Beat(fps: 60, paused: reduceMotion)) { tl in
                 let raw = max(0, tl.date.timeIntervalSince(began) + skip)
                 let t = reduceMotion ? Self.end : (ticked ? raw : min(raw, Self.holdAt))
-                FirstTickScene(t: t, coat: coat, size: size, top: geo.safeAreaInsets.top,
+                let wait = reduceMotion ? 0 : ticked ? waited : max(0, raw - Self.holdAt)
+                FirstTickScene(t: t, waiting: Waiting(for: wait, ticked: ticked, t: t), coat: coat, size: size, top: geo.safeAreaInsets.top,
                                bottom: geo.safeAreaInsets.bottom, start: start ?? guess(size),
                                onDone: onDone)
                     .onChange(of: Int(t * 60)) { cue(t) }
@@ -78,24 +80,30 @@ struct MeiChosenView: View {
         }
         .opacity(reduceMotion && !shown ? 0 : 1)
         .contentShape(Rectangle())
-        .onTapGesture {
-            let now = Date().timeIntervalSince(began) + skip
-            if !ticked {
-                // Before the card is there a tap brings it; once it waits, a tap ticks it.
-                if now < Self.holdAt - 0.05 { if now > 0.4 { skip += Self.holdAt - now } ; return }
-                ticked = true
-                skip += Self.tickAt - now
-                Self.buzz.impactOccurred(intensity: 1.0)
-                return
-            }
-            if now > Self.tickAt + 0.3 && now < Self.ctaAt { skip += Self.ctaAt + 0.3 - now }
-        }
+        .onTapGesture(perform: tap)
         .onAppear {
             began = Date().addingTimeInterval(delay)
             Self.buzz.prepare()
             if reduceMotion { withAnimation(.easeOut(duration: 0.4)) { shown = true } }
+            #if DEBUG
+            if FilmCue.name == "chosen" { FilmCue.wait { tap() } }       // the tap, to film what follows
+            #endif
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func tap() {
+        let now = Date().timeIntervalSince(began) + skip
+        if !ticked {
+            // Before the card is there a tap brings it; once it waits, a tap ticks it.
+            if now < Self.holdAt - 0.05 { if now > 0.4 { skip += Self.holdAt - now } ; return }
+            waited = max(0, now - Self.holdAt)
+            ticked = true
+            skip += Self.tickAt - now
+            Self.buzz.impactOccurred(intensity: 1.0)
+            return
+        }
+        if now > Self.tickAt + 0.3 && now < Self.ctaAt { skip += Self.ctaAt + 0.3 - now }
     }
 
     /// Without a measured start (debug), where the picker's pieces usually are.
@@ -185,6 +193,95 @@ private enum Ease {
     }
 }
 
+// MARK: - Waiting for the tap
+
+/// What Mei does while the card waits (owner, 2026-12-22: "should not stay still, should blush or
+/// interact until the user taps"). A nine second round, again and again: a look at the card and at
+/// you, a shy blush with a paw at the mouth, a peek and two careful pats on the card, two excited
+/// bounces with a wave at the card, a look around. Every move fades out in the first tenth of a second
+/// after the tap (`k`), so the boop starts cleanly whatever Mei was doing.
+private struct Waiting {
+    /// Seconds waited; the air (light spots, confetti, breathing) goes on by it, so nothing freezes.
+    var drift = 0.0
+    var on = false                  // still waiting: only then the faces and paws are this one's
+    var k = 0.0                     // how much of the moves shows, 0...1
+    var height = 0.0, tilt = 0.0, squash = 0.0, breath = 0.0
+    var tail = 0.0, earL = 0.0, earR = 0.0
+    var blush = 0.0, nudge = 0.0
+    var arm = "Down", armTurn = 0.0
+    var eyes = "LookL", mouth = "Small"
+    static let round = 9.0
+
+    init(for wait: Double, ticked: Bool, t: Double) {
+        // The tap jumps the story ahead a little; the air does not jump with it.
+        drift = ticked ? max(0, wait - (MeiChosenView.tickAt - MeiChosenView.holdAt)) : wait
+        on = !ticked && wait > 0
+        k = ticked ? 1 - Ease.seg(t, MeiChosenView.tickAt, MeiChosenView.tickAt + 0.12) : Ease.seg(wait, 0, 0.35)
+        guard wait > 0, k > 0 else { k = 0; return }
+        let u = wait.truncatingRemainder(dividingBy: Self.round)
+        let again = wait > Self.round
+
+        /// In over 0.3 s after `a`, out over 0.3 s before `b`.
+        func hold(_ a: Double, _ b: Double, _ ease: Double = 0.3) -> Double {
+            Ease.inOutCubic(Ease.seg(u, a, a + ease)) * (1 - Ease.inOutCubic(Ease.seg(u, b - ease, b)))
+        }
+        /// A paw swings up from hanging at `a` and is back down by `b`.
+        func lift(_ a: Double, _ b: Double, from: Double) -> Double {
+            let up = Keyframes.value(Ease.seg(u, a, a + 0.32), [(0, 0), (0.6, 1.1), (0.82, 0.97), (1, 1)])
+            return from * (1 - up + Ease.inQuad(Ease.seg(u, b - 0.18, b)))
+        }
+
+        let shy = hold(1.0, 3.5, 0.45), peek = hold(3.8, 5.45, 0.35), keen = hold(5.7, 7.2, 0.25)
+        breath = 0.013 * sin(wait * 2 * .pi * 0.5)
+
+        // Shy: rocking a little, chin down. Peek: leaning to the card. Keen: upright and bouncing.
+        tilt = shy * (2.5 + 3 * sin((u - 1.0) * 2 * .pi * 0.85)) - 5 * peek + keen * 2.5 * sin((u - 5.7) * 2 * .pi * 1.6)
+        squash = 0.035 * shy
+        for (a, high) in [(5.85, 26.0), (6.33, 17.0)] {
+            let p = Ease.seg(u, a, a + 0.36)
+            height += high * 4 * p * (1 - p)
+            squash += 0.05 * Ease.bump(u, a - 0.14, a) + (u > a + 0.36 ? 0.07 * Ease.ring(u, a + 0.36, hz: 2.8, decay: 9) : 0)
+        }
+
+        // The pat: the paw stands over the card's top edge (behind the card it could not be seen) and
+        // comes down twice; the card feels it the second time.
+        let poke = Ease.bump(u, 4.35, 4.65) * 0.6 + Ease.bump(u, 4.75, 5.05)
+        tilt -= 2.5 * poke
+        nudge = u > 4.9 ? Ease.ring(u, 4.9, hz: 2.4, decay: 4.5) * (1 - Ease.seg(u, 6.4, 6.9)) * Ease.seg(u, 4.9, 4.96) : 0
+
+        blush = max(again ? 0.35 : 0.35 * Ease.seg(u, 1.0, 1.4), Ease.inOutCubic(Ease.seg(u, 0.85, 1.5)) * (1 - Ease.seg(u, 3.5, 4.6)), 0.7 * keen)
+        blush *= 1 + 0.08 * sin(wait * 2 * .pi * 1.1)
+
+        tail = 5 * shy * sin((u - 1) * 2 * .pi * 1.1) + 9 * keen * sin((u - 5.7) * 2 * .pi * 2.2) + 4 * peek * sin((u - 3.8) * 2 * .pi * 0.8)
+        earL = 7 * shy - 5 * peek - 4 * keen
+        earR = -7 * shy + 5 * peek + 4 * keen
+        for (a, left) in [(0.45, true), (7.75, false), (7.93, false), (8.45, true)] {
+            let f = 11 * Ease.bump(u, a, a + 0.13)
+            if left { earL += f } else { earR += f }
+        }
+
+        if u >= 1.15 && u < 3.45 { arm = "Yawn"; armTurn = lift(1.15, 3.45, from: -38) + 2 * sin(u * 2 * .pi * 1.7) * shy }
+        else if u >= 3.95 && u < 5.35 { arm = "Up"; armTurn = lift(3.95, 5.35, from: -60) + 12 * (1 - poke) - 34 * poke }
+        else if u >= 5.75 && u < 7.15 { arm = "Up"; armTurn = lift(5.75, 7.15, from: -60) + 14 * keen * sin((u - 5.75) * 2 * .pi * 2.4) }
+
+        switch u {
+        case ..<0.55: eyes = "LookL"
+        case ..<1.05: eyes = "Open"
+        case ..<3.30: eyes = "Happy"; mouth = "W"
+        case ..<3.75: eyes = "Open"; mouth = "W"
+        case ..<4.80: eyes = "LookL"
+        case ..<5.55: eyes = "Wide"; mouth = "O"
+        case ..<7.20: eyes = "Sparkle"; mouth = "Open"
+        case ..<7.65: eyes = "Open"
+        case ..<8.40: eyes = "LookR"
+        default: eyes = "Open"
+        }
+        for a in [0.52, 3.32, 3.72, 7.62, 8.36, 8.88] where u >= a && u < a + 0.16 {
+            eyes = u < a + 0.04 || u >= a + 0.12 ? "Half" : "Closed"
+        }
+    }
+}
+
 // MARK: - The body's moves, and the springs that follow them
 
 /// Mei's feet above the stage (points) and squash, as functions of time. The springs read these.
@@ -262,6 +359,7 @@ private struct Springs {
 
 private struct FirstTickScene: View {
     var t: Double
+    var waiting: Waiting
     var coat: GojCoat
     var size: CGSize
     var top: CGFloat
@@ -269,6 +367,8 @@ private struct FirstTickScene: View {
     var start: ChosenStart
     var onDone: () -> Void
 
+    /// The time of everything that never stops, waiting or not.
+    private var air: Double { t + waiting.drift }
     private var w: Double { size.width }
     private var h: Double { size.height }
     private var look: MeiCard.Look { MeiCard.Look.of(coat) }
@@ -287,10 +387,10 @@ private struct FirstTickScene: View {
             background
             // Everything that the camera moves.
             ZStack {
-                Bokeh(t: t, size: size, tint: worldTint)
+                Bokeh(t: air, size: size, tint: worldTint)
                 halo
-                ConfettiLayer(t: t, layer: 0, origin: liftPoint, size: size, colours: confetti).blur(radius: 3)
-                ConfettiLayer(t: t, layer: 1, origin: liftPoint, size: size, colours: confetti)
+                ConfettiLayer(t: air, layer: 0, origin: liftPoint, size: size, colours: confetti).blur(radius: 3)
+                ConfettiLayer(t: air, layer: 1, origin: liftPoint, size: size, colours: confetti)
                 theCard
                 groundShadow
                 dust
@@ -298,7 +398,8 @@ private struct FirstTickScene: View {
                 taskCard
                 stamp
                 PawFlight(t: t, from: taskHome, to: counter)
-                ConfettiLayer(t: t, layer: 2, origin: liftPoint, size: size, colours: confetti).blur(radius: 7)
+                ConfettiLayer(t: air, layer: 2, origin: liftPoint, size: size, colours: confetti).blur(radius: 7)
+                    .opacity(1 - Ease.seg(waiting.drift, 0, 0.8))       // big blurred pieces would keep crossing Mei's face
             }
             .scaleEffect(camera.scale, anchor: UnitPoint(x: 0.5, y: 0.47))
             .offset(y: camera.bump)
@@ -380,7 +481,7 @@ private struct FirstTickScene: View {
 
     @ViewBuilder private var halo: some View {
         let behindCard = Ease.seg(t, 0.6, 1.3) * (t < 2.1 ? 1 : 0)
-        let behindMei = Ease.seg(t, 2.3, 3.0) * (1 + 0.04 * sin(t * 2 * .pi * 0.5))
+        let behindMei = Ease.seg(t, 2.3, 3.0) * (1 + 0.04 * sin(air * 2 * .pi * 0.5))
         Circle()
             .fill(RadialGradient(colors: [Color.white.opacity(0.55), .white.opacity(0)], center: .center,
                                  startRadius: 0, endRadius: 210))
@@ -473,7 +574,7 @@ private struct FirstTickScene: View {
 
     @ViewBuilder private var mei: some View {
         if t >= Leap.popStart {
-            let p = MeiMotion(t: t, popFrom: popFrom)
+            let p = MeiMotion(t: t, popFrom: popFrom, waiting: waiting)
             let k = Self.meiWidth / 510
             let feet = UnitPoint(x: 215 / 510, y: 515 / 540)
             MeiPuppet(coat: coat, pose: p)
@@ -488,7 +589,7 @@ private struct FirstTickScene: View {
 
     @ViewBuilder private var groundShadow: some View {
         if t >= Leap.popStart {
-            let up = Leap.height(t, popFrom: popFrom)
+            let up = Leap.height(t, popFrom: popFrom) + waiting.height * waiting.k
             let k = max(0.25, 1 - up / 300)
             Ellipse().fill(Color(hex: 0x3A4790).opacity(0.16 * k))
                 .frame(width: 150 * k, height: 20 * k).blur(radius: 4)
@@ -519,8 +620,9 @@ private struct FirstTickScene: View {
             let inP = Ease.seg(t, 2.92, 3.47)
             let x = taskHome.x - (w * 0.7) * (1 - Ease.outBack(inP, 1.15))
             let tilt = -16 * (1 - Ease.spring(t, 2.92, hz: 1.6, decay: 5))
-            let bob = Ease.seg(t, 3.3, 3.5) * 7 * sin((t - 3.3) * 2 * .pi * 0.9)
+            let bob = Ease.seg(t, 3.3, 3.5) * 7 * sin((air - 3.3) * 2 * .pi * 0.9)
             let boop = t >= 3.64 ? 16 * Ease.ring(t, 3.64, hz: 3, decay: 6) : 0
+            let nudge = waiting.nudge * waiting.k            // Mei's careful pat while waiting
             let hit = 0.14 * Ease.ring(t, 4.12, hz: 3, decay: 7)
             let swell = Ease.seg(t, 4.28, 4.44)
             let burst = Ease.seg(t, 4.44, 4.50)
@@ -529,8 +631,8 @@ private struct FirstTickScene: View {
                 .shadow(color: .white.opacity(swell), radius: 18 * swell)
                 .scaleEffect(x: (1 + 0.07 * swell) * (1 + hit * 0.6) * (1 - burst),
                              y: (1 + 0.07 * swell) * (1 - hit) * (1 - burst))
-                .rotationEffect(.degrees(tilt))
-                .position(x: x, y: taskHome.y + bob + max(0, boop))
+                .rotationEffect(.degrees(tilt - 5 * nudge))
+                .position(x: x, y: taskHome.y + bob + max(0, boop) + 7 * nudge)
         }
     }
 
@@ -639,7 +741,10 @@ private struct MeiMotion {
     var earL = 0.0, earR = 0.0, tail = 0.0
     var eyes = "Open", mouth = "Small"
 
-    init(t: Double, popFrom: Double) {
+    var blush = 0.0
+
+    init(t: Double, popFrom: Double, waiting: Waiting) {
+        let air = t + waiting.drift
         let spr = Springs.shared.at(t)
         height = Leap.height(t, popFrom: popFrom)
 
@@ -680,7 +785,7 @@ private struct MeiMotion {
             armL = "Up"; armLTurn = (1 - rise(6.15)) * -60 + 28 * env * sin((t - 6.15) * 2 * .pi * 2.5)
         }
         if armL != "Down" { armLTurn += 0.25 * spr.ear }
-        if armR == "Arm" { armRTurn = 3 * sin(t * 2 * .pi / 3.3) + 0.15 * spr.tail }
+        if armR == "Arm" { armRTurn = 3 * sin(air * 2 * .pi / 3.3) + 0.15 * spr.tail }
 
         // Ears follow the springs; fold back on the wind-up, perk toward the card, flop at the
         // stamp; three quick flicks near the end.
@@ -700,7 +805,7 @@ private struct MeiMotion {
         tail += 7 * Ease.envelope(t, 2.92, 3.47) * sin((t - 2.92) * 2 * .pi * 2)
         tail -= 8 * Ease.bump(t, 3.40, 3.70)
         tail += 9 * Ease.envelope(t, 6.15, 7.50) * sin((t - 6.15) * 2 * .pi * 1.3 + .pi)
-        tail += 3 * sin(t * 2 * .pi / 2.6)
+        tail += 3 * sin(air * 2 * .pi / 2.6)
 
         // Face.
         if t < Leap.popLand { eyes = "Wide"; mouth = "O" }
@@ -712,6 +817,22 @@ private struct MeiMotion {
         for at in [3.18, 6.95, 8.15] where t >= at && t < at + 0.16 {
             let u = t - at
             eyes = u < 0.04 || u >= 0.12 ? "Half" : "Closed"
+        }
+
+        // The little act while the card waits, on top.
+        let k = waiting.k
+        guard k > 0 else { return }
+        height += waiting.height * k
+        tilt += waiting.tilt * k
+        sy *= 1 - (waiting.squash - waiting.breath) * k
+        sx *= 1 + waiting.squash * 0.9 * k
+        tail += waiting.tail * k
+        earL += waiting.earL * k
+        earR += waiting.earR * k
+        blush = waiting.blush * k
+        if waiting.on {
+            armL = waiting.arm; armLTurn = waiting.armTurn
+            eyes = waiting.eyes; mouth = waiting.mouth
         }
     }
 }
@@ -732,11 +853,31 @@ private struct MeiPuppet: View {
             part("HomeRigArmL" + pose.armL + fur).rotationEffect(.degrees(pose.armLTurn), anchor: at(88, 338))
             part("HomeRigEarL" + fur).rotationEffect(.degrees(pose.earL), anchor: at(140, 172))
             part("HomeRigEarR" + fur).rotationEffect(.degrees(pose.earR), anchor: at(305, 174))
+            if pose.blush > 0 { Blush(k: pose.blush) }
             part("HomeRigEyes" + pose.eyes + face)
             part("HomeRigMouth" + pose.mouth + face)
             part("HomeRig" + pose.armR + fur)
                 .rotationEffect(.degrees(pose.armRTurn), anchor: pose.armR == "ArmHigh" ? at(352, 352) : at(368, 322))
         }
+    }
+}
+
+/// A warmer pink over the cheeks that are already drawn on the body.
+private struct Blush: View {
+    var k: Double
+    var body: some View {
+        GeometryReader { g in
+            let u = g.size.width / 510
+            ForEach([CGPoint(x: 137, y: 273), CGPoint(x: 297, y: 282)], id: \.x) { c in
+                Ellipse()
+                    .fill(RadialGradient(colors: [Color(hex: 0xFF6F91).opacity(0.75), Color(hex: 0xFF8FA8).opacity(0.45), Color(hex: 0xFF8FA8).opacity(0)],
+                                         center: .center, startRadius: 0, endRadius: 44 * u))
+                    .frame(width: 88 * u, height: 88 * u)
+                    .scaleEffect(x: 0.85 + 0.15 * k, y: (0.85 + 0.15 * k) * 0.62)
+                    .position(x: c.x * u, y: c.y * u)
+            }
+        }
+        .opacity(min(1, k))
     }
 }
 
