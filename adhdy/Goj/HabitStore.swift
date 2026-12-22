@@ -1053,7 +1053,7 @@ final class HabitStore: ObservableObject {
             !setsDone.contains(s.id) && s.pieces.allSatisfy { isWearing($0) && owns($0) }
         }) else { return nil }
         setsDone.append(set.id)
-        stars += set.bonus
+        stars += set.bonus * MeiPlus.starTimes
         save()
         return set
     }

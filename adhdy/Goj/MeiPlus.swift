@@ -28,7 +28,7 @@ final class MeiPlus: ObservableObject {
     nonisolated(unsafe) private(set) static var unlocked = false
     nonisolated(unsafe) private(set) static var selling = UserDefaults.standard.bool(forKey: "goj.plus.onSale")
 
-    /// Stars from a trip's gift and from the finds on the road count twice with Mei Plus.
+    /// Every star earned counts twice with Mei Plus: a trip's gift, the finds on the road, a whole set worn.
     nonisolated static var starTimes: Int { unlocked ? 2 : 1 }
     /// Sit with Mei: 5, 10 and 25 minutes are free. The long ones are never shown before Mei Plus is on
     /// sale, so nobody loses something they had.

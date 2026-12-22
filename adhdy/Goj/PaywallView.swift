@@ -206,21 +206,15 @@ struct PaywallView: View {
 
     // MARK: 2. Free and Plus
 
-    /// What stays free comes first and is ticked on both sides (owner asked for this page, and sent
-    /// Finch's as the idea, 2026-12-22). Only what is really in the app; counts are tested.
-    private struct Row { var name: String; var icon: String; var free = false }
-    private static let rows = [
-        Row(name: "Goals, streak and moods", icon: "icon-checklist", free: true),
-        Row(name: "Double stars on trips", icon: "icon-star"),
-        Row(name: "A shop deal every day", icon: "icon-shop"),
-        Row(name: "45 and 60 min focus", icon: "icon-hourglass"),
-        Row(name: "6 extra outfit sets", icon: "icon-strawberrybonnet"),
-        Row(name: "6 extra room pieces", icon: "DecorLeftClock"),
-        Row(name: "The cloud island", icon: "StopCloudGarden"),
+    /// Five rows and no icons (owner, 2026-12-22, after Finch's page). The split is one rule: looking
+    /// after yourself is free, more of Mei is Plus. Only what is really in the app.
+    private static let rows: [(name: String, free: Bool)] = [
+        ("No ads", true), ("Longer focus time", false), ("Double stars", false),
+        ("Daily shop deals", false), ("Extra outfits\nand rooms", false),
     ]
 
     private var comparePage: some View {
-        let tall: CGFloat = Phone.small ? 49 : 62, side: CGFloat = Phone.small ? 64 : 70, free: CGFloat = 46
+        let tall: CGFloat = Phone.small ? 62 : 80, side: CGFloat = Phone.small ? 88 : 98, free: CGFloat = 64
         return VStack(spacing: 0) {
             Spacer(minLength: 8)
             title("More Mei with ", blue: "Plus")
@@ -229,50 +223,44 @@ struct PaywallView: View {
                 HStack(spacing: 0) {
                     Spacer()
                     Text("Free")
-                        .font(Theme.font(15, .heavy, scales: false))
-                        .foregroundStyle(Theme.muted)
+                        .font(Theme.font(17, .heavy, scales: false))
+                        .foregroundStyle(Theme.ink)
                         .frame(width: free)
                     Text("Plus")
-                        .font(Theme.font(15, .black, scales: false))
+                        .font(Theme.font(16, .black, scales: false))
                         .foregroundStyle(Theme.action)
-                        .padding(.horizontal, 12)
-                        .frame(height: 28)
+                        .padding(.horizontal, 15)
+                        .frame(height: 31)
                         .background(Capsule().fill(.white))
                         .frame(width: side)
                 }
-                .frame(height: Phone.small ? 44 : 54)
+                .frame(height: tall)
                 .accessibilityHidden(true)
                 ForEach(Array(Self.rows.enumerated()), id: \.offset) { n, row in
                     HStack(spacing: 0) {
-                        Image(row.icon).resizable().scaledToFit()
-                            .frame(width: Phone.small ? 26 : 30, height: Phone.small ? 26 : 30)
-                            .frame(width: Phone.small ? 38 : 44, height: Phone.small ? 38 : 44)
-                            .background(Circle().fill(.white))
-                            .padding(.trailing, 11)
                         Text(row.name)
-                            .font(Theme.font(16, .heavy, scales: false))
+                            .font(Theme.font(Phone.small ? 17 : 19, .heavy, scales: false))
                             .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.72)
+                            .lineSpacing(-2)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
                         mark(row.free, Theme.action).frame(width: free)
                         PlusTick(turn: n).frame(width: side)
                     }
                     .frame(height: tall)
+                    .overlay(alignment: .top) { Rectangle().fill(Theme.ink.opacity(0.09)).frame(height: 1) }
                     .arrives(n)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(row.name): \(row.free ? "free, and in Plus" : "only in Plus")")
+                    .accessibilityLabel("\(row.name.replacingOccurrences(of: "\n", with: " ")): \(row.free ? "free, and in Plus" : "only in Plus")")
                 }
             }
-            .padding(.bottom, 8)
             .background(alignment: .trailing) {
                 RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.periSoft)
                     .overlay { PlusGlints() }
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     .frame(width: side)
             }
-            .padding(.leading, 20)
-            .padding(.trailing, 18)
+            .padding(.horizontal, 26)
             Spacer(minLength: 14)
             Spacer(minLength: 0)
             bigButton(trial == nil ? "See the plans" : "Try for free") {
@@ -286,7 +274,7 @@ struct PaywallView: View {
 
     @ViewBuilder private func mark(_ on: Bool, _ colour: Color) -> some View {
         if on {
-            Image(systemName: "checkmark").font(.system(size: 19, weight: .black)).foregroundStyle(colour)
+            Image(systemName: "checkmark").font(.system(size: 22, weight: .black)).foregroundStyle(colour)
         } else {
             Capsule().fill(Theme.ink.opacity(0.25)).frame(width: 14, height: 3)
         }
@@ -334,7 +322,7 @@ struct PaywallView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 8)
             title("Pick ", blue: "your plan")
-            line("Double stars, daily deals, longer focus,\noutfits, room pieces and the island.")
+            line("Longer focus, double stars, daily deals,\nextra outfits and rooms.")
                 .padding(.top, 8)
             Spacer(minLength: 16)
             if plus.plans.isEmpty {
@@ -722,7 +710,7 @@ private struct PlusTick: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Image(systemName: "checkmark")
-            .font(.system(size: 19, weight: .black))
+            .font(.system(size: 22, weight: .black))
             .foregroundStyle(.white)
             .scaleEffect(here || reduceMotion ? 1 : 0.2)
             .opacity(here || reduceMotion ? 1 : 0)

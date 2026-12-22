@@ -301,7 +301,7 @@ struct ClosetView: View {
                 if onSets {
                     VStack(spacing: 10) {
                         ForEach(Array(OutfitSet.available.enumerated()), id: \.element.id) { i, set in setCard(set).arrives(min(i, 5), after: 0) }
-                        Text("Wear a whole set for \(OutfitSet.all[0].bonus) bonus stars, once per set.")
+                        Text("Wear a whole set for \(OutfitSet.all[0].bonus * MeiPlus.starTimes) bonus stars, once per set.")
                             .font(Theme.font(13, .heavy, scales: false))
                             .foregroundStyle(Theme.muted)
                             .padding(.top, 4)
@@ -641,7 +641,7 @@ struct ClosetView: View {
         confetti += 1
         hearts += 1
         react([(.dance, .happy, true, 1.6), (.streak, .sparkle, true, 1.6), (.proud, .half, true, 1.2)])
-        note = "\(done.name), complete. \(done.bonus) bonus stars."
+        note = "\(done.name), complete. \(done.bonus * MeiPlus.starTimes) bonus stars."
         return true
     }
 
