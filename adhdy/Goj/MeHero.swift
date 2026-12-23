@@ -339,15 +339,18 @@ struct MeRow<Trailing: View>: View {
         if wide && typeSize > .xLarge {
             VStack(alignment: .leading, spacing: 8) {
                 row { EmptyView() }
-                trailing().padding(.leading, 46)
+                trailing().padding(.leading, 30 + gap)
             }
         } else {
             row(trailing)
         }
     }
 
+    /// Tighter at the accessibility text sizes: a long word needs the room ("support" broke on a small phone).
+    private var gap: CGFloat { typeSize.isAccessibilitySize ? 10 : 16 }
+
     private func row<End: View>(@ViewBuilder _ end: () -> End) -> some View {
-        HStack(spacing: 16) {
+        HStack(spacing: gap) {
             GlossyIcon(name: icon, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -361,7 +364,7 @@ struct MeRow<Trailing: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: typeSize.isAccessibilitySize ? 0 : 8)
             end()
         }
         .frame(minHeight: 62)

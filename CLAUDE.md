@@ -663,3 +663,4 @@ From seven screenshots on their iPhone (375 pt wide), with Finch's page beside o
 - **"This week" has one count:** `HabitStore.ticks(inWeekOf:)`, Monday to Sunday. The Insights row on Me and the week recap both use it (the row used to count the last 7 days). The Insights page keeps its own 1 week, 2 weeks and Month. Test: `testMeAndTheWeekRecapCountTheSameWeek`.
 - **"Mei's back!" always fits:** the bubble starts beside the head and moves left rather than leave the screen (14 pt margin); a nickname over 5 letters puts "back!" on a second line.
 - **Name screen with the keyboard up:** Mei gives way (`layoutPriority`), nothing else, so Skip stays above the keyboard and the back button in its place.
+- **Settings at the accessibility text sizes:** a control goes under its words (`MeRow(wide:)`), or words break in the middle. Give a new row with a switch or button the same.

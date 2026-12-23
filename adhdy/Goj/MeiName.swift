@@ -37,7 +37,7 @@ struct MeiNicknameRow: View {
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .padding(.horizontal, 16)
-                .frame(height: 48)
+                .frame(minHeight: 48)          // grows with large text, which was cut off
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.periWash))
                 .onChange(of: text) {
                     if text.count > MeiName.maxLength { text = String(text.prefix(MeiName.maxLength)) }

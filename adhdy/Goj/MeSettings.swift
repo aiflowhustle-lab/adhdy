@@ -46,6 +46,9 @@ struct MeSettingsCard: View {
     @AppStorage(QuietHours.key) private var quiet = true
     @AppStorage("adhdy.didOnboard") private var didOnboard = true
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// At the accessibility text sizes every control goes under its words, or they break inside a word.
+    private var under: Bool { typeSize.isAccessibilitySize }
     @State private var blocked = false
     @State private var confirmErase = false
 
@@ -65,7 +68,7 @@ struct MeSettingsCard: View {
     /// Take a break (2026-12-18): no messages, and the days are rest days, so the streak waits.
     @ViewBuilder private var breakRow: some View {
         if let back = store.breakUntil {
-            MeRow(icon: "glossy-timer", title: "On a break", note: "Back \(Self.backDay(back)). Your streak is safe.") {
+            MeRow(icon: "glossy-timer", title: "On a break", note: "Back \(Self.backDay(back)). Your streak is safe.", trailing: {
                 Button {
                     Haptics.tap()
                     withAnimation(.easeInOut(duration: 0.25)) { store.endBreak() }
@@ -77,10 +80,10 @@ struct MeSettingsCard: View {
                         .frame(minHeight: 44)
                         .background(Capsule().fill(Theme.periWash))
                 }
-            }
+            }, wide: under)
             .padding(.vertical, 6)
         } else {
-            MeRow(icon: "glossy-timer", title: "Take a break", note: "No messages. Your streak waits.") {
+            MeRow(icon: "glossy-timer", title: "Take a break", note: "No messages. Your streak waits.", trailing: {
                 Menu {
                     ForEach([1, 3, 7], id: \.self) { n in
                         Button(n == 1 ? "Today" : "\(n) days") {
@@ -101,7 +104,7 @@ struct MeSettingsCard: View {
                     .background(Capsule().fill(Theme.periWash))
                 }
                 .accessibilityLabel("Take a break")
-            }
+            }, wide: under)
             .padding(.vertical, 6)
         }
     }
@@ -126,23 +129,25 @@ struct MeSettingsCard: View {
             }
             MeSectionTitle(text: title)
             VStack(spacing: 0) {
-                MeRow(icon: "glossy-bell", title: "Message from Mei", note: "Once a day, only if nothing is ticked yet.") {
+                MeRow(icon: "glossy-bell", title: "Message from Mei", note: "Once a day, only if nothing is ticked yet.", trailing: {
                     Toggle("Message from Mei", isOn: Binding(get: { reminderOn }, set: setReminder))
                         .labelsHidden()
                         .tint(Theme.action)
-                }
+                }, wide: under)
                 .padding(.vertical, 6)          // two rows with a note each: keep them apart
                 .accessibilityElement(children: .combine)
                 if reminderOn {
-                    HStack {
+                    let line = under ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+                    line {
                         Text("Mei says hi at")
                             .font(Theme.font(16, .bold))
                             .foregroundStyle(Theme.muted)
-                        Spacer(minLength: 8)
+                        if !under { Spacer(minLength: 8) }
                         DatePicker("Time of the message", selection: reminderTime, displayedComponents: .hourAndMinute)
                             .labelsHidden()
                             .tint(Theme.action)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 46)
                     .padding(.bottom, 8)
                     .transition(.opacity)
@@ -158,11 +163,11 @@ struct MeSettingsCard: View {
                     }
                     .padding(.leading, 46)
                 }
-                MeRow(icon: "glossy-moon", title: "Quiet at night", note: "10 pm to 8 am, no sound.") {
+                MeRow(icon: "glossy-moon", title: "Quiet at night", note: "10 pm to 8 am, no sound.", trailing: {
                     Toggle("Quiet at night", isOn: Binding(get: { quiet }, set: { quiet = $0; store.syncReminders(force: true) }))
                         .labelsHidden()
                         .tint(Theme.action)
-                }
+                }, wide: under)
                 .padding(.vertical, 6)
                 .accessibilityElement(children: .combine)
                 breakRow
@@ -192,13 +197,13 @@ struct MeSettingsCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 6)
-                MeRow(icon: "glossy-sound", title: "Sounds") {
+                MeRow(icon: "glossy-sound", title: "Sounds", trailing: {
                     Toggle("Sounds", isOn: $sounds).labelsHidden().tint(Theme.action)
-                }
+                }, wide: typeSize >= .accessibility3)
                 .accessibilityElement(children: .combine)
-                MeRow(icon: "glossy-spark", title: "Haptics") {
+                MeRow(icon: "glossy-spark", title: "Haptics", trailing: {
                     Toggle("Haptics", isOn: $haptics).labelsHidden().tint(Theme.action)
-                }
+                }, wide: typeSize >= .accessibility3)
                 .accessibilityElement(children: .combine)
                 // Testing builds only (owner, 2026-12-18): play every big moment before release.
                 if BuildInfo.isTesting {
