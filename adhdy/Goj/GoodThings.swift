@@ -26,7 +26,7 @@ struct GoodThingView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+            Theme.bluePage
                 .ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 0) {
@@ -35,8 +35,8 @@ struct GoodThingView: View {
                         .padding(.top, 4)
                     Text(line.isEmpty ? (asking ? "Big or tiny. A warm drink counts." : "I'm keeping this one safe.") : line)
                         .font(Theme.font(16, .bold))
-                        .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
+                        .onPill()
                         .id(line)
                         .transition(.opacity)
                         .padding(.top, 2)
@@ -76,7 +76,7 @@ struct GoodThingView: View {
             Spacer()
             Text("Good things")
                 .font(Theme.font(22, .black))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Color.clear.frame(width: 44, height: 44)
@@ -163,7 +163,7 @@ struct GoodThingView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Before")
                 .font(Theme.font(20, .heavy))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
                 .padding(.leading, 4)
             ForEach(past.prefix(60)) { thing in
                 VStack(alignment: .leading, spacing: 2) {

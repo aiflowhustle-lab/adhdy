@@ -1285,13 +1285,13 @@ struct HomeView: View {
             if isPast {
                 Text("Nothing was planned. That's fine.")
                     .font(Theme.font(16, .heavy))
-                    .foregroundStyle(Theme.ink)
+                    .onPill()
                     .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 VStack(spacing: 12) {
                     Text(store.habits.isEmpty ? "What's one tiny thing?" : "Nothing to do today. Enjoy it.")
                         .font(Theme.font(16, .heavy))
-                        .foregroundStyle(Theme.ink)
+                        .onPill()
                     Button("Add a goal") { addTapped() }
                         .buttonStyle(PrimaryPill())
                 }

@@ -48,7 +48,7 @@ struct DecorateView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+            Theme.bluePage
                 .ignoresSafeArea()
             VStack(spacing: 0) {
                 topBar
@@ -111,7 +111,7 @@ struct DecorateView: View {
             Spacer()
             Text("\(MeiName.shown)'s room")
                 .font(Theme.font(20, .black, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if let shareFile {
@@ -184,7 +184,7 @@ struct DecorateView: View {
             if placeRaw != "room" {
                 Text("Shows when \(MeiName.shown)'s place is the room.")
                     .font(Theme.font(15, .heavy, scales: false))
-                    .foregroundStyle(Theme.ink)
+                    .onPill()
                     .multilineTextAlignment(.center)
                     .frame(minHeight: 22)
                     .padding(.horizontal, 24)

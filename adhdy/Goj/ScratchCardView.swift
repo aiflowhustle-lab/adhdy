@@ -148,7 +148,7 @@ struct ScratchCardView: View {
         VStack(spacing: 10) {
             Text("\(MeiName.shown) found")
                 .font(Theme.font(14, .heavy, scales: false))
-                .foregroundStyle(Color(hex: 0x8C3D59))
+                .foregroundStyle(Theme.ink)
             SVGShape(d: chore.icon, viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
                 .stroke(chore.ink, style: StrokeStyle(lineWidth: 2 * 38 / 24, lineCap: .round, lineJoin: .round))
                 .frame(width: 38, height: 38)
@@ -196,7 +196,7 @@ struct ScratchCardView: View {
                 Text("Lucky Paw card")
                     .font(Theme.font(14, .heavy, scales: false))
             }
-            .foregroundStyle(Color(hex: 0x4E5260))
+            .foregroundStyle(Theme.ink)
             .opacity(cleared > 0.06 ? 0 : 1)
             .animation(.easeOut(duration: 0.3), value: cleared > 0.06)
         }

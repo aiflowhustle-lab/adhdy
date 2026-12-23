@@ -147,7 +147,7 @@ struct SouvenirShelfView: View {
                       : have == 0 ? "Empty for now. Every trip brings one back."
                       : have == Souvenir.all.count ? "All twenty. What a traveller."
                       : "One from every trip.",
-                  tint: Color(hex: 0xC8DCF5)) {
+                  tint: Color(hex: 0xC3CFFF)) {
             if keepsakesFirst { keepsakes(kept) }
             sectionTitle("Postcards")
             PostcardRow(have: have) { postcard = $0 }

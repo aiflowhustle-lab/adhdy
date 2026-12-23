@@ -753,3 +753,13 @@ Paws are for the journey, stars for the shop. No level, level name or trip numbe
 - **Mei's clothes** (`[OutfitID].clothes`) show in Mei's jar and Sit with Mei. Floor pieces stay on Home.
 - **Paywall with large text:** the words grow up to 1.3 times (`PaywallText.grow`), each only as far as its place holds. Always `big(size, weight, most:)` there, never a fixed `Theme.font`. The normal size is unchanged. With big words "Save N%" goes under "12 months" and the line over the button breaks before "until you cancel".
 - Checked on an iPhone 17 Pro and an iPhone SE simulator, before and after. Not checked: a real phone, a found thing in every place of the map, prices in longer currencies with large text, the thank-you page with large text, all outfits at the desk.
+
+## One blue (owner, 2026-12-23: "the bottom navigation in black color and also some text on black", "perfect the colors")
+The old navy `#142B4D` sat outside our blue (greener, almost no colour), so words and icons read as black. Every colour is now the same periwinkle, lighter or deeper. This replaces the navy, `#5A7894`, the sky-blue family (`#5BB8F7`, `#2F8FE0`, `#BEE6FF`), "words straight on the light periwinkle are `Theme.ink`" and "Home's tab bar is periwinkle with navy icons" in older lines.
+- **Words on white, pale or a pill:** `Theme.ink` `#2C3D88` (9.7:1 on white), small ones `Theme.muted` `#5F6C9B` (5:1), links and picked things `Theme.action`. Never black, never a grey without blue in it.
+- **Words straight on the periwinkle:** white (`Theme.onBlue`), 19 pt heavy or bigger (3.1:1 or more). Anything smaller goes on a pale pill (`.onPill()`). Never dark words on blue.
+- **Page behind white titles:** `Theme.bluePage` (Home's periwinkle, a touch deeper at the bottom). `periLight` at the top is too pale for white.
+- **Tab bar:** white on every tab; picked is `Theme.action` on `periWash`, the rest `Theme.tabIcon` with `muted` words.
+- **Other colours stay small:** gold for paws and stars, green for done, pink and pastels in icons and art. Mei's drawn outlines and sunglasses stay black: that is the art.
+- `Theme.inkSlate` (`#2F3550`, First tick, Good things, the mood moment) is the owner's own pick of 2026-12-18 and was left alone. The clock at the very top is the phone's and stays black.
+- Group names on My goals and "Ideas from Mei" are 19 pt words now, not small capitals.

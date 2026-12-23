@@ -56,7 +56,7 @@ struct ClosetView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+            Theme.bluePage
                 .ignoresSafeArea()
             VStack(spacing: 0) {
                 topBar
@@ -122,7 +122,7 @@ struct ClosetView: View {
             Spacer()
             Text("\(MeiName.shown)'s closet")
                 .font(Theme.font(20, .black, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             HStack(spacing: 5) {

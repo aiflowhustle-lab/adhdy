@@ -136,18 +136,18 @@ private struct PostcardPoster: View {
             PostcardCard(souvenir: souvenir)
             Text(BalancedLines.split(souvenir.story, maxPerLine: 34))
                 .font(Theme.font(16, .bold, scales: false))
-                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .onPill()
             Text("A postcard from Mei")
-                .font(Theme.font(15, .heavy, scales: false))
-                .foregroundStyle(Theme.ink)
+                .font(Theme.font(19, .heavy, scales: false))
+                .foregroundStyle(Theme.onBlue)
         }
         .padding(.horizontal, 24)
         .padding(.top, 28)
         .padding(.bottom, 20)
         .frame(width: 390)
-        .background(LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom))
+        .background(Theme.bluePage)
     }
 }
 
@@ -161,7 +161,7 @@ struct PostcardView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+            Theme.bluePage
                 .ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack {
@@ -212,6 +212,7 @@ struct PostcardView: View {
                             .font(Theme.font(15, .heavy))
                             .foregroundStyle(Theme.ink)
                     }
+                    .onPill()
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(MeiName.shown) says: \(souvenir.story)")
                     Spacer(minLength: 0)

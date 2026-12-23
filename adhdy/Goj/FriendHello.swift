@@ -252,7 +252,7 @@ struct FriendHelloView: View {
             .padding(.top, 8)
             Text("Say hello to a friend")
                 .font(Theme.font(Phone.small ? 21 : 30, .black, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 20)
@@ -271,9 +271,8 @@ struct FriendHelloView: View {
             } label: {
                 Label(own == nil ? "Write your own words" : "Change your words", systemImage: "pencil")
                     .font(Theme.font(16, .heavy, scales: false))
-                    .foregroundStyle(Theme.ink)
+                    .onPill()
                     .frame(minHeight: 44)
-                    .padding(.horizontal, 16)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressScale())
@@ -285,7 +284,7 @@ struct FriendHelloView: View {
         }
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .background(Theme.bluePage.ignoresSafeArea())
         .sheet(isPresented: $writing) { HelloWordsSheet(own: $own, suggestion: hello.words) }
         .task(id: "\(hello.id)\(pets)\(writing)") { await play() }
         // The picture is made again a moment after the last change.

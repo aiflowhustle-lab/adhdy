@@ -4,41 +4,46 @@ import UIKit
 
 // Color(hex:) lives in OnboardingTheme.swift.
 
-/// Goj's palette: sky blue and white with pastel accents.
+/// Mei's palette: one blue (periwinkle) from white to deep, and small accents (rules in CLAUDE.md, "One blue").
+/// The older sky-blue names are kept, in the same blue since 2026-12-23.
 enum Theme {
-    static let skyTop     = Color(hex: 0xD0FCFF)
-    static let skyMid     = Color(hex: 0xE2FEFE)
-    static let wallBottom = Color(hex: 0xF2FEFF)   // cloud house walls: skyTop -> wallBottom
-    static let background = Color(hex: 0xF2FDFF)
-    static let sky        = Color(hex: 0x3FA9F5)   // main accent
-    static let skyLight   = Color(hex: 0x7CC6F2)
-    static let link       = Color(hex: 0x1F6FB5)   // blue text on white
-    static let skySoft    = Color(hex: 0xA9D4FF)
+    static let skyTop     = Color(hex: 0xD9E1FF)
+    static let skyMid     = Color(hex: 0xE6ECFF)
+    static let wallBottom = Color(hex: 0xF3F5FF)   // cloud house walls: skyTop -> wallBottom
+    static let background = Color(hex: 0xF3F5FF)
+    static let sky        = action                  // main accent
+    static let skyLight   = Color(hex: 0x8EA5FA)
+    static let link       = action                  // blue text on white
+    static let skySoft    = Color(hex: 0xBAC7FA)
     static let edge       = skySoft                // solid light-blue edge under outlined pieces
-    static let skyWash    = Color(hex: 0xE3F3FF)
-    static let chipLine   = Color(hex: 0xCDE6F3)
-    static let track      = Color(hex: 0xE6F4FB)
-    static let ink        = Color(hex: 0x142B4D)   // main text (navy)
+    static let skyWash    = Color(hex: 0xE8EDFE)
+    static let chipLine   = Color(hex: 0xD3DBF7)
+    static let track      = Color(hex: 0xE6EBFC)
+    /// Main text: Mei's own blue taken very deep (9.7:1 on white). The old navy #142B4D read as black (owner, 2026-12-23).
+    /// For white, pale and pill surfaces. Straight on the periwinkle use `onBlue`.
+    static let ink        = Color(hex: 0x2C3D88)
+    /// Words straight on the periwinkle: white, 19 pt heavy or bigger (3.1:1). Smaller ones go on a pill (`.onPill()`).
+    static let onBlue     = Color.white
     static let inkSlate   = Color(hex: 0x2F3550)   // ink slate: Mei's intro title and line (owner, 2026-12-18)
-    static let muted      = Color(hex: 0x5A7894)   // secondary text (4.6:1 on white)
-    static let doneText   = Color(hex: 0x6E86A0)
-    static let line       = Color(hex: 0xD6ECF6)
+    static let muted      = Color(hex: 0x5F6C9B)   // secondary text, the same blue greyed (5:1 on white)
+    static let doneText   = Color(hex: 0x7480A8)
+    static let line       = Color(hex: 0xDDE3F7)
     static let badge      = Color(hex: 0xFF7A6B)
-    static let shadow     = Color(hex: 0x2A6A8F, opacity: 0.13)
-    static let softShadow = Color(hex: 0x2F8FE0, opacity: 0.07)   // card shadow: radius 15, y 10
+    static let shadow     = Color(hex: 0x2F45A8, opacity: 0.13)
+    static let softShadow = Color(hex: 0x2F45A8, opacity: 0.07)   // card shadow: radius 15, y 10
 
     // Polished soft style (design pack, 2026-12-06)
-    static let pageTop     = Color(hex: 0xBEE6FF)
-    static let pageMid     = Color(hex: 0xDCF1FF)
-    static let pageLow     = Color(hex: 0xEDF5FC)
+    static let pageTop     = Color(hex: 0xC3CFFF)
+    static let pageMid     = Color(hex: 0xDDE4FF)
+    static let pageLow     = Color(hex: 0xECEFFC)
     static let pageBottom  = Color(hex: 0xF1F4F9)
-    static let accentTop   = Color(hex: 0x5BB8F7)
-    static let accentBottom = Color(hex: 0x2F8FE0)
-    static let accentRing  = Color(hex: 0x7CC6F2)    // inner ring on the "up next" row
-    static let rowFill     = Color(hex: 0xF5F9FD)    // rows inside sheets and cards
-    static let secondaryFill = Color(hex: 0xEEF3F8)  // secondary buttons
-    static let tabTile     = Color(hex: 0xE6F4FF)    // selected tab tile
-    static let tabOff      = Color(hex: 0xA3B1C2)    // unselected tab label
+    static let accentTop   = Color(hex: 0x6B86F6)
+    static let accentBottom = action
+    static let accentRing  = Color(hex: 0x8EA5FA)    // inner ring on the "up next" row
+    static let rowFill     = Color(hex: 0xF6F8FE)    // rows inside sheets and cards
+    static let secondaryFill = Color(hex: 0xEDF0FC)  // secondary buttons
+    static let tabTile     = Color(hex: 0xE8EDFE)    // selected tab tile
+    static let tabOff      = Color(hex: 0x7A88BC)    // unselected tab label
     static let accent = LinearGradient(colors: [accentTop, accentBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let accentBar = LinearGradient(colors: [accentTop, accentBottom], startPoint: .leading, endPoint: .trailing)
 
@@ -46,6 +51,8 @@ enum Theme {
     // One accent for buttons and progress, one for paws, green for done, pink only in small accents.
     static let peri       = Color(hex: 0x6C8CF5)    // page background (Home, Chore Wheel)
     static let periLight  = Color(hex: 0x86A2F8)    // top of the page gradient
+    /// The page behind a full screen with white titles: no pale top, so white reads from the first line.
+    static let bluePage   = LinearGradient(colors: [peri, Color(hex: 0x6480F2)], startPoint: .top, endPoint: .bottom)
     static let periWash   = Color(hex: 0xE8EDFE)    // pale tiles on white (avatar, gift, tab)
     static let periShadow = Color(hex: 0x2F45A8, opacity: 0.22)  // card shadow on periwinkle
     static let periInset  = Color(hex: 0x3F5BD0, opacity: 0.66)  // pressed-in rows on periwinkle: white words on it are 4.5:1
@@ -55,6 +62,7 @@ enum Theme {
     /// `action`, which read as heavy there. White text on it must be 14 pt bold or bigger (3.3:1 at the top).
     static let periSoft = LinearGradient(colors: [Color(hex: 0x6B86F6), Color(hex: 0x5B74F0)], startPoint: .top, endPoint: .bottom)
     static let action     = Color(hex: 0x4F6FE8)    // buttons, progress, selected (owner, 2026-12-21: 0x3D5AD6 was too dark; white text 4.4:1, so keep it heavy)
+    static let tabIcon    = Color(hex: 0x7A88BC)    // tab bar icons that are not picked (3.4:1 on white)
     static let quietIcon  = Color(hex: 0x8EA2F2)    // small row icons beside a label, so only the picked choice is strong
     static let paw        = Color(hex: 0xFFB43C)    // paws only
     static let doneGreen  = Color(hex: 0x2FBF71)    // ticked check
@@ -132,6 +140,8 @@ enum Theme {
                   let url = Bundle.main.url(forResource: "Nunito-\(face)", withExtension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
+        // The system's two-way switch writes in black unless told otherwise.
+        UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: UIColor(ink)], for: .normal)
         // Caveat (owner's pick for handwritten lines, 2026-12-11; OFL licence beside the files).
         for face in ["Caveat-Bold"] {
             guard UIFont(name: face, size: 12) == nil,
@@ -149,6 +159,14 @@ enum Theme {
 }
 
 extension View {
+    /// A small line on the periwinkle: deep blue on a pale pill, never dark on blue.
+    func onPill() -> some View {
+        foregroundStyle(Theme.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(Theme.pill))
+    }
+
     /// Big white rounded card with a wide, very soft shadow. The main surface on every screen.
     func card(radius: CGFloat = 30) -> some View {
         softCard(radius: radius)
