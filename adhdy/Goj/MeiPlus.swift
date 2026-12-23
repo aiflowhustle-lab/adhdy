@@ -230,6 +230,15 @@ final class MeiPlus: ObservableObject {
 
     private func useDemo() {
         if plans.isEmpty { plans = PlusPlan.samples }
+        #if DEBUG
+        // `-debug.plusSample notrial|yeartrial|noprices`: the paywall as it is then.
+        switch UserDefaults.standard.string(forKey: "debug.plusSample") {
+        case "notrial": for i in plans.indices { plans[i].trial = nil }
+        case "yeartrial": for i in plans.indices where !plans[i].yearly { plans[i].trial = nil }
+        case "noprices": plans = []
+        default: break
+        }
+        #endif
         goOnSale()
         let owned = UserDefaults.standard.bool(forKey: Self.demoOwnedKey)
         if active != owned { active = owned }
@@ -366,7 +375,8 @@ enum TrialReminder {
 
     static func possible() async -> Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "debug.canRemind") { return true }     // the page as with notifications on
+        // YES or NO: the page as with notifications on or off
+        if UserDefaults.standard.object(forKey: "debug.canRemind") != nil { return UserDefaults.standard.bool(forKey: "debug.canRemind") }
         #endif
         return await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .denied
     }

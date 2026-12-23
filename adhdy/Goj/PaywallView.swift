@@ -1,15 +1,14 @@
 import SwiftUI
 
-/// The Mei Plus paywall (test page 2026-12-19, real since 2026-12-21). Four calm pages since
-/// 2026-12-22, one thing on each (the owner found the small print under the button ugly and sent
-/// another app's paywall; the idea of the steps only): the pictures, free and Plus side by side, Mei's promise to remind you before
-/// the free days end (only with a trial), then the plans with one line under them.
+/// The Mei Plus paywall (test page 2026-12-19, real since 2026-12-21). Three calm pages
+/// (four until 2026-12-23, when the owner asked for the last two in one): the pictures, free and Plus
+/// side by side, then the free days as a small line of stops over the two plans.
 /// Apple's rules it follows (guideline 3.1.2 and the subscriptions page): where you pay, the name,
 /// length, price and what you get are on the page, the billed amount is the biggest price, Restore, the
 /// terms and the privacy policy work, nothing hides the X, there is no trial switch, no countdown and
 /// no made-up discount.
 struct PaywallView: View {
-    private enum Page { case pictures, compare, reminder, plans }
+    private enum Page { case pictures, compare, plans }
 
     /// Set where the page is not a cover (the end of the welcome): what closing it does.
     var onClose: (() -> Void)?
@@ -29,9 +28,6 @@ struct PaywallView: View {
     @State private var canRemind = true
 
     private var plan: PlusPlan? { plus.plans.first { $0.id == pick } }
-    /// The plan the free days on the way are about: the picked one, or the other if only that has a trial.
-    private var trialPlan: PlusPlan? { plan?.trial != nil ? plan : plus.plans.first { $0.trial != nil } }
-    private var trial: String? { trialPlan?.trial }
 
     var body: some View {
         ZStack {
@@ -51,12 +47,15 @@ struct PaywallView: View {
         .task { await play() }
         #if DEBUG
         .onAppear {
+            // `-debug.paywallPage 3 -debug.paywallPick monthly` opens a page at once.
+            let d = UserDefaults.standard
+            if d.string(forKey: "debug.paywallPick") == "monthly" { pick = MeiPlus.monthlyID }
+            switch d.integer(forKey: "debug.paywallPage") { case 2: page = .compare; case 3: page = .plans; default: break }
             guard FilmCue.name == "paywall" else { return }
             FilmCue.wait {
                 switch page {
                 case .pictures: show(.compare)
-                case .compare: next()
-                case .reminder: show(.plans)
+                case .compare: show(.plans)
                 case .plans: choose(plus.plans.first { $0.id != pick }?.id ?? pick)
                 }
             }
@@ -114,7 +113,6 @@ struct PaywallView: View {
                 switch page {
                 case .pictures: picturesPage.transition(turn)
                 case .compare: comparePage.transition(turn)
-                case .reminder: reminderPage.transition(turn)
                 case .plans: plansPage.transition(turn)
                 }
             }
@@ -136,8 +134,6 @@ struct PaywallView: View {
     private func show(_ to: Page) {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.86)) { page = to }
     }
-
-    private func next() { show(trial == nil ? .plans : .reminder) }
 
     private var topBar: some View {
         HStack {
@@ -308,11 +304,11 @@ struct PaywallView: View {
             }
             .padding(.horizontal, wide ? 18 : 26)
             Spacer(minLength: 14)
-            bigButton(trial == nil ? "See the plans" : "Continue") {
+            bigButton("See the plans") {
                 Haptics.typeTick()
-                next()
+                show(.plans)
             }
-            .background { if trial != nil && !reduceMotion { TrialTimelineWarmUp() } }      // unseen behind the button
+            .background { if !reduceMotion { TrialTimelineWarmUp() } }      // unseen behind the button
             .padding(.bottom, Phone.small ? 16 : 24)
         }
     }
@@ -325,57 +321,27 @@ struct PaywallView: View {
         }
     }
 
-    // MARK: 3. Mei's promise
+    // MARK: 3. The free days and the plans
 
-    private var reminderPage: some View {
-        let days = trialPlan?.trialDays ?? 7
-        let end = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
-        let day = canRemind ? TrialReminder.date(end: end) : nil
-        let last = TrialReminder.cancelBy(end: end)
-        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day()
-        return VStack(spacing: 0) {
-            title(day == nil ? (days == 7 ? "Your first week\n" : "Your first \(days) days\n") : "I'll remind you\n",
-                  blue: day == nil ? (days == 7 ? "is on me" : "are on me") : "before you pay")
-                .padding(.bottom, Phone.small ? 8 : 16)
-            Spacer(minLength: 0)
-            TrialTimeline(stops: [.init(day: "Today", note: "Free days start"),
-                                  .init(day: (day ?? last).formatted(short), note: day == nil ? "Last day to choose" : "I remind you"),
-                                  .init(day: end.formatted(short), note: trialPlan.map { "\($0.price) a \($0.yearly ? "year" : "month")" } ?? "Free days end")],
-                          message: day == nil ? "Keep Plus or not? It's up to you."
-                                              : "I hope you like Plus!",
-                          bell: day != nil, grow: min(grow, 1.25))
-                .frame(maxWidth: .infinity)
-                .frame(height: Phone.small ? 316 : Self.row > 70 ? 430 : 386)
-                .padding(.horizontal, 6)
-            Spacer(minLength: 12)
-            bigButton(day == nil ? "See the plans" : "Remind me") {
-                Haptics.typeTick()
-                guard day != nil else { show(.plans); return }
-                // The system asks here, once, and whatever the answer the page goes on.
-                GojReminders.askPermission { ok in
-                    canRemind = ok
-                    if page == .reminder { show(.plans) }
-                }
-                // The system's question makes the app inactive. If none came up, never wait for its answer.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    if page == .reminder, UIApplication.shared.applicationState == .active { show(.plans) }
-                }
-            }
-            .padding(.bottom, Phone.small ? 16 : 24)
-        }
-    }
-
-    // MARK: 4. The plans
+    /// Room for the free days: the same whatever is picked, so nothing below it moves.
+    private static let story = TrialTimeline.size.height * (row > 70 ? 1.08 : 1)
 
     private var plansPage: some View {
         VStack(spacing: 0) {
             title("Pick the plan\n", blue: "that fits you")
-                .padding(.bottom, Phone.small ? 18 : 32)
+            Spacer(minLength: 6)
+            Group {
+                if let plan, plan.trial != nil { freeDays(plan) } else { noFreeDays }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.story)
+            .padding(.horizontal, 6)
+            Spacer(minLength: 6).frame(maxHeight: 26)
             if plus.plans.isEmpty {
                 noPrices
-                    .frame(height: 200)
+                    .frame(height: 150)
             } else {
-                VStack(spacing: 14) {
+                VStack(spacing: Phone.small ? 8 : 12) {
                     ForEach(plus.plans.sorted { $0.yearly && !$1.yearly }) { planCard($0) }
                 }
                 .padding(.horizontal, 20)
@@ -388,10 +354,8 @@ struct PaywallView: View {
             }
             .font(big(14, .heavy))
             .foregroundStyle(Theme.ink)
-            .padding(.top, 4)
-            Spacer(minLength: 8)
-            if let days = plan?.trialDays, plan?.trial != nil { nothingToday(days) }
-            Spacer(minLength: 8)
+            .padding(.top, Phone.small ? 0 : 4)
+            Spacer(minLength: 0)
 
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? (grow > 1.1 ? plan?.terms.replacingOccurrences(of: ", until", with: ",\nuntil") : plan?.terms) ?? " ")
@@ -413,25 +377,29 @@ struct PaywallView: View {
         }
     }
 
-    /// The one thing between the plans and the button. We have no awards or reviews to show, so it is
-    /// a true promise, shown only with free days. Smaller than the prices (3.1.2).
-    private func nothingToday(_ days: Int) -> some View {
-        HStack(spacing: 16) {
-            SoftPaw().fill(Theme.periSoft).frame(width: 30, height: 30).rotationEffect(.degrees(-18))
-            VStack(spacing: 1) {
-                Text("Nothing to pay today")
-                    .font(big(18, .black))
-                    .foregroundStyle(Theme.ink)
-                Text("Your \(days) free days come first")
-                    .font(big(14, .bold))
-                    .foregroundStyle(Theme.muted)
-                    .contentTransition(.identity)
-            }
-            SoftPaw().fill(Theme.periSoft).frame(width: 30, height: 30).rotationEffect(.degrees(18))
-        }
-        .fixedSize()
-        .transaction { $0.animation = nil }
-        .accessibilityElement(children: .combine)
+    /// When Mei's message comes, or nil when the phone would not show it: then none is promised.
+    private func reminderDay(_ p: PlusPlan) -> Date? {
+        canRemind && p.trial != nil ? TrialReminder.date(end: freeEnd(p)) : nil
+    }
+    private func freeEnd(_ p: PlusPlan) -> Date { Calendar.current.date(byAdding: .day, value: p.trialDays, to: Date()) ?? Date() }
+
+    /// The picked plan's own free days. The price is on its card and in the line over the button, so not here.
+    private func freeDays(_ p: PlusPlan) -> some View {
+        let end = freeEnd(p), day = reminderDay(p)
+        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day()
+        return TrialTimeline(stops: [.init(day: "Today", note: "Free days start"),
+                                     .init(day: (day ?? TrialReminder.cancelBy(end: end)).formatted(short), note: day == nil ? "Last day to choose" : "I remind you"),
+                                     .init(day: end.formatted(short), note: "First payment")],
+                             bell: day != nil, grow: min(grow, 1.25))
+    }
+
+    /// Without free days (or without prices) nothing is promised: Mei in the first Plus set stands there.
+    private var noFreeDays: some View {
+        let high = Self.story * 0.86
+        return GojDressed(wearing: [.strawberryBonnet, .ginghamKerchief, .strawberryPicnic], act: .stand, eyes: .happy, happy: true)
+            .frame(width: high * 510 / 540, height: high)
+            .shadow(color: Theme.periShadow, radius: 10, y: 8)
+            .accessibilityHidden(true)
     }
 
     /// No prices, nothing to buy: say so and offer to try again, never a made-up price.
@@ -510,7 +478,7 @@ struct PaywallView: View {
                 .minimumScaleFactor(0.6)
             }
             .padding(.horizontal, 16)
-            .frame(height: Phone.small ? (grow > 1.1 && p.save != nil ? 98 : 78) : Self.row > 70 ? 104 : grow > 1.1 && p.save != nil ? 106 : 98)
+            .frame(height: grow > 1.1 && p.save != nil ? 92 : Phone.small ? 66 : Self.row > 70 ? 92 : 80)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
                 .shadow(color: on ? Theme.periShadow : .clear, radius: 12, y: 6))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 2.5))
@@ -539,6 +507,9 @@ struct PaywallView: View {
         busy = true
         note = nil
         Task {
+            // The timeline promised a message, so the system asks here, once, before the free days start.
+            // Whatever the answer, it goes on; after a no the timeline promises nothing any more.
+            if reminderDay(plan) != nil { canRemind = await askToRemind() }
             let outcome = await plus.buy(plan)
             busy = false
             switch outcome {
@@ -546,6 +517,22 @@ struct PaywallView: View {
             case .cancelled: break               // their choice: say nothing
             case .waiting: note = "Waiting for approval. Mei Plus opens by itself after that."
             case .failed: note = "That didn't work. Check your connection and try again."
+            }
+        }
+    }
+
+    /// The system's question makes the app inactive. If none came up in 1.5 s, never wait for its answer.
+    private func askToRemind() async -> Bool {
+        await withCheckedContinuation { go in
+            var answered = false
+            func answer(_ ok: Bool) {
+                guard !answered else { return }
+                answered = true
+                go.resume(returning: ok)
+            }
+            GojReminders.askPermission { answer($0) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                if UIApplication.shared.applicationState == .active { answer(canRemind) }
             }
         }
     }

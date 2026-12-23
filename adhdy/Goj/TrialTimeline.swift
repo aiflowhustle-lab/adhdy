@@ -1,25 +1,22 @@
 import SwiftUI
 
 /// The free days as a small story (owner, 2026-12-22: "a cool animation, detailed, like the one after we
-/// choose our cat, showing an animating timeline of things until the trial ends"), on the paywall's
-/// reminder page. A line is drawn with three stops. Mei hops in on Today, hops on to the reminder day
-/// with the line filling behind, the bell rings and Mei's message drops in above, then a light runs on
-/// to the day the free days end. About 5.5 seconds, then a nine second round of small things.
+/// choose our cat, showing an animating timeline of things until the trial ends"), over the paywall's
+/// plans (smaller since 2026-12-23 and without Mei's message above it: the last two pages became one).
+/// A line is drawn with three stops. Mei hops in on Today, hops on to the reminder day with the line
+/// filling behind, the bell rings, then a light runs on to the day the free days end. About 5.5 seconds, then a nine second round of small things.
 /// Every piece is a pure function of the time, on one `Beat`. Reduce Motion: the finished picture.
 struct TrialTimeline: View {
     struct Stop: Equatable { var day: String; var note: String }
 
     var stops: [Stop]                 // three
-    /// What the message says, and whether it is a real one to come (a bell) or only a kind word (a heart).
-    var message: String
+    /// Whether a message will really come (a bell) or not (a heart).
     var bell: Bool
     /// Bigger words at the big text sizes (1 to 1.25).
     var grow: CGFloat = 1
 
-    /// Air between Mei's message and the line below (owner, 2026-12-22: "push the timeline a little down
-    /// and the notification up"). None on the smallest phones, where there is no room for it.
-    static let air = Phone.small ? 0.0 : 48.0
-    static let size = CGSize(width: 362, height: 336 + air)
+    static let mei = Phone.small ? 86.0 : 108.0            // how wide Mei is
+    static let size = CGSize(width: 362, height: Story.line + 68)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.distantFuture
@@ -31,15 +28,15 @@ struct TrialTimeline: View {
             let k = min(g.size.width / Self.size.width, g.size.height / Self.size.height, 1.12)
             Group {
                 if reduceMotion {
-                    TimelineScene(t: Story.settled, pet: 9, stops: stops, message: message, bell: bell, grow: grow)
+                    TimelineScene(t: Story.settled, pet: 9, stops: stops, bell: bell, grow: grow)
                 } else {
                     TimelineView(Beat(fps: 60)) { c in
                         TimelineScene(t: held ?? max(0, c.date.timeIntervalSince(start)), pet: c.date.timeIntervalSince(petted),
-                                      stops: stops, message: message, bell: bell, grow: grow)
+                                      stops: stops, bell: bell, grow: grow)
                     }
                 }
             }
-            .overlay { RisingHearts(trigger: hearts).position(x: Story.stop[1], y: 118 + Self.air) }
+            .overlay { RisingHearts(trigger: hearts).position(x: Story.stop[1], y: Story.feet - 0.7 * Self.mei) }
             .frame(width: Self.size.width, height: Self.size.height)
             .scaleEffect(k)
             .frame(width: g.size.width, height: g.size.height)
@@ -109,20 +106,19 @@ struct TrialTimelineWarmUp: View {
 
 private enum Story {
     static let stop: [Double] = [58, 181, 304]
-    static let line = 244.0 + TrialTimeline.air                    // where the line runs; Mei's feet are just above it
-    static let feet = 226.0 + TrialTimeline.air
+    static let feet = TrialTimeline.mei * 1.03             // Mei's ears are at the top
+    static let line = feet + 18                            // where the line runs, just under the feet
 
     struct Hop { var from, to, x0, x1, up: Double }
-    static let hops = [Hop(from: 0.55, to: 0.95, x0: -95, x1: 58, up: 58),
-                       Hop(from: 1.72, to: 2.04, x0: 58, x1: 116, up: 32),
-                       Hop(from: 2.14, to: 2.54, x0: 116, x1: 181, up: 50)]
-    static let drop = 2.86                     // the message comes down
-    static let lands = 3.12
+    static let hops = [Hop(from: 0.55, to: 0.95, x0: -95, x1: 58, up: 32),
+                       Hop(from: 1.72, to: 2.04, x0: 58, x1: 116, up: 19),
+                       Hop(from: 2.14, to: 2.54, x0: 116, x1: 181, up: 30)]
+    static let lands = 3.12                    // the bell rings
     static let run = 3.95                      // the light leaves for the last day
     static let arrives = 4.50
     static let settled = 5.6
     static let round = 9.0
-    /// Each landing, the message, the bell's second ring, the last day.
+    /// Each landing, the bell, its second ring, the last day.
     static let taps = [0.95, 2.04, 2.54, lands, lands + 0.16, arrives]
 
     static func seg(_ t: Double, _ a: Double, _ b: Double) -> Double { max(0, min(1, (t - a) / (b - a))) }
@@ -208,16 +204,20 @@ private struct TimelineScene: View {
     var t: Double
     var pet: Double                    // seconds since the last tap
     var stops: [TrialTimeline.Stop]
-    var message: String
     var bell: Bool
     var grow: CGFloat = 1
 
-    /// The bell's swing in degrees: at the message, and once in every round.
+    /// The bell's swing in degrees: in the story, and once in every round.
     private var swing: Double {
         var d = 0.0
         if t > Story.lands { d += 26 * exp(-2.6 * (t - Story.lands)) * sin((t - Story.lands) * 2 * .pi * 3.4) }
         if let u = Story.idle(t), u > 5.2 { d += 20 * exp(-2.8 * (u - 5.2)) * sin((u - 5.2) * 2 * .pi * 3.4) }
         return bell ? d : 0
+    }
+    /// With no message to come the middle stop is a heart, and it beats where the bell would ring.
+    private var beat: Double {
+        guard !bell else { return 0 }
+        return 0.3 * (Story.ring(t, Story.lands, hz: 2.4, decay: 5) + (Story.idle(t).map { Story.ring($0, 5.2, hz: 2.4, decay: 5) } ?? 0))
     }
 
     var body: some View {
@@ -227,8 +227,7 @@ private struct TimelineScene: View {
                 badge(i).position(x: Story.stop[i], y: Story.line)
                 label(i).position(x: Story.stop[i], y: Story.line + 48)
             }
-            note.position(x: 181, y: 34)
-            if t > Story.hops[0].from { TrialMei(pose: .init(t: t, pet: pet)) }
+            if t > Story.hops[0].from { TrialMei(pose: .init(t: t, pet: pet, bell: bell)) }
         }
         .frame(width: TrialTimeline.size.width, height: TrialTimeline.size.height, alignment: .topLeading)
         .allowsHitTesting(false)
@@ -322,6 +321,7 @@ private struct TimelineScene: View {
                 case 0: SoftPaw().frame(width: 19, height: 19)
                 case 1: Image(systemName: bell ? "bell.fill" : "heart.fill").font(.system(size: 16, weight: .black))
                         .rotationEffect(.degrees(swing), anchor: .top)
+                        .scaleEffect(1 + beat)
                 default: Image(systemName: "creditcard.fill").font(.system(size: 13, weight: .black))
                 }
             }
@@ -349,43 +349,6 @@ private struct TimelineScene: View {
         .opacity(Story.smooth(p))
         .offset(y: 12 * (1 - Story.back(p)))
     }
-
-    // MARK: Mei's message
-
-    /// Looks like the message that will really come.
-    private var note: some View {
-        let p = Story.seg(t, Story.drop, Story.lands)
-        let settle = Story.ring(t, Story.lands, hz: 2.3, decay: 6)
-        var nudge = 0.0
-        if let u = Story.idle(t), u > 5.2 { nudge = 4 * exp(-5 * (u - 5.2)) * sin((u - 5.2) * 2 * .pi * 2.6) }
-        return HStack(spacing: 11) {
-            Image("AppIconPicture")                  // the app's icon, as iOS puts it on a message
-                .resizable().scaledToFit()
-                .frame(width: 42, height: 42)
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("Mei").font(Theme.font(15 * grow, .black, scales: false)).foregroundStyle(Theme.ink)
-                    Spacer()
-                    Text(stops[1].day).font(Theme.font(12 * grow, .heavy, scales: false)).foregroundStyle(Theme.muted)
-                }
-                Text(message)
-                    .font(Theme.font(14 * grow, .heavy, scales: false))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(width: 304 + (grow - 1) * 120, height: 64)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white)
-            .shadow(color: Theme.periShadow, radius: 12, y: 7))
-        .scaleEffect(x: 1 + 0.05 * settle, y: 1 - 0.09 * settle)
-        .rotationEffect(.degrees(nudge * 0.5))
-        .offset(y: -70 * (1 - Story.out(p)) + nudge)
-        .scaleEffect(0.8 + 0.2 * Story.out(p))
-        .opacity(Story.seg(p, 0, 0.5))
-    }
 }
 
 // MARK: - Mei
@@ -397,7 +360,7 @@ private struct TrialPose {
     var ears = 0.0, flick = 0.0, tail = 0.0
     var eyes = "Open", mouth = "Small", blush = 0.0
 
-    init(t: Double, pet: Double) {
+    init(t: Double, pet: Double, bell: Bool) {
         let at = Story.place(t), spring = TrialSprings.shared.at(t)
         x = at.x; up = at.up
         var squash = Story.squash(t)
@@ -418,9 +381,9 @@ private struct TrialPose {
         if at.up > 6 { eyes = "Happy"; mouth = "Open" }
         else if t > 0.95 && t < 1.30 { eyes = "Happy"; mouth = "W" }
         else if t > 1.34 && t < 1.72 { eyes = "LookR" }
-        else if t > 2.54 && t < Story.drop - 0.06 { eyes = "Down" }                  // the bell under the paws
-        // The message drops in: a start, a raised paw, then pleased with the plan.
-        else if t >= Story.drop - 0.06 && t < Story.lands + 0.22 { eyes = "Wide"; mouth = "O" }
+        else if t > 2.54 && t < Story.lands - 0.06 { eyes = "Down" }                  // the bell under the paws
+        // The bell rings: a start, a raised paw, then pleased with the plan.
+        else if t >= Story.lands - 0.06 && t < Story.lands + 0.22 { eyes = bell ? "Wide" : "Down"; mouth = bell ? "O" : "Small" }
         else if t >= Story.lands + 0.22 && t < Story.run { eyes = "Happy"; mouth = "Open"; blush = Story.hold(t, Story.lands + 0.22, Story.run, 0.2) }
         else if t >= Story.run && t < Story.arrives + 0.2 { eyes = "LookR" }         // follows the light
         else if t >= Story.arrives + 0.3 && t < Story.settled - 0.1 { eyes = "Wink"; mouth = "Open"; blush = Story.hold(t, Story.arrives + 0.3, Story.settled - 0.1) }
@@ -439,7 +402,7 @@ private struct TrialPose {
                 blush = k; eyes = "Happy"; tilt += 3 * k * sin((u - 2.9) * 2 * .pi * 0.9)
                 arm = "Yawn"; armTurn = -24 * (1 - k)
             }
-            if u > 5.2 && u < 5.55 { eyes = "Wide"; mouth = "O" }
+            if bell && u > 5.2 && u < 5.55 { eyes = "Wide"; mouth = "O" }
             if u > 5.2 { squash += 0.06 * Story.ring(u, 5.2, hz: 2.8, decay: 7); ears += 10 * Story.ring(u, 5.2, hz: 3.1, decay: 5) }
             if u > 5.9 && u < 6.6 { eyes = "LookR" }
             if raise(6.9, 8.5, u) {
@@ -475,7 +438,7 @@ private struct TrialPose {
 /// Mei from Home's parts in the coat, standing on the line.
 private struct TrialMei: View {
     var pose: TrialPose
-    private let wide = 138.0
+    private let wide = TrialTimeline.mei
 
     private func at(_ x: CGFloat, _ y: CGFloat) -> UnitPoint { UnitPoint(x: x / 510, y: y / 540) }
     private func part(_ name: String) -> some View { Image(name).resizable().scaledToFit() }
@@ -486,7 +449,7 @@ private struct TrialMei: View {
         ZStack(alignment: .topLeading) {
             Ellipse()
                 .fill(Theme.action.opacity(0.16))
-                .frame(width: 84, height: 9)
+                .frame(width: wide * 0.61, height: 8)
                 .scaleEffect(1 - min(0.5, pose.up / 110))
                 .position(x: pose.x, y: Story.feet - 1)
             ZStack {
