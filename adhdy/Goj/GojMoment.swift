@@ -342,7 +342,7 @@ private struct TripRevealView: View {
                             .opacity(cardIn ? 1 : 0)
                             .zIndex(1)
                     }
-                    goj(k)
+                    goj(k, page: geo.size.width)
                         .padding(.top, souvenir == nil ? 0 : -10 * k)
                     texts
                     // Before the gift opens the scene sits in the middle of the page; the chips
@@ -367,10 +367,11 @@ private struct TripRevealView: View {
 
     // MARK: Goj
 
-    private func goj(_ k: CGFloat) -> some View {
-        Button(action: open) {
+    private func goj(_ k: CGFloat, page: CGFloat) -> some View {
+        let height = (souvenir == nil ? 290 : 232) * k * (opened ? 1 : 1.14)
+        return Button(action: open) {
             GojRig(pose: .gift(opened: opened), delay: 0.55)
-                .frame(height: (souvenir == nil ? 290 : 232) * k * (opened ? 1 : 1.14))
+                .frame(height: height)
         }
         .buttonStyle(QuietPress())          // the plain style greys him for a moment when pressed
         .allowsHitTesting(!opened)          // not .disabled: that would grey him out
@@ -378,15 +379,21 @@ private struct TripRevealView: View {
         .opacity(gojIn ? 1 : 0)
         .background { ZStack { MomentRays(); BurstRing(fired: burst) }.opacity(gojIn ? 1 : 0) }
         .overlay { MomentSparkles().opacity(opened ? 1 : 0) }
-        .overlay(alignment: .topTrailing) { storyBubble(k) }
+        .overlay(alignment: .topTrailing) {
+            storyBubble(k, room: (page - height * GojRig.canvas.width / GojRig.canvas.height) / 2 - 14)
+        }
         .accessibilityLabel(opened ? "\(MeiName.shown) with the open gift" : "Open the gift")
     }
 
     /// "Mei's back!" in the welcome's speech bubble at her right, tail toward her (owner, 2026-12-18:
-    /// one font; the story stands alone under her). Gone once the gift is open.
-    private func storyBubble(_ k: CGFloat) -> some View {
-        return Text("\(MeiName.shown)'s back!")
-            .font(Theme.font(17, .black, scales: false))
+    /// one font; the story stands alone under her). Gone once the gift is open. `room` is how far it may
+    /// reach past her picture's right side: it moves left rather than leave the screen, and a longer
+    /// nickname takes two lines so it does not cover her face.
+    private func storyBubble(_ k: CGFloat, room: CGFloat) -> some View {
+        let long = MeiName.shown.count > 5
+        let beside = (souvenir == nil ? 60 : 35) * k          // how far in from her picture's right side it starts
+        return Text("\(MeiName.shown)'s\(long ? "\n" : " ")back!")
+            .font(Theme.font(MeiName.shown.count > 10 ? 15 : 17, .black, scales: false))
             .foregroundStyle(GojoColor.ink)
             .multilineTextAlignment(.center)
             .lineSpacing(1)
@@ -401,7 +408,8 @@ private struct TripRevealView: View {
             )
             .scaleEffect(k * (textIn && !opened ? 1 : 0.6), anchor: .bottomLeading)
             .opacity(textIn && !opened ? 1 : 0)
-            .offset(x: (souvenir == nil ? 34 : 86) * k, y: (souvenir == nil ? 22 : 24) * k)
+            .alignmentGuide(.trailing) { max(beside, $0.width * k - room) }
+            .offset(y: (souvenir == nil ? 22 : 24) * k)
             .allowsHitTesting(false)
             .accessibilityLabel("\(MeiName.shown)'s back!")
             .accessibilityAddTraits(.isHeader)
