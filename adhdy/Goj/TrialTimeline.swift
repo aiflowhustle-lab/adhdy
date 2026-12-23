@@ -13,6 +13,8 @@ struct TrialTimeline: View {
     /// What the message says, and whether it is a real one to come (a bell) or only a kind word (a heart).
     var message: String
     var bell: Bool
+    /// Bigger words at the big text sizes (1 to 1.25).
+    var grow: CGFloat = 1
 
     /// Air between Mei's message and the line below (owner, 2026-12-22: "push the timeline a little down
     /// and the notification up"). None on the smallest phones, where there is no room for it.
@@ -29,11 +31,11 @@ struct TrialTimeline: View {
             let k = min(g.size.width / Self.size.width, g.size.height / Self.size.height, 1.12)
             Group {
                 if reduceMotion {
-                    TimelineScene(t: Story.settled, pet: 9, stops: stops, message: message, bell: bell)
+                    TimelineScene(t: Story.settled, pet: 9, stops: stops, message: message, bell: bell, grow: grow)
                 } else {
                     TimelineView(Beat(fps: 60)) { c in
                         TimelineScene(t: held ?? max(0, c.date.timeIntervalSince(start)), pet: c.date.timeIntervalSince(petted),
-                                      stops: stops, message: message, bell: bell)
+                                      stops: stops, message: message, bell: bell, grow: grow)
                     }
                 }
             }
@@ -208,6 +210,7 @@ private struct TimelineScene: View {
     var stops: [TrialTimeline.Stop]
     var message: String
     var bell: Bool
+    var grow: CGFloat = 1
 
     /// The bell's swing in degrees: at the message, and once in every round.
     private var swing: Double {
@@ -334,10 +337,10 @@ private struct TimelineScene: View {
         let p = Story.seg(t, lit[i] + 0.06, lit[i] + 0.42)
         return VStack(spacing: 1) {
             Text(stops[i].day)
-                .font(Theme.font(16, .black, scales: false))
+                .font(Theme.font(16 * min(grow, 1.08), .black, scales: false))
                 .foregroundStyle(Theme.ink)
             Text(stops[i].note)
-                .font(Theme.font(13, .heavy, scales: false))
+                .font(Theme.font(13 * min(grow, 1.16), .heavy, scales: false))
                 .foregroundStyle(i == 1 ? Theme.action : Theme.muted)
         }
         .lineLimit(1)
@@ -362,19 +365,19 @@ private struct TimelineScene: View {
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("Mei").font(Theme.font(15, .black, scales: false)).foregroundStyle(Theme.ink)
+                    Text("Mei").font(Theme.font(15 * grow, .black, scales: false)).foregroundStyle(Theme.ink)
                     Spacer()
-                    Text(stops[1].day).font(Theme.font(12, .heavy, scales: false)).foregroundStyle(Theme.muted)
+                    Text(stops[1].day).font(Theme.font(12 * grow, .heavy, scales: false)).foregroundStyle(Theme.muted)
                 }
                 Text(message)
-                    .font(Theme.font(14, .heavy, scales: false))
+                    .font(Theme.font(14 * grow, .heavy, scales: false))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
         }
         .padding(.horizontal, 12)
-        .frame(width: 304, height: 64)
+        .frame(width: 304 + (grow - 1) * 120, height: 64)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white)
             .shadow(color: Theme.periShadow, radius: 12, y: 7))
         .scaleEffect(x: 1 + 0.05 * settle, y: 1 - 0.09 * settle)
