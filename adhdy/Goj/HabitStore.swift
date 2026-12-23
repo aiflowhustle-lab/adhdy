@@ -568,9 +568,11 @@ final class HabitStore: ObservableObject {
 
     private func didWin(on day: Date) -> Bool { wins(on: day) > 0 }
 
-    var winsThisWeek: Int {
-        guard let week = weekCalendar.dateInterval(of: .weekOfYear, for: Date()) else { return 0 }
-        return completions.filter { week.contains($0.date) }.count
+    /// Every tick from Monday to Sunday of `now`'s week. The one count of "this week": Me and the
+    /// week recap both use it, so they always say the same number.
+    func ticks(inWeekOf now: Date = Date()) -> [Completion] {
+        guard let week = weekCalendar.dateInterval(of: .weekOfYear, for: now) else { return [] }
+        return completions.filter { $0.date >= week.start && $0.date < week.end }
     }
 
     // MARK: Free days

@@ -57,7 +57,8 @@ struct MeInsightsEntry: View {
     @EnvironmentObject private var store: HabitStore
 
     var body: some View {
-        let data = InsightData(store: store, span: 7)
+        // Monday to Sunday, the same count as "Your week" (the screen inside has its own ranges).
+        let done = MeFacts(store: store).tickedThisWeek
         Button {
             Haptics.tap()
             open()
@@ -68,7 +69,7 @@ struct MeInsightsEntry: View {
                     Text("Insights")
                         .font(Theme.font(18, .heavy))
                         .foregroundStyle(Theme.ink)
-                    Text(data.ticks == 0 ? "Your mood and goals" : "\(data.ticks) \(data.ticks == 1 ? "goal" : "goals") done this week")
+                    Text(done == 0 ? "Your mood and goals" : "\(done) \(done == 1 ? "goal" : "goals") done this week")
                         .font(Theme.font(14, .semibold))
                         .foregroundStyle(Theme.muted)
                 }

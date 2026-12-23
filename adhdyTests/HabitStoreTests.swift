@@ -57,6 +57,27 @@ final class HabitStoreTests: XCTestCase {
         for m in 1...12 { XCTAssertNotNil(UIImage(named: Keepsake.asset(m)), Keepsake.name(m)) }
     }
 
+    // MARK: This week
+
+    func testMeAndTheWeekRecapCountTheSameWeek() throws {
+        let monday = try XCTUnwrap(cal.date(from: DateComponents(year: 2026, month: 12, day: 14)))
+        // Two ticks last week (Sunday the 13th is only three days ago), four this week, one on the next Monday.
+        let s = store(ticked: [10, 13, 14, 14, 15, 16, 21])
+        XCTAssertEqual(s.ticks(inWeekOf: now).count, 4, "last Sunday belongs to last week")
+        XCTAssertEqual(s.weekRecap(startingAt: monday).ticks, 4)
+
+        // The same with today's real date, as Me and the recap ask for it.
+        let start = try XCTUnwrap(s.weekCalendar.dateInterval(of: .weekOfYear, for: Date())?.start)
+        let id = UUID(), defaults = scratch()
+        let dates = [start.addingTimeInterval(-3600), start, Date()]         // Sunday 11 pm, Monday 0:00, now
+        let snap = HabitStore.Snapshot(habits: [], completions: dates.map { Completion(habitID: id, date: $0) },
+                                       paws: 0, tripIndex: 0, giftsReady: 0, startDate: start.addingTimeInterval(-86400 * 3))
+        defaults.set(try JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        let live = HabitStore(defaults: defaults, live: false)
+        XCTAssertEqual(MeFacts(store: live).tickedThisWeek, 2)
+        XCTAssertEqual(live.weekSoFar.ticks, 2)
+    }
+
     // MARK: Nothing gets lost (2026-12-16)
 
     private func json(_ s: HabitStore.Snapshot) -> [String: Any] {

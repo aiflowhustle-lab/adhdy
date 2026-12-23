@@ -41,7 +41,7 @@ extension HabitStore {
     func weekRecap(startingAt start: Date) -> WeekRecap {
         let cal = weekCalendar
         let end = cal.date(byAdding: .day, value: 7, to: start) ?? start
-        let week = completions.filter { $0.date >= start && $0.date < end }
+        let week = ticks(inWeekOf: start)
         let days: [WeekRecap.Day] = (0..<7).map { offset in
             guard let day = cal.date(byAdding: .day, value: offset, to: start) else { return .open }
             switch status(of: day) {

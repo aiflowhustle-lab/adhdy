@@ -29,11 +29,7 @@ struct MeFacts {
         }
         return counts.max { $0.value < $1.value }?.key
     }
-    var tickedThisWeek: Int {
-        guard let monday = store.thisWeek.first else { return 0 }
-        let start = Calendar.current.startOfDay(for: monday)
-        return store.completions.filter { $0.date >= start }.count
-    }
+    var tickedThisWeek: Int { store.ticks(inWeekOf: Date()).count }
     var questsFound: Int {
         Set(store.choreLogs.map(\.chore)).reduce(into: Set<Int>()) { found, name in
             if let i = Chore.index(named: name) { found.insert(i) }
