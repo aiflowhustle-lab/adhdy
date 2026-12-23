@@ -174,7 +174,7 @@ final class MeiPlus: ObservableObject {
         guard let product = plan.product else {
             guard demo else { return .failed }
             UserDefaults.standard.set(true, forKey: Self.demoOwnedKey)
-            demoTrial = plan.trial != nil
+            demoTrial = plan.trial == nil ? nil : plan.trialDays
             useDemo()
             return .bought
         }
@@ -212,7 +212,7 @@ final class MeiPlus: ObservableObject {
     nonisolated static let demoOwnedKey = "goj.plus.demoOwned"
     var demo: Bool { BuildInfo.isTesting && UserDefaults.standard.bool(forKey: Self.demoKey) }
 
-    private var demoTrial = false
+    private var demoTrial: Int?
 
     func setDemo(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Self.demoKey)
@@ -231,8 +231,8 @@ final class MeiPlus: ObservableObject {
         goOnSale()
         let owned = UserDefaults.standard.bool(forKey: Self.demoOwnedKey)
         if active != owned { active = owned }
-        inTrial = owned && demoTrial
-        until = owned ? Calendar.current.date(byAdding: inTrial ? .day : .year, value: inTrial ? 7 : 1, to: Date()) : nil
+        inTrial = owned && demoTrial != nil
+        until = owned ? Calendar.current.date(byAdding: inTrial ? .day : .year, value: inTrial ? demoTrial ?? 7 : 1, to: Date()) : nil
     }
 }
 
@@ -247,14 +247,14 @@ struct PlusPlan: Identifiable, Equatable {
     /// The year's price for one month, rounded up so it never looks cheaper than it is.
     var perMonth: String?
     var save: Int?
-    /// "7 days" (the yearly plan; owner, 2026-12-22, 3 before), when App Store Connect has a free trial and this person can still use it.
+    /// "7 days" on the yearly plan, "3 days" on the monthly one (owner, 2026-12-22), when App Store Connect has a free trial and this person can still use it.
     var trial: String?
     /// The same length in days, for the timeline and its dates.
     var trialDays = 7
     var product: Product?
 
     static let samples = [
-        PlusPlan(id: MeiPlus.monthlyID, yearly: false, price: "$6.99"),
+        PlusPlan(id: MeiPlus.monthlyID, yearly: false, price: "$6.99", trial: "3 days", trialDays: 3),
         PlusPlan(id: MeiPlus.yearlyID, yearly: true, price: "$39.99", perMonth: "$3.34", save: 52, trial: "7 days", trialDays: 7),
     ]
 

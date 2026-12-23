@@ -29,7 +29,9 @@ struct PaywallView: View {
     @State private var canRemind = true
 
     private var plan: PlusPlan? { plus.plans.first { $0.id == pick } }
-    private var trial: String? { plus.plans.first { $0.trial != nil }?.trial }
+    /// The plan the free days on the way are about: the picked one, or the other if only that has a trial.
+    private var trialPlan: PlusPlan? { plan?.trial != nil ? plan : plus.plans.first { $0.trial != nil } }
+    private var trial: String? { trialPlan?.trial }
 
     var body: some View {
         ZStack {
@@ -65,7 +67,7 @@ struct PaywallView: View {
     /// Starts the pictures once the page has slid in, with a tap of vibration on each beat. Closing
     /// the page or going on stops it.
     private func play() async {
-        let wait = 0.3 + UserDefaults.standard.double(forKey: "debug.paywallDelay")   // debug: wait out the opening logo in recordings
+        let wait = 0.2 + UserDefaults.standard.double(forKey: "debug.paywallDelay")   // debug: wait out the opening logo in recordings
         start = Date().addingTimeInterval(wait)
         guard !reduceMotion else { return }
         for at in PaywallTiming.taps {
@@ -77,6 +79,15 @@ struct PaywallView: View {
     }
 
     // MARK: The pages
+
+    /// `-debug.width 375` shows the page as wide as a narrower iPhone.
+    private static var widest: CGFloat {
+        #if DEBUG
+        let w = UserDefaults.standard.double(forKey: "debug.width")
+        if w > 0 { return w }
+        #endif
+        return 520
+    }
 
     private var pages: some View {
         VStack(spacing: 0) {
@@ -91,7 +102,7 @@ struct PaywallView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: 520)
+        .frame(maxWidth: Self.widest)
         .frame(maxWidth: .infinity)
         .background(MeSky())
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -149,10 +160,10 @@ struct PaywallView: View {
     /// `blue`: the part of the title in the app's blue.
     private func title(_ text: String, blue: String = "", read: String? = nil) -> some View {
         (Text(text) + Text(blue).foregroundColor(Theme.action))
-            .font(Theme.font(Phone.small ? 27 : 34, .black, scales: false))
+            .font(Theme.font(Phone.small ? 24 : 27, .black, scales: false))
             .foregroundStyle(Theme.ink)
             .multilineTextAlignment(.center)
-            .lineSpacing(-3)
+            .lineSpacing(-2)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 20)
             .accessibilityAddTraits(.isHeader)
@@ -161,8 +172,8 @@ struct PaywallView: View {
 
     private func line(_ text: String) -> some View {
         Text(text)
-            .font(Theme.font(16, .heavy, scales: false))
-            .foregroundStyle(Theme.ink)
+            .font(Theme.font(15, .bold, scales: false))
+            .foregroundStyle(Theme.muted)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 24)
@@ -174,17 +185,17 @@ struct PaywallView: View {
                 Text(label).opacity(busy ? 0 : 1).transaction { $0.animation = nil }
                 if busy { ProgressView().tint(.white) }
             }
-            .font(Theme.font(18, .black, scales: false))
+            .font(Theme.font(17, .black, scales: false))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .frame(height: Phone.small ? 54 : 60)
+            .frame(height: Phone.small ? 50 : 54)
             .background(Capsule().fill(Theme.action))
             .shadow(color: Theme.periShadow, radius: 12, y: 6)
         }
         .buttonStyle(PressScale())
         .disabled(busy)
         .accessibilityLabel(busy ? "One moment" : label)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 24)
     }
 
     // MARK: 1. The pictures
@@ -221,7 +232,7 @@ struct PaywallView: View {
     ]
 
     private var comparePage: some View {
-        let tall: CGFloat = Phone.small ? 62 : 80, side: CGFloat = Phone.small ? 88 : 98, free: CGFloat = 64
+        let tall: CGFloat = Phone.small ? 52 : 58, side: CGFloat = 78, free: CGFloat = 56
         return VStack(spacing: 0) {
             Spacer(minLength: 8)
             title("More Mei with ", blue: "Plus")
@@ -230,14 +241,14 @@ struct PaywallView: View {
                 HStack(spacing: 0) {
                     Spacer()
                     Text("Free")
-                        .font(Theme.font(17, .heavy, scales: false))
-                        .foregroundStyle(Theme.ink)
+                        .font(Theme.font(15, .bold, scales: false))
+                        .foregroundStyle(Theme.muted)
                         .frame(width: free)
                     Text("Plus")
-                        .font(Theme.font(16, .black, scales: false))
+                        .font(Theme.font(13, .black, scales: false))
                         .foregroundStyle(Theme.action)
-                        .padding(.horizontal, 15)
-                        .frame(height: 31)
+                        .padding(.horizontal, 12)
+                        .frame(height: 24)
                         .background(Capsule().fill(.white))
                         .frame(width: side)
                 }
@@ -246,14 +257,14 @@ struct PaywallView: View {
                 ForEach(Array(Self.rows.enumerated()), id: \.offset) { n, row in
                     HStack(spacing: 0) {
                         Text(row.name)
-                            .font(Theme.font(Phone.small ? 17 : 19, .heavy, scales: false))
+                            .font(Theme.font(15, .bold, scales: false))
                             .foregroundStyle(Theme.ink)
                             .lineSpacing(-2)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
                         if n == 0 {
                             Text("\(MeiPlus.freeGoals)")
-                                .font(Theme.font(23, .black, scales: false))
+                                .font(Theme.font(17, .heavy, scales: false))
                                 .foregroundStyle(Theme.action)
                                 .frame(width: free)
                         } else {
@@ -262,19 +273,19 @@ struct PaywallView: View {
                         PlusTick(turn: n, symbol: n == 0 ? "infinity" : "checkmark").frame(width: side)
                     }
                     .frame(height: tall)
-                    .overlay(alignment: .top) { Rectangle().fill(Theme.ink.opacity(0.09)).frame(height: 1) }
+                    .overlay(alignment: .top) { Rectangle().fill(Theme.ink.opacity(0.07)).frame(height: 1) }
                     .arrives(n)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(n == 0 ? "Goals: \(MeiPlus.freeGoals) for free, no limit in Plus" : "\(row.name.replacingOccurrences(of: "\n", with: " ")): \(row.free ? "free, and in Plus" : "only in Plus")")
                 }
             }
             .background(alignment: .trailing) {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.periSoft)
+                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.periSoft)
                     .overlay { PlusGlints() }
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .frame(width: side)
             }
-            .padding(.horizontal, 26)
+            .padding(.horizontal, 32)
             Spacer(minLength: 14)
             Spacer(minLength: 0)
             bigButton(trial == nil ? "See the plans" : "Continue") {
@@ -288,27 +299,26 @@ struct PaywallView: View {
 
     @ViewBuilder private func mark(_ on: Bool, _ colour: Color) -> some View {
         if on {
-            Image(systemName: "checkmark").font(.system(size: 22, weight: .black)).foregroundStyle(colour)
+            Image(systemName: "checkmark").font(.system(size: 16, weight: .heavy)).foregroundStyle(colour)
         } else {
-            Capsule().fill(Theme.ink.opacity(0.25)).frame(width: 14, height: 3)
+            Capsule().fill(Theme.ink.opacity(0.2)).frame(width: 10, height: 2.5)
         }
     }
 
     // MARK: 3. Mei's promise
 
     private var reminderPage: some View {
-        let end = Calendar.current.date(byAdding: .day, value: plus.plans.first { $0.trial != nil }?.trialDays ?? 7, to: Date()) ?? Date()
+        let end = Calendar.current.date(byAdding: .day, value: trialPlan?.trialDays ?? 7, to: Date()) ?? Date()
         let day = canRemind ? TrialReminder.date(end: end) : nil
         let last = TrialReminder.cancelBy(end: end)
         let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day(), long = Date.FormatStyle.dateTime.weekday(.wide)
-        let price = plus.plans.first { $0.trial != nil }?.price
         return VStack(spacing: 0) {
             Spacer(minLength: 8)
             title(day == nil ? "Try it first.\n" : "I'll remind you\n", blue: day == nil ? "Pay later, or never." : "before you pay")
             Spacer(minLength: 12)
             TrialTimeline(stops: [.init(day: "Today", note: "Free days start"),
                                   .init(day: (day ?? last).formatted(short), note: day == nil ? "Cancel by then" : "I message you"),
-                                  .init(day: end.formatted(short), note: price.map { "\($0) a year" } ?? "Free days end")],
+                                  .init(day: end.formatted(short), note: trialPlan.map { "\($0.price) a \($0.yearly ? "year" : "month")" } ?? "Free days end")],
                           message: day == nil ? "Cancel by \(last.formatted(long)) and pay nothing."
                                               : "Your free days end on \(end.formatted(long)).",
                           bell: day != nil)
@@ -347,17 +357,17 @@ struct PaywallView: View {
                 noPrices
                     .frame(height: 200)
             } else {
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
                     ForEach(plus.plans.sorted { $0.yearly && !$1.yearly }) { planCard($0) }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 24)
             }
             Spacer(minLength: 14)
             Spacer(minLength: 0)
 
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? plan?.terms ?? " ")
-                .font(Theme.font(14, .heavy, scales: false))
+                .font(Theme.font(13, .heavy, scales: false))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .lineLimit(note == nil ? 1 : 2)
@@ -418,21 +428,21 @@ struct PaywallView: View {
         let on = pick == p.id
         let small = p.trial.map { "\($0) free first" } ?? (p.yearly ? "Billed once a year" : "Billed every month")
         return Button { choose(p.id) } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(on ? Theme.action : Theme.ink.opacity(0.35))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Text(p.yearly ? "12 months" : "1 month")
-                            .font(Theme.font(18, .black, scales: false))
+                            .font(Theme.font(16, .black, scales: false))
                             .foregroundStyle(Theme.ink)
                         if let save = p.save {
                             Text("Save \(save)%")
                                 .font(Theme.font(11, .black, scales: false))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 8)
-                                .frame(height: 20)
+                                .frame(height: 19)
                                 .background(Capsule().fill(Theme.action))
                         }
                     }
@@ -446,7 +456,7 @@ struct PaywallView: View {
                 VStack(alignment: .trailing, spacing: 1) {
                     // 3.1.2: the amount that is billed is the biggest price on the page.
                     Text(p.price)
-                        .font(Theme.font(Phone.small ? 21 : 28, .black, scales: false))
+                        .font(Theme.font(20, .black, scales: false))
                         .foregroundStyle(Theme.ink)
                     Text(p.yearly ? "a year" : "a month")
                         .font(Theme.font(13, .bold, scales: false))
@@ -456,10 +466,10 @@ struct PaywallView: View {
                 .minimumScaleFactor(0.6)
             }
             .padding(.horizontal, 16)
-            .frame(height: Phone.small ? 80 : 96)
-            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
+            .frame(height: Phone.small ? 70 : 76)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
                 .shadow(color: on ? Theme.periShadow : .clear, radius: 12, y: 6))
-            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 3))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 2.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
@@ -644,13 +654,13 @@ struct PaywallReveal<Card: View>: View {
     }
     /// After the first reveal has settled, both cards change to the next pair with the same band of
     /// light, the tired one first, then the calm one, and keep taking turns.
-    static var firstSwap: Double { 6.5 }
-    static var swapEvery: Double { 5.5 }
+    static var firstSwap: Double { 5.0 }
+    static var swapEvery: Double { 4.5 }
 
     @ViewBuilder private func change(_ t: Double, w: Double, h: Double, slot: Double) -> some View {
         let enter = spring(t - 0.1, 9, 6.5)
-        let p = ease(clamp((t - PaywallTiming.sweep) / 0.85))                  // the first sweep, on one card
-        let split = spring(t - PaywallTiming.split, 5.2, 4.4)          // a little slower, smooth (owner)
+        let p = ease(clamp((t - PaywallTiming.sweep) / 0.7))                  // the first sweep, on one card
+        let split = spring(t - PaywallTiming.split, 6.0, 5.1)          // a little slower, smooth (owner)
         let float = 3 * sin(t * 1.3) * clamp((t - PaywallTiming.split - 1.15) / 0.8)
         let zoomT = 1.12 - 0.12 * clamp(t / 2.4) + 0.015 * sin(t * 0.7)
         let pairs = Self.pairs, n = pairs.count
@@ -659,7 +669,7 @@ struct PaywallReveal<Card: View>: View {
         let was = pairs[max(0, k - 1) % n], now = pairs[k % n]
         let pl = k == 0 ? 0 : ease(clamp((t - tk) / 0.9))
         let pr = k == 0 ? p : ease(clamp((t - tk - 0.35) / 0.9))
-        let bump = k == 0 ? 0.025 * wobble(t - PaywallTiming.sweep - 0.85, 14, 6) : 0.02 * wobble(t - tk - 1.25, 14, 6)
+        let bump = k == 0 ? 0.025 * wobble(t - PaywallTiming.sweep - 0.7, 14, 6) : 0.02 * wobble(t - tk - 1.25, 14, 6)
         swept(was.tired, true, now.tired, true, pl, zoomT, w: w, h: h)
             .overlay(Color(hex: 0x6E7590).opacity(0.12 * split).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
             .scaleEffect(mix(0.9, 1, split) + (k == 0 ? 0 : 0.015 * wobble(t - tk - 0.9, 14, 6)))
@@ -711,11 +721,11 @@ struct PaywallReveal<Card: View>: View {
 }
 
 enum PaywallTiming {
-    static let sweep = 0.7          // the light starts across the tired picture
-    static let split = 1.7          // the card splits in two
-    static let settled = 3.9        // everything but the slow float is over
+    static let sweep = 0.45         // the light starts across the tired picture
+    static let split = 1.25         // the card splits in two
+    static let settled = 3.1        // everything but the slow float is over
     /// When the reveal taps: the card lands, the sweep starts, the sweep ends, the split.
-    static let taps: [Double] = [0.15, sweep + 0.05, sweep + 0.85, split + 0.05]
+    static let taps: [Double] = [0.15, sweep + 0.05, sweep + 0.7, split + 0.05]
 }
 
 // MARK: - Small Plus pieces for the shops
@@ -729,7 +739,7 @@ private struct PlusTick: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 22, weight: .black))
+            .font(.system(size: 16, weight: .heavy))
             .foregroundStyle(.white)
             .scaleEffect(here || reduceMotion ? 1 : 0.2)
             .opacity(here || reduceMotion ? 1 : 0)
@@ -745,7 +755,7 @@ private struct PlusGlints: View {
     @State private var beat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let paws: [(x: Double, y: Double, size: Double, turn: Double)] = [
-        (0.18, 0.17, 13, -14), (0.84, 0.30, 11, 18), (0.15, 0.46, 11, 10), (0.86, 0.59, 14, -12), (0.17, 0.75, 13, 16), (0.84, 0.90, 11, -8),
+        (0.17, 0.25, 9, -14), (0.85, 0.42, 9, 18), (0.16, 0.66, 9, 10), (0.84, 0.86, 9, -12),
     ]
     var body: some View {
         GeometryReader { g in

@@ -59,7 +59,8 @@ struct StreakView: View {
                     )
             }
             .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
+            .containerRelativeFrame(.horizontal)        // exactly as wide as the screen, whatever is in it
+            .background { UpAndDownOnly() }
             .background(alignment: .top) {
                 VStack(spacing: 0) {
                     LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
@@ -68,6 +69,7 @@ struct StreakView: View {
                 }
             }
         }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .background {
             // Only seen when the page is pulled past its ends: periwinkle above, white below.
             VStack(spacing: 0) { Theme.periLight; Color.white }
@@ -301,6 +303,31 @@ struct StreakView: View {
         .background(Capsule().fill(.white.opacity(0.2)))
         .accessibilityElement(children: .ignore)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+/// Put in the content of a page that scrolls up and down: the page can then never be dragged sideways
+/// (owner's iPhone, 2026-12-22: the streak screen slid left and right).
+struct UpAndDownOnly: UIViewRepresentable {
+    func makeUIView(context: Context) -> Lock { Lock() }
+    func updateUIView(_ view: Lock, context: Context) {}
+
+    final class Lock: UIView {
+        private var watch: NSKeyValueObservation?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            isUserInteractionEnabled = false
+            watch = nil
+            guard window != nil else { return }
+            var up = superview
+            while let v = up, !(v is UIScrollView) { up = v.superview }
+            guard let page = up as? UIScrollView else { return }
+            page.alwaysBounceHorizontal = false
+            page.isDirectionalLockEnabled = true
+            watch = page.observe(\.contentOffset) { page, _ in
+                if page.contentOffset.x != 0 { page.contentOffset.x = 0 }
+            }
+        }
     }
 }
 
