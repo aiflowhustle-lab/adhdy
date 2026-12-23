@@ -1120,3 +1120,21 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(s.today.count, 6)
     }
 }
+
+@MainActor
+final class FriendHelloTests: XCTestCase {
+    func testEveryCardHasWordsThatFitAndMakesAPicture() throws {
+        XCTAssertEqual(Set(FriendHello.all.map(\.id)).count, FriendHello.all.count)
+        for h in FriendHello.all {
+            XCTAssertLessThanOrEqual(h.words.count, FriendHello.longest)
+            let url = try XCTUnwrap(HelloCard.file(h, words: h.words, from: FriendHello.from("Sam"), worn: [.beanie]))
+            let picture = try XCTUnwrap(UIImage(contentsOfFile: url.path))
+            XCTAssertEqual(picture.size.width * picture.scale, (HelloCard.size.width + 44) * 3)
+            #if targetEnvironment(simulator)
+            if let to = ProcessInfo.processInfo.environment["HELLO_OUT"] { try? Data(contentsOf: url).write(to: URL(fileURLWithPath: "\(to)/hello-\(h.id).png")) }
+            #endif
+        }
+        XCTAssertEqual(FriendHello.from("  "), "From me and Mei")
+        XCTAssertEqual(FriendHello.from("Sam"), "From Sam and Mei")
+    }
+}

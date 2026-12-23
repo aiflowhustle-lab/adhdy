@@ -15,6 +15,7 @@ struct ProgressTab: View {
     @State private var showCloset = false
     @State private var showRoom = false
     @State private var showGood = false
+    @State private var showHello = false
     @State private var showJourney = false
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
     @State private var switchTaps = 0
@@ -28,7 +29,7 @@ struct ProgressTab: View {
     @State private var scrolled = false
     @State private var meiPassed = false        // the profile card, where Mei stands, is scrolled away
     private var coverUp: Bool {
-        showMood || showCloset || showRoom || showGood || showStreak || showJourney || showGoals || showWeek || showInsights || showOnboarding
+        showMood || showCloset || showRoom || showGood || showHello || showStreak || showJourney || showGoals || showWeek || showInsights || showOnboarding
     }
     @EnvironmentObject private var nav: GojNav
     // Mei's part (`MeMotion.swift`): a wave on arrival, and a reaction to what changed while away.
@@ -172,6 +173,15 @@ struct ProgressTab: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
+                    // A card from you and Mei (2026-12-22).
+                    Button {
+                        Haptics.tap()
+                        showHello = true
+                    } label: {
+                        MeRow(icon: "icon-chat", title: "Say hello to a friend", note: "Send a small card from you and \(MeiName.shown)") { MeArrow(colour: Theme.muted) }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScale())
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
@@ -261,6 +271,7 @@ struct ProgressTab: View {
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
         .fullScreenCover(isPresented: $showGood) { GoodThingView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showHello) { FriendHelloView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
         .fullScreenCover(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }

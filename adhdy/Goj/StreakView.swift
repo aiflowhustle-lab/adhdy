@@ -9,8 +9,16 @@ struct StreakView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var monthOffset = 0
-    @State private var popped = false
+    @Environment(\.scenePhase) private var scenePhase
+    // The motion (2026-12-22): the number counts up and lands, Mei hops, the bubble opens, then every
+    // few seconds one small thing moves. All still with Reduce Motion.
+    @State private var ready = false
+    @State private var landed = 0               // the number arrived, or was tapped
     @State private var greet = 0
+    @State private var steps: [(GojPet.Face, Double)] = []
+    @State private var bubble = false
+    @State private var beats = [0, 0, 0]        // star, moon, light over the kept days
+    @State private var passed = false           // Mei is scrolled away
     @State private var showKeepsakes = false
     /// From Home: the day Home shows, and what a tap on a day does (go there). Nil from Me.
     var shownDay: Date? = nil
@@ -30,7 +38,7 @@ struct StreakView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 14)
                 Color.clear.frame(height: 44)
-                MonthCalendar(monthOffset: $monthOffset, shownDay: shownDay, pick: onPickDay.map { pick in
+                MonthCalendar(monthOffset: $monthOffset, ready: ready, shine: beats[2], shownDay: shownDay, pick: onPickDay.map { pick in
                     { d in
                         Haptics.tap()
                         pick(d)
@@ -42,10 +50,12 @@ struct StreakView: View {
                     .padding(.bottom, 40)
                     .background(
                         // A white sheet whose top edge is a soft wave, like surf on a beach (owner, 2026-12-18).
-                        SurfShape()
-                            .fill(Color.white)
-                            .padding(.top, -30)
-                            .padding(.bottom, -600)
+                        VStack(spacing: 0) {
+                            Surf(still: reduceMotion || passed || showKeepsakes).frame(height: 40)
+                            Color.white
+                        }
+                        .padding(.top, -30)
+                        .padding(.bottom, -600)
                     )
             }
             .frame(maxWidth: 560)
@@ -71,11 +81,85 @@ struct StreakView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        .onAppear {
-            guard !reduceMotion else { popped = true; return }
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.55).delay(0.15)) { popped = true }
+        .task(id: "\(showKeepsakes)\(passed)\(scenePhase == .active)\(reduceMotion)") { await smallMoves() }
+        .onAppear(perform: arrive)
+        #if DEBUG
+        .onAppear(perform: film)
+        #endif
+    }
+
+    // MARK: Motion
+
+    private func arrive() {
+        guard !ready else { return }
+        #if DEBUG
+        guard FilmCue.name != "streak" || filming else { return }
+        #endif
+        ready = true
+        if reduceMotion { bubble = true; play([(.wave, 1.6), (.proud, 2.4)]) }
+        // With no streak there is no number to run up.
+        else if store.streak == 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { greeting() } }
+    }
+
+    /// The number is up: it lands, Mei hops and says the line.
+    private func greeting() {
+        guard ready, !bubble else { return }
+        if store.streak > 0 { landed += 1; Haptics.typeTick() }
+        play(store.streak > 0 ? [(.happy, 0.9), (.wave, 1.4), (.proud, 2.2)] : [(.wave, 1.6)])
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.62).delay(0.25)) { bubble = true }
+    }
+
+    private func play(_ faces: [(GojPet.Face, Double)]) {
+        steps = faces
+        greet += 1
+    }
+
+    /// Every few seconds one thing moves, never two at once.
+    private func smallMoves() async {
+        guard !reduceMotion, !showKeepsakes, scenePhase == .active else { return }
+        try? await Task.sleep(nanoseconds: 3_400_000_000)
+        var i = 0
+        while !Task.isCancelled {
+            beats[passed ? 2 : i % 3] += 1
+            i += 1
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
         }
     }
+
+    private func tapNumber() {
+        Haptics.tap()
+        landed += 1
+        play([(.cheer2, 1.4)])
+    }
+    private func tapBest() {
+        Haptics.tap()
+        beats[0] += 1
+        play([(.streak, 1.9)])
+    }
+    private func tapRest() {
+        Haptics.tap()
+        beats[1] += 1
+        play([(.yawn, 1.3), (.rest, 2.0)])
+    }
+
+    #if DEBUG
+    /// `-debug.open streak -debug.play streak`: each cue is the next thing a person could do.
+    @State private var filming = false
+    private func film() {
+        guard FilmCue.name == "streak" else { return }
+        var n = 0
+        FilmCue.wait {
+            n += 1
+            switch n {
+            case 1: filming = true; arrive()
+            case 2: tapBest()
+            case 3: tapRest()
+            case 4: monthOffset -= 1
+            default: monthOffset = min(0, monthOffset + 1)
+            }
+        }
+    }
+    #endif
 
     // MARK: Top bar
 
@@ -105,16 +189,23 @@ struct StreakView: View {
 
     private var hero: some View {
         VStack(spacing: -22) {
-            Text("\(store.streak)")
+            CountingText(value: ready ? store.streak : 0, arrived: { if ready, store.streak > 0 { greeting() } }) { "\($0)" }
                 .font(Theme.font(92, .black, scales: false))
                 .foregroundStyle(.white)
-                .contentTransition(.numericText())
-                .scaleEffect(popped ? 1 : 0.6)
+                .keyframeAnimator(initialValue: 1.0, trigger: landed) { number, size in
+                    number.scaleEffect(size, anchor: .bottom)
+                } keyframes: { _ in
+                    CubicKeyframe(1.16, duration: 0.12)
+                    SpringKeyframe(1, duration: 0.6, spring: .init(response: 0.32, dampingRatio: 0.42))
+                }
+                .background { LandingSparks(trigger: landed) }
             Text(store.streak == 1 ? "day in a row" : "days in a row")
                 .font(Theme.font(20, .heavy, scales: false))
                 .foregroundStyle(.white.opacity(0.95))
         }
         .shadow(color: Theme.periShadow, radius: 8, y: 4)
+        .contentShape(Rectangle())
+        .onTapGesture { if store.streak > 0, !reduceMotion { tapNumber() } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(store.streak == 1 ? "1 day in a row" : "\(store.streak) days in a row")
         .accessibilityAddTraits(.isHeader)
@@ -142,6 +233,8 @@ struct StreakView: View {
                         .fill(Color.white)
                         .shadow(color: Theme.periShadow, radius: 12, y: 6)
                 )
+                .scaleEffect(bubble ? 1 : 0.2, anchor: UnitPoint(x: 0.2, y: 1))      // opens from its tail
+                .opacity(bubble ? 1 : 0)
                 .offset(x: 74, y: 12)
                 .accessibilityLabel(line.replacingOccurrences(of: "\n", with: " "))
             ZStack(alignment: .bottom) {
@@ -149,16 +242,14 @@ struct StreakView: View {
                     .fill(.white.opacity(0.22))
                     .frame(width: 148, height: 24)
                     .offset(y: 4)
-                GojPet(cheering: false, playID: greet, playSteps: store.streak > 0 ? [(.wave, 1.6), (.proud, 2.4)] : [(.wave, 1.6)],
+                GojPet(cheering: false, playID: greet, playSteps: steps, playHop: true,
                        wearing: store.worn)
                     .frame(width: 160, height: 170)
             }
             .frame(height: 178, alignment: .bottom)
         }
-        .onAppear {
-            guard greet == 0 else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { greet = 1 }
-        }
+        .stageStops(covered: showKeepsakes, passed: passed)
+        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 40 } action: { passed = $0 }
     }
 
     // MARK: Two small facts
@@ -166,21 +257,32 @@ struct StreakView: View {
     private var chips: some View {
         let left = store.restDaysLeftThisWeek
         return HStack(spacing: 10) {
-            chip(icon: "glossy-star", title: "Best",
-                 value: store.longestStreak == 1 ? "1 day" : "\(store.longestStreak) days")
+            Button(action: tapBest) {
+                chip(icon: "glossy-star", title: "Best",
+                     value: store.longestStreak == 1 ? "1 day" : "\(store.longestStreak) days", move: .turn, beat: beats[0])
+            }
+                .buttonStyle(PressScale())
+                .arrives(1, after: 0.1)
                 .accessibilityLabel("Longest: \(store.longestStreak) days")
-            chip(icon: "glossy-moon", title: "Rest day", value: left > 0 ? "1 left this week" : "Used this week", faded: left == 0)
+            Button(action: tapRest) {
+                chip(icon: "glossy-moon", title: "Rest day", value: left > 0 ? "1 left this week" : "Used this week",
+                     faded: left == 0, move: .sway, beat: beats[1])
+            }
+                .buttonStyle(PressScale())
+                .arrives(2, after: 0.1)
                 .accessibilityLabel(left > 0 ? "Rest day: one left this week. Miss one day a week and your streak stays."
                                              : "Rest day used this week. Miss one day a week and your streak stays.")
         }
     }
 
-    private func chip(icon: String, title: String, value: String, faded: Bool = false) -> some View {
+    private func chip(icon: String, title: String, value: String, faded: Bool = false,
+                      move: IconMove.Kind, beat: Int) -> some View {
         HStack(spacing: 10) {
             Image(icon)
                 .resizable().scaledToFit()
                 .frame(width: 30, height: 30)
                 .opacity(faded ? 0.5 : 1)
+                .iconMove(move, beat)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .font(Theme.font(12, .bold))
@@ -267,19 +369,57 @@ struct Scallop: Shape {
     }
 }
 
-/// White below a gentle wave across the top: rises on the left, dips, rises again at the right.
+/// The sheet's top edge: a gentle wave that rises on the left, dips, rises again at the right, and
+/// slowly breathes like water on a beach.
+private struct Surf: View {
+    var still: Bool
+    @Environment(\.scenePhase) private var phase
+    var body: some View {
+        TimelineView(Beat(fps: 15, paused: still || phase != .active)) { line in
+            SurfShape(t: still ? 0 : line.date.timeIntervalSinceReferenceDate).fill(.white)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 private struct SurfShape: Shape {
+    var t: Double
     func path(in rect: CGRect) -> Path {
+        let a = sin(t / 7 * 2 * .pi) * 6, b = sin(t / 5.2 * 2 * .pi) * 5
         var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: rect.minY + 22))
-        p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY + 14),
-                   control1: CGPoint(x: rect.width * 0.35, y: rect.minY - 10),
-                   control2: CGPoint(x: rect.width * 0.7, y: rect.minY + 30))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY + 22 + b * 0.5))
+        p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY + 14 + a * 0.5),
+                   control1: CGPoint(x: rect.width * 0.35, y: rect.minY - 10 + a),
+                   control2: CGPoint(x: rect.width * 0.7, y: rect.minY + 30 - a))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY + 1))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY + 1))
         p.closeSubpath()
         return p
     }
+}
+
+/// A few white sparks thrown out from behind the number as it lands.
+private struct LandingSparks: View {
+    var trigger: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        ZStack {
+            ForEach(0..<10, id: \.self) { i in
+                let a = Double(i) / 10 * 2 * .pi + 0.3, far = i % 2 == 0 ? 96.0 : 74.0
+                Circle().fill(.white)
+                    .frame(width: i % 2 == 0 ? 7 : 5, height: i % 2 == 0 ? 7 : 5)
+                    .keyframeAnimator(initialValue: Spark(), trigger: reduceMotion ? 0 : trigger) { dot, p in
+                        dot.scaleEffect(p.size).offset(x: cos(a) * far * p.out * 1.15, y: sin(a) * far * p.out * 0.8)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.out) { MoveKeyframe(0.35); CubicKeyframe(1, duration: 0.55); MoveKeyframe(0) }
+                        KeyframeTrack(\.size) { MoveKeyframe(1); LinearKeyframe(1, duration: 0.2); CubicKeyframe(0, duration: 0.35) }
+                    }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    private struct Spark { var out = 0.0; var size = 0.0 }
 }
 
 // MARK: - Month calendar
@@ -289,6 +429,9 @@ private struct SurfShape: Shape {
 private struct MonthCalendar: View {
     @EnvironmentObject private var store: HabitStore
     @Binding var monthOffset: Int
+    var ready = true
+    var shine = 0                               // light over this week's kept days
+    @State private var seen = false             // the days fill in once the month is on screen
     var shownDay: Date? = nil
     var pick: ((Date) -> Void)? = nil
     var openKeepsakes: () -> Void
@@ -336,6 +479,7 @@ private struct MonthCalendar: View {
                 arrow("chevron.right", label: "Next month", enabled: monthOffset < 0) { monthOffset += 1 }
             }
             .padding(.horizontal, 6)
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < UIScreen.main.bounds.height - 30 } action: { if $0 { seen = true } }
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
                     Text(weekdayLetters[i])
@@ -346,22 +490,29 @@ private struct MonthCalendar: View {
             }
             .padding(.top, 8)
             .accessibilityHidden(true)
-            VStack(spacing: 10) {
-                ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-                    if let pick {
-                        WeekRow(days: week)
-                            .accessibilityHidden(true)
-                            .overlay {
-                                HStack(spacing: 0) {
-                                    ForEach(0..<7, id: \.self) { i in
-                                        if let d = week[i] { cell(d, pick) } else { Color.clear }
+            ZStack(alignment: .top) {               // the old month fades under the new one
+                VStack(spacing: 10) {
+                    let rows = weeks
+                    ForEach(Array(rows.enumerated()), id: \.offset) { n, week in
+                        let now = week.contains { $0.map(cal.isDateInToday) ?? false }
+                        if let pick {
+                            WeekRow(days: week, go: seen && ready, n: n, shine: now ? shine : 0)
+                                .accessibilityHidden(true)
+                                .overlay {
+                                    HStack(spacing: 0) {
+                                        ForEach(0..<7, id: \.self) { i in
+                                            if let d = week[i] { cell(d, pick) } else { Color.clear }
+                                        }
                                     }
                                 }
-                            }
-                    } else {
-                        WeekRow(days: week)
+                        } else {
+                            WeekRow(days: week, go: seen && ready, n: n, shine: now ? shine : 0)
+                        }
                     }
                 }
+                .id(monthOffset)
+                .transition(.asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.12).delay(0.1)),
+                                        removal: .opacity.animation(.easeOut(duration: 0.1))))
             }
             KeepsakeCard(day: monthStart, action: openKeepsakes).padding(.top, 14)
         }
@@ -411,13 +562,17 @@ private struct MonthCalendar: View {
     }
 }
 
-/// One Monday-first week of the calendar. Also used by the streak card on Me.
-struct WeekRow: View {
+/// One Monday-first week. The kept days fill in from the left (`n` weeks after the first), then
+/// today's paw lands.
+private struct WeekRow: View {
     @EnvironmentObject private var store: HabitStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let days: [Date?]
-    /// The Me card's version: today's paw is smaller and sits around the date, so every date
-    /// stays on one line (owner, 2026-12-08). The calendar keeps the big paw with the date on its pad.
-    var inLine = false
+    var go = true
+    var n = 0
+    var shine = 0
+    @State private var filled = 0.0
+    @State private var paw = false
     private let rowHeight: CGFloat = 50
 
     private func kept(_ day: Date?) -> Bool {
@@ -444,69 +599,92 @@ struct WeekRow: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width / 7
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
-                    Capsule()
-                        .fill(LinearGradient(colors: [Color(hex: 0x8EA6FA), Theme.peri], startPoint: .top, endPoint: .bottom))
-                        .frame(width: CGFloat(run.1 - run.0 + 1) * w - 4, height: rowHeight - 4)
-                        .offset(x: CGFloat(run.0) * w + 2, y: 2)
-                }
-                HStack(spacing: 0) {
-                    ForEach(0..<7, id: \.self) { i in
-                        cell(days[i])
-                            .frame(width: w, height: rowHeight)
-                    }
-                }
+        let pills = GrownPills(runs: runs, front: reduceMotion ? 1 : filled)
+        ZStack {
+            row { date($0, .muted) }
+            // The filled days, white on blue, shown as far as the blue has come.
+            ZStack {
+                LinearGradient(colors: [Color(hex: 0x8EA6FA), Theme.peri], startPoint: .top, endPoint: .bottom)
+                    .padding(.vertical, 2)
+                CardShine(beat: shine)
+                row { date($0, .filled) }
+            }
+            .mask { pills }
+            row { day in
+                if case .today = store.status(of: day) { today(day) } else { Color.clear }
             }
         }
         .frame(height: rowHeight)
+        .overlay {
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    if let d = days[i] {
+                        Color.clear
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(label(d, store.status(of: d)))
+                    } else { Color.clear }
+                }
+            }
+            .allowsHitTesting(false)
+        }
+        .onChange(of: go, initial: true) { _, now in
+            guard now, filled == 0 else { return }
+            let wait = 0.1 + Double(n) * 0.11
+            withAnimation(.easeOut(duration: 0.42).delay(wait)) { filled = 1 }
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.5).delay(wait + 0.3)) { paw = true }
+        }
     }
 
+    private func row<Cell: View>(@ViewBuilder _ cell: @escaping (Date) -> Cell) -> some View {
+        HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { i in
+                Group { if let d = days[i] { cell(d) } else { Color.clear } }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: rowHeight)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private enum Ink { case muted, filled }
+
     @ViewBuilder
-    private func cell(_ day: Date?) -> some View {
-        if let day {
-            let n = Calendar.current.component(.day, from: day)
-            let status = store.status(of: day)
+    private func date(_ day: Date, _ ink: Ink) -> some View {
+        let status = store.status(of: day)
+        if status.isToday { Color.clear } else {
+            let white = ink == .filled
             ZStack {
-                if case .today = status {
-                    // The big pad (centred about 20% below the paw's middle) sits on the date, and the
-                    // date stays on the row's line like every other day (owner, 2026-12-17: it was pushed down).
-                    let paw: CGFloat = inLine ? 44 : 50
-                    Group {
-                        PawEdge(width: paw * 0.07)
-                            .shadow(color: Theme.periShadow, radius: inLine ? 3 : 5, y: inLine ? 2 : 3)
-                        SoftPaw()
-                            .fill(kept(day) ? Theme.peri : Theme.periWash)
-                    }
-                    .frame(width: paw, height: paw)
-                    .offset(y: -paw * (inLine ? 0.18 : 0.21))
-                }
-                Text("\(n)")
-                    .font(Theme.font(status.isToday ? (inLine ? 14 : 16) : 18, .heavy, scales: false))
-                    .foregroundStyle(color(for: status, kept: kept(day)))
-                if status == .rest {
+                Text("\(Calendar.current.component(.day, from: day))")
+                    .font(Theme.font(18, .heavy, scales: false))
+                    .foregroundStyle(white ? .white : Theme.muted.opacity(status == .future ? 0.5 : 1))
+                if white, status == .rest {
                     Image(systemName: "moon.fill")
                         .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(.white.opacity(0.9))
                         .offset(y: 15)
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label(day, status))
-        } else {
-            Color.clear
         }
     }
 
-    private func color(for status: DayStatus, kept: Bool) -> Color {
-        switch status {
-        case .today: return kept ? .white : Theme.action
-        case .done, .rest: return .white
-        case .missed: return Theme.muted
-        case .future: return Theme.muted.opacity(0.5)
+    /// The big pad (centred about 20% below the paw's middle) sits on the date, and the date stays on
+    /// the row's line like every other day (owner, 2026-12-17: it was pushed down).
+    private func today(_ day: Date) -> some View {
+        let size: CGFloat = 50, on = kept(day), here = paw || reduceMotion
+        return ZStack {
+            Group {
+                PawEdge(width: size * 0.07)
+                    .shadow(color: Theme.periShadow, radius: 5, y: 3)
+                SoftPaw().fill(on ? Theme.peri : Theme.periWash)
+            }
+            .frame(width: size, height: size)
+            .offset(y: -size * 0.21)
+            Text("\(Calendar.current.component(.day, from: day))")
+                .font(Theme.font(16, .heavy, scales: false))
+                .foregroundStyle(on ? .white : Theme.action)
         }
+        .scaleEffect(here ? 1 : 1.7)            // comes down like a stamp
+        .opacity(here ? 1 : 0)
     }
 
     private func label(_ day: Date, _ status: DayStatus) -> String {
@@ -523,4 +701,24 @@ struct WeekRow: View {
 
 private extension DayStatus {
     var isToday: Bool { if case .today = self { return true } else { return false } }
+}
+
+/// The blue behind each run of kept days, grown from the left up to `front` (0 to 1 of the week).
+private struct GrownPills: Shape {
+    var runs: [(Int, Int)]
+    var front: Double
+    var animatableData: Double { get { front } set { front = newValue } }
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width / 7, h = rect.height - 4, reach = front * 7 * w
+        var p = Path()
+        for run in runs {
+            let x = CGFloat(run.0) * w + 2, full = CGFloat(run.1 - run.0 + 1) * w - 4
+            let grown = min(full, reach - x)
+            guard grown > 2 else { continue }
+            p.addRoundedRect(in: CGRect(x: rect.minX + x, y: rect.minY + 2, width: grown, height: h),
+                             cornerSize: CGSize(width: min(grown, h) / 2, height: min(grown, h) / 2))
+        }
+        return p
+    }
 }

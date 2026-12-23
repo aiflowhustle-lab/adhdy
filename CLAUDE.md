@@ -589,3 +589,22 @@ Two commits, so each can be undone alone. Vibration only, no sounds. This change
 - To film: `-debug.open sit -debug.play sit` or `-debug.open jar -debug.play jar`, one step for each cue.
 - Reduce Motion: settled pictures, no flights, no winding clock.
 - Clips: `design/motion/Sit-with-Mei-alive.mp4`, `Jar-alive.mp4` (not in git). 96 tests pass. Checked in recorded frames on simulators, an iPhone 17 Pro in white and an iPhone SE in orange: the pick, Start, pause and resume, halfway, the end with its tick, the break's first steps, its end, another round; three notes dropped in, one let go, a tap on the jar. Not checked: a real phone (smoothness, vibration), stopping early with the X, a habit with tiny steps, the Lock Screen timer going away, "Make it a habit" from the jar, typing by hand with the keyboard up, more than ten notes, Reduce Motion, VoiceOver, large text, the other coats.
+
+## Streak screen comes alive (owner: "lets start with 3, 4 and 5", 2026-12-22)
+`StreakView.swift`, `CountingText(arrived:)` in `MeMotion.swift`. Layout, words and colours are unchanged. Vibration only.
+- **Opening:** the number runs up from 0 and lands with a bump, ten small sparks and one firm tap of vibration (`landed`); Mei hops, happy, then waves and stands proud; the bubble opens from its tail. The two chips rise in.
+- **The month:** the kept days fill with blue from the left, week by week (`GrownPills`; the dates turn white as the blue reaches them), then today's paw comes down like a stamp. Again for every month the arrows show; the old month fades out first. It starts once the month is on screen.
+- **Tapping:** the number (a bump, Mei cheers), "Best" (the star turns, Mei lifts the streak coin), "Rest day" (the moon rocks, Mei yawns and nods).
+- **Small moves:** every 3 s one thing, never two: the star, the moon, light over this week's days. The white sheet's edge moves slowly like water (`Surf`, 15 fps). All stops when scrolled away, under the shelf, in the background and with Reduce Motion.
+- To film: `-debug.open streak -debug.play streak` (the opening waits for the first cue; then star, moon, the month before, back). Clip: `design/motion/Streak-screen-alive.mp4` (not in git).
+- Checked in recorded frames on an iPhone 17 Pro simulator in white: the opening, both chips, the months. Not checked: a phone (smoothness, vibration), a small phone, 0 days, today already ticked, opened from Home with the day ring, Reduce Motion, VoiceOver, the other coats.
+
+## A hello from Mei (owner's yes, same day; idea 5 of my list)
+`FriendHello.swift`: a card from you and Mei to send to a friend. No account, no friend list, nothing is sent by the app: the card is a PNG made on the phone (`HelloCard.file`) and goes out through the system's share sheet. Free for everyone, because it brings new people. Opened from Me ("Say hello to a friend", under Good things).
+- Six cards (`FriendHello.all`): Thinking of you, A hug, Proud of you, Good morning, Rest today, Birthday. Each has a scene, two short lines and what Mei does; Mei wears her own coat and clothes. "From Sam and Mei" below; on the card it always says Mei, never the nickname. "Write your own words": 70 letters, not saved.
+- The card slides up, turns over to the next one (a pick or a sideways swipe), Mei acts, stands, acts again; a tap pets.
+- The scenes are drawn in code until pack 32 (`design/art-brief/pack32/`) brings `HelloMorning`, `HelloHug`, `HelloProud`, `HelloRest`, `HelloFlowers`, `HelloBirthday`: put them in the catalogue under those names and they show by themselves. The rest pose has its own small moon, so check that card then.
+- **To do at launch:** add the App Store link to what is shared, once the app has one.
+- To film: `-debug.open hello -debug.play hello`, `-debug.hello Rest`. Cards: `design/hello/Hello-cards.png`. Test: `testEveryCardHasWordsThatFitAndMakesAPicture`. 106 tests pass, with the test purchase (second try on a new simulator).
+- Checked: all six finished pictures; the screen opening and turning to the next card in recorded frames on an iPhone 17 Pro simulator. Not checked: the share sheet really opening, writing own words, the swipe, a small phone, the new row on Me on screen, the other coats, Reduce Motion, VoiceOver, a real phone.
+- **Waiting for pack 32 too:** places 11 to 20 of the journey (second map, stickers, postcards, souvenirs, `map.txt`). Trip lengths, finds and stories for them are still to write.

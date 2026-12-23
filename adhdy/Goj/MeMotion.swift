@@ -54,6 +54,7 @@ struct CountingText: View {
     var value: Int
     var from: Int = 0
     var delay = 0.0
+    var arrived: () -> Void = {}        // each time it reaches the value
     var words: (Int) -> String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Double?
@@ -65,9 +66,9 @@ struct CountingText: View {
     }
 
     private func roll(after: Double) {
-        withAnimation(.easeOut(duration: min(0.9, 0.35 + 0.03 * abs(Double(value) - (shown ?? Double(from))))).delay(after)) {
+        withAnimation(.easeOut(duration: min(0.9, 0.35 + 0.03 * abs(Double(value) - (shown ?? Double(from))))).delay(after), completionCriteria: .logicallyComplete) {
             shown = Double(value)
-        }
+        } completion: { arrived() }
     }
 
     private struct Rolling: View, Animatable {
