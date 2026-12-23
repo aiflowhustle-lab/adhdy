@@ -64,9 +64,9 @@ enum MeiHello {
             if f.pawsLeft <= 25 {
                 out.append(("near", "Only \(f.pawsLeft) \(f.pawsLeft == 1 ? "paw" : "paws") to \(place). We're almost there."))
             } else {
-                out.append(("road", "I'm on my way to \(place). One habit takes me closer."))
+                out.append(("road", "I'm on my way to \(place). One goal takes me closer."))
             }
-            if f.findIsClose { out.append(("find", "I see something on the road. One habit and I can reach it.")) }
+            if f.findIsClose { out.append(("find", "I see something on the road. One goal and I can reach it.")) }
         }
         // Only where it is sure to be true: tonight if nothing is ticked, tomorrow if today is.
         if f.streak >= 3, offset == 0 || (offset == 1 && f.tickedToday) {

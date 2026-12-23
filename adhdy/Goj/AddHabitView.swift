@@ -305,7 +305,7 @@ struct AddHabitView: View {
                         Haptics.tap()
                         confirmDelete = true
                     } label: {
-                        Text("Delete this habit")
+                        Text("Delete this goal")
                             .font(Theme.font(15, .heavy))
                             .foregroundStyle(Theme.ink)
                             .frame(maxWidth: .infinity, minHeight: 50)
@@ -313,7 +313,7 @@ struct AddHabitView: View {
                     }
                     .buttonStyle(PressScale())
                     .padding(.top, 16)
-                    .confirmationDialog("Delete this habit?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    .confirmationDialog("Delete this goal?", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) {
                             if let editing { store.delete(editing) }
                             dismiss()

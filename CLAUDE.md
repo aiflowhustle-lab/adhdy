@@ -709,3 +709,6 @@ Home used to open on one of four "Tick one habit..." lines nearly every hour. `M
 - **One line for each visit** (`newVisit`, at launch and when the app comes to the front). A group is used up before a line in it comes back, and no line is said on two visits in a row (`goj.lines.*`, cleared by Start over). Mei's mood of the day is one line among the others. The hello plays its pose and says the visit's own line.
 - **A new line:** everyday words, no guilt, nothing about the day the app does not know, one row at 14 pt on a 375 pt phone. The test checks the width and the words.
 - Not used: "missed" anywhere. After a tick on a hard or low energy day Mei is gentle, with no mood-of-the-day thanks.
+
+## One word: goal (review number 8, 2026-12-23)
+What people tick is a **goal** in every text, alert, VoiceOver line, widget and notification; never "habit" or "tiny things" as a name for it. Mei may still say "one tiny thing". Older lines here that quote "Make it a habit", "Delete this habit" or "N tiny things" are out of date. Code names, saved keys and product ids keep `habit`. Left on purpose: "From your habits" on the quest screen (the wheel was not to be touched), and the App Store and Notion texts.

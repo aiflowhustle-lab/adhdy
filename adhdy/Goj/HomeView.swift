@@ -893,7 +893,7 @@ struct HomeView: View {
         }
         .buttonStyle(PressScale())
         .allowsHitTesting(!cheering)
-        .accessibilityLabel(on ? "Low energy day is on. Show all of today" : "Low energy day. Show just one tiny habit")
+        .accessibilityLabel(on ? "Low energy day is on. Show all of today" : "Low energy day. Show just one tiny goal")
     }
 
     private func endLow() {

@@ -22,7 +22,7 @@ struct AnimationLabView: View {
             case .moodOfDay: return "Mood of the day"
             case .firstTick: return "First tick (welcome)"
             case .dayDone: return "Day done"
-            case .firstHabit: return "First habit"
+            case .firstHabit: return "First goal"
             case .freshStart: return "Fresh start"
             case .streak3: return "Streak, 3 days"
             case .streak7: return "Streak, 7 days"

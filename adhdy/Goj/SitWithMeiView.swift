@@ -124,7 +124,7 @@ struct SitWithMeiView: View {
             Button("Stop, it still counts") { finish(.early) }
             Button("Keep going", role: .cancel) {}
         } message: {
-            Text("The minutes still count. The habit stays open.")
+            Text("The minutes still count. The goal stays open.")
         }
     }
 

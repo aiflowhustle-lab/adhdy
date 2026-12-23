@@ -15,7 +15,7 @@ enum MeiReply {
         case ("wakeup", "20to30"), ("wakeup", "gt30"): return "Slow mornings are OK. We'll start small."
         case ("energy", "high"): return "Great. Let's use it well."
         case ("energy", "medium"): return "Then we'll go easy later in the day."
-        case ("energy", "low"): return "Then we'll pick tiny things."
+        case ("energy", "low"): return "Then we'll pick tiny goals."
         case ("goal", "productive"): return "One thing at a time. That's how."
         case ("goal", "active"): return "Small moves count too."
         case ("goal", "consistent"): return "Little and often. I'll help."

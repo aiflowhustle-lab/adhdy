@@ -250,12 +250,12 @@ struct MeSettingsCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Erases your habits, paws and streak")
+                .accessibilityHint("Erases your goals, paws and streak")
                 .confirmationDialog("Start over?", isPresented: $confirmErase, titleVisibility: .visible) {
                     Button("Erase everything", role: .destructive) { startOver() }
                     Button("Keep my progress", role: .cancel) {}
                 } message: {
-                    Text("This erases your habits, paws, streak, outfits and moods, and the copy in your iCloud. It can't be undone.")
+                    Text("This erases your goals, paws, streak, outfits and moods, and the copy in your iCloud. It can't be undone.")
                 }
                 if let previewOnboarding {
                     Button {

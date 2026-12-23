@@ -49,7 +49,7 @@ enum GojMoment: Identifiable, Equatable {
             switch n {
             case ..<7: line = "Three in a row. That's a streak."
             case ..<14: line = "A whole week. So cool."
-            case ..<30: line = "Two weeks. It's a habit now."
+            case ..<30: line = "Two weeks. Look at us go."
             case ..<50: line = "A month of showing up. So cool."
             case ..<100: line = "Fifty days. Quietly legendary."
             case ..<150: line = "A hundred days. \(MeiName.shown) is speechless."

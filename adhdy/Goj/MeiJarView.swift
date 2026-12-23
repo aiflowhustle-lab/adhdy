@@ -296,7 +296,7 @@ struct MeiJarView: View {
     #endif
 }
 
-/// One note in the jar: the words, then "Make it a habit" and "Let it go".
+/// One note in the jar: the words, then "Make it a goal" and "Let it go".
 private struct NoteRow: View {
     let note: ListItem
     var full = false
@@ -311,7 +311,7 @@ private struct NoteRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Button { onHabit() } label: {
-                    Label("Make it a habit", systemImage: "plus")
+                    Label("Make it a goal", systemImage: "plus")
                         .font(Theme.font(14, .heavy))
                         .foregroundStyle(Theme.action)
                         .padding(.horizontal, 14)
@@ -320,7 +320,7 @@ private struct NoteRow: View {
                 }
                 .buttonStyle(PressScale())
                 .overlay(alignment: .topTrailing) { if full { PlusTag().scaleEffect(0.88).offset(x: 6, y: -11) } }
-                .accessibilityLabel(full ? "Make it a habit. More than \(MeiPlus.freeGoals) goals come with Mei Plus" : "Make it a habit")
+                .accessibilityLabel(full ? "Make it a goal. More than \(MeiPlus.freeGoals) goals come with Mei Plus" : "Make it a goal")
                 Button { onLetGo() } label: {
                     Text("Let it go")
                         .font(Theme.font(14, .heavy))

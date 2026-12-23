@@ -74,10 +74,10 @@ struct GojWidgetSnapshot: Codable, Equatable {
 
 /// Ticks one habit from the widget. Un-ticking stays in the app, so a stray tap can't undo anything.
 struct TickHabitIntent: AppIntent {
-    static var title: LocalizedStringResource = "Tick a habit"
+    static var title: LocalizedStringResource = "Tick a goal"
     static var isDiscoverable = false
 
-    @Parameter(title: "Habit") var habitID: String
+    @Parameter(title: "Goal") var habitID: String
 
     init() {}
     init(habitID: String) { self.habitID = habitID }
@@ -288,7 +288,7 @@ private struct MediumView: View {
                         }
                     }
                 } else {
-                    Text(snap?.freeDay == true ? "Nothing to do today. Enjoy it." : "Open Mei and pick one tiny habit.")
+                    Text(snap?.freeDay == true ? "Nothing to do today. Enjoy it." : "Open Mei and pick one tiny goal.")
                         .font(Look.font(14, "ExtraBold"))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

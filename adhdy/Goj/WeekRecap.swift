@@ -96,7 +96,7 @@ struct WeekRecapCard: View {
                         .font(Theme.font(64, .black, scales: false))
                         .foregroundStyle(Theme.action)
                         .padding(.vertical, -10)        // the big digits carry a lot of line space
-                    Text(recap.ticks == 1 ? "tiny thing done" : "tiny things done")
+                    Text(recap.ticks == 1 ? "goal done" : "goals done")
                         .font(Theme.font(17, .heavy, scales: false))
                         .foregroundStyle(Theme.ink)
                 }
@@ -111,7 +111,7 @@ struct WeekRecapCard: View {
                 .frame(width: 112, height: 119)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(recap.ticks == 1 ? "1 tiny thing done" : "\(recap.ticks) tiny things done")
+            .accessibilityLabel(recap.ticks == 1 ? "1 goal done" : "\(recap.ticks) goals done")
 
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in

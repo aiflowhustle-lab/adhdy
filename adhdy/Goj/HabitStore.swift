@@ -953,7 +953,7 @@ final class HabitStore: ObservableObject {
         let claimed = questClaims[Self.dayKey(Date())] ?? []
         let habitGoal = max(1, min(3, today.count))
         return [
-            Quest(kind: .tickHabits, title: "Tick \(habitGoal) tiny \(habitGoal == 1 ? "thing" : "things")",
+            Quest(kind: .tickHabits, title: "Tick \(habitGoal) \(habitGoal == 1 ? "goal" : "goals")",
                   icon: "icon-paw", tile: Theme.tileBlue,
                   progress: min(habitGoal, wins(on: Date())), goal: habitGoal, reward: 10,
                   claimed: claimed.contains(.tickHabits)),

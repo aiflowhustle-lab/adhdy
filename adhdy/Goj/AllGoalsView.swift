@@ -70,8 +70,8 @@ struct AllGoalsView: View {
                     .font(Theme.font(30, .black))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(store.habits.count == 1 ? "1 tiny thing. Tap it to change it."
-                     : "\(store.habits.count) tiny things. Tap one to change it.")
+                Text(store.habits.count == 1 ? "1 goal. Tap it to change it."
+                     : "\(store.habits.count) goals. Tap one to change it.")
                     .font(Theme.font(14, .bold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -195,7 +195,7 @@ struct AllGoalsView: View {
         VStack(spacing: 10) {
             Image("GojEmpty").resizable().scaledToFit().frame(width: 96)
                 .accessibilityHidden(true)
-            Text("Nothing here yet. Add one tiny thing.")
+            Text("No goals yet. Add a tiny one.")
                 .font(Theme.font(16, .heavy))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
