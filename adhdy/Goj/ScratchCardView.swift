@@ -42,8 +42,8 @@ struct ScratchCardView: View {
     var body: some View {
         GeometryReader { geo in
             // The cat + card stage is laid out on 390 x 330 pt and fitted into the same box as the
-            // wheel's stage (390 x 310 at the wheel's scale), so the title, result bar, button and
-            // countdown sit exactly where the wheel's do and only the stage changes on a swipe.
+            // wheel's stage (390 x 310 at the wheel's scale), so the title, result bar and
+            // button sit exactly where the wheel's do and only the stage changes on a swipe.
             let box = ChorePage.stageScale(in: geo.size)
             let stage = box * 310 / 330
             VStack(spacing: 0) {

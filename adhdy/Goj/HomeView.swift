@@ -236,8 +236,8 @@ struct HomeView: View {
             playForCamera()
             switch UserDefaults.standard.string(forKey: "debug.gojMoment") {
             case "first": moment = .firstHabit
-            case "trip": moment = .trip(level: 2, stars: 20, levelName: "Curious cat", souvenir: Souvenir.all[0])
-            case "gift": moment = .trip(level: 12, stars: 20, levelName: "Legend", souvenir: nil)
+            case "trip": moment = .trip(trips: 1, stars: 20, souvenir: Souvenir.all[0])
+            case "gift": moment = .trip(trips: 21, stars: 20, souvenir: nil)
             case "hug": moment = .hug
             case "fresh": moment = .freshStart
             case let name? where name.hasPrefix("streak"): moment = Int(name.dropFirst(6)).map { .streak($0) }   // streak7, streak30, any number
@@ -362,11 +362,10 @@ struct HomeView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// Goj's level, under his feet (owner, 2026-12-08): a slim frosted bar with "Lv.N", the paws
-    /// toward the next trip and the gift button at its end.
+    /// The paws toward the next place, under Goj's feet, and the gift button at the bar's end.
+    /// It said "Lv.N" too until 2026-12-23: only paws and stars are counted now.
     private var levelBar: some View {
         let trip = shownTrip ?? store.tripIndex
-        let level = trip + 1
         let cost = Trip.cost(trip)
         let value = shownPaws ?? store.paws
         let fraction = min(1, CGFloat(value) / CGFloat(cost))
@@ -377,9 +376,6 @@ struct HomeView: View {
             showJourney = true
           } label: {
             HStack(spacing: 8) {
-                Text("Lv.\(level)")
-                    .font(Theme.font(14, .black, scales: false))
-                    .foregroundStyle(Theme.ink)
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Theme.peri.opacity(0.28))
@@ -401,9 +397,10 @@ struct HomeView: View {
                 }
                 .frame(height: 14)
                 HStack(spacing: 3) {
-                    Text("\(value)/\(cost)")
+                    Text("\(value) of \(cost) paws")
                         .font(Theme.font(14, .heavy, scales: false))
                         .foregroundStyle(Theme.ink)
+                        .fixedSize()
                         .monospacedDigit()
                         .contentTransition(.numericText(value: Double(value)))
                     Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
@@ -433,7 +430,7 @@ struct HomeView: View {
           }
           .buttonStyle(PressScale())
           .accessibilityElement(children: .ignore)
-          .accessibilityLabel("Level \(store.tripIndex + 1). \(store.paws) of \(store.pawsPerTrip) paws to the next trip")
+          .accessibilityLabel("\(store.paws) of \(store.pawsPerTrip) paws to \(store.nextPlace ?? "the next trip")")
           .accessibilityHint("Opens \(MeiName.shown)'s journey")
 
             Button {
@@ -513,7 +510,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(PressScale())
                     .position(x: w - 30 * sx - 30, y: floorY - 27)
-                    .accessibilityLabel("Souvenir shelf, \(store.souvenirs.count) of \(Souvenir.shown(store.souvenirs.count))")
+                    .accessibilityLabel("Souvenir shelf")
                 }
 
                 // Mei's mood of the day: its props beside Mei (pack 25), today only, not at night.
@@ -559,8 +556,7 @@ struct HomeView: View {
     /// open arms after two or more days away. At night he is asleep instead. Never guilt.
     /// Goj coming back from the trip that just finished (or whose gift is still waiting).
     private func tripMoment() -> GojMoment {
-        .trip(level: store.tripIndex + 1, stars: store.giftStars,
-              levelName: MeFacts(store: store).levelName,
+        .trip(trips: store.tripIndex, stars: store.giftStars,
               souvenir: (1...Souvenir.all.count).contains(store.tripIndex) ? Souvenir.all[store.tripIndex - 1] : nil)
     }
 

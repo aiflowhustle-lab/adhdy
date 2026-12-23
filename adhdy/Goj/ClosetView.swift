@@ -141,13 +141,13 @@ struct SouvenirShelfView: View {
                   line: keepsakesFirst ? (kept.isEmpty ? "One small thing for every month." : "Look what we have so far.")
                       : have == 0 ? "Empty for now. Every trip brings one back."
                       : have == Souvenir.all.count ? "All twenty. What a traveller."
-                      : "\(have) of \(Souvenir.shown(have)). One from every trip.",
+                      : "One from every trip.",
                   tint: Color(hex: 0xC8DCF5)) {
             if keepsakesFirst { keepsakes(kept) }
             sectionTitle("Postcards")
             PostcardRow(have: have) { postcard = $0 }
             sectionTitle("Souvenirs").padding(.top, 6)
-            shelves(Souvenir.shown(have), got: { $0 < have }, label: { $0 < have ? Souvenir.all[$0].place : "Trip \($0 + 1)" }) { i in
+            shelves(Souvenir.shown(have), got: { $0 < have }, label: { $0 < have ? Souvenir.all[$0].place : $0 == have ? "Next" : " " }) { i in
                 item(i, got: i < have)
             }
             hint("Your paws take \(MeiName.shown) to the next place. The first trips are short. Longer trips bring more stars.")
@@ -232,6 +232,6 @@ struct SouvenirShelfView: View {
         }
         .frame(width: 82, height: 82)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(got ? "\(Souvenir.all[i].place) souvenir" : "Trip \(i + 1), not yet")
+        .accessibilityLabel(got ? "\(Souvenir.all[i].place) souvenir" : "A souvenir for later")
     }
 }

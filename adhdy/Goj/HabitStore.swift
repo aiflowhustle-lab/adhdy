@@ -107,6 +107,8 @@ final class HabitStore: ObservableObject {
 
     let pawsPerHabit = 5
     /// Paws the current trip takes (`Trip.costs`: short at first, longer later).
+    /// The place Mei walks to now; nil once all are reached.
+    var nextPlace: String? { Souvenir.all.indices.contains(tripIndex) ? Souvenir.all[tripIndex].place : nil }
     var pawsPerTrip: Int { Trip.cost(tripIndex) }
     let batchSize = 3                                 // habits shown at once
     let trips = Souvenir.all.map(\.place)

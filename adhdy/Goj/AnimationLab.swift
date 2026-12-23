@@ -162,9 +162,9 @@ struct AnimationLabView: View {
         case .streak100: moment(.streak(100))
         case .streak365: moment(.streak(365))
         case .trip:
-            moment(.trip(level: 3, stars: 40, levelName: "Curious cat", souvenir: Souvenir.all[1]))
+            moment(.trip(trips: 2, stars: 40, souvenir: Souvenir.all[1]))
         case .tripLast:
-            moment(.trip(level: 12, stars: 160, levelName: "Legend", souvenir: nil))
+            moment(.trip(trips: 21, stars: 160, souvenir: nil))
         case .hug: moment(.hug)
         case .week: WeekRecapView(recap: store.weekSoFar, soFar: true)
         case .sliceCatch: SliceCatchDemo(onClose: close)

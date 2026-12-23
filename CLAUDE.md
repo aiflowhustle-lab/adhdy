@@ -725,3 +725,22 @@ What people tick is a **goal** in every text, alert, VoiceOver line, widget and 
 - **Small phones:** all five answers of the last question fit, "Should Mei say hi?" is whole without scrolling, and the row being typed in scrolls above the button.
 - Checked by tapping, in recorded frames, on an iPhone 17 Pro and an iPhone SE simulator: all Yes, all No, changing answers with Back, a card swiped away, closed halfway, a nickname, a name and an own goal with the keyboard up, "No thanks" for the hello, the paywall and Home. Not checked: answering the phone's notification question, a real phone, VoiceOver by ear, large text, Reduce Motion.
 - `WelcomeTests` goes through the real screens by pressing the buttons as VoiceOver does: all Yes, all No, back and forth, closed halfway. It saves no pictures.
+
+## Calmer quests (review number 10, 2026-12-23)
+Three quests a day pay, so there are three turns a day. This replaces: 3 spins and 3 cards every 30 minutes with a countdown, holding the countdown to reset, "Spin (N left)" and "New card (x/3)", the gold paws and "All 3 done. More is just for fun." in the Quests row, the owner's "your words whole" on the slices (2026-12-17), and goals from the wheel not counting among the day's three.
+- **Turns** (`HabitStore.turnsPerDay`, `questDay`, `spin`, `revealScratchCard`): wheel and cards share them, new at midnight. A silver card is free until it is opened. The quest is saved the moment its turn is used, so a closed app loses nothing.
+- **"Not this one"** (`swapQuest`): another quest in its place, once for each turn, free, with the same prize. The card turns over. A goal of your own that is swapped stays on the list.
+- **The count is said once:** "N of 3 quests done today" at the top ("3 quests for today" before the first). The buttons say "Spin" and "Scratch". A goal done from the wheel counts there too, but still pays as a goal.
+- **After the turns** (`QuestsTomorrow.swift`): "New quests tomorrow", Mei resting, the waiting quests as rows to open, "Back to Home". Waiting quests stay until done or cleared; still only three a day pay.
+- **Slices are icons only**, words never fit at 12 pt: a goal shows its own picture, a quest its line icon. The bar under the wheel says the words large.
+- **All quests done:** Mei hops in at once, "Three quests. Nice work." stands large in the title's place, and the screen closes on that picture. Before, the page stood empty at both ends.
+- **Updating:** quests done that day used their turns, waiting ones and the silver card stay (`testUpdatingInTheMiddleOfAHalfHourLosesNothingAndPaysOnce`).
+- The reset arrow (testing) gives today's three turns back.
+
+## Two counters: paws and stars (review number 9, 2026-12-23)
+Paws are for the journey, stars for the shop. No level, level name or trip number anywhere except trip numbers on the journey map. This replaces every "Lv.N", "Level N", "New kitten" and "Trip N" in older lines. Saved data, trips, gifts and prices are unchanged.
+- **Home's bar:** "12 of 25 paws" and the paw. Same size and place; the "+5" lands on the paw.
+- **Me:** the profile card says "Mei reached Snow Peak" (`MeFacts.place`). The tiles say "Quests / Ready, Waiting or Tomorrow" and "Journey / Map". "Different quests tried" is a plain number in Insights, never "of 30".
+- **Trip moment:** same animation; "Mei reached <place>" where "Level N" was, and the third chip is the next stop.
+- **Travels:** no "N of 10"; what is still to come has no label, only the first says "Next".
+- Checked for both on an iPhone 17 Pro and an iPhone SE simulator: a whole day with the wheel, a swap, a card and a waiting quest to all three done, the next day, an old save in the middle of a half hour, Home, Me, the trip moment, the journey, large text. Not checked: a real phone, the app open over midnight, a goal of your own landed on by a real spin, Reduce Motion, VoiceOver by ear.

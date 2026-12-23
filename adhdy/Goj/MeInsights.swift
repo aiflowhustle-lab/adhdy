@@ -352,6 +352,8 @@ struct MeNumberTiles: View {
                 tile("glossy-heart", "", "Days with \(MeiName.shown)", number: facts.daysWithGoj)
                 tile("glossy-clock", facts.bestTime ?? "Not yet", "Best time")
             }
+            // Something to look back at, not to complete: no "of 30".
+            if facts.questsFound > 0 { tile("glossy-spark", "", "Different quests tried", number: facts.questsFound) }
         }
         .whenSeen { seen = true }
     }

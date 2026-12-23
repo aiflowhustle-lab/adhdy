@@ -10,7 +10,7 @@ import SwiftUI
 /// in with the gift, one tap opens it and the rewards pop out.
 enum GojMoment: Identifiable, Equatable {
     case firstHabit
-    case trip(level: Int, stars: Int, levelName: String, souvenir: Souvenir? = nil)   // the level that starts now
+    case trip(trips: Int, stars: Int, souvenir: Souvenir? = nil)   // trips done, with this one
     case streak(Int)
     case hug
     /// The first tick after a lost streak (owner, 2026-12-18): never the loss, only the new start.
@@ -24,7 +24,7 @@ enum GojMoment: Identifiable, Equatable {
     var id: String {
         switch self {
         case .firstHabit: return "first"
-        case .trip(let level, _, _, _): return "trip\(level)"
+        case .trip(let trips, _, _): return "trip\(trips)"
         case .streak(let n): return "streak\(n)"
         case .hug: return "hug"
         case .freshStart: return "fresh"
@@ -75,8 +75,8 @@ struct GojMomentView: View {
 
     var body: some View {
         Group {
-            if case .trip(let level, let stars, let name, let souvenir) = moment {
-                TripRevealView(level: level, stars: stars, levelName: name, souvenir: souvenir, openGift: openGift, done: done)
+            if case .trip(let trips, let stars, let souvenir) = moment {
+                TripRevealView(trips: trips, stars: stars, souvenir: souvenir, openGift: openGift, done: done)
             } else if case .streak(let days) = moment, let card = moment.card {
                 StreakPushView(days: days, line: card.line, done: done)
             } else if moment == .freshStart {
@@ -301,11 +301,10 @@ private struct CardMomentView: View {
 
 /// Goj comes back from a trip. Plays by itself: the postcard flies in, Goj hops in holding the gift
 /// and wiggles it now and then. One tap (on him or the button) opens it: the stars count up and the
-/// souvenir and the new level pop out as three chips. Then "Let's go".
+/// souvenir and the next stop pop out as three chips. Then "Let's go".
 private struct TripRevealView: View {
-    let level: Int
+    let trips: Int
     let stars: Int
-    let levelName: String
     let souvenir: Souvenir?
     var openGift: () -> Void
     var done: () -> Void
@@ -323,6 +322,9 @@ private struct TripRevealView: View {
     @State private var confetti = 0
 
     private var chipCount: Int { souvenir == nil ? 2 : 3 }
+    /// Where Mei walks now, by its name; home again once every place is reached.
+    private var next: String { Souvenir.all.indices.contains(trips) ? Souvenir.all[trips].place : "Home" }
+    private var reached: String { souvenir.map { "\(MeiName.shown) reached\n\($0.place)" } ?? "Home again" }
 
     var body: some View {
         GeometryReader { geo in
@@ -422,12 +424,14 @@ private struct TripRevealView: View {
     private var texts: some View {
         VStack(spacing: 6) {
             if opened {
-                Text("Level \(level)")
-                    .font(Theme.font(34, .black))
+                Text(reached)
+                    .font(Theme.font(souvenir == nil ? 34 : 30, .black))
                     .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.7)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                     .accessibilityAddTraits(.isHeader)
-                Text("\(levelName). A new trip starts.")
+                Text("A new trip starts.")
                     .font(Theme.font(17, .bold))
                     .foregroundStyle(.white.opacity(0.92))
                     .multilineTextAlignment(.center)
@@ -435,7 +439,7 @@ private struct TripRevealView: View {
                     .transition(.opacity)
             } else {
                 // The story alone under Mei (owner, 2026-12-18); "Mei's back" is in her bubble.
-                Text(BalancedLines.split(souvenir?.story ?? Souvenir.homeStory(trip: level - 1), maxPerLine: 26))
+                Text(BalancedLines.split(souvenir?.story ?? Souvenir.homeStory(trip: trips), maxPerLine: 26))
                     .font(Theme.font(22, .heavy))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
@@ -462,16 +466,16 @@ private struct TripRevealView: View {
                     Image(souvenir.asset).resizable().scaledToFit().frame(width: 46, height: 46)
                 }
             }
-            chip(chipCount - 1, value: "Level \(level)", caption: levelName) {
-                Text("\(level)")
-                    .font(Theme.font(20, .black, scales: false))
+            chip(chipCount - 1, value: next, caption: "next stop") {
+                Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
                     .foregroundStyle(.white)
+                    .padding(9)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(LinearGradient(colors: [Color(hex: 0xFFC95C), Theme.paw], startPoint: .top, endPoint: .bottom)))
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(opened ? "\(stars) stars\(souvenir.map { ", a souvenir from \($0.place)" } ?? ""), level \(level), \(levelName)" : "")
+        .accessibilityLabel(opened ? "\(stars) stars\(souvenir.map { ", a souvenir from \($0.place)" } ?? ""), next stop \(next)" : "")
         .accessibilityHidden(!opened)
     }
 

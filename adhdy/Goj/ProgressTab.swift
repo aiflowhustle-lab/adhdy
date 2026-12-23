@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Me: who you are with Goj (name, level, streak, paws, outfits), this week, Goj's closet and the
+/// Me: who you are with Goj (name, place, streak, paws, outfits), this week, Goj's closet and the
 /// mood month. In the app's periwinkle look, like Home and Quests (owner, 2026-12-08). Everything
 /// on it works: the "coming soon" items (Goj Plus, widgets, the settings list) and the Focus
 /// stat were removed the same day.
@@ -196,13 +196,13 @@ struct ProgressTab: View {
                         Haptics.tap()
                         nav.go(.wheel)
                     } label: {
-                        MeTile(icon: "glossy-spark", title: "Quests", value: "\(facts.questsFound) of \(Chore.all.count)", move: .turn, beat: beats[0])
+                        MeTile(icon: "glossy-spark", title: "Quests", value: facts.quests, move: .turn, beat: beats[0])
                     }
                     Button {
                         Haptics.tap()
                         showJourney = true
                     } label: {
-                        MeTile(icon: "glossy-paw", title: "Trip \(facts.level)", value: "\(store.paws)/\(store.pawsPerTrip)", move: .stamp, beat: beats[1])
+                        MeTile(icon: "glossy-paw", title: "Journey", value: "Map", move: .stamp, beat: beats[1])
                     }
                     Button {
                         Haptics.tap()

@@ -8,11 +8,13 @@ import SwiftUI
 struct MeFacts {
     let store: HabitStore
 
-    var level: Int { store.tripIndex + 1 }
-    var levelName: String {
-        let names = ["New kitten", "Curious cat", "Cool cat", "Smooth cat", "Star cat", "Legend cat"]
-        return names[min(level - 1, names.count - 1)]
+    /// Where Mei has got to, by its name (it was a level until 2026-12-23).
+    var place: String {
+        let trips = min(store.tripIndex, Souvenir.all.count)
+        return trips == 0 ? "On the way to \(Souvenir.all[0].place)" : "\(MeiName.shown) reached \(Souvenir.all[trips - 1].place)"
     }
+    /// The Quests tile: whether there is something to do, never a count.
+    var quests: String { store.turnsLeft() > 0 ? "Ready" : store.waitingShown.isEmpty ? "Tomorrow" : "Waiting" }
     var daysWithGoj: Int {
         let cal = Calendar.current
         let d = cal.dateComponents([.day], from: cal.startOfDay(for: store.startDate), to: cal.startOfDay(for: Date())).day ?? 0
@@ -104,19 +106,11 @@ struct MeProfileCard: View {
                         .id(name)
                         .transition(.asymmetric(insertion: .scale(scale: 0.6, anchor: .leading).combined(with: .opacity), removal: .identity))
                         .animation(.spring(response: 0.4, dampingFraction: 0.6), value: name)
-                    HStack(spacing: 6) {
-                        Text("Lv.\(facts.level)")
-                            .font(Theme.font(13, .black))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 9)
-                            .frame(height: 24)
-                            .background(Capsule().fill(Theme.periSoft))
-                        Text(facts.levelName)
-                            .font(Theme.font(14, .heavy))
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
+                    Text(facts.place)
+                        .font(Theme.font(15, .heavy))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
                 MeArrow()
@@ -127,7 +121,7 @@ struct MeProfileCard: View {
         }
         .buttonStyle(PressScale())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name.isEmpty ? "Friend" : name), level \(facts.level), \(facts.levelName)")
+        .accessibilityLabel("\(name.isEmpty ? "Friend" : name). \(facts.place)")
         .accessibilityHint("Changes your name")
         .accessibilityAddTraits(.isButton)
         .overlay(alignment: .leading) {

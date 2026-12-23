@@ -434,6 +434,24 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(s.pawsEver, 35)
     }
 
+    // MARK: Places, not levels (2026-12-23)
+
+    func testMeSaysWhereMeiIsAndNeverALevel() {
+        func after(_ trips: Int) -> HabitStore {
+            let defaults = scratch()
+            let snap = HabitStore.Snapshot(habits: [], completions: [], paws: 0, tripIndex: trips, giftsReady: 0, startDate: Date(), pawsEver: 9000)
+            defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+            return HabitStore(defaults: defaults, live: false)
+        }
+        XCTAssertEqual(MeFacts(store: after(0)).place, "On the way to Cloud Garden")
+        XCTAssertEqual(after(0).nextPlace, "Cloud Garden")
+        for (i, spot) in Souvenir.all.enumerated() {
+            XCTAssertTrue(MeFacts(store: after(i + 1)).place.hasSuffix("reached \(spot.place)"))
+        }
+        XCTAssertNil(after(20).nextPlace)
+        XCTAssertTrue(MeFacts(store: after(40)).place.hasSuffix("reached Sky Castle"), "trips go on after the last place")
+    }
+
     // MARK: Big streak days
 
     /// A store with those ticks where a streak of `shown` days was celebrated on day `on`.

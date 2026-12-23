@@ -58,10 +58,9 @@ struct PostcardCard: View {
                 Text(souvenir.place)
                     .font(Theme.font(17, .heavy, scales: false))
                     .foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
-                Text("Trip \(souvenir.trip)")
-                    .font(Theme.font(13, .bold, scales: false))
-                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 4)
             .padding(.top, 9)
@@ -111,13 +110,13 @@ struct PostcardRow: View {
                             .aspectRatio(1.5, contentMode: .fit)
                             .overlay(Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
                                 .frame(width: 26).foregroundStyle(Color(hex: 0xD5DCF7)))
-                        Text("Trip \(i + 1)")
+                        Text(i == have ? "Next" : " ")
                             .font(Theme.font(13, .heavy))
                             .foregroundStyle(Theme.muted)
                             .padding(.leading, 4)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Trip \(i + 1), no postcard yet")
+                    .accessibilityLabel("A postcard for later")
                 }
               }
               .frame(width: 186)

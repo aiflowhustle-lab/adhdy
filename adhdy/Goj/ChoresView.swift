@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 
 /// Where a game sits in the Quests pager: 1 is fully there, 0 is gone. Only the game's stage (the
-/// cat with the wheel or the card) moves; the title, result bar, button and countdown stay where
+/// cat with the wheel or the card) moves; the title, result bar and button stay where
 /// they are and crossfade.
 struct ChorePage: Equatable {
     /// 0...1: how much of this game is showing.
@@ -13,7 +13,7 @@ struct ChorePage: Equatable {
     /// False inside the pager, which draws one background behind both games.
     var ownBackground = true
 
-    /// Title, result bar, button and countdown: gone by the halfway point, so the two games'
+    /// Title, result bar and button: gone by the halfway point, so the two games'
     /// words never sit on top of each other.
     var chrome: CGFloat { max(0, presence * 2 - 1) }
 

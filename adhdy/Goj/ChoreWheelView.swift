@@ -153,7 +153,7 @@ struct ChoreWheelView: View {
                         .opacity(page.chrome)
 
                     // The spare height of a tall screen goes above and below the stage, so the result
-                    // bar, button and countdown sit at the bottom of the screen (owner, 2026-12-09).
+                    // bar and button sit at the bottom of the screen (owner, 2026-12-09).
                     Spacer(minLength: 0)
                     // The wheel turns as a Core Animation layer (see SpinningWheel), so nothing here is
                     // redrawn while it spins and a busy main thread can't make it stutter.
