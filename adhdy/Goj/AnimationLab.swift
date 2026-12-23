@@ -13,7 +13,7 @@ struct AnimationLabView: View {
     enum Item: String, Identifiable, CaseIterable {
         case firstTick, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
         case trip, tripLast, hug, week
-        case questDone, questDoneGold, questsAllDone
+        case sliceCatch, questDone, questDoneGold, questsAllDone
         case keepsake, plusGift, paywall
         var id: String { rawValue }
 
@@ -32,6 +32,7 @@ struct AnimationLabView: View {
             case .tripLast: return "Trip done, after the last place"
             case .hug: return "Hug"
             case .week: return "Your week"
+            case .sliceCatch: return "The wheel stops"
             case .questDone: return "Quest done"
             case .questDoneGold: return "Quest done, all paws gold"
             case .questsAllDone: return "Third quest of the day"
@@ -50,6 +51,7 @@ struct AnimationLabView: View {
             case .trip, .tripLast: return "Tap the gift to open it"
             case .hug: return "After two days away"
             case .week: return "Sunday evening"
+            case .sliceCatch: return "Mei takes the slice"
             case .questDone: return "Tap \"I did it!\""
             case .questDoneGold: return "Tap \"I did it!\", just for fun"
             case .questsAllDone: return "Tap \"I did it!\" for All quests done"
@@ -151,6 +153,7 @@ struct AnimationLabView: View {
             moment(.trip(level: 12, stars: 160, levelName: "Legend", souvenir: nil))
         case .hug: moment(.hug)
         case .week: WeekRecapView(recap: store.weekSoFar, soFar: true)
+        case .sliceCatch: SliceCatchDemo(onClose: close)
         case .questDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 1, onClose: close)
         case .questDoneGold: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 3, onClose: close)
         case .questsAllDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 2, onClose: close)
