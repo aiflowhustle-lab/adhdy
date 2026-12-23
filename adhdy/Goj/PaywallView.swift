@@ -319,16 +319,16 @@ struct PaywallView: View {
         let end = Calendar.current.date(byAdding: .day, value: trialPlan?.trialDays ?? 7, to: Date()) ?? Date()
         let day = canRemind ? TrialReminder.date(end: end) : nil
         let last = TrialReminder.cancelBy(end: end)
-        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day(), long = Date.FormatStyle.dateTime.weekday(.wide)
+        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day()
         return VStack(spacing: 0) {
             Spacer(minLength: 8)
-            title(day == nil ? "Try it first.\n" : "I'll remind you\n", blue: day == nil ? "Pay later, or never." : "before you pay")
+            title(day == nil ? "Enjoy it first.\n" : "I'll remind you\n", blue: day == nil ? "Decide later." : "before you pay")
                 .padding(.bottom, Phone.small ? 10 : 22)
             TrialTimeline(stops: [.init(day: "Today", note: "Free days start"),
-                                  .init(day: (day ?? last).formatted(short), note: day == nil ? "Cancel by then" : "I message you"),
+                                  .init(day: (day ?? last).formatted(short), note: day == nil ? "Last day to choose" : "I remind you"),
                                   .init(day: end.formatted(short), note: trialPlan.map { "\($0.price) a \($0.yearly ? "year" : "month")" } ?? "Free days end")],
-                          message: day == nil ? "Cancel by \(last.formatted(long)) and pay nothing."
-                                              : "Your free days end on \(end.formatted(long)).",
+                          message: day == nil ? "Keep Plus or not? It's up to you."
+                                              : "I hope you like Plus!",
                           bell: day != nil)
                 .frame(maxWidth: .infinity)
                 .frame(height: Phone.small ? 316 : Self.row > 70 ? 430 : 386)

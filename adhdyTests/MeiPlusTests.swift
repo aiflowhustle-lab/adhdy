@@ -108,6 +108,9 @@ final class MeiPlusTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(TrialReminder.cancelBy(end: end).timeIntervalSince(at), 2 * 3600)
             XCTAssertTrue([10, 18].contains(cal.component(.hour, from: at)), "never at night")
         }
+        let words = TrialReminder.body(end: now.addingTimeInterval(7 * 86_400))
+        XCTAssertTrue(words.contains("Turn it off in Settings before"), "the message still says how and by when to stop")
+        XCTAssertFalse(words.lowercased().contains("cancel"))
         XCTAssertNil(TrialReminder.date(end: now.addingTimeInterval(180), now: now), "a test trial of three minutes has no reminder")
     }
 

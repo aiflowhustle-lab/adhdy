@@ -10,7 +10,7 @@ struct TrialTimeline: View {
     struct Stop: Equatable { var day: String; var note: String }
 
     var stops: [Stop]                 // three
-    /// What the message says, and whether it is a real one to come (a bell) or only a hint (a calendar).
+    /// What the message says, and whether it is a real one to come (a bell) or only a kind word (a heart).
     var message: String
     var bell: Bool
 
@@ -317,7 +317,7 @@ private struct TimelineScene: View {
             Group {
                 switch i {
                 case 0: SoftPaw().frame(width: 19, height: 19)
-                case 1: Image(systemName: bell ? "bell.fill" : "calendar").font(.system(size: 16, weight: .black))
+                case 1: Image(systemName: bell ? "bell.fill" : "heart.fill").font(.system(size: 16, weight: .black))
                         .rotationEffect(.degrees(swing), anchor: .top)
                 default: Image(systemName: "creditcard.fill").font(.system(size: 13, weight: .black))
                 }
