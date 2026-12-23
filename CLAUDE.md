@@ -769,3 +769,4 @@ The old navy `#142B4D` sat outside our blue (greener, almost no colour), so word
 - **Other colours stay small:** gold for paws and stars, green for done, pink and pastels in icons and art. Mei's drawn outlines and sunglasses stay black: that is the art.
 - `Theme.inkSlate` (`#2F3550`, First tick, Good things, the mood moment) is the owner's own pick of 2026-12-18 and was left alone. The clock at the very top is the phone's and stays black.
 - Group names on My goals and "Ideas from Mei" are 19 pt words now, not small capitals.
+- Checked: about 40 screens on an iPhone 17 Pro Max simulator and seven on an iPhone SE, at rest, before and after (`design/colours/One-blue-before-after.png`). 144 tests pass, with the test purchase (second try, as before). Not checked: a real phone, Home and the tab bar on an iPhone SE, the island, the sunset light, large text, the scratch card.

@@ -69,8 +69,7 @@ struct AllGoalsView: View {
                     .font(Theme.font(30, .black))
                     .foregroundStyle(Theme.onBlue)
                     .accessibilityAddTraits(.isHeader)
-                Text(store.habits.count == 1 ? "1 goal. Tap it to change it."
-                     : "\(store.habits.count) goals. Tap one to change it.")
+                Text("Tap a goal to change it.")
                     .font(Theme.font(14, .bold))
                     .onPill()
                     .fixedSize(horizontal: false, vertical: true)
