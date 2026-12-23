@@ -359,9 +359,7 @@ struct PaywallView: View {
     private var plansPage: some View {
         VStack(spacing: 0) {
             title("Pick the plan\n", blue: "that fits you")
-            line("No limit on goals, extra outfits and rooms,\ntwice the stars and longer focus.")
-                .padding(.top, 8)
-                .padding(.bottom, Phone.small ? 14 : 22)
+                .padding(.bottom, Phone.small ? 18 : 32)
             if plus.plans.isEmpty {
                 noPrices
                     .frame(height: 200)
@@ -370,20 +368,19 @@ struct PaywallView: View {
                     ForEach(plus.plans.sorted { $0.yearly && !$1.yearly }) { planCard($0) }
                 }
                 .padding(.horizontal, 20)
-                Text("Cancel any time in your phone's Settings.")
-                    .font(Theme.font(14, .bold, scales: false))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.top, 14)
             }
-            HStack(spacing: 22) {
+            // One quiet line: how to stop, and the two links (3.1.2). What Plus holds is on the page before.
+            HStack(spacing: 14) {
+                Text("Cancel any time").font(Theme.font(14, .bold, scales: false)).foregroundStyle(Theme.muted)
                 Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 Link("Privacy", destination: MeiLinks.privacy).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .font(Theme.font(14, .heavy, scales: false))
             .foregroundStyle(Theme.ink)
-            Spacer(minLength: 0)
-            PlusPeek()
-            Spacer(minLength: 10)
+            .padding(.top, 4)
+            Spacer(minLength: 8)
+            if let days = plan?.trialDays, plan?.trial != nil { nothingToday(days) }
+            Spacer(minLength: 8)
 
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? plan?.terms ?? " ")
@@ -403,6 +400,27 @@ struct PaywallView: View {
             // The same place as the button on every page before (owner, 2026-12-22): nothing under it.
             .padding(.bottom, Phone.small ? 16 : 24)
         }
+    }
+
+    /// The one thing between the plans and the button. We have no awards or reviews to show, so it is
+    /// a true promise, shown only with free days. Smaller than the prices (3.1.2).
+    private func nothingToday(_ days: Int) -> some View {
+        HStack(spacing: 16) {
+            SoftPaw().fill(Theme.periSoft).frame(width: 30, height: 30).rotationEffect(.degrees(-18))
+            VStack(spacing: 1) {
+                Text("Nothing to pay today")
+                    .font(Theme.font(18, .black, scales: false))
+                    .foregroundStyle(Theme.ink)
+                Text("Your \(days) free days come first")
+                    .font(Theme.font(14, .bold, scales: false))
+                    .foregroundStyle(Theme.muted)
+                    .contentTransition(.identity)
+            }
+            SoftPaw().fill(Theme.periSoft).frame(width: 30, height: 30).rotationEffect(.degrees(18))
+        }
+        .fixedSize()
+        .transaction { $0.animation = nil }
+        .accessibilityElement(children: .combine)
     }
 
     /// No prices, nothing to buy: say so and offer to try again, never a made-up price.
@@ -479,7 +497,7 @@ struct PaywallView: View {
                 .minimumScaleFactor(0.6)
             }
             .padding(.horizontal, 16)
-            .frame(height: Phone.small ? 78 : Self.row > 70 ? 96 : 86)
+            .frame(height: Phone.small ? 78 : Self.row > 70 ? 104 : 98)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
                 .shadow(color: on ? Theme.periShadow : .clear, radius: 12, y: 6))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 2.5))
@@ -540,49 +558,6 @@ struct PaywallView: View {
     private func finish() {
         Haptics.success()
         withAnimation(.easeInOut(duration: reduceMotion ? 0.2 : 0.35)) { done = true }
-    }
-}
-
-/// A few real Plus pieces under the plans, so the page's end is not empty (owner, 2026-12-23). They pop
-/// in one after another, then one of them hops now and then. Only pieces that are in the shops today.
-private struct PlusPeek: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var beat = 0
-    private let icons = [OutfitID.strawberryBonnet.icon, Decor.floorCatTree.rawValue, OutfitID.moonNightcap.icon,
-                         Decor.wallMoon.rawValue, OutfitID.matchaBeret.icon]
-
-    var body: some View {
-        VStack(spacing: 10) {
-            Text("Waiting for you inside")
-                .font(Theme.font(15, .black, scales: false))
-                .foregroundStyle(Theme.ink)
-            HStack(spacing: 10) {
-                ForEach(Array(icons.enumerated()), id: \.offset) { n, icon in
-                    Image(icon).resizable().scaledToFit()
-                        .padding(9)
-                        .frame(width: 56, height: 56)
-                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.8)))
-                        .keyframeAnimator(initialValue: 0.0, trigger: beat % icons.count == n ? beat : 0) { tile, y in
-                            tile.offset(y: y)
-                        } keyframes: { _ in
-                            KeyframeTrack {
-                                CubicKeyframe(-7, duration: 0.18)
-                                SpringKeyframe(0, duration: 0.5, spring: .bouncy)
-                            }
-                        }
-                        .arrives(n, after: 0.35)
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Outfits and room pieces are waiting for you inside Plus")
-        .task {
-            guard !reduceMotion else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2.4))
-                if !Task.isCancelled { beat += 1 }
-            }
-        }
     }
 }
 
