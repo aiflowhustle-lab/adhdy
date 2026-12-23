@@ -134,18 +134,21 @@ struct OnboardingFlowView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            GojoColor.cream.ignoresSafeArea()
-
-            screen
-                .id(pageKey)
-                .transition(.asymmetric(
-                    insertion: slide(from: forward ? .trailing : .leading),
-                    removal: slide(from: forward ? .leading : .trailing)
-                ))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A box of its own, and the white as a background: beside the white in one stack, a page
+            // that leaves was drawn behind it, so it was gone at once instead of sliding out.
+            ZStack {
+                screen
+                    .id(pageKey)
+                    .transition(.asymmetric(
+                        insertion: slide(from: forward ? .trailing : .leading),
+                        removal: slide(from: forward ? .leading : .trailing)
+                    ))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             topBar
         }
+        .background(GojoColor.cream.ignoresSafeArea())
         .preferredColorScheme(.light)
         .onAppear {
             #if DEBUG
@@ -164,8 +167,8 @@ struct OnboardingFlowView: View {
         .onChange(of: ownHabits) { keep() }
     }
 
-    /// Pages fade as they slide, except from the last question to the first card: both stay solid
-    /// there, or the screen was nearly blank for a moment (2026-12-23).
+    /// Pages fade as they slide, except from the last question to the first card: Mei leaves with
+    /// the question there, so both stay solid (2026-12-23).
     private func slide(from edge: Edge) -> AnyTransition {
         switch step {
         case .multi, .relateCard: return .move(edge: edge)

@@ -98,9 +98,15 @@ struct RelateCardScreen: View {
             .frame(maxHeight: .infinity)
 
             YesNoButtons(no: "No", yes: "Yes", onAnswer: answer)
+                .background(alignment: .init(horizontal: .trailing, vertical: .center)) {
+                    if !reduceMotion { PlanWarmUp().padding(.trailing, 60) }      // unseen behind Yes
+                }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)
         }
+        // Coming back to a card later, it can be answered again. Only once another card is on top:
+        // after the last one the page leaves, and a card put back then was seen jumping in again.
+        .onChange(of: statement.id) { answered = ""; thrown = ("", .zero) }
         .filmed { n in answer(n != 3) }
     }
 
@@ -153,11 +159,7 @@ struct RelateCardScreen: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.27) { done(yes) }
     }
 
-    private func done(_ yes: Bool) {
-        onAnswer(yes)
-        // Coming back to this card later, it can be answered again.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { answered = ""; thrown = ("", .zero) }
-    }
+    private func done(_ yes: Bool) { onAnswer(yes) }
 
     /// A white photo card: the picture inset at the top, the statement handwritten under it
     /// (owner, 2026-12-11, from a reference: the words at the bottom of the card, in Caveat).
@@ -174,7 +176,9 @@ struct RelateCardScreen: View {
                         .accessibilityLabel(statement.scene)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            Text(BalancedLines.split(statement.text, maxPerLine: 26))
+            // A space at both ends of a line: Caveat leans out of its box, and the "d" of "and" was cut.
+            Text(BalancedLines.split(statement.text, maxPerLine: 26)
+                .split(separator: "\n").map { "\u{00A0}\($0)\u{00A0}" }.joined(separator: "\n"))
                 .font(Theme.hand(30))
                 .foregroundStyle(GojoColor.ink)
                 .multilineTextAlignment(.center)

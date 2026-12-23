@@ -10,6 +10,8 @@ struct PlanReadyScreen: View {
     @Binding var own: [String]
     var onStart: () -> Void
     private var habits: [StarterPlan.Goal] { plan.goals }
+    /// Four goals: everything a little lower, so the rows under them are seen without scrolling.
+    private var full: Bool { habits.count > 3 }
     @State private var shown = false
     @State private var adding = false
     @State private var text = ""
@@ -33,11 +35,12 @@ struct PlanReadyScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            ScrollViewReader { page in
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 10) {
                     if !typing {
                         // Mei watches the plan land, then cheers.
-                        WelcomeMei(width: Phone.small ? 62 : habits.count > 3 ? 92 : 120, cue: own.isEmpty ? .watch : .love, beat: own.count,
+                        WelcomeMei(width: Phone.small ? (full ? 54 : 62) : full ? 72 : 120, cue: own.isEmpty ? .watch : .love, beat: own.count,
                                    watching: 0.45 + Double(habits.count) * 0.22)
                             .transition(.opacity)
                     }
@@ -81,6 +84,15 @@ struct PlanReadyScreen: View {
                     .padding(.top, 4)
                 }
                 .padding(.top, 8)
+                .padding(.bottom, 4)
+            }
+            // The field being typed in comes up whole over the button, once the keyboard is there.
+            .onChange(of: field) {
+                guard let field else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    withAnimation(.easeOut(duration: 0.25)) { page.scrollTo(field, anchor: .bottom) }
+                }
+            }
             }
             PrimaryButton(title: "Let's go", action: { add(); onStart() })
                 .padding(.top, 12)
@@ -113,10 +125,10 @@ struct PlanReadyScreen: View {
             // Mei's hello first: it is what brings someone back, and a small phone shows only the top one.
             helloRow
             line
-            nameRow
+            nameRow.id(Field.name)
             if own.count < Self.ownMax {
                 line
-                addRow
+                addRow.id(Field.own)
             }
         }
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.periWash.opacity(0.5)))
@@ -182,7 +194,7 @@ struct PlanReadyScreen: View {
 
     private var nameRow: some View {
         quiet("person.fill") {
-            TextField("Your name, if you like", text: $name)
+            TextField("", text: $name, prompt: Text("Your name, if you like").foregroundStyle(Theme.action))
                 .font(Theme.font(16, .heavy, scales: false))
                 .foregroundStyle(GojoColor.ink)
                 .textContentType(nil)
@@ -287,7 +299,7 @@ struct PlanReadyScreen: View {
             trailing()
         }
         .padding(.horizontal, 14)
-        .frame(height: 66)
+        .frame(height: full ? (Phone.small ? 57 : 62) : 66)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0xEBEDF2), lineWidth: 2))
         .accessibilityElement(children: .combine)

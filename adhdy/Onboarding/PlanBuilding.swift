@@ -15,7 +15,8 @@ struct PlanBuildingScreen: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @State private var start = Date()
+    /// Not before the page draws freely (`play`): the first frames were lost while Mei's pictures loaded.
+    @State private var start = Date.distantFuture
     @State private var settled = false
     @State private var buttonIn = false
 
@@ -90,6 +91,18 @@ struct PlanBuildingScreen: View {
             Haptics.typeTick()
             return
         }
+        if start == .distantFuture {
+            // Two short waits that take no longer than asked: nothing is holding the screen up.
+            var free = 0
+            for _ in 0..<40 where free < 2 {
+                let asked = Date()
+                try? await Task.sleep(nanoseconds: 30_000_000)
+                guard !Task.isCancelled else { return }
+                free = Date().timeIntervalSince(asked) < 0.06 ? free + 1 : 0
+            }
+            if start == .distantFuture { start = Date() }      // the task starts again with it
+            return
+        }
         let s = scene
         var beats: [(Double, () -> Void)] = [(PlanScene.peep, { Haptics.typeTick() })]
         for at in s.landAt { beats.append((at, { Haptics.typeTick() })) }
@@ -108,6 +121,20 @@ struct PlanBuildingScreen: View {
             guard !Task.isCancelled else { return }
             act()
         }
+    }
+}
+
+/// The moment's pictures, drawn once and off the main thread while the cards are answered: without
+/// it the page stood still for a second before the moment (2026-12-23). Put it behind something solid.
+struct PlanWarmUp: View {
+    var body: some View {
+        let scene = PlanScene(coat: .current, said: ["Mei"])
+        Canvas(rendersAsynchronously: true) { g, size in
+            for t in [2.3, scene.stamp + 0.1, scene.land + 0.12, scene.shades + 0.1] { scene.draw(g, size, t) }
+        }
+        .frame(width: 30, height: 40)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

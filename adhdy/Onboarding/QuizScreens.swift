@@ -81,13 +81,17 @@ struct AnswerCard: View {
                 }
             }
             Spacer(minLength: 0)
-            if on {
-                AnswerMark(on: true)
-                    .transition(.scale.combined(with: .opacity))
-            }
         }
         .padding(.horizontal, 20)
         .frame(minHeight: minHeight)
+        // Over the row, not in it: on a small phone the tick pushed a picked answer onto two lines.
+        .overlay(alignment: .trailing) {
+            if on {
+                AnswerMark(on: true)
+                    .padding(.trailing, 20)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
         // One calm even line all round, a big soft corner, no heavy bottom edge (owner, 2026-12-10,
         // from a reference: ours looked sloppy). Picked: the line turns periwinkle.
         .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color.white))
@@ -237,14 +241,14 @@ struct MultiScreen: View {
         QuizCard {
             QuizTitle(text: title)
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 8) {
+                VStack(spacing: Phone.small ? 6 : 8) {
                     ForEach(Array(options.enumerated()), id: \.element.id) { n, option in
                         let on = selected.contains(option.id)
                         Button {
                             Haptics.tap()
                             onToggle(option.id)
                         } label: {
-                            AnswerCard(option: option, on: on, minHeight: 62)
+                            AnswerCard(option: option, on: on, minHeight: Phone.small ? 50 : 62)   // all five are seen on a small phone
                         }
                         .buttonStyle(PressableStyle())
                         .arrives(n)

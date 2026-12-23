@@ -17,7 +17,7 @@ struct QuizIntroScreen: View {
     @State private var typing: Task<Void, Never>?
 
     // One line, one tap (review, 2026-12-19: two Continues, each locked while it typed).
-    private let line = "Nice to meet you! A few quick questions. No wrong answers."
+    private let line = "Nice to meet you!\nA few quick questions.\nNo wrong answers."
     private var doneTyping: Bool { typed >= line.count }
 
     /// Where the quiz draws him: the flow's top bar puts his top edge this far down.
@@ -43,7 +43,7 @@ struct QuizIntroScreen: View {
                     .position(x: rest.x, y: rest.y - 96 * Self.big - 56)
                     .opacity(stage < 2 ? 1 : 0)
                     .scaleEffect(stage < 2 ? 1 : 0.9)
-                    .accessibilityLabel(line)
+                    .accessibilityLabel(line.replacingOccurrences(of: "\n", with: " "))
 
                 sparkles
                     .position(rest)
@@ -103,7 +103,7 @@ struct QuizIntroScreen: View {
                 typed += 1
                 // A firm tick under his words (medium, full strength; the soft bump was too weak for the owner), every second letter (owner, 2026-12-11), so it
                 // purrs along with the typing and does not buzz. Off with the Haptics switch.
-                if typed % 2 == 1, typed <= letters.count, letters[typed - 1] != " " { Haptics.typeTick() }
+                if typed % 2 == 1, typed <= letters.count, !letters[typed - 1].isWhitespace { Haptics.typeTick() }
                 try? await Task.sleep(nanoseconds: 28_000_000)
             }
         }
