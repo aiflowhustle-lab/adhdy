@@ -26,6 +26,8 @@ struct PaywallView: View {
     @State private var done = false
     /// False when the phone has Mei's notifications off: then no reminder is promised.
     @State private var canRemind = true
+    /// When the system was asked whether Mei may send that reminder.
+    @State private var asked: Date?
 
     private var plan: PlusPlan? { plus.plans.first { $0.id == pick } }
 
@@ -39,6 +41,7 @@ struct PaywallView: View {
             }
         }
         .interactiveDismissDisabled(busy)
+        .onDisappear { asked = nil }           // an answer after the page is gone buys nothing
         .task {
             PlusOffer.noteSeen()
             canRemind = await TrialReminder.possible()
@@ -324,7 +327,8 @@ struct PaywallView: View {
     // MARK: 3. The free days and the plans
 
     /// Room for the free days: the same whatever is picked, so nothing below it moves.
-    private static let story = TrialTimeline.size.height * (row > 70 ? 1.08 : 1)
+    /// With big words on the smallest phones it gives way to the price line, which must be whole.
+    private var story: CGFloat { TrialTimeline.size.height * (Self.row > 70 ? 1.08 : Phone.small && grow > 1.1 ? 0.9 : 1) }
 
     private var plansPage: some View {
         VStack(spacing: 0) {
@@ -334,14 +338,14 @@ struct PaywallView: View {
                 if let plan, plan.trial != nil { freeDays(plan) } else { noFreeDays }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: Self.story)
+            .frame(height: story)
             .padding(.horizontal, 6)
             Spacer(minLength: 6).frame(maxHeight: 26)
             if plus.plans.isEmpty {
                 noPrices
                     .frame(height: 150)
             } else {
-                VStack(spacing: Phone.small ? 8 : 12) {
+                HStack(spacing: 12) {
                     ForEach(plus.plans.sorted { $0.yearly && !$1.yearly }) { planCard($0) }
                 }
                 .padding(.horizontal, 20)
@@ -364,12 +368,13 @@ struct PaywallView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(note == nil && grow == 1 ? 1 : 2)
                 .minimumScaleFactor(0.75)
+                .layoutPriority(1)
                 .transaction { $0.animation = nil }
                 .frame(minHeight: 20)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
 
-            bigButton(plan?.button ?? "Get Mei Plus", action: buy)
+            bigButton(plan?.button ?? "Get Mei Plus", action: tryIt)
                 .opacity(plan == nil ? 0.5 : 1)
                 .disabled(plan == nil)
             // The same place as the button on every page before (owner, 2026-12-22): nothing under it.
@@ -395,7 +400,7 @@ struct PaywallView: View {
 
     /// Without free days (or without prices) nothing is promised: Mei in the first Plus set stands there.
     private var noFreeDays: some View {
-        let high = Self.story * 0.86
+        let high = story * 0.86
         return GojDressed(wearing: [.strawberryBonnet, .ginghamKerchief, .strawberryPicnic], act: .stand, eyes: .happy, happy: true)
             .frame(width: high * 510 / 540, height: high)
             .shadow(color: Theme.periShadow, radius: 10, y: 8)
@@ -433,55 +438,56 @@ struct PaywallView: View {
         withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.75)) { pick = id }
     }
 
-    /// A wide card: how long on the left, what is billed big on the right. The picked one is white.
+    /// Two tall cards side by side (owner, 2026-12-23: "make it vertical for cleaner design"): how long, what
+    /// is billed, big, and the free days. Every line is on the same row in both. The picked one is white.
     private func planCard(_ p: PlusPlan) -> some View {
         let on = pick == p.id
-        let small = p.trial.map { "\($0) free first" } ?? (p.yearly ? "Billed once a year" : "Billed every month")
         return Button { choose(p.id) } label: {
-            HStack(spacing: 10) {
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 23, weight: .semibold))
-                    .foregroundStyle(on ? Theme.action : Theme.ink.opacity(0.35))
-                VStack(alignment: .leading, spacing: 2) {
-                    // With bigger words "Save N%" goes under them, so the price keeps its size.
-                    let row = grow > 1.1 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 8))
-                    row {
-                        Text(p.yearly ? "12 months" : "1 month")
-                            .font(big(18, .black))
-                            .foregroundStyle(Theme.ink)
-                        if let save = p.save {
-                            Text("Save \(save)%")
-                                .font(big(11, .black, most: 1.25))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 8)
-                                .frame(height: 19 * min(grow, 1.25))
-                                .background(Capsule().fill(Theme.action))
-                        }
-                    }
-                    Text(small)
+            VStack(spacing: 0) {
+                Text(p.yearly ? "12 months" : "1 month")
+                    .font(big(17, .black, most: 1.08))           // clear of the circle in the corner
+                    .foregroundStyle(Theme.ink)
+                // 3.1.2: the amount that is billed is the biggest price on the page.
+                Text(p.price)
+                    .font(big(Phone.small ? 28 : 31, .black, most: 1.15))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.top, Phone.small ? 2 : 6)
+                Text(p.yearly ? "a year" : "a month")
+                    .font(big(14, .bold, most: 1.2))
+                    .foregroundStyle(Theme.muted)
+                // Kept as an empty row when only the other plan has free days, so the rows stay level.
+                if plus.plans.contains(where: { $0.trial != nil }) {
+                    Text(p.trial.map { "\($0) free first" } ?? " ")
                         .font(big(14, .heavy, most: 1.2))
                         .foregroundStyle(on ? Theme.action : Theme.muted)
+                        .padding(.top, Phone.small ? 6 : 12)
                 }
-                .lineLimit(1)
-                .fixedSize()
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 1) {
-                    // 3.1.2: the amount that is billed is the biggest price on the page.
-                    Text(p.price)
-                        .font(big(Phone.small ? 21 : 23, .black))
-                        .foregroundStyle(Theme.ink)
-                    Text(p.yearly ? "a year" : "a month")
-                        .font(big(13, .bold))
-                        .foregroundStyle(Theme.muted)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
             }
-            .padding(.horizontal, 16)
-            .frame(height: grow > 1.1 && p.save != nil ? 92 : Phone.small ? 66 : Self.row > 70 ? 92 : 80)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity)
+            .frame(height: Phone.small ? (grow > 1.1 ? 150 : 140) : Self.row > 70 ? 188 : 170)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
                 .shadow(color: on ? Theme.periShadow : .clear, radius: 12, y: 6))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 2.5))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 2.5))
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(on ? Theme.action : Theme.ink.opacity(0.3))
+                    .padding(9)
+            }
+            .overlay(alignment: .top) {
+                if let save = p.save {
+                    Text("Save \(save)%")
+                        .font(big(12, .black, most: 1.2))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 11)
+                        .frame(height: 23)
+                        .background(Capsule().fill(Theme.action))
+                        .offset(y: -11.5)            // sits on the card's top edge
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
@@ -501,15 +507,33 @@ struct PaywallView: View {
 
     // MARK: Actions
 
+    /// The timeline promised a message, so the system asks here, once, before the free days start. Its
+    /// answer, yes or no, goes on to the purchase; after a no the timeline promises nothing any more.
+    /// Never on a timer: a purchase must not start behind the question. Should the question never come
+    /// up, nothing is stuck: a second tap goes straight on.
+    private func tryIt() {
+        guard let plan, !busy else { return }
+        if let asked {
+            guard Date().timeIntervalSince(asked) > 2 else { return }      // a double tap, with the question on its way
+        } else if reminderDay(plan) != nil {
+            asked = Date()
+            Haptics.typeTick()
+            GojReminders.askPermission { ok in
+                canRemind = ok
+                guard asked != nil, !busy, !done, page == .plans else { return }
+                buy()
+            }
+            return
+        }
+        Haptics.typeTick()
+        buy()
+    }
+
     private func buy() {
         guard let plan, !busy else { return }
-        Haptics.typeTick()
         busy = true
         note = nil
         Task {
-            // The timeline promised a message, so the system asks here, once, before the free days start.
-            // Whatever the answer, it goes on; after a no the timeline promises nothing any more.
-            if reminderDay(plan) != nil { canRemind = await askToRemind() }
             let outcome = await plus.buy(plan)
             busy = false
             switch outcome {
@@ -517,22 +541,6 @@ struct PaywallView: View {
             case .cancelled: break               // their choice: say nothing
             case .waiting: note = "Waiting for approval. Mei Plus opens by itself after that."
             case .failed: note = "That didn't work. Check your connection and try again."
-            }
-        }
-    }
-
-    /// The system's question makes the app inactive. If none came up in 1.5 s, never wait for its answer.
-    private func askToRemind() async -> Bool {
-        await withCheckedContinuation { go in
-            var answered = false
-            func answer(_ ok: Bool) {
-                guard !answered else { return }
-                answered = true
-                go.resume(returning: ok)
-            }
-            GojReminders.askPermission { answer($0) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                if UIApplication.shared.applicationState == .active { answer(canRemind) }
             }
         }
     }
