@@ -111,8 +111,8 @@ private enum Story {
 
     struct Hop { var from, to, x0, x1, up: Double }
     static let hops = [Hop(from: 0.55, to: 0.95, x0: -95, x1: 58, up: 32),
-                       Hop(from: 1.72, to: 2.04, x0: 58, x1: 116, up: 19),
-                       Hop(from: 2.14, to: 2.54, x0: 116, x1: 181, up: 30)]
+                       Hop(from: 1.72, to: 2.04, x0: 58, x1: 116, up: 12),
+                       Hop(from: 2.14, to: 2.54, x0: 116, x1: 181, up: 18)]        // low: the title is right above
     static let lands = 3.12                    // the bell rings
     static let run = 3.95                      // the light leaves for the last day
     static let arrives = 4.50
