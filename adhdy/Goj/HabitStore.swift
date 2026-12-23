@@ -531,6 +531,35 @@ final class HabitStore: ObservableObject {
         return history?.wins[Calendar.current.startOfDay(for: day)] ?? 0
     }
 
+    // MARK: Monthly keepsakes (`Keepsake`): worked out from the ticks, so nothing extra is saved
+
+    /// Days with a tick in that month.
+    func keepsakeDays(inMonthOf day: Date) -> Int {
+        ready()
+        let cal = Keepsake.calendar
+        return history?.wins.keys.filter { cal.isDate($0, equalTo: day, toGranularity: .month) }.count ?? 0
+    }
+
+    /// The months (1 to 12) whose keepsake is theirs, from any year before `before`.
+    func keepsakes(before: Date = .distantFuture) -> Set<Int> {
+        ready()
+        var days: [DateComponents: Int] = [:]
+        for day in (history?.wins.keys).map(Array.init) ?? [] where day < before {
+            days[Keepsake.calendar.dateComponents([.year, .month], from: day), default: 0] += 1
+        }
+        return Set(days.filter { $0.value >= Keepsake.daysNeeded }.compactMap(\.key.month))
+    }
+
+    /// This month's keepsake has been reached and Mei has not given it yet. One they already have
+    /// from an earlier year is not given again.
+    func owedKeepsake(asOf now: Date = Date()) -> Int? {
+        let cal = Keepsake.calendar, month = cal.component(.month, from: now)
+        guard defaults.string(forKey: Keepsake.shownKey) != Keepsake.key(now), keepsakeDays(inMonthOf: now) >= Keepsake.daysNeeded,
+              let first = cal.dateInterval(of: .month, for: now)?.start, !keepsakes(before: first).contains(month) else { return nil }
+        return month
+    }
+    func keepsakeWasGiven(on now: Date = Date()) { defaults.set(Keepsake.key(now), forKey: Keepsake.shownKey) }
+
     /// Whether a habit has a tick on that day, from the kept counts.
     func ticked(_ id: UUID, on day: Date) -> Bool {
         ready()
@@ -1008,7 +1037,7 @@ final class HabitStore: ObservableObject {
     func decorDeal(on now: Date = Date(), plus: Bool = MeiPlus.unlocked) -> Decor? {
         let day = Self.dayKey(now)
         guard plus, defaults.string(forKey: ShopDeal.roomKey) != day else { return nil }
-        return ShopDeal.pick(Decor.allCases.filter { !MeiPlus.decor.contains($0) && !owns($0) }, id: \.rawValue, day: day)
+        return ShopDeal.pick(Decor.inShop.filter { !MeiPlus.decor.contains($0) && !owns($0) }, id: \.rawValue, day: day)
     }
     /// What a piece costs right now.
     func price(of outfit: OutfitID) -> Int { outfitDeal() == outfit ? ShopDeal.half(outfit.price) : outfit.price }
@@ -1069,7 +1098,7 @@ final class HabitStore: ObservableObject {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "debug.ownAll") { return true }
         #endif
-        return ownedDecor.contains(piece.rawValue) || (MeiPlus.unlocked && MeiPlus.decor.contains(piece))
+        return ownedDecor.contains(piece.rawValue) || (MeiPlus.unlocked && MeiPlus.decor.contains(piece) && piece.isOpen())
     }
 
     func isPlaced(_ piece: Decor) -> Bool { placedDecor.contains(piece.rawValue) }
@@ -1653,6 +1682,7 @@ final class HabitStore: ObservableObject {
         defaults.removeObject(forKey: ShopDeal.closetKey)
         defaults.removeObject(forKey: ShopDeal.roomKey)
         defaults.removeObject(forKey: OutfitSet.seenKey)
+        defaults.removeObject(forKey: Keepsake.shownKey)
         defaults.set(Date(), forKey: Self.startedOverKey)
         if live {
             UserDefaults(suiteName: GojWidgetSnapshot.group)?.removeObject(forKey: GojWidgetSnapshot.ticksKey)

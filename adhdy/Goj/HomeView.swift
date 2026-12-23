@@ -25,6 +25,9 @@ struct HomeView: View {
     @State private var showPlus = false
     @State private var showTaste = false            // Mei's gift of two days of Plus
     @State private var closetOnSets = false
+    @State private var keepsake: KeepsakeGift?      // Mei brings the month's keepsake
+    @State private var shelfOnKeepsakes = false
+    @State private var gaveGift = false             // one gift a visit
     @AppStorage(OutfitSet.seenKey) private var seenSet = ""
     @State private var wantsGoal = false        // the paywall was opened by "Add a goal"
     @State private var showJar = false
@@ -43,7 +46,7 @@ struct HomeView: View {
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
-            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil || showPlus || showTaste
+            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil || showPlus || showTaste || keepsake != nil
     }
 
     // Goj and the celebration
@@ -143,7 +146,13 @@ struct HomeView: View {
             StreakView(shownDay: day, onPickDay: { day = Calendar.current.startOfDay(for: $0) }).environmentObject(store)
         }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
-        .sheet(isPresented: $showSouvenirs) { SouvenirShelfView().environmentObject(store) }
+        .sheet(isPresented: $showSouvenirs, onDismiss: { shelfOnKeepsakes = false }) {
+            SouvenirShelfView(keepsakesFirst: shelfOnKeepsakes).environmentObject(store)
+        }
+        .fullScreenCover(item: $keepsake, onDismiss: { if shelfOnKeepsakes { showSouvenirs = true } }) { gift in
+            KeepsakeMomentView(month: gift.id, open: { store.keepsakeWasGiven() },
+                               toShelf: { shelfOnKeepsakes = true; keepsake = nil }, done: { keepsake = nil })
+        }
         .fullScreenCover(isPresented: $showCloset) { ClosetView(startsOnSets: closetOnSets).environmentObject(store) }
         .fullScreenCover(isPresented: $showTaste, onDismiss: { if closetOnSets { showCloset = true } }) {
             PlusTasteView(open: { plus.startTaste() }, toCloset: { closetOnSets = true; showTaste = false }, done: { showTaste = false })
@@ -192,6 +201,7 @@ struct HomeView: View {
             offerRecap()
             tellWaitingFind()
             showWaitingStreak()
+            giveKeepsake()
             giveTaste()
             reopenFocus()
             #if DEBUG
@@ -213,6 +223,7 @@ struct HomeView: View {
             offerRecap()
             tellWaitingFind()
             showWaitingStreak()
+            giveKeepsake()
             giveTaste()
             withAnimation(.easeInOut(duration: 0.6)) { dayPart = .now }
         }
@@ -222,7 +233,7 @@ struct HomeView: View {
         .onChange(of: store.currentBatch.map(\.id)) { showMore = false }
         .onChange(of: day) { openSteps = nil }
         .onChange(of: plus.onSale) { giveTaste() }      // the prices can arrive after Home did
-        .onChange(of: coverUp) { if !coverUp { tellWaitingFind(); showWaitingStreak(); giveTaste(after: 2.5) } }
+        .onChange(of: coverUp) { if !coverUp { tellWaitingFind(); showWaitingStreak(); giveKeepsake(after: 2); giveTaste(after: 2.5) } }
     }
 
     // MARK: Top: status card, scene
@@ -1112,7 +1123,7 @@ struct HomeView: View {
     /// motion (`tabs` is in `GojRootView`).
     @State private var filmStep = 0
     private func playForCamera() {
-        guard let name = FilmCue.name, name != "tabs", name != "me", name != "taste" else { return }
+        guard let name = FilmCue.name, name != "tabs", name != "me", name != "taste", name != "keepsake" else { return }
         FilmCue.wait {
             func at(_ t: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: run) }
             switch name {
@@ -1170,6 +1181,7 @@ struct HomeView: View {
             Haptics.tap()        // un-ticked: no party
             return
         }
+        giveKeepsake(after: 6.5)
         // After the cheer: a dance and a proud pose for the whole set, or the badge when the streak grew.
         var after: [(GojPet.Face, Double)] = []
         // "Day done" once a day, for the first three of the day: it opens over Home a moment after the
@@ -1339,11 +1351,26 @@ struct HomeView: View {
     private func giveTaste(after wait: Double = 6) {
         guard PlusTaste.isDue(store: store) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            guard PlusTaste.isDue(store: store), isToday, !coverUp, shortcut == nil, !showSouvenirs, !cheering, cheer == nil,
-                  store.freshFind == nil, store.owedStreak() == nil, store.giftsReady == 0, store.recapDue == nil,
-                  store.focusSession == nil, UIApplication.shared.applicationState == .active else { return }
+            guard PlusTaste.isDue(store: store), quietNow, !gaveGift, store.owedKeepsake() == nil else { return }
             showTaste = true
         }
+    }
+
+    /// The month's keepsake, on its tenth day with a tick: after the cheer and everything bigger.
+    private func giveKeepsake(after wait: Double = 5) {
+        guard store.owedKeepsake() != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            guard let month = store.owedKeepsake(), quietNow else { return }
+            gaveGift = true
+            keepsake = KeepsakeGift(id: month)
+        }
+    }
+
+    /// Nothing is open, playing or on its way.
+    private var quietNow: Bool {
+        isToday && !coverUp && shortcut == nil && !showSouvenirs && !cheering && cheer == nil
+            && store.freshFind == nil && store.owedStreak() == nil && store.giftsReady == 0 && store.recapDue == nil
+            && store.focusSession == nil && UIApplication.shared.applicationState == .active
     }
 
     /// Mei Plus shows itself at most twice, ever, after a streak celebration (`PlusOffer`). If anything
@@ -2192,3 +2219,5 @@ struct DayDoneShow: Identifiable {
     let id = UUID()
     var habits: [Habit]
 }
+
+struct KeepsakeGift: Identifiable { let id: Int }      // the month, 1 to 12

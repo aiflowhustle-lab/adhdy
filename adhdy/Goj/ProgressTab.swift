@@ -131,9 +131,9 @@ struct ProgressTab: View {
                     showRoom = true
                 } label: {
                     MeRow(icon: "tab-home-on", title: "\(MeiName.shown)'s room",
-                          note: "Put up a poster, lights, a plant") {
+                          note: Decor.ofMonth().map { "New this month: \($0.name.lowercased())" } ?? "Put up a poster, lights, a plant") {
                         HStack(spacing: 6) {
-                            Text("\(Decor.allCases.filter { store.owns($0) }.count) of \(Decor.allCases.count)")
+                            Text("\(Decor.inShop.filter { store.owns($0) }.count) of \(Decor.inShop.count)")
                                 .font(Theme.font(16, .heavy))
                                 .foregroundStyle(Theme.muted)
                             Image(systemName: "chevron.right")

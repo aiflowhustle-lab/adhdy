@@ -38,6 +38,25 @@ final class HabitStoreTests: XCTestCase {
         return HabitStore(defaults: defaults, live: false)
     }
 
+    // MARK: Monthly keepsakes
+
+    func testTheTenthDayBringsTheMonthsKeepsakeOnce() {
+        let nine = store(ticked: [1, 2, 3, 5, 8, 9, 11, 13, 13, 15])
+        XCTAssertEqual(nine.keepsakeDays(inMonthOf: now), 9, "two ticks on one day are one day")
+        XCTAssertNil(nine.owedKeepsake(asOf: now))
+        XCTAssertTrue(nine.keepsakes().isEmpty)
+        let ten = store(ticked: [1, 2, 3, 5, 8, 9, 11, 13, 15, 16])
+        XCTAssertEqual(ten.owedKeepsake(asOf: now), 12)
+        XCTAssertEqual(ten.keepsakes(), [12])
+        ten.keepsakeWasGiven(on: now)
+        XCTAssertNil(ten.owedKeepsake(asOf: now), "once")
+        XCTAssertEqual(ten.keepsakes(), [12], "and it stays")
+        XCTAssertEqual(ten.keepsakeDays(inMonthOf: day(3, month: 11)), 0)
+        XCTAssertNil(ten.owedKeepsake(asOf: day(2, month: 13)), "a new month starts from nothing")
+        XCTAssertEqual(Keepsake.order([12, 11, 3], now: now), [12, 11, 3, 1, 2, 4, 5, 6, 7, 8, 9, 10])
+        for m in 1...12 { XCTAssertNotNil(UIImage(named: Keepsake.asset(m)), Keepsake.name(m)) }
+    }
+
     // MARK: Nothing gets lost (2026-12-16)
 
     private func json(_ s: HabitStore.Snapshot) -> [String: Any] {

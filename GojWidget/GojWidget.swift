@@ -163,7 +163,8 @@ private struct WidgetGoj: View {
     /// The layers that lie under his feet (keep in step with `OutfitID.Slot.floor` in the app).
     private static let floor: Set<String> = ["WearRug", "WearCloudCushion", "WearGrassPatch", "WearStarRug", "WearPicnicBlanket", "WearPuddle", "WearLilyPad",
                                                      "WearStrawberryPicnic", "WearMoonRug", "WearCafeMat", "WearPetalMat", "WearLemonTowel", "WearLeafPile",
-                                                     "WearCocoaBlanket", "WearLetterRug", "WearGardenPatch"]
+                                                     "WearCocoaBlanket", "WearLetterRug", "WearGardenPatch",
+                                                     "WearRainMat", "WearHoneyRug", "WearBeachMat", "WearSundaeRug", "WearCampRug", "WearPageRug", "WearPumpkinRug", "WearMossRug", "WearGingerRug"]
 
     var body: some View {
         ZStack {

@@ -36,6 +36,25 @@ struct OutfitSet: Identifiable, Equatable {
                   pieces: [.letterHat, .letterBow, .letterRug], month: DateComponents(year: 2027, month: 2)),
         OutfitSet(id: "garden", name: "Little garden", line: "Small things grow. So do you.",
                   pieces: [.sproutPot, .sproutScarf, .gardenPatch], month: DateComponents(year: 2027, month: 3)),
+        // Pack 31.
+        OutfitSet(id: "rain", name: "Rainy day", line: "Puddles are fun. Splash.",
+                  pieces: [.rainHat, .rainCollar, .rainMat], month: DateComponents(year: 2027, month: 4)),
+        OutfitSet(id: "bee", name: "Honey bee", line: "One flower at a time.",
+                  pieces: [.beeBand, .honeyCharm, .honeyRug], month: DateComponents(year: 2027, month: 5)),
+        OutfitSet(id: "sea", name: "Seaside", line: "Sun, sand, no rush.",
+                  pieces: [.shellHat, .shellString, .beachMat], month: DateComponents(year: 2027, month: 6)),
+        OutfitSet(id: "icecream", name: "Ice cream", line: "A small treat. You earned it.",
+                  pieces: [.coneHat, .sprinkleBow, .sundaeRug], month: DateComponents(year: 2027, month: 7)),
+        OutfitSet(id: "camp", name: "Camping", line: "Warm light, quiet night.",
+                  pieces: [.tentHat, .lanternCharm, .campRug], month: DateComponents(year: 2027, month: 8)),
+        OutfitSet(id: "library", name: "Library", line: "One page is enough.",
+                  pieces: [.bookHat, .pencilTie, .pageRug], month: DateComponents(year: 2027, month: 9)),
+        OutfitSet(id: "pumpkin", name: "Pumpkin night", line: "Boo. But a friendly boo.",
+                  pieces: [.pumpkinHat, .candyBow, .pumpkinRug], month: DateComponents(year: 2027, month: 10)),
+        OutfitSet(id: "mushroom", name: "Mushroom woods", line: "A slow walk in the woods.",
+                  pieces: [.mushroomHat, .acornCharm, .mossRug], month: DateComponents(year: 2027, month: 11)),
+        OutfitSet(id: "ginger", name: "Gingerbread", line: "Sweet and warm. Like you.",
+                  pieces: [.gingerHat, .caneBow, .gingerRug], month: DateComponents(year: 2027, month: 12)),
     ]
 
     /// Sets whose pieces are all in the shop.

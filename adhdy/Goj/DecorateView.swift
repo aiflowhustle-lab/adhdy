@@ -278,6 +278,7 @@ struct DecorateView: View {
                 .id(spot)            // a new row of tiles comes in with each tab
                     .transition(.identity)
                 .padding(.horizontal, 14)
+                .padding(.top, 6)            // room for the month's tag
                 .padding(.bottom, 24)
             }
         }
@@ -376,6 +377,9 @@ struct DecorateView: View {
                             .offset(x: 4, y: -4)
                             .tickPops()
                     }
+                }
+                .overlay(alignment: .topLeading) {
+                    if piece == Decor.ofMonth(), let day = piece.opens { MonthTag(day: day, short: true).offset(x: -4, y: -5) }
                 }
                 .overlay(alignment: .bottom) {
                     if MeiPlus.locks(piece) {

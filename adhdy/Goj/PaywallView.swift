@@ -216,7 +216,7 @@ struct PaywallView: View {
     private static let rows: [(name: String, free: Bool)] = [
         // Our own words in our own order: Finch's page has "No ads" first, "Double rewards", "Daily shop deals".
         // The first row is about goals: 5 against no limit (owner, 2026-12-22), so it has no tick of its own.
-        ("Goals", true), (OutfitSet.next() == nil ? "Extra outfits\nand rooms" : "Extra outfits,\nnew every month", false), ("Twice the stars", false),
+        ("Goals", true), (OutfitSet.next() == nil ? "Extra outfits\nand rooms" : "Outfits and rooms,\nnew every month", false), ("Twice the stars", false),
         ("One piece at half\nprice every day", false), ("45 and 60 minute\nfocus with Mei", false),
     ]
 

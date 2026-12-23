@@ -14,7 +14,7 @@ struct AnimationLabView: View {
         case firstTick, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
         case trip, tripLast, hug, week
         case questDone, questDoneGold, questsAllDone
-        case plusGift, paywall
+        case keepsake, plusGift, paywall
         var id: String { rawValue }
 
         var title: String {
@@ -35,6 +35,7 @@ struct AnimationLabView: View {
             case .questDone: return "Quest done"
             case .questDoneGold: return "Quest done, all paws gold"
             case .questsAllDone: return "Third quest of the day"
+            case .keepsake: return "Monthly keepsake"
             case .plusGift: return "Mei's gift, 2 days of Plus"
             case .paywall: return "Mei Plus paywall"
             }
@@ -52,6 +53,7 @@ struct AnimationLabView: View {
             case .questDone: return "Tap \"I did it!\""
             case .questDoneGold: return "Tap \"I did it!\", just for fun"
             case .questsAllDone: return "Tap \"I did it!\" for All quests done"
+            case .keepsake: return "The tenth day with a tick in a month"
             case .plusGift: return "From the third day, once"
             case .paywall: return "Needs the switch above, or the real plans"
             }
@@ -152,6 +154,7 @@ struct AnimationLabView: View {
         case .questDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 1, onClose: close)
         case .questDoneGold: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 3, onClose: close)
         case .questsAllDone: ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5), demo: 2, onClose: close)
+        case .keepsake: KeepsakeMomentView(month: Calendar(identifier: .gregorian).component(.month, from: Date()), open: {}, toShelf: close, done: close)
         case .plusGift: PlusTasteView(open: { PlusTaste.end(from: Date()) }, toCloset: close, done: close)
         case .paywall: PaywallView()
         }

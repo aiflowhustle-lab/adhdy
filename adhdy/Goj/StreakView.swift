@@ -11,6 +11,7 @@ struct StreakView: View {
     @State private var monthOffset = 0
     @State private var popped = false
     @State private var greet = 0
+    @State private var showKeepsakes = false
     /// From Home: the day Home shows, and what a tap on a day does (go there). Nil from Me.
     var shownDay: Date? = nil
     var onPickDay: ((Date) -> Void)? = nil
@@ -35,7 +36,7 @@ struct StreakView: View {
                         pick(d)
                         dismiss()
                     }
-                })
+                }) { showKeepsakes = true }
                     .padding(.horizontal, 16)
                     .padding(.top, 24)
                     .padding(.bottom, 40)
@@ -62,6 +63,7 @@ struct StreakView: View {
             VStack(spacing: 0) { Theme.periLight; Color.white }
                 .ignoresSafeArea()
         }
+        .sheet(isPresented: $showKeepsakes) { SouvenirShelfView(keepsakesFirst: true).environmentObject(store) }
         .overlay(alignment: .top) {
             // Keeps the page from scrolling under the clock.
             Color.clear.frame(height: 0)
@@ -289,6 +291,7 @@ private struct MonthCalendar: View {
     @Binding var monthOffset: Int
     var shownDay: Date? = nil
     var pick: ((Date) -> Void)? = nil
+    var openKeepsakes: () -> Void
 
     private var cal: Calendar { store.weekCalendar }
 
@@ -360,6 +363,7 @@ private struct MonthCalendar: View {
                     }
                 }
             }
+            KeepsakeCard(day: monthStart, action: openKeepsakes).padding(.top, 14)
         }
         .animation(.easeInOut(duration: 0.25), value: monthOffset)
     }

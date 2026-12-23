@@ -8,7 +8,7 @@ enum CloudBackup {
     private static var store: NSUbiquitousKeyValueStore { .default }
     static let maxBytes = 900_000
     /// Small things that are not in the store's save but make Goj theirs.
-    static let prefsKeys = ["goj.profileName", "goj.coat", "goj.pronoun", "goj.meiName", "goj.home.place"]
+    static let prefsKeys = ["goj.profileName", "goj.coat", "goj.pronoun", "goj.meiName", "goj.home.place", Keepsake.shownKey]
     private static var observer: NSObjectProtocol?
 
     /// Starts listening; `arrived` runs when iCloud's copy changes on another phone or first

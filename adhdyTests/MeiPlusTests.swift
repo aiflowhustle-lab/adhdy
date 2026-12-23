@@ -112,12 +112,12 @@ final class MeiPlusTests: XCTestCase {
 
     func testTheFreeAndPlusPageCountsRight() {
         XCTAssertEqual(MeiPlus.outfits.filter { OutfitSet.openings[$0] == nil }.count, 6 * 3, "6 extra outfit sets")
-        XCTAssertEqual(MeiPlus.decor.count, 6, "6 extra room pieces")
+        XCTAssertEqual(MeiPlus.decor.filter { $0.opens == nil }.count, 6, "6 extra room pieces, and the monthly ones")
     }
 
     func testPlusHoldsWhatThePageSays() {
         XCTAssertEqual(MeiPlus.outfits.count, 18 + OutfitSet.openings.count, "six sets of three and the monthly ones")
-        XCTAssertEqual(MeiPlus.decor.count, 6)
+        XCTAssertEqual(MeiPlus.decor.count, 6 + Decor.monthly.count)
         for spot in Decor.Spot.allCases {
             XCTAssertEqual(spot.pieces.filter { !MeiPlus.decor.contains($0) }.count, 2, "two free pieces in every spot")
         }
@@ -155,6 +155,16 @@ final class MeiPlusTests: XCTestCase {
                 XCTAssertTrue(piece.isOpen(on: opens.addingTimeInterval(400 * 86_400)), "it stays after its month")
             }
         }
+        for m in 1...12 {        // a full year, for the closet and for the room
+            let set = try XCTUnwrap(OutfitSet.ofMonth(day(2027, m, 15))), piece = try XCTUnwrap(Decor.ofMonth(day(2027, m, 15)))
+            XCTAssertEqual(set.opens, piece.opens)
+            XCTAssertFalse(piece.isOpen(on: day(2027, m, 1).addingTimeInterval(-86_400)))
+            XCTAssertTrue(piece.isOpen(on: day(2028, 1, 1)))
+            XCTAssertNotNil(UIImage(named: piece.rawValue), piece.rawValue)
+            XCTAssertTrue(piece.rawValue.hasPrefix("Decor" + piece.spot.rawValue.capitalized), "in its own spot")
+        }
+        XCTAssertNil(Decor.ofMonth(day(2026, 12, 22)))
+        XCTAssertNil(OutfitSet.next(after: day(2027, 12, 1)), "new pictures are needed before December 2027")
         XCTAssertNil(OutfitSet.ofMonth(day(2026, 12, 22)))
         XCTAssertEqual(OutfitSet.next(after: day(2026, 12, 22))?.id, "cocoa")
         XCTAssertEqual(OutfitSet.ofMonth(day(2027, 2, 28))?.id, "letter")

@@ -127,59 +127,91 @@ struct GojDressed: View {
 /// place's name, the rest as pale shapes waiting for their trip.
 struct SouvenirShelfView: View {
     @EnvironmentObject private var store: HabitStore
+    /// From a keepsake: they come first, and Mei talks about them.
+    var keepsakesFirst = false
     @State private var postcard: Souvenir?
 
-    private var rows: [[Int]] {
-        stride(from: 0, to: Souvenir.all.count, by: 3).map { Array($0..<min($0 + 3, Souvenir.all.count)) }
+    private func rows(_ count: Int) -> [[Int]] {
+        stride(from: 0, to: count, by: 3).map { Array($0..<min($0 + 3, count)) }
     }
 
     var body: some View {
-        let have = store.souvenirs.count
-        ToolSheet(title: "\(MeiName.shown)'s travels", pose: "PoseWave",
-                  line: have == 0 ? "Empty for now. Every trip brings one back."
+        let have = store.souvenirs.count, kept = store.keepsakes()
+        ToolSheet(title: "\(MeiName.shown)'s \(keepsakesFirst ? "shelf" : "travels")", pose: "PoseWave",
+                  line: keepsakesFirst ? (kept.isEmpty ? "One small thing for every month." : "Look what we have so far.")
+                      : have == 0 ? "Empty for now. Every trip brings one back."
                       : have == Souvenir.all.count ? "All ten. What a traveller."
                       : "\(have) of \(Souvenir.all.count). One from every trip.",
                   tint: Color(hex: 0xC8DCF5)) {
+            if keepsakesFirst { keepsakes(kept) }
             sectionTitle("Postcards")
             PostcardRow(have: have) { postcard = $0 }
             sectionTitle("Souvenirs").padding(.top, 6)
-            ForEach(rows, id: \.self) { row in
-                VStack(spacing: 0) {
-                    HStack(alignment: .bottom, spacing: 0) {
-                        ForEach(row, id: \.self) { i in
-                            item(i, got: i < have).frame(maxWidth: .infinity)
-                        }
-                        // A short last shelf keeps its things at the left.
-                        ForEach(0..<(3 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                    }
-                    Capsule()
-                        .fill(LinearGradient(colors: [Color(hex: 0xDCE3FF), Color(hex: 0xC9D3FB)], startPoint: .top, endPoint: .bottom))
-                        .frame(height: 12)
-                        .padding(.top, -2)
-                        .accessibilityHidden(true)
-                    HStack(alignment: .top, spacing: 0) {
-                        ForEach(row, id: \.self) { i in
-                            Text(i < have ? Souvenir.all[i].place : "Trip \(i + 1)")
-                                .font(Theme.font(13, .heavy))
-                                .foregroundStyle(i < have ? Theme.ink : Theme.muted)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity)
-                                .accessibilityHidden(true)
-                        }
-                        ForEach(0..<(3 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                    }
-                    .padding(.top, 8)
-                }
-                .padding(.bottom, 6)
+            shelves(Souvenir.all.count, got: { $0 < have }, label: { $0 < have ? Souvenir.all[$0].place : "Trip \($0 + 1)" }) { i in
+                item(i, got: i < have)
             }
-            Text("Your paws take \(MeiName.shown) to the next place. The first trips are short. Longer trips bring more stars.")
-                .font(Theme.font(13, .semibold))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            hint("Your paws take \(MeiName.shown) to the next place. The first trips are short. Longer trips bring more stars.")
+            if !keepsakesFirst { keepsakes(kept).padding(.top, 6) }
         }
         .fullScreenCover(item: $postcard) { PostcardView(souvenir: $0) }
+    }
+
+    @ViewBuilder
+    private func keepsakes(_ kept: Set<Int>) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            sectionTitle("Monthly keepsakes")
+            let months = Keepsake.order(kept)
+            shelves(12, got: { kept.contains(months[$0]) },
+                    label: { kept.contains(months[$0]) ? Keepsake.name(months[$0]) : Keepsake.monthName(months[$0]) }) { i in
+                let month = months[i], got = kept.contains(month)
+                KeepsakePicture(month: month, got: got)
+                    .frame(width: 82, height: 82)
+                    .accessibilityHidden(false)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(Keepsake.monthName(month)): \(got ? Keepsake.name(month) : "not yet")")
+            }
+            hint("Tick something on \(Keepsake.daysNeeded) days of a month and \(MeiName.shown) brings you its keepsake. Any \(Keepsake.daysNeeded) days.")
+        }
+    }
+
+    /// Shelves of three with a name under every thing. A short last shelf keeps its things at the left.
+    private func shelves<Thing: View>(_ count: Int, got: @escaping (Int) -> Bool, label: @escaping (Int) -> String,
+                                      @ViewBuilder thing: @escaping (Int) -> Thing) -> some View {
+        ForEach(rows(count), id: \.self) { row in
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 0) {
+                    ForEach(row, id: \.self) { i in thing(i).frame(maxWidth: .infinity) }
+                    ForEach(0..<(3 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                }
+                Capsule()
+                    .fill(LinearGradient(colors: [Color(hex: 0xDCE3FF), Color(hex: 0xC9D3FB)], startPoint: .top, endPoint: .bottom))
+                    .frame(height: 12)
+                    .padding(.top, -2)
+                    .accessibilityHidden(true)
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(row, id: \.self) { i in
+                        Text(label(i))
+                            .font(Theme.font(13, .heavy))
+                            .foregroundStyle(got(i) ? Theme.ink : Theme.muted)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityHidden(true)
+                    }
+                    ForEach(0..<(3 - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                }
+                .padding(.top, 8)
+            }
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.font(13, .semibold))
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func sectionTitle(_ text: String) -> some View {

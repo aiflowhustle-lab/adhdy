@@ -235,6 +235,16 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
     case cocoaHat, cocoaMitts, cocoaBlanket
     case letterHat, letterBow, letterRug
     case sproutPot, sproutScarf, gardenPatch
+    // Pack 31, April to December 2027.
+    case rainHat, rainCollar, rainMat
+    case beeBand, honeyCharm, honeyRug
+    case shellHat, shellString, beachMat
+    case coneHat, sprinkleBow, sundaeRug
+    case tentHat, lanternCharm, campRug
+    case bookHat, pencilTie, pageRug
+    case pumpkinHat, candyBow, pumpkinRug
+    case mushroomHat, acornCharm, mossRug
+    case gingerHat, caneBow, gingerRug
     var id: String { rawValue }
 
     private static let drawn: [OutfitID] = allCases.filter { UIImage(named: $0.layer) != nil }
@@ -266,6 +276,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .cocoaHat, .letterHat, .sproutPot: return .head
         case .cocoaMitts, .letterBow, .sproutScarf: return .neck
         case .cocoaBlanket, .letterRug, .gardenPatch: return .floor
+        case .rainHat, .beeBand, .shellHat, .coneHat, .tentHat, .bookHat, .pumpkinHat, .mushroomHat, .gingerHat: return .head
+        case .rainCollar, .honeyCharm, .shellString, .sprinkleBow, .lanternCharm, .pencilTie, .candyBow, .acornCharm, .caneBow: return .neck
+        case .rainMat, .honeyRug, .beachMat, .sundaeRug, .campRug, .pageRug, .pumpkinRug, .mossRug, .gingerRug: return .floor
         case .ginghamKerchief, .moonPendant, .latteBib, .sakuraRibbon, .lemonCharm, .plaidScarf: return .neck
         case .strawberryPicnic, .moonRug, .cafeMat, .petalMat, .lemonTowel, .leafPile: return .floor
         }
@@ -336,6 +349,33 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .sproutPot: return "Flower pot"
         case .sproutScarf: return "Sprout scarf"
         case .gardenPatch: return "Garden patch"
+        case .rainHat: return "Rain hat"
+        case .rainCollar: return "Rain collar"
+        case .rainMat: return "Puddle mat"
+        case .beeBand: return "Bee headband"
+        case .honeyCharm: return "Honey charm"
+        case .honeyRug: return "Honeycomb rug"
+        case .shellHat: return "Shell hat"
+        case .shellString: return "Shell necklace"
+        case .beachMat: return "Beach mat"
+        case .coneHat: return "Cone hat"
+        case .sprinkleBow: return "Sprinkle bow"
+        case .sundaeRug: return "Sundae rug"
+        case .tentHat: return "Tent hat"
+        case .lanternCharm: return "Lantern charm"
+        case .campRug: return "Camp blanket"
+        case .bookHat: return "Book hat"
+        case .pencilTie: return "Pencil tie"
+        case .pageRug: return "Reading rug"
+        case .pumpkinHat: return "Pumpkin hat"
+        case .candyBow: return "Candy bow"
+        case .pumpkinRug: return "Pumpkin rug"
+        case .mushroomHat: return "Mushroom hat"
+        case .acornCharm: return "Acorn charm"
+        case .mossRug: return "Moss rug"
+        case .gingerHat: return "Gingerbread hat"
+        case .caneBow: return "Candy cane bow"
+        case .gingerRug: return "Gingerbread rug"
         }
     }
 
@@ -396,6 +436,15 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .cocoaHat, .cocoaMitts, .cocoaBlanket: return Theme.tileCoral
         case .letterHat, .letterBow, .letterRug: return Theme.tileLavender
         case .sproutPot, .sproutScarf, .gardenPatch: return Theme.tileMint
+        case .rainHat, .rainCollar, .rainMat: return Theme.tileButter
+        case .beeBand, .honeyCharm, .honeyRug: return Theme.tileButter
+        case .shellHat, .shellString, .beachMat: return Theme.tileCoral
+        case .coneHat, .sprinkleBow, .sundaeRug: return Theme.tileMint
+        case .tentHat, .lanternCharm, .campRug: return Theme.tileMint
+        case .bookHat, .pencilTie, .pageRug: return Theme.tileBlue
+        case .pumpkinHat, .candyBow, .pumpkinRug: return Theme.tileLavender
+        case .mushroomHat, .acornCharm, .mossRug: return Theme.tileMint
+        case .gingerHat, .caneBow, .gingerRug: return Theme.tileCoral
         }
     }
 
@@ -442,6 +491,9 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
         case .cocoaHat, .letterHat, .sproutPot: return 55
         case .cocoaMitts, .letterBow, .sproutScarf: return 45
         case .cocoaBlanket, .letterRug, .gardenPatch: return 70
+        case .rainHat, .beeBand, .shellHat, .coneHat, .tentHat, .bookHat, .pumpkinHat, .mushroomHat, .gingerHat: return 55
+        case .rainCollar, .honeyCharm, .shellString, .sprinkleBow, .lanternCharm, .pencilTie, .candyBow, .acornCharm, .caneBow: return 45
+        case .rainMat, .honeyRug, .beachMat, .sundaeRug, .campRug, .pageRug, .pumpkinRug, .mossRug, .gingerRug: return 70
         case .ginghamKerchief, .moonPendant, .latteBib, .sakuraRibbon, .lemonCharm, .plaidScarf: return 45
         case .strawberryPicnic, .moonRug, .cafeMat, .petalMat, .lemonTowel, .leafPile: return 70
         }

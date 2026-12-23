@@ -453,7 +453,7 @@ struct ClosetView: View {
                     }
                     let new = set == OutfitSet.ofMonth()
                     HStack(spacing: 6) {
-                        if new, let day = set.opens { monthTag(day) }
+                        if new, let day = set.opens { MonthTag(day: day) }
                         if !(new && tried && !all) {         // no room for both beside a button
                             Text(all ? "All yours" : locked ? (new ? "With Mei Plus" : "Comes with Mei Plus") : "\(owned) of 3 · \(rest) to go")
                                 .font(Theme.font(12, .heavy, scales: false))
@@ -489,16 +489,6 @@ struct ClosetView: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(tried ? "" : "Tap to try the set on")
-    }
-
-    private func monthTag(_ day: Date) -> some View {
-        Text(day.formatted(.dateTime.month(.wide)))
-            .font(Theme.font(11, .black, scales: false))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 8)
-            .frame(height: 19)
-            .background(Capsule().fill(Theme.action))
-            .fixedSize()
     }
 
     /// The next monthly set, not open yet: its clothes are only pale shapes, with the day they come.
@@ -936,5 +926,20 @@ private extension OutfitID.Slot {
         case .neck: return OutfitID.scarf.icon
         case .floor: return OutfitID.rug.icon
         }
+    }
+}
+
+/// The month on a new outfit set or room piece.
+struct MonthTag: View {
+    var day: Date
+    var short = false
+    var body: some View {
+        Text(day.formatted(.dateTime.month(short ? .abbreviated : .wide)))
+            .font(Theme.font(11, .black, scales: false))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .frame(height: 19)
+            .background(Capsule().fill(Theme.action))
+            .fixedSize()
     }
 }

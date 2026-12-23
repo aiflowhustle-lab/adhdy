@@ -2,13 +2,40 @@ import SwiftUI
 
 // MARK: - Room decor (owner's pack 24, 2026-12-15)
 
-/// Twelve pieces for Mei's room, four for each of three spots; one per spot at a time. Each picture
+/// Pieces for Mei's room in three spots, one per spot at a time: twelve from the start, then a new
+/// one every month (pack 31, `opens`). Each picture
 /// was drawn on the room's 1206 x 2400 canvas in its place and cropped by me to its own box (`box`),
 /// so it lays straight onto the room. Bought with stars in the decorating screen (`DecorateView`).
 enum Decor: String, CaseIterable, Identifiable {
     case wallFish = "DecorWallFish", wallGarland = "DecorWallGarland", wallMoon = "DecorWallMoon", wallPhoto = "DecorWallPhoto"
     case leftLights = "DecorLeftLights", leftShelf = "DecorLeftShelf", leftPaw = "DecorLeftPaw", leftClock = "DecorLeftClock"
     case floorPlant = "DecorFloorPlant", floorBeanbag = "DecorFloorBeanbag", floorBooks = "DecorFloorBooks", floorCatTree = "DecorFloorCatTree"
+    // Pack 31, one a month in 2027, January first. Mei Plus.
+    case floorStove = "DecorFloorStove"
+    case wallLetters = "DecorWallLetters"
+    case leftHerbs = "DecorLeftHerbs"
+    case floorUmbrella = "DecorFloorUmbrella"
+    case wallHoney = "DecorWallHoney"
+    case leftShells = "DecorLeftShells"
+    case floorIceCream = "DecorFloorIceCream"
+    case leftCamp = "DecorLeftCamp"
+    case wallBooks = "DecorWallBooks"
+    case floorPumpkins = "DecorFloorPumpkins"
+    case leftMushrooms = "DecorLeftMushrooms"
+    case wallWreath = "DecorWallWreath"
+
+    /// The monthly pieces in order: they open on the first of their month and stay from then on.
+    static let monthly: [Decor] = [.floorStove, .wallLetters, .leftHerbs, .floorUmbrella, .wallHoney, .leftShells, .floorIceCream, .leftCamp, .wallBooks, .floorPumpkins, .leftMushrooms, .wallWreath]
+    private static let openings: [Decor: Date] = Dictionary(uniqueKeysWithValues: monthly.enumerated().compactMap { i, piece in
+        OutfitSet.calendar.date(from: DateComponents(year: 2027, month: i + 1)).map { (piece, $0) }
+    })
+    var opens: Date? { Self.openings[self] }
+    func isOpen(on now: Date = OutfitSet.now) -> Bool { opens.map { $0 <= now } ?? true }
+    static var inShop: [Decor] { allCases.filter { $0.isOpen() } }
+    /// The piece that opened this month.
+    static func ofMonth(_ now: Date = OutfitSet.now) -> Decor? {
+        monthly.first { $0.opens.map { OutfitSet.calendar.isDate($0, equalTo: now, toGranularity: .month) } ?? false }
+    }
 
     enum Spot: String, CaseIterable {
         case wall, left, floor
@@ -19,15 +46,19 @@ enum Decor: String, CaseIterable, Identifiable {
             case .floor: return "Floor"
             }
         }
-        var pieces: [Decor] { Decor.allCases.filter { $0.spot == self } }
+        /// What the shop shows here, this month's piece first.
+        var pieces: [Decor] {
+            let here = Decor.inShop.filter { $0.spot == self }, new = Decor.ofMonth()
+            return here.filter { $0 == new } + here.filter { $0 != new }
+        }
     }
 
     var id: String { rawValue }
 
     var spot: Spot {
         switch self {
-        case .wallFish, .wallGarland, .wallMoon, .wallPhoto: return .wall
-        case .leftLights, .leftShelf, .leftPaw, .leftClock: return .left
+        case .wallFish, .wallGarland, .wallMoon, .wallPhoto, .wallLetters, .wallHoney, .wallBooks, .wallWreath: return .wall
+        case .leftLights, .leftShelf, .leftPaw, .leftClock, .leftHerbs, .leftShells, .leftCamp, .leftMushrooms: return .left
         default: return .floor
         }
     }
@@ -46,6 +77,18 @@ enum Decor: String, CaseIterable, Identifiable {
         case .floorBeanbag: return "Beanbag"
         case .floorBooks: return "Book stack"
         case .floorCatTree: return "Cat tree"
+        case .floorStove: return "Round stove"
+        case .wallLetters: return "Love letters"
+        case .leftHerbs: return "Little herbs"
+        case .floorUmbrella: return "Umbrella stand"
+        case .wallHoney: return "Honey shelf"
+        case .leftShells: return "Shell chime"
+        case .floorIceCream: return "Ice cream cart"
+        case .leftCamp: return "Camp flags"
+        case .wallBooks: return "Book house"
+        case .floorPumpkins: return "Happy pumpkins"
+        case .leftMushrooms: return "Mushroom lamp"
+        case .wallWreath: return "Cookie wreath"
         }
     }
 
@@ -55,6 +98,7 @@ enum Decor: String, CaseIterable, Identifiable {
         case .wallFish, .leftLights, .leftShelf, .floorPlant: return 60
         case .wallMoon, .leftClock, .floorBooks: return 80
         case .floorBeanbag, .floorCatTree: return 100
+        default: return 80            // the monthly ones
         }
     }
 
@@ -75,6 +119,18 @@ enum Decor: String, CaseIterable, Identifiable {
         case .wallGarland: return Box(x: 806, y: 1212, w: 338, h: 127)
         case .wallMoon: return Box(x: 855, y: 1180, w: 240, h: 240)
         case .wallPhoto: return Box(x: 874, y: 1193, w: 202, h: 213)
+        case .floorStove: return Box(x: 128, y: 1632, w: 214, h: 258)
+        case .wallLetters: return Box(x: 806, y: 1186, w: 338, h: 155)
+        case .leftHerbs: return Box(x: 49, y: 1000, w: 342, h: 230)
+        case .floorUmbrella: return Box(x: 135, y: 1608, w: 210, h: 282)
+        case .wallHoney: return Box(x: 834, y: 1183, w: 272, h: 237)
+        case .leftShells: return Box(x: 54, y: 1000, w: 332, h: 260)
+        case .floorIceCream: return Box(x: 123, y: 1601, w: 227, h: 289)
+        case .leftCamp: return Box(x: 42, y: 1014, w: 356, h: 246)
+        case .wallBooks: return Box(x: 856, y: 1183, w: 238, h: 237)
+        case .floorPumpkins: return Box(x: 124, y: 1665, w: 222, h: 225)
+        case .leftMushrooms: return Box(x: 57, y: 1034, w: 322, h: 226)
+        case .wallWreath: return Box(x: 868, y: 1180, w: 214, h: 237)
         }
     }
 

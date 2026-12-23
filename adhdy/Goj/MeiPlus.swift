@@ -21,8 +21,8 @@ final class MeiPlus: ObservableObject {
 
     /// Six whole outfit sets and the monthly ones; Snow day stays with the stars.
     nonisolated static let outfits: Set<OutfitID> = Set(OutfitSet.all.filter { $0.id != "snow" }.flatMap(\.pieces))
-    /// Two pieces for each of the room's three spots.
-    nonisolated static let decor: Set<Decor> = [.wallMoon, .wallFish, .leftClock, .leftLights, .floorCatTree, .floorBeanbag]
+    /// Two pieces for each of the room's three spots, and a new one every month.
+    nonisolated static let decor: Set<Decor> = Set<Decor>([.wallMoon, .wallFish, .leftClock, .leftLights, .floorCatTree, .floorBeanbag]).union(Decor.monthly)
 
     /// Read by `HabitStore`, which is not tied to the main actor. Only written here, on the main thread.
     nonisolated(unsafe) private(set) static var paid = false
