@@ -137,7 +137,7 @@ struct HomeView: View {
         .coordinateSpace(name: Self.space)
         .remembers("page", in: spots)
         .onPreferenceChange(HomeScroll.self) { y in
-            let moved = y < 40          // the content starts at the safe area's top (47 to 62 pt)
+            let moved = y < Phone.top - 7       // the content starts at the safe area's top (20 to 62 pt)
             if moved != scrolledHome { scrolledHome = moved }
             let passed = y < -560
             if passed != scenePassed { scenePassed = passed }
@@ -304,6 +304,10 @@ struct HomeView: View {
                 .accessibilityLabel("Settings")
                 .padding(.trailing, 14)
                 .padding(.top, 6)
+            }
+            // Gone before it reaches the clock, so no slice of the menu icon stays there (2026-12-23).
+            .visualEffect { [top = Phone.top] row, p in
+                row.opacity(min(1, max(0, (p.frame(in: .global).midY - top) / 16)))
             }
             .zIndex(1)
             scene
@@ -2364,7 +2368,7 @@ private struct HomeBackground: View {
 
 /// Covers the status bar so cards scroll under a clean edge instead of under the clock: a zero-height
 /// view at the top of the safe area whose fill runs up under the status bar, then a short fade.
-private struct StatusBarCover: View {
+struct StatusBarCover: View {
     var top: Color = Theme.periLight
     var body: some View {
         VStack(spacing: 0) {

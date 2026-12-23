@@ -209,6 +209,7 @@ struct AddHabitView: View {
 
     var body: some View {
         ScrollViewReader { page in form(page) }
+            .overlay(alignment: .top) { StatusBarCover().opacity(leaving == nil ? 1 : 0) }      // the card never runs under the clock
             .background(
                 LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea()

@@ -11,6 +11,11 @@ import SwiftUI
 /// The smallest iPhones this app runs on (SE, 667 pt tall; every other one is 812 or more).
 /// Screens made for a tall phone give Mei and the air around Mei less room there (2026-12-16).
 enum Phone {
+    /// How far down the clock and battery reach.
+    @MainActor static var top: CGFloat {
+        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.top ?? 47
+    }
+
     static let small = UIScreen.main.bounds.height < 700
 }
 

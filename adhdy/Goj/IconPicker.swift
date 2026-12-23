@@ -166,8 +166,18 @@ struct IconPickerView: View {
             .scrollDismissesKeyboard(.immediately)
 
             groupBar
+                .padding(.top, 34)
                 .padding(.bottom, 10)
+                .frame(maxWidth: .infinity)
+                // The icons fade out before the bar, so it never sits on top of a row.
+                .background(
+                    LinearGradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white, location: 0.36)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                )
         }
+        .overlay(alignment: .top) { StatusBarCover(top: .white) }
         .background(Color.white.ignoresSafeArea())
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: group)
     }
