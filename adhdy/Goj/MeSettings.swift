@@ -18,7 +18,7 @@ enum GojPrefs {
     /// Everything the app keeps outside `HabitStore`, cleared by "Start over".
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey, QuietHours.key,
-        "goj.profileName", GojCoat.key, MeiPronoun.key, MeiName.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
+        "goj.profileName", WelcomeDraft.key, GojCoat.key, MeiPronoun.key, MeiName.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
         "goj.lastOpenDay", "goj.moment.firstHabit", HabitStore.freshStartKey, HomePlace.key, "goj.focus.sound", MeiHello.oldNudgeKey, MeiHello.recentKey, HabitStore.recapSeenKey,
     ]
 }

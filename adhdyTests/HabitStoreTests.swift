@@ -685,9 +685,8 @@ final class HabitStoreTests: XCTestCase {
     // MARK: Plan from the welcome
 
     private static let quiz: [(id: String, options: [String])] = [
-        ("sleep", ["lt6", "6to8", "8to10", "gt10"]), ("wakeup", ["0to10", "10to20", "20to30", "gt30"]),
+        ("wakeup", ["0to10", "10to20", "20to30", "gt30"]),
         ("energy", ["high", "medium", "low"]), ("goal", ["productive", "active", "consistent", "calm", "unsure"]),
-        ("support", ["strong", "some", "few"]),
     ]
     /// "Nothing" stands alone; the other four in any mix.
     private static let blockerSets: [Set<String>] = [["nothing"]] + (1..<16).map { bits in
@@ -706,14 +705,12 @@ final class HabitStoreTests: XCTestCase {
         case "Because you want to be consistent": return a["goal"] == "consistent"
         case "Because you want to feel calmer": return a["goal"] == "calm"
         case "Because you're not sure yet": return a["goal"] == "unsure"
-        case "Because clothes pile up on your chair": return yes.contains("relate_chair")
+        case "Because clothes pile up": return yes.contains("relate_chair")
         case "Because one task becomes twenty": return yes.contains("relate_tabs")
         case "Because your coffee goes cold": return yes.contains("relate_coffee")
-        case "Because you forget why you walked in": return yes.contains("relate_doorway")
-        case "Because minutes on your phone add up": return yes.contains("relate_time")
-        case "Because you forget to eat when focused": return yes.contains("relate_hyperfocus")
-        case "Because your nights are short": return a["sleep"] == "lt6"
-        case "Because you often feel on your own": return a["support"] == "few"
+        case "Because you forget why you came": return yes.contains("relate_doorway")
+        case "Because phone minutes add up": return yes.contains("relate_time")
+        case "Because you forget to eat": return yes.contains("relate_hyperfocus")
         case "Because of your ADHD brain": return b.contains("adhd")
         case "Because motivation runs low": return b.contains("motivation")
         case "Because your day has no plan yet": return b.contains("plan")
@@ -725,7 +722,7 @@ final class HabitStoreTests: XCTestCase {
         }
     }
 
-    /// All 11,520 ways to answer the six questions, for one set of Yes cards.
+    /// All 960 ways to answer the four questions, for one set of Yes cards.
     private func checkEveryAnswer(yes: [String]) {
         let quiz = Self.quiz, sets = Self.blockerSets, counts = quiz.map(\.options.count) + [sets.count]
         let total = counts.reduce(1, *), yesSet = Set(yes)
@@ -777,11 +774,42 @@ final class HabitStoreTests: XCTestCase {
 
     func testLowEnergyGivesTheSmallestSteps() {
         for card in RelateStatement.all {
-            for wake in Self.quiz[1].options { for goal in Self.quiz[3].options {
+            for wake in Self.quiz[0].options { for goal in Self.quiz[2].options {
                 let low = StarterPlan(yes: [card.id], answers: ["energy": "low", "wakeup": wake, "goal": goal], blockers: ["time"])
                 XCTAssertTrue(low.goals.allSatisfy { ["10 sec", "1 min"].contains($0.duration) }, "\(low.goals.map(\.title))")
             } }
         }
+    }
+
+    /// The cards follow what was said: two for someone with nothing in the way, else three or four.
+    func testTheCardsFollowTheAnswers() {
+        let all = RelateStatement.all.filter { $0.id != "relate_time" }        // as in the app, one has no picture yet
+        var seen = Set<[String]>()
+        for w in Self.quiz[0].options { for e in Self.quiz[1].options { for g in Self.quiz[2].options { for b in Self.blockerSets {
+            let a = ["wakeup": w, "energy": e, "goal": g]
+            let ids = StarterPlan.cardsToShow(answers: a, blockers: b, of: all).map(\.id)
+            XCTAssertEqual(Set(ids).count, ids.count)
+            XCTAssertTrue(b == ["nothing"] ? ids.count == 2 : (3...4).contains(ids.count), "\(a) \(b) \(ids)")
+            if b == ["adhd"] { XCTAssertTrue(ids.contains("relate_tabs")) }
+            if b == ["time"] { XCTAssertEqual(ids.first, "relate_coffee") }
+            seen.insert(ids)
+            // Home makes the plan from what was saved, and it is the plan that was on screen.
+            for yes in [[], [ids[1]], [ids[0], ids[1]], ids] {
+                var saved = a
+                for id in ids { saved[id] = yes.contains(id) ? "yes" : "no" }
+                XCTAssertEqual(StarterPlan(yes: StarterPlan.yesCards(in: saved, blockers: b), answers: saved, blockers: b).goals,
+                               StarterPlan(yes: yes, answers: a, blockers: b).goals)
+            }
+        } } } }
+        XCTAssertGreaterThan(seen.count, 20, "different people see different cards")
+    }
+
+    /// Answers to questions that are no longer asked change nothing.
+    func testOldAnswersDoNoHarm() {
+        let new = ["wakeup": "gt30", "energy": "low", "goal": "calm"]
+        let old = new.merging(["sleep": "lt6", "support": "few", "relateYes": "3"]) { $1 }
+        XCTAssertEqual(StarterPlan(yes: [], answers: old, blockers: ["adhd"]), StarterPlan(yes: [], answers: new, blockers: ["adhd"]))
+        XCTAssertEqual(StarterPlan.said(answers: old, blockers: ["adhd"]), StarterPlan.said(answers: new, blockers: ["adhd"]))
     }
 
     func testNothingIsMadeUpWithoutAnswers() {
@@ -793,7 +821,7 @@ final class HabitStoreTests: XCTestCase {
     }
 
     func testPlanIconsAreInTheAppAndPicturesUseThePlansWords() {
-        for energy in ["low", "medium", "high"] { for goal in Self.quiz[3].options { for wake in Self.quiz[1].options {
+        for energy in ["low", "medium", "high"] { for goal in Self.quiz[2].options { for wake in Self.quiz[0].options {
             for b in Self.blockerSets {
                 let a = ["energy": energy, "goal": goal, "wakeup": wake]
                 for yes in [[], RelateStatement.all.map(\.id)] {

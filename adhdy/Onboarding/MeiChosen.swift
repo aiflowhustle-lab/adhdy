@@ -71,6 +71,7 @@ struct MeiChosenView: View {
                     .overlay(alignment: .bottom) {
                         if !reduceMotion && !ticked && raw >= Self.holdAt {
                             TapHint(t: raw - Self.holdAt)
+                                .accessibilityAction { tap() }
                                 .padding(.bottom, geo.safeAreaInsets.bottom + size.height * 0.2)
                         }
                     }

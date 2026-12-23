@@ -17,21 +17,16 @@ enum JourneyStep {
     case gift
     case pronoun
     case nickname
-    case name
     case intro
     case question(id: String, title: String, options: [Option])
     case multi(id: String, title: String, options: [Option])
-    case relate(text: String, image: String, tint: Color)
-    /// Where the "Do you relate?" screens go; `steps` swaps it for the real ones.
+    /// Where the "Sound like you?" cards go; `steps` swaps it for the ones picked for this person.
     case relateSlot
     case relateCard(RelateStatement)
-    case hereForYou
-    /// "Here's where we start": first habits as picture cards (only once their pictures are in).
+    /// "Mei's got you": what helps with the cards answered Yes. Passed over with none.
     case firstHabits
     /// "Mei is making your plan": the person's first habits fill a card while Mei types.
     case planBuilding
-    case hello
-    case celebrate(title: String, big: String?)
     case ready
 
     var isQuiz: Bool {
@@ -41,10 +36,10 @@ enum JourneyStep {
         }
     }
 
-    /// Screens you can't go back from (celebrations, the promise and everything after it).
+    /// Screens you can't go back from.
     var showsBack: Bool {
         switch self {
-        case .celebrate, .ready, .planBuilding: return false
+        case .ready, .planBuilding: return false
         default: return true
         }
     }
@@ -59,23 +54,25 @@ struct OnboardingFlowView: View {
     @State private var forward = true
     @State private var answers: [String: String] = [:]
     @State private var multiAnswers: [String: Set<String>] = [:]
-    /// "Do you relate?": statement id to Yes or No. `relateYes` is how many were Yes.
+    /// "Sound like you?": statement id to Yes or No. `relateYes` is how many were Yes.
     @State private var relateAnswers: [String: Bool] = [:]
-    /// The statements answered Yes, in the quiz's order, for "Goj's got you".
+    private var blockers: Set<String> { multiAnswers["blockers"] ?? [] }
+    /// The cards for this person, the most telling first.
+    private var cards: [RelateStatement] { StarterPlan.cardsToShow(answers: answers, blockers: blockers) }
+    /// The ones answered Yes. A card that no longer shows, after going back, does not count.
     private var relatePicked: [RelateStatement] {
         #if DEBUG
         let forced = UserDefaults.standard.integer(forKey: "debug.relateYes")   // -debug.relateYes 3
-        if forced > 0 { return Array(RelateStatement.ready.prefix(forced)) }
+        if forced > 0 { return Array(cards.prefix(forced)) }
         #endif
-        return RelateStatement.ready.filter { relateAnswers[$0.id] == true }
+        return cards.filter { relateAnswers[$0.id] == true }
     }
-    private var relateYes: Int { relateAnswers.values.filter { $0 }.count }
     @State private var name = ""
     /// Habits typed on the plan screen.
     @State private var ownHabits: [String] = []
     /// What Home will start with, and why (`StarterPlan`).
     private var plan: StarterPlan {
-        StarterPlan(yes: relatePicked.map(\.id), answers: answers, blockers: multiAnswers["blockers"] ?? [])
+        StarterPlan(yes: relatePicked.map(\.id), answers: answers, blockers: blockers)
     }
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
@@ -84,32 +81,18 @@ struct OnboardingFlowView: View {
     /// Goes up with every pick: the clipboard cat hops.
     @State private var picks = 0
 
-    /// The flow, with the "Do you relate?" slot filled in: one picture card per statement
-    /// whose picture is in the app, or the two older screens when there are none.
-    static let steps: [JourneyStep] = pages.flatMap { step -> [JourneyStep] in
-        if case .firstHabits = step { return StarterFix.ready.isEmpty ? [.hereForYou] : [step] }
-        guard case .relateSlot = step else { return [step] }
-        let ready = RelateStatement.ready
-        if !ready.isEmpty { return ready.map { .relateCard($0) } }
-        return [
-            .relate(text: "“When I have a lot to do, I don't know where to start, and that makes me anxious.”",
-                    image: "journey_anxious", tint: GojoColor.relatePeach),
-            .relate(text: "“It's hard to stick with one thing. Something else always grabs my attention.”",
-                    image: "journey_distracted", tint: GojoColor.relateMauve)
-        ]
+    /// The flow for this person: up to four cards stand where the slot is.
+    private var steps: [JourneyStep] {
+        Self.pages.flatMap { step -> [JourneyStep] in
+            if case .relateSlot = step { return cards.map { .relateCard($0) } }
+            return [step]
+        }
     }
 
-    // Six steps were taken out on the owner's word (2026-12-11): how it works, the chart, the
-    // benefits picture, "Made for ADHD brains", "habits that actually stick" and the starter tasks.
-    // Their screens are still in the code. Home then starts with the store's own first habits.
+    // Made shorter on 2026-12-23: the name and the hello time are rows on the plan screen, and the
+    // sleep and "Who's got your back?" questions are gone.
     private static let pages: [JourneyStep] = [
-        .gift, .pronoun, .nickname, .name, .intro,
-        .question(id: "sleep", title: "How long do you usually sleep?", options: [
-            .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
-            .init(id: "6to8", emoji: "icon-hourglass", title: "6 to 8 hours"),
-            .init(id: "8to10", emoji: "icon-moon", title: "8 to 10 hours"),
-            .init(id: "gt10", emoji: "icon-curtains", title: "More than 10 hours")
-        ]),
+        .gift, .pronoun, .nickname, .intro,
         .question(id: "wakeup", title: "How long does it take to get out of bed?", options: [
             .init(id: "0to10", emoji: "icon-bolt", title: "Under 10 minutes"),
             .init(id: "10to20", emoji: "icon-alarm", title: "10 to 20 minutes"),
@@ -128,11 +111,6 @@ struct OnboardingFlowView: View {
             .init(id: "calm", emoji: "icon-wind", title: "Feeling calmer"),
             .init(id: "unsure", emoji: "icon-chat", title: "Not sure yet")
         ]),
-        .question(id: "support", title: "Who's got your back?", options: [
-            .init(id: "strong", emoji: "icon-heart", title: "Lots of people", subtitle: "I can count on the people around me"),
-            .init(id: "some", emoji: "icon-chat", title: "A few people", subtitle: "Sometimes I worry they won't be there"),
-            .init(id: "few", emoji: "icon-paw", title: "Not many", subtitle: "I often feel on my own")
-        ]),
         .multi(id: "blockers", title: "What gets in your way? Pick all that fit.", options: [
             .init(id: "adhd", emoji: "icon-tangle", title: "My ADHD brain"),
             .init(id: "motivation", emoji: "icon-battery", title: "Low motivation"),
@@ -141,23 +119,18 @@ struct OnboardingFlowView: View {
             .init(id: "nothing", emoji: "icon-sparkle", title: "Nothing, I'm ready")
         ]),
         .relateSlot,
-        // "Mei's got you" and the first-habit cards are one screen now (review, 2026-12-19);
-        // the extra "Well done" celebration after the hello time is gone.
         .firstHabits,
         .planBuilding,
-        .hello,
         .ready
     ]
 
-    private static let quizTotal = steps.filter(\.isQuiz).count
-
-    private var step: JourneyStep { Self.steps[index] }
-    /// The "Do you relate?" cards are one page: only the cards move, the title and buttons stay.
+    private var step: JourneyStep { steps[min(index, steps.count - 1)] }
+    /// The "Sound like you?" cards are one page: only the cards move, the title and buttons stay.
     private var pageKey: Int {
         guard case .relateCard = step else { return index }
-        return Self.steps.firstIndex { if case .relateCard = $0 { return true } else { return false } } ?? index
+        return steps.firstIndex { if case .relateCard = $0 { return true } else { return false } } ?? index
     }
-    private var quizDone: Int { Self.steps.prefix(index + 1).filter(\.isQuiz).count }
+    private var quizDone: Int { steps.prefix(index + 1).filter(\.isQuiz).count }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -166,8 +139,8 @@ struct OnboardingFlowView: View {
             screen
                 .id(pageKey)
                 .transition(.asymmetric(
-                    insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
+                    insertion: slide(from: forward ? .trailing : .leading),
+                    removal: slide(from: forward ? .leading : .trailing)
                 ))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -178,14 +151,26 @@ struct OnboardingFlowView: View {
             #if DEBUG
             // For screenshots: `-debug.obStep N` on the launch command opens the welcome at screen N.
             let jump = UserDefaults.standard.integer(forKey: "debug.obStep")
-            if jump > 0 { index = min(jump, Self.steps.count - 1) }
+            if jump > 0 { index = min(jump, steps.count - 1) }
             if jump < 0 { index = 0 }
             #endif
+            resume()
             tiltForNewQuestion()
             JoFrames.preload()      // the clipboard cat's frames, decoded in the background
         }
         .onDisappear { JoFrames.purge() }
-        .onChange(of: index) { tiltForNewQuestion() }
+        .onChange(of: index) { tiltForNewQuestion(); keep() }
+        .onChange(of: name) { keep() }
+        .onChange(of: ownHabits) { keep() }
+    }
+
+    /// Pages fade as they slide, except from the last question to the first card: both stay solid
+    /// there, or the screen was nearly blank for a moment (2026-12-23).
+    private func slide(from edge: Edge) -> AnyTransition {
+        switch step {
+        case .multi, .relateCard: return .move(edge: edge)
+        default: return .move(edge: edge).combined(with: .opacity)
+        }
     }
 
     // MARK: Top bar: back button, quiz progress and Jo with the clipboard
@@ -240,14 +225,15 @@ struct OnboardingFlowView: View {
                         }
                     }
                     .accessibilityHidden(true)
-                    .transition(.identity)     // there at once: the intro's Goj lands exactly here
+                    // There at once: the intro's Goj lands exactly here. He leaves with his last question.
+                    .transition(.asymmetric(insertion: .identity, removal: .offset(x: forward ? -500 : 500)))
             }
         }
         .padding(.horizontal, 16)
     }
 
     /// The quiz in three parts: how many questions each has, and its label.
-    static let sections: [(name: String, count: Int)] = [("ABOUT YOU", 3), ("YOUR GOALS", 3)]
+    static let sections: [(name: String, count: Int)] = [("ABOUT YOU", 2), ("YOUR GOALS", 2)]
 
     // MARK: Router
 
@@ -260,10 +246,8 @@ struct OnboardingFlowView: View {
             MeiPronounScreen(onNext: next)
         case .nickname:
             MeiNicknameScreen(onNext: next)
-        case .name:
-            YourNameScreen(name: $name, onNext: next)
         case .intro:
-            QuizIntroScreen(name: name, questions: Self.quizTotal, jo: jo, onNext: next)
+            QuizIntroScreen(jo: jo, onNext: next)
         case let .question(id, title, options):
             QuestionScreen(title: reply ?? title, options: options, selected: answers[id], answering: reply != nil) { picked in
                 guard !isAdvancing else { return }   // ignore double taps while Jo writes
@@ -310,8 +294,6 @@ struct OnboardingFlowView: View {
                     }
                 }
             )
-        case let .relate(text, image, tint):
-            RelateScreen(text: text, image: image, tint: tint, onAnswer: { _ in next() })
         case .relateSlot:
             EmptyView()
         case let .relateCard(statement):
@@ -319,29 +301,18 @@ struct OnboardingFlowView: View {
                 relateAnswers[statement.id] = yes
                 next()
             }
-        case .hereForYou:
-            HereForYouScreen(relate: relatePicked, onNext: next)
         case .firstHabits:
-            let cards = plan.cards
-            if cards.isEmpty {
-                HereForYouScreen(relate: [], onNext: next)
-            } else {
-                FirstHabitsScreen(cards: cards, onNext: next)
-            }
+            FirstHabitsScreen(cards: plan.cards, onNext: next)
         case .planBuilding:
-            PlanBuildingScreen(answers: StarterPlan.said(answers: answers, blockers: multiAnswers["blockers"] ?? []), onDone: next)
-        case .hello:
-            HelloTimeScreen(suggested: plan.hello, why: plan.helloWhy, onNext: next)
-        case let .celebrate(title, big):
-            CelebrateScreen(title: title, big: big, onNext: next)
+            PlanBuildingScreen(answers: StarterPlan.said(yes: relatePicked.map(\.id), answers: answers, blockers: blockers), onDone: next)
         case .ready:
-            PlanReadyScreen(name: name, plan: plan, own: $ownHabits, onStart: finish)
+            PlanReadyScreen(name: $name, plan: plan, own: $ownHabits, onStart: finish)
         }
     }
 
     /// The card waiting under the one on screen.
     private var nextStatement: RelateStatement? {
-        guard Self.steps.indices.contains(index + 1), case let .relateCard(s) = Self.steps[index + 1] else { return nil }
+        guard steps.indices.contains(index + 1), case let .relateCard(s) = steps[index + 1] else { return nil }
         return s
     }
 
@@ -366,16 +337,17 @@ struct OnboardingFlowView: View {
     }
 
     private func next() {
-        guard index < Self.steps.count - 1 else { return }
+        guard index < steps.count - 1 else { return }
         forward = true
         withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { index = passEmpty(index + 1, by: 1) }
     }
 
-    /// The first-habit cards follow the Yes answers: with none, that step is passed over.
+    /// Steps with nothing to show are passed over, both ways.
     private func passEmpty(_ i: Int, by step: Int) -> Int {
-        guard Self.steps.indices.contains(i) else { return i }
+        guard steps.indices.contains(i) else { return i }
         // Going back, the plan moment is passed over (it only plays forward).
-        if step < 0, case .planBuilding = Self.steps[i] { return passEmpty(i - 1, by: step) }
+        if step < 0, case .planBuilding = steps[i] { return passEmpty(i - 1, by: step) }
+        if case .firstHabits = steps[i], plan.cards.isEmpty { return passEmpty(i + step, by: step) }
         return i
     }
 
@@ -385,12 +357,36 @@ struct OnboardingFlowView: View {
         withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { index = passEmpty(index - 1, by: -1) }
     }
 
+    // MARK: Closed halfway
+
+    private func keep() {
+        guard index > 0 else { return }
+        WelcomeDraft(index: index, answers: answers, multi: multiAnswers.mapValues { $0.sorted() }, relate: relateAnswers,
+                     name: name, own: ownHabits).save()
+    }
+
+    /// The app was closed in the middle: on at the same screen, with everything said so far.
+    private func resume() {
+        guard index == 0, let d = WelcomeDraft.saved else { return }
+        #if DEBUG
+        if UserDefaults.standard.object(forKey: "debug.obStep") != nil { return }
+        #endif
+        answers = d.answers
+        multiAnswers = d.multi.mapValues(Set.init)
+        relateAnswers = d.relate
+        name = d.name
+        ownHabits = d.own
+        index = min(d.index, steps.count - 1)
+    }
+
     private func finish() {
         let defaults = UserDefaults.standard
+        // An earlier welcome may have left answers that were not asked this time.
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("adhdy.answer.") { defaults.removeObject(forKey: key) }
+        WelcomeDraft.clear()
         for (key, value) in answers { defaults.set(value, forKey: "adhdy.answer.\(key)") }
         for (key, value) in multiAnswers { defaults.set(Array(value), forKey: "adhdy.answer.\(key)") }
-        for (key, value) in relateAnswers { defaults.set(value ? "yes" : "no", forKey: "adhdy.answer.\(key)") }
-        if !relateAnswers.isEmpty { defaults.set(relateYes, forKey: "adhdy.answer.relateYes") }
+        for card in cards { if let yes = relateAnswers[card.id] { defaults.set(yes ? "yes" : "no", forKey: "adhdy.answer.\(card.id)") } }
         defaults.set(ownHabits, forKey: StarterFix.ownKey)
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }
@@ -398,6 +394,23 @@ struct OnboardingFlowView: View {
         Haptics.success()
         onFinished()
     }
+}
+
+/// Where someone is in the welcome, kept so that closing the app halfway loses nothing (2026-12-23).
+struct WelcomeDraft: Codable, Equatable {
+    var index: Int
+    var answers: [String: String]
+    var multi: [String: [String]]
+    var relate: [String: Bool]
+    var name: String
+    var own: [String]
+
+    static let key = "adhdy.welcome.draft"
+    static var saved: WelcomeDraft? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(WelcomeDraft.self, from: $0) }
+    }
+    func save() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
+    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
 }
 
 #Preview {

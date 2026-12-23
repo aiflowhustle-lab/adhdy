@@ -5,8 +5,6 @@ import SwiftUI
 /// takes out his clipboard, then glides up to the very place he stands in during the quiz, so the
 /// first question arrives around him without a cut.
 struct QuizIntroScreen: View {
-    var name: String
-    var questions: Int
     let jo: JoController
     var onNext: () -> Void
 
@@ -18,12 +16,8 @@ struct QuizIntroScreen: View {
     @State private var sparkle = false
     @State private var typing: Task<Void, Never>?
 
-    private var lines: [String] {
-        let hello = name.trimmingCharacters(in: .whitespaces)
-        // One line, one tap (review, 2026-12-19: two Continues, each locked while it typed).
-        return [(hello.isEmpty ? "Nice to meet you!" : "Nice to meet you, \(hello)!") + " A few quick questions. No wrong answers."]
-    }
-    private var line: String { lines[0] }
+    // One line, one tap (review, 2026-12-19: two Continues, each locked while it typed).
+    private let line = "Nice to meet you! A few quick questions. No wrong answers."
     private var doneTyping: Bool { typed >= line.count }
 
     /// Where the quiz draws him: the flow's top bar puts his top edge this far down.

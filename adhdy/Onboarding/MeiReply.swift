@@ -6,10 +6,6 @@ import Foundation
 enum MeiReply {
     static func line(question: String, answer: String) -> String {
         switch (question, answer) {
-        case ("sleep", "lt6"): return "Noted. I'll keep evenings gentle."
-        case ("sleep", "6to8"): return "Nice. That's a good base."
-        case ("sleep", "8to10"): return "Love that. Rest matters."
-        case ("sleep", "gt10"): return "Got it. Some days need more."
         case ("wakeup", "0to10"): return "Quick starter. Nice."
         case ("wakeup", "10to20"): return "Pretty normal. Got it."
         case ("wakeup", "20to30"), ("wakeup", "gt30"): return "Slow mornings are OK. We'll start small."
@@ -21,9 +17,6 @@ enum MeiReply {
         case ("goal", "consistent"): return "Little and often. I'll help."
         case ("goal", "calm"): return "Calm it is. No rush here."
         case ("goal", "unsure"): return "That's fine. We'll find out together."
-        case ("support", "strong"): return "Lucky you. Now you have me too."
-        case ("support", "some"): return "I'll be one more you can count on."
-        case ("support", "few"): return "Then I'll be one of them."
         default: return "Got it."
         }
     }

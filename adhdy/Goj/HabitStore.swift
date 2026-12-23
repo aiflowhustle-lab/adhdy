@@ -1616,7 +1616,7 @@ final class HabitStore: ObservableObject {
     /// built-in list. Does nothing once anything has been ticked.
     func useStarterPlan(answers: [String: String], blockers: Set<String>) {
         guard completions.isEmpty, habits.allSatisfy({ $0.doneOn == nil }) else { return }
-        let made = StarterPlan(yes: StarterPlan.yesCards(in: answers), answers: answers, blockers: blockers)
+        let made = StarterPlan(yes: StarterPlan.yesCards(in: answers, blockers: blockers), answers: answers, blockers: blockers)
         let own = (UserDefaults.standard.stringArray(forKey: StarterFix.ownKey) ?? []).map {
             Habit(title: $0, icon: "icon-star", tileHex: 0xE8EDFE, time: .anytime)
         }
