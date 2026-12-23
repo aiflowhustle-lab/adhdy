@@ -744,3 +744,12 @@ Paws are for the journey, stars for the shop. No level, level name or trip numbe
 - **Trip moment:** same animation; "Mei reached <place>" where "Level N" was, and the third chip is the next stop.
 - **Travels:** no "N of 10"; what is still to come has no label, only the first says "Next".
 - Checked for both on an iPhone 17 Pro and an iPhone SE simulator: a whole day with the wheel, a swap, a card and a waiting quest to all three done, the next day, an old save in the middle of a half hour, Home, Me, the trip moment, the journey, large text. Not checked: a real phone, the app open over midnight, a goal of your own landed on by a real spin, Reduce Motion, VoiceOver by ear.
+
+## Small visual bugs (2026-12-23)
+- **Nothing under the clock:** a page that scrolls under the clock gets `StatusBarCover(top:)` (now on New goal, Edit goal and Change icon too). On Home the streak pill and the menu icon fade out before they reach it.
+- **Change icon:** the icons fade to white before the bar of groups, so it never sits on a row.
+- **Journey:** what was found goes to the nearest free place (`labelPlace`), never over Mei, a stop or a name. The next stop's name goes over its flag when Mei stands on it (`nameHits`).
+- **Settings:** the list fades out under the title. A control with no note (`MeRow(wide:)`) goes under its title when both do not fit on one line, so a long nickname never breaks.
+- **Mei's clothes** (`[OutfitID].clothes`) show in Mei's jar and Sit with Mei. Floor pieces stay on Home.
+- **Paywall with large text:** the words grow up to 1.3 times (`PaywallText.grow`), each only as far as its place holds. Always `big(size, weight, most:)` there, never a fixed `Theme.font`. The normal size is unchanged. With big words "Save N%" goes under "12 months" and the line over the button breaks before "until you cancel".
+- Checked on an iPhone 17 Pro and an iPhone SE simulator, before and after. Not checked: a real phone, a found thing in every place of the map, prices in longer currencies with large text, the thank-you page with large text, all outfits at the desk.
