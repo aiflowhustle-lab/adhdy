@@ -3,7 +3,7 @@ import SwiftUI
 
 // The Chore Wheel tab, built from the owner's design files (design/chore-wheel/Main.dc.html and
 // Action.dc.html, 2026-12-07). Spin for a small chore, then do it now or later.
-// 3 spins per window; the window's 30-minute countdown starts at its first spin.
+// Three turns a day, shared with the scratch card (2026-12-23).
 
 /// Colours from the Chore Wheel design (owner's pick; outside the app's usual sky-blue family).
 enum WheelColors {
@@ -123,22 +123,22 @@ struct ChoreWheelView: View {
     @State private var spinning = false
     @State private var index = 0
     @State private var action: WaitingQuest? = nil
-    @State private var now = Date()
     @State private var wheelImage: UIImage? = nil    // the slices, drawn once
     @State private var tickGate = TickGate()
     @State private var catPose: WheelCatPose = .idle  // the cat beside the wheel
     @State private var zoomed = false                 // wheel zoomed in, cat off to the left
     @State private var wheelFrame = CGRect.zero       // where the wheel is on the screen
-    @State private var won: SliceStart?               // the slice Mei takes off the wheel
+    @State private var slice: SliceStart?             // the slice Mei takes off the wheel
     @Environment(\.displayScale) private var displayScale
 
-    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     @State private var chores = Chore.wheel()         // today's ten
     @State private var mineShown: [MineTask] = []     // your own things on it now
     @State private var mixDay = Calendar.current.startOfDay(for: Date())
 
     /// Where this game sits in the Quests pager (ChoresView). Alone it is simply in place.
     var page = ChorePage()
+    /// True from the tap until the quest screen has closed: the pager stays where it is.
+    var playing: Binding<Bool> = .constant(false)
 
     var body: some View {
         GeometryReader { geo in
@@ -179,21 +179,7 @@ struct ChoreWheelView: View {
                     }
                     .padding(.top, 10)
                     .opacity(page.chrome)
-                    spinButton.padding(.top, 20).opacity(page.chrome)
-                    Text(refreshText)
-                        .font(Theme.font(15, .bold))
-                        .foregroundStyle(WheelColors.caption)
-                        .monospacedDigit()
-                        .padding(.top, 12)
-                        .padding(.bottom, 20)
-                        .opacity(page.chrome)
-                        // Testing builds only (debug and TestFlight): hold the countdown to refill the
-                        // spins. The reset arrow that floated at the top right is gone (owner, 2026-12-08).
-                        .onLongPressGesture(minimumDuration: 0.8) {
-                            guard BuildInfo.isTesting, !busy else { return }
-                            Haptics.success()
-                            store.resetWheel()
-                        }
+                    spinButton.padding(.top, 20).padding(.bottom, 28).opacity(page.chrome)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: geo.size.height, alignment: .top)
@@ -201,7 +187,6 @@ struct ChoreWheelView: View {
         }
         .background(alignment: .top) { if page.ownBackground { background } }
         .onAppear {
-            store.refreshWheelIfNeeded()
             WheelSounds.shared.warmUp()
             Haptics.prepareSlice()
             store.pruneMine()
@@ -211,19 +196,16 @@ struct ChoreWheelView: View {
         }
         // A habit ticked, added or a note dropped in the jar: the wheel follows, never mid-spin.
         .onChange(of: store.mineForWheel) { refreshMine() }
-        .onChange(of: action) { if action == nil { store.pruneMine(); refreshMine() } }
-        .onReceive(NotificationCenter.default.publisher(for: ChoresView.resetAsked)) { note in
-            guard BuildInfo.isTesting, note.object as? String == ChoresView.Mode.wheel.rawValue, !busy else { return }
-            Haptics.success()
-            store.resetWheel()
+        .onChange(of: action) {
+            guard action == nil else { return }
+            store.pruneMine()
+            newMixIfNeeded(Date())
+            refreshMine()
+            playing.wrappedValue = false
         }
-        .onReceive(tick) { date in
-            now = date
-            store.refreshWheelIfNeeded(now: date)
-            newMixIfNeeded(date)
-        }
+        .onChange(of: store.questDay?.day) { newMixIfNeeded(Date()) }
         .fullScreenCover(item: $action) { quest in
-            ChoreActionView(quest: quest, slice: won) { action = nil }
+            ChoreActionView(quest: quest, slice: slice) { action = nil }
                 .presentationBackground(.clear)      // the wheel is seen until Mei has taken the slice
         }
         #if DEBUG
@@ -298,14 +280,13 @@ struct ChoreWheelView: View {
                               label: spinning ? "Spinning" : "Current quest: \(words)")
     }
 
-    private var spinsLeft: Int { store.wheelSpinsLeft }
     /// Spinning, or the cat is still winding up or cheering.
     private var busy: Bool { spinning || catPose != .idle || zoomed }
-    private var canSpin: Bool { spinsLeft > 0 && !busy }
+    private var canSpin: Bool { store.turnsLeft() > 0 && !busy }
 
     private var spinButton: some View {
         Button(action: startSpin) {
-            Text(busy ? "Good luck!" : (spinsLeft > 0 ? (spinsLeft == 1 ? "Spin (1 left)" : "Spin (\(spinsLeft) left)") : "No spins left"))
+            Text(busy ? "Good luck!" : "Spin")
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(.white)
                 .frame(maxWidth: 342)
@@ -318,21 +299,13 @@ struct ChoreWheelView: View {
         .padding(.horizontal, 24)
     }
 
-    private var refreshText: String {
-        guard let at = store.wheelRefreshAt else { return "3 spins ready" }
-        let secs = max(0, Int(at.timeIntervalSince(now).rounded(.up)))
-        return "New spins in \(secs / 60):" + String(format: "%02d", secs % 60)
-    }
-
     private func startSpin() {
-        guard canSpin, store.useWheelSpin() else { return }
+        guard canSpin, !playing.wrappedValue, let won = store.spin(chores) else { return }
+        let pick = won.index, quest = won.quest
+        playing.wrappedValue = true
         Haptics.tap()
         Haptics.prepareSlice()
         tickGate = TickGate()
-        let waiting = Set(store.waitingQuests.compactMap(\.mine?.ref))
-        let skip = Set(chores.filter { $0.mine.map { waiting.contains($0.ref) } ?? false }.map(\.id))
-        let quest = store.pickWheelChore(from: chores.map(\.id), skip: skip)
-        let pick = chores.firstIndex { $0.id == quest } ?? 0
         let cur = rotation
         let slice = 360.0 / Double(chores.count)
         let target = ((-Double(pick) * slice - cur).truncatingRemainder(dividingBy: 360) + 360)
@@ -361,32 +334,27 @@ struct ChoreWheelView: View {
             Haptics.success()
             WheelSounds.shared.landed()
             let chore = chores[pick]
-            func keep() -> WaitingQuest {
-                chore.mine.map { store.keepMine($0) } ?? store.keepQuest(chore: chore.id, prize: HabitStore.wheelPrize)
-            }
             guard reduceMotion || UIAccessibility.isVoiceOverRunning else {
                 // Mei takes the slice off the wheel and it becomes the quest card (SliceCatch.swift).
                 // The quest screen starts out clear, right on top of the wheel.
-                won = SliceStart(chore: chore, wheel: wheelFrame)
+                self.slice = SliceStart(chore: chore, wheel: wheelFrame)
                 // On its own, after the changes above, or it would slide up with their animation.
                 try? await Task.sleep(nanoseconds: 30_000_000)
-                let quest = chore.mine.map { WaitingQuest(chore: -1, prize: $0.kind == .habit ? store.pawsPerHabit : HabitStore.wheelPrize, mine: $0) }
-                    ?? WaitingQuest(chore: chore.id, prize: HabitStore.wheelPrize)
                 var still = Transaction()
                 still.disablesAnimations = true
                 withTransaction(still) { action = quest }
-                // Saved once the wheel is covered, so "1 waiting" does not pop up behind Mei; the
-                // buttons work only after that (`SliceFX.saved`).
+                // Shown as waiting once the wheel is covered, so "1 waiting" does not pop up behind
+                // Mei; the buttons work only after that (`SliceFX.saved`).
                 try? await Task.sleep(for: .seconds(SliceFX.saved - 0.2))
-                _ = keep()
+                store.questArrived()
                 try? await Task.sleep(for: .seconds(0.4))
                 zoomed = false
                 catPose = .idle
                 return
             }
             // Reduce Motion and VoiceOver: the cat comes back cheering ("Yay!"), then the action screen opens.
-            won = nil
-            let quest = keep()
+            self.slice = nil
+            store.questArrived()
             try? await Task.sleep(nanoseconds: 600_000_000)
             catPose = .cheer
             zoomed = false
@@ -527,12 +495,13 @@ private struct HubRing: Shape {
     }
 }
 
-/// Ten pastel slices with their names and icons, drawn in the design's 300-unit viewBox (20…320).
+/// Ten pastel slices with one big icon each (2026-12-23: the names were about 8 pt on the screen, and some
+/// upside down; the bar under the wheel says the name large), drawn in the design's 300-unit viewBox (20…320).
 /// Equatable so SwiftUI keeps the drawn slices while the wheel turns: during a spin only the
 /// rotation changes, so the Canvas (text, icons) is drawn once instead of 60 times a second.
 struct WheelSlices: View, Equatable {
     let chores: [Chore]
-    static func == (a: Self, b: Self) -> Bool { a.chores.map(\.wheelLines) == b.chores.map(\.wheelLines) && a.chores.map(\.id) == b.chores.map(\.id) }
+    static func == (a: Self, b: Self) -> Bool { a.chores.map(\.look) == b.chores.map(\.look) }
     private static let slice = "M170 170 L123.6 27.3 A150 150 0 0 1 216.4 27.3 Z"
 
     var body: some View {
@@ -557,20 +526,16 @@ struct WheelSlices: View, Equatable {
                 c.fill(wedge, with: .color(chore.fill))
                 c.stroke(wedge, with: .color(.white), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
 
-                var t = c
-                t.translateBy(x: 170, y: 44.5)          // the names end before the hub's tip
-                t.rotate(by: .degrees(-90))
-                let lines = chore.wheelLines
-                t.draw(Text(lines.joined(separator: "\n"))
-                        .font(Theme.font(lines.count > 1 ? 10 : 10.8, .heavy, scales: false))
-                        .foregroundColor(Color(hex: 0x1D1D1F)),
-                       at: .zero, anchor: .trailing)
-
-                var ic = c
-                ic.translateBy(x: 162.6, y: 24.6)
-                ic.scaleBy(x: 0.62, y: 0.62)
-                ic.stroke(SVGPath.path(chore.icon), with: .color(chore.ink),
-                          style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                // Standing up when its slice is under the pointer, midway between the rim and the middle.
+                if let picture = chore.mine?.picture, UIImage(named: picture) != nil {
+                    c.draw(Image(picture), in: CGRect(x: 170 - 22, y: 64 - 22, width: 44, height: 44))
+                } else {
+                    var ic = c
+                    ic.translateBy(x: 170 - 18, y: 64 - 18)
+                    ic.scaleBy(x: 1.5, y: 1.5)
+                    ic.stroke(SVGPath.path(chore.icon), with: .color(chore.ink),
+                              style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
     }
 }
 
@@ -608,6 +573,8 @@ struct ChoreActionView: View {
     let onClose: () -> Void
 
     @EnvironmentObject private var store: HabitStore
+    @State private var other: WaitingQuest?          // what "Not this one" gave
+    @State private var turned = false                 // the card is edge-on, changing to it
     @State private var checked = false
     @State private var earned = 0
     @State private var buttonsEnd: CGFloat = 0        // the bottom of the buttons on the screen
@@ -631,17 +598,19 @@ struct ChoreActionView: View {
 
     private var catching: Bool { slice != nil && !reduceMotion && !caught }
 
-    private var chore: Chore { quest.mine.map { Chore(mine: $0, number: 0) } ?? Chore.at(quest.chore) }
+    private var current: WaitingQuest { other ?? quest }
+    private var canSwap: Bool { demo == nil && current.swapped != true }
+    private var chore: Chore { current.mine.map { Chore(mine: $0, number: 0) } ?? Chore.at(current.chore) }
     /// A habit from your list always pays its own paws; quests and jar notes only the first three a day.
-    private var pays: Bool { checked ? earned > 0 : (quest.mine?.kind == .habit || store.questPays()) }
+    private var pays: Bool { checked ? earned > 0 : (current.mine?.kind == .habit || store.questPays()) }
     private var from: String? {
-        switch quest.mine?.kind {
+        switch current.mine?.kind {
         case .habit: return "From your goals"
         case .note: return "From \(MeiName.shown)'s jar"
         case nil: return nil
         }
     }
-    private var prizeWords: String { pays ? "+\(checked ? earned : quest.prize) paws" : "Just for fun. Paws are back tomorrow." }
+    private var prizeWords: String { pays ? "+\(checked ? earned : current.prize) paws" : "Just for fun. Paws are back tomorrow." }
 
     var body: some View {
         TimelineView(Beat(fps: 60, paused: (fxStart == nil || closing) && !catching)) { tl in
@@ -667,7 +636,20 @@ struct ChoreActionView: View {
         }
     }
 
-    private var liveGold: Int { demo ?? min(store.paidQuests(), HabitStore.paidQuestsPerDay) }
+    private var liveGold: Int { demo ?? store.questsDone() }
+
+    /// "Not this one": the card turns over into another quest.
+    private func swap() {
+        guard canSwap, !checked, !turned, let new = store.swapQuest(current) else { return }
+        Haptics.tap()
+        guard !reduceMotion else { other = new; return }
+        withAnimation(.easeIn(duration: 0.14)) { turned = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.15))
+            other = new
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { turned = false }
+        }
+    }
 
     /// `-debug.sliceAt 1.3` holds one instant of Mei's catch; with `-debug.play slice` each cue is 0.15 s later.
     private var held: Double? {
@@ -719,10 +701,7 @@ struct ChoreActionView: View {
                 VStack(spacing: 0) {
                     HStack {
                         Button { onClose() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 20, weight: .bold))
-                                .foregroundStyle(WheelColors.ink)
-                                .frame(width: 44, height: 44)
+                            QuestRoundIcon(path: "M6 6l12 12M18 6L6 18")
                         }
                         .accessibilityLabel("Close")
                         Spacer()
@@ -744,6 +723,17 @@ struct ChoreActionView: View {
                         .scaleEffect(title?.scale ?? 1)
                         .offset(y: title?.y ?? 0)
                         .accessibilityAddTraits(.isHeader)
+                        .overlay(alignment: .top) {
+                            // All quests done says it here, large: the page was left empty (2026-12-23).
+                            if let a {
+                                BigTitle(lines: ["Three quests.", "Nice work."])
+                                    .fixedSize()
+                                    .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
+                                    .padding(.top, 4)
+                                    .opacity(a.lineAlpha)
+                                    .offset(y: a.lineY)
+                            }
+                        }
 
                     card(q)
                         .dynamicTypeSize(...(geo.size.height < 700 ? DynamicTypeSize.large : .xxLarge))     // the buttons must stay on the screen
@@ -763,6 +753,7 @@ struct ChoreActionView: View {
                                 .onAppear { cardFrame = g.frame(in: .global) }
                                 .onChange(of: g.frame(in: .global)) { _, f in if q == nil { cardFrame = f } }
                         })
+                        .scaleEffect(x: turned ? 0.01 : 1, y: turned ? 0.94 : 1)
                         // Quest done: the card shrinks, rises and turns edge-on, then the stamp takes over.
                         .scaleEffect(x: (q?.cardFlip ?? 1) * (q?.cardScale ?? 1), y: q?.cardScale ?? 1)
                         .offset(y: (q?.rise ?? 0) * geo.size.width / 402)
@@ -781,17 +772,11 @@ struct ChoreActionView: View {
                         .buttonStyle(PressScale())
                         .opacity(c?.button(0).alpha ?? 1)
                         .offset(y: c?.button(0).y ?? 0)
-                        Button { onClose() } label: {
-                            Text("Save for later")
-                                .font(Theme.font(18, .heavy, scales: false))
-                                .foregroundStyle(Theme.action)
-                                .frame(width: 276, height: 56)
-                                .background(Capsule().fill(.white))
-                                .shadow(color: Color(hex: 0x2F8FE0).opacity(0.08), radius: 10, x: 0, y: 4)
-                                .contentShape(Capsule())
+                        HStack(spacing: 10) {
+                            quietButton("Save for later", wide: !canSwap) { onClose() }
+                            if canSwap { quietButton("Not this one", wide: false, action: swap) }
                         }
-                        .buttonStyle(PressScale())
-                        .disabled(checked)
+                        .disabled(checked || turned)
                         .opacity(c?.button(1).alpha ?? 1)
                         .offset(y: c?.button(1).y ?? 0)
                     }
@@ -817,6 +802,19 @@ struct ChoreActionView: View {
         .overlay(alignment: .bottom) { catPeek(sink: catching ? catchFX(caughtAt, on: (1, 0, 0))?.peekSink ?? 160 : a?.peek ?? 0) }
         .overlay { if catching { catchLayer(caughtAt) } }
         .overlay { fxLayer(q, a) }
+    }
+
+    private func quietButton(_ words: String, wide: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(words)
+                .font(Theme.font(wide ? 18 : 17, .heavy, scales: false))
+                .foregroundStyle(Theme.action)
+                .frame(width: wide ? 276 : 155, height: 56)
+                .background(Capsule().fill(.white))
+                .shadow(color: Color(hex: 0x2F8FE0).opacity(0.08), radius: 10, x: 0, y: 4)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressScale())
     }
 
     /// The flying card's way from its place on the page.
@@ -897,9 +895,6 @@ struct ChoreActionView: View {
                     ZStack(alignment: .topLeading) {
                         MeiAQView(coat: GojCoat.current, m: mei, badge: badge)
                             .compositingGroup()
-                            .scaleEffect(1 - 0.04 * a.groupFade, anchor: UnitPoint(x: mei.feet.x / 402, y: 650 / 874))
-                            .offset(y: 3.3 * a.groupFade)
-                            .opacity(a.groupAlpha)
                         ForEach(0..<3, id: \.self) { i in
                             if let r = paws[i], let p = a.paw(i, from: stage(r), size: QuestPill.paw / k) {
                                 Image("QuestPawFloat").resizable()
@@ -910,12 +905,6 @@ struct ChoreActionView: View {
                             }
                         }
                         if let badge, !badge.held { QuestBadgeView(b: badge) }
-                        Text("Three quests. Nice work.")
-                            .font(Theme.font(24, .black, scales: false))
-                            .foregroundStyle(Theme.inkSlate)
-                            .fixedSize()
-                            .opacity(a.lineAlpha)
-                            .position(x: 201, y: a.lineY)
                     }
                     .frame(width: 402, height: 874, alignment: .topLeading)
                     .scaleEffect(k, anchor: .topLeading)
@@ -951,7 +940,7 @@ struct ChoreActionView: View {
         if allDone {
             let u = t - 1.0
             for (i, at) in AllDoneFX.haptics.enumerated() where skipAt.map({ at < $0 }) ?? true { once(10 + i, at, u) }
-            if u >= AllDoneFX(t: u, skipAt: skipAt).end + 0.3 { close() }
+            if u >= AllDoneFX(t: u, skipAt: skipAt).end { close() }
         } else if t >= q.length + 0.25 {
             close()
         }
@@ -1074,11 +1063,11 @@ struct ChoreActionView: View {
         let before = liveGold
         // Saved at the tap, not when the screen closes a second later.
         if demo != nil {
-            earned = quest.prize
+            earned = current.prize
         } else {
-            earned = quest.mine == nil ? store.finishQuest(quest, name: chore.sentence) : store.finishMine(quest)
+            earned = current.mine == nil ? store.finishQuest(current, name: chore.sentence) : store.finishMine(current)
         }
-        let after = demo.map { min(HabitStore.paidQuestsPerDay, $0 + 1) } ?? min(store.paidQuests(), HabitStore.paidQuestsPerDay)
+        let after = demo.map { min(HabitStore.paidQuestsPerDay, $0 + 1) } ?? store.questsDone()
         goldBefore = before
         goldAfter = after
         if reduceMotion {

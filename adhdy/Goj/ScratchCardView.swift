@@ -21,15 +21,11 @@ struct ScratchCardView: View {
     @State private var revealing = false              // between the reveal and the action screen
     @State private var burstStart: Date?
     @State private var action: WaitingQuest?
-    @State private var now = Date()
-
-    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    private let chores = Chore.all
 
     private var card: ScratchCard? { store.scratchCard }
     private var chore: Chore { Chore.at(card?.chore ?? 0) }
     private var revealed: Bool { card?.revealed ?? false }
-    private var cardsLeft: Int { store.scratchCardsLeft }
+    private var turnsLeft: Int { store.turnsLeft() }
 
     static let cardSize = CGSize(width: 226, height: 300)
     static let silverSize = CGSize(width: 212, height: 286)   // inside the 7 pt white border
@@ -40,6 +36,8 @@ struct ScratchCardView: View {
 
     /// Where this game sits in the Quests pager (ChoresView). Alone it is simply in place.
     var page = ChorePage()
+    /// True from the reveal until the quest screen has closed: the pager stays where it is.
+    var playing: Binding<Bool> = .constant(false)
 
     var body: some View {
         GeometryReader { geo in
@@ -69,50 +67,24 @@ struct ScratchCardView: View {
                     .padding(.top, 10)
                     .opacity(page.chrome)
 
-                mainButton.padding(.top, 20).opacity(page.chrome)
-                Text(refreshText)
-                    .font(Theme.font(15, .bold))
-                    .foregroundStyle(WheelColors.caption)
-                    .monospacedDigit()
-                    .padding(.top, 12)
-                    .padding(.bottom, 20)
-                    .opacity(page.chrome)
-                    // Testing builds only, like the wheel's: hold the countdown for all cards back.
-                    .onLongPressGesture(minimumDuration: 0.8) {
-                        guard BuildInfo.isTesting, !revealing else { return }
-                        Haptics.success()
-                        store.resetScratch(choreCount: chores.count)
-                        freshCard()
-                    }
+                mainButton.padding(.top, 20).padding(.bottom, 28).opacity(page.chrome)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
         .background(alignment: .top) { if page.ownBackground { ChoreBackground() } }
-        .onReceive(NotificationCenter.default.publisher(for: ChoresView.resetAsked)) { note in
-            guard BuildInfo.isTesting, note.object as? String == ChoresView.Mode.scratch.rawValue, !revealing else { return }
-            Haptics.success()
-            store.resetScratch(choreCount: chores.count)
+        .onReceive(NotificationCenter.default.publisher(for: ChoresView.resetAsked)) { _ in
             freshCard()
         }
         .onAppear {
-            store.refreshScratchIfNeeded()
-            if store.scratchCard == nil { store.dealScratchCard(choreCount: chores.count) }
+            if store.scratchCard == nil { store.dealScratchCard() }
             renew()
             WheelSounds.shared.warmUp()
         }
-        .onReceive(tick) { date in
-            now = date
-            let before = store.scratchCardsLeft
-            store.refreshScratchIfNeeded(now: date)
-            if store.scratchCardsLeft > before { renew() }     // new cards came in while this one lay open
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-            store.refreshScratchIfNeeded()
-            renew()
-        }
+        .onChange(of: store.questDay?.day) { renew() }         // a new day while this one lay open
         .fullScreenCover(item: $action) { quest in
             ChoreActionView(quest: quest) {
                 action = nil
+                playing.wrappedValue = false
                 // Back from the chore: the used card makes way for a new silver one.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { renew() }
             }
@@ -120,11 +92,10 @@ struct ScratchCardView: View {
     }
 
     /// A card that is already scratched is never what you come back to (owner, 2026-12-09): if one
-    /// is lying open and there are cards left, a fresh one is dealt. With none left it stays, and
-    /// the countdown says when new ones come.
+    /// is lying open and there are turns left, a fresh one is dealt.
     private func renew() {
-        guard revealed, !revealing, action == nil, cardsLeft > 0 else { return }
-        if store.dealScratchCard(choreCount: chores.count) { freshCard() }
+        guard card?.revealed != false, !revealing, action == nil, turnsLeft > 0 else { return }
+        if store.dealScratchCard() { freshCard() }
     }
 
     // MARK: Stage: cat and card
@@ -135,7 +106,7 @@ struct ScratchCardView: View {
             return liftedEarly ? "Keep going!" : "Scratch it!"
         }
         if revealing { return "Yay!" }
-        return cardsLeft > 0 ? "Another one?" : "Nice one!"
+        return "Nice one!"
     }
 
     private var cardStage: some View {
@@ -259,7 +230,7 @@ struct ScratchCardView: View {
         )
         .allowsHitTesting(!revealed)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Scratch card. Rub it to reveal your quest, or use the Reveal it for me button")
+        .accessibilityLabel("Scratch card. Rub it to reveal your quest, or use the Scratch button")
         .accessibilityHidden(revealed)
     }
 
@@ -301,11 +272,10 @@ struct ScratchCardView: View {
     }
 
     private func reveal() {
-        guard !revealed, card != nil else { return }
-        let picked = chore.id, prize = card?.bonus ?? HabitStore.wheelPrize
+        guard !revealed, !playing.wrappedValue, let quest = store.revealScratchCard() else { return }
+        playing.wrappedValue = true
         scratching = false
         revealing = true
-        store.revealScratchCard()
         Haptics.success()
         WheelSounds.shared.landed()            // the wheel's landing chime
         catPose = (card?.bonus ?? 0) >= 20 ? .wow : .cheer      // the top prize gets the wow face
@@ -321,7 +291,8 @@ struct ScratchCardView: View {
             catPose = .idle
             try? await Task.sleep(nanoseconds: 600_000_000)
             revealing = false
-            action = store.keepQuest(chore: picked, prize: prize)     // the same "Time to take action!" screen
+            action = quest             // the same screen as the wheel's
+            store.questArrived()
         }
     }
 
@@ -371,40 +342,25 @@ struct ScratchCardView: View {
         .accessibilityHidden(true)
     }
 
-    // MARK: Button and countdown
+    // MARK: Button
 
     private static let questionIcon = "M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.6V14M12 17.5v.01"
 
-    private var canDeal: Bool { revealed && !revealing && cardsLeft > 0 }
-
     private var mainButton: some View {
-        let enabled = !revealed || canDeal
-        return Button {
-            if !revealed {
-                reveal()
-            } else if canDeal, store.dealScratchCard(choreCount: chores.count) {
-                Haptics.tap()
-                freshCard()
-            }
-        } label: {
-            Text(!revealed ? "Reveal it for me" : (cardsLeft > 0 ? "New card (\(cardsLeft)/3)" : "No cards left"))
+        Button(action: reveal) {
+            Text("Scratch")
                 .font(Theme.font(21, .black, scales: false))
                 .foregroundStyle(.white)
                 .frame(maxWidth: 342)
                 .frame(height: 60)
-                .background(Capsule().fill(enabled || revealing ? WheelColors.button : WheelColors.buttonOff))
+                .background(Capsule().fill(!revealed || revealing ? WheelColors.button : WheelColors.buttonOff))
                 .shadow(color: Theme.action.opacity(0.28), radius: 12, x: 0, y: 6)
         }
         .buttonStyle(PressScale())
-        .disabled(!enabled)
+        .disabled(revealed)
         .padding(.horizontal, 24)
     }
 
-    private var refreshText: String {
-        guard let at = store.scratchRefreshAt else { return "3 cards ready" }
-        let secs = max(0, Int(at.timeIntervalSince(now).rounded(.up)))
-        return "New cards in \(secs / 60):" + String(format: "%02d", secs % 60)
-    }
 }
 
 /// How much of the silver has been rubbed away. It only counts: a set of sample points across the

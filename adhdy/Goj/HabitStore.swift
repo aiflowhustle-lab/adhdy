@@ -78,14 +78,13 @@ final class HabitStore: ObservableObject {
     @Published private(set) var focusLogs: [FocusLog] = []
     @Published private(set) var parkedThoughts: [String] = []
     /// Chore Wheel: spins left in this window, when they come back, and chores marked done.
-    @Published private(set) var wheelSpinsLeft: Int = HabitStore.wheelSpinsPerWindow
-    @Published private(set) var wheelRefreshAt: Date? = nil
+    @Published private(set) var questDay: QuestDay? = nil
+    /// The quest being won right now, saved but not yet shown as waiting.
+    @Published private(set) var arriving: String? = nil
     @Published private(set) var choreLogs: [ChoreLog] = []
     @Published private(set) var waitingQuests: [WaitingQuest] = []
     private var lastWheelChore: Int?
     /// Lucky Paw cards: cards left in this window (its own counter), when they come back, and the card on the table.
-    @Published private(set) var scratchCardsLeft: Int = HabitStore.scratchCardsPerWindow
-    @Published private(set) var scratchRefreshAt: Date? = nil
     @Published private(set) var scratchCard: ScratchCard? = nil
     @Published private(set) var moods: [MoodEntry] = []
     @Published var brainDump: [ListItem] = [] { didSet { save() } }
@@ -1154,33 +1153,63 @@ final class HabitStore: ObservableObject {
 
     // MARK: Chore Wheel
 
-    static let wheelSpinsPerWindow = 3
-    static let wheelRefreshSeconds: TimeInterval = 30 * 60
+    /// Three turns a day, wheel and cards together, as many as pay (2026-12-23; before: three spins and
+    /// three cards every half hour, with a countdown).
+    static let turnsPerDay = 3
 
-    /// Gives the spins back once the refresh time has passed.
-    func refreshWheelIfNeeded(now: Date = Date()) {
-        guard let at = wheelRefreshAt, now >= at else { return }
-        wheelSpinsLeft = Self.wheelSpinsPerWindow
-        wheelRefreshAt = nil
-        save()
+    func turnsLeft(now: Date = Date()) -> Int {
+        guard let day = questDay, day.day == Self.dayKey(now) else { return Self.turnsPerDay }
+        return max(0, Self.turnsPerDay - day.used)
     }
 
-    /// Uses one spin. The refresh countdown starts with the first spin of a window.
-    @discardableResult
-    func useWheelSpin(now: Date = Date()) -> Bool {
-        refreshWheelIfNeeded(now: now)
-        guard wheelSpinsLeft > 0 else { return false }
-        wheelSpinsLeft -= 1
-        if wheelRefreshAt == nil { wheelRefreshAt = now.addingTimeInterval(Self.wheelRefreshSeconds) }
-        save()
-        return true
+    private func useTurn(_ now: Date) {
+        questDay = QuestDay(day: Self.dayKey(now), used: Self.turnsPerDay - turnsLeft(now: now) + 1)
     }
 
-    /// Testing helper: all spins back, no countdown.
-    func resetWheel() {
-        wheelSpinsLeft = Self.wheelSpinsPerWindow
-        wheelRefreshAt = nil
+    /// A new day: the turns are back. Sets it only then, so whatever watches it hears about it.
+    func startQuestDay(now: Date = Date()) {
+        if questDay?.day != Self.dayKey(now) { questDay = QuestDay(day: Self.dayKey(now), used: 0) }
+    }
+
+    /// One turn on the wheel. The quest is saved at once, so an app closed in the middle of a spin loses
+    /// nothing; the screen shows it as waiting only from `questArrived`.
+    func spin(_ chores: [Chore], now: Date = Date()) -> (index: Int, quest: WaitingQuest)? {
+        guard turnsLeft(now: now) > 0, !chores.isEmpty else { return nil }
+        let waiting = Set(waitingQuests.compactMap(\.mine?.ref))
+        let skip = Set(chores.filter { $0.mine.map { waiting.contains($0.ref) } ?? false }.map(\.id))
+        let id = pickWheelChore(from: chores.map(\.id), skip: skip)
+        let index = chores.firstIndex { $0.id == id } ?? 0, chore = chores[index]
+        useTurn(now)
+        let quest = chore.mine.map { keepMine($0) } ?? keepQuest(chore: chore.id, prize: Self.wheelPrize)
+        arriving = quest.id
+        return (index, quest)
+    }
+
+    func questArrived() { arriving = nil }
+
+    /// The quests to show as waiting: not the one that is just being won.
+    var waitingShown: [WaitingQuest] { waitingQuests.filter { $0.id != arriving } }
+
+    /// "Not this one": another quest in its place, once for each turn. Nil when it had its swap, or
+    /// there is nothing else to give.
+    func swapQuest(_ quest: WaitingQuest) -> WaitingQuest? {
+        guard quest.swapped != true, let i = waitingQuests.firstIndex(where: { $0.id == quest.id }) else { return nil }
+        let pick = freshChore(from: Chore.all.map(\.id), not: quest.mine == nil ? quest.chore : nil)
+        guard !waitingQuests.contains(where: { $0.chore == pick }) else { return nil }
+        let new = WaitingQuest(chore: pick, prize: quest.mine == nil ? waitingQuests[i].prize : Self.wheelPrize, swapped: true)
+        waitingQuests[i] = new
+        lastWheelChore = pick
         save()
+        return new
+    }
+
+    /// Testing helper, with the reset arrow: all of today's turns and paid quests again.
+    func resetQuestDay() {
+        questDay = QuestDay(day: Self.dayKey(Date()), used: 0)
+        for i in choreLogs.indices where Calendar.current.isDateInToday(choreLogs[i].date) { choreLogs[i].paws = 0; choreLogs[i].goal = nil }
+        scratchCard = nil
+        save()
+        dealScratchCard()
     }
 
     /// The quest the wheel lands on: never the last one again, and not one that is waiting or done today.
@@ -1215,6 +1244,14 @@ final class HabitStore: ObservableObject {
         let start = Calendar.current.startOfDay(for: day)
         return choreLogs.reversed().prefix { $0.date >= start }
             .filter { ($0.paws ?? 0) > 0 && Calendar.current.isDate($0.date, inSameDayAs: day) }.count
+    }
+
+    /// Of the day's three, for the screen: the paid ones and goals of your own done from Quests.
+    func questsDone(on day: Date = Date()) -> Int {
+        let start = Calendar.current.startOfDay(for: day)
+        let goals = choreLogs.reversed().prefix { $0.date >= start }
+            .filter { $0.goal == true && Calendar.current.isDate($0.date, inSameDayAs: day) }.count
+        return min(Self.paidQuestsPerDay, paidQuests(on: day) + goals)
     }
 
     func questPays(on day: Date = Date()) -> Bool { paidQuests(on: day) < Self.paidQuestsPerDay }
@@ -1253,7 +1290,7 @@ final class HabitStore: ObservableObject {
     var mineForWheel: [MineTask] {
         let batch = Set(currentBatch.map(\.id))
         let open = unfinishedToday.sorted { batch.contains($0.id) && !batch.contains($1.id) }
-        let habits = open.map { MineTask(kind: .habit, ref: $0.id, text: $0.title) }
+        let habits = open.map { MineTask(kind: .habit, ref: $0.id, text: $0.title, picture: $0.icon) }
         let notes = brainDump.reversed().filter { $0.doneOn == nil }
             .map { MineTask(kind: .note, ref: $0.id, text: $0.text) }
         let max = Chore.mineMax
@@ -1291,6 +1328,8 @@ final class HabitStore: ObservableObject {
             guard let habit = habits.first(where: { $0.id == task.ref }), !habit.isDoneToday else { save(); return 0 }
             let before = pawsEver
             toggle(habit)
+            choreLogs.append(ChoreLog(date: now, chore: task.text, goal: true))
+            save()
             return pawsEver - before
         case .note:
             let earned = questPays(on: now) ? quest.prize : 0
@@ -1310,56 +1349,34 @@ final class HabitStore: ObservableObject {
     }
 
     func letQuestsGo() {
-        waitingQuests = []
-        save()
-    }
-
-    /// Testing helper, with the reset arrow: today's paid quests start again.
-    func resetPaidQuests() {
-        for i in choreLogs.indices where Calendar.current.isDateInToday(choreLogs[i].date) { choreLogs[i].paws = 0 }
+        waitingQuests.removeAll { $0.id != arriving }
         save()
     }
 
     // MARK: Lucky Paw cards
 
-    static let scratchCardsPerWindow = 3
-    static let scratchRefreshSeconds: TimeInterval = 30 * 60
     static let scratchBonuses = [5, 10, 10, 15, 20]
 
-    /// Gives the cards back once the refresh time has passed.
-    func refreshScratchIfNeeded(now: Date = Date()) {
-        guard let at = scratchRefreshAt, now >= at else { return }
-        scratchCardsLeft = Self.scratchCardsPerWindow
-        scratchRefreshAt = nil
-        save()
-    }
-
-    /// Deals a new card with a different chore than the last one. Uses one card; the refresh
-    /// countdown starts with the first card of a window. `choreCount` is how many chores there are.
+    /// Lays a new silver card on the table, with a different quest than the last one. Free: only
+    /// opening it takes a turn.
     @discardableResult
-    func dealScratchCard(choreCount: Int, now: Date = Date()) -> Bool {
-        refreshScratchIfNeeded(now: now)
-        guard scratchCardsLeft > 0, choreCount > 0 else { return false }
-        let pick = freshChore(from: Array(0..<choreCount), not: scratchCard?.chore)
+    func dealScratchCard(now: Date = Date()) -> Bool {
+        guard turnsLeft(now: now) > 0 else { return false }
+        let pick = freshChore(from: Chore.all.map(\.id), not: scratchCard?.chore)
         scratchCard = ScratchCard(chore: pick, bonus: Self.scratchBonuses.randomElement() ?? 10)
-        scratchCardsLeft -= 1
-        if scratchRefreshAt == nil { scratchRefreshAt = now.addingTimeInterval(Self.scratchRefreshSeconds) }
         save()
         return true
     }
 
-    func revealScratchCard() {
-        guard scratchCard != nil, scratchCard?.revealed == false else { return }
+    /// Opens the card: takes a turn and keeps its quest, as a spin does.
+    @discardableResult
+    func revealScratchCard(now: Date = Date()) -> WaitingQuest? {
+        guard let card = scratchCard, !card.revealed, turnsLeft(now: now) > 0 else { return nil }
         scratchCard?.revealed = true
-        save()
-    }
-
-    /// Testing helper: all cards back, no countdown, and a fresh card.
-    func resetScratch(choreCount: Int) {
-        scratchCardsLeft = Self.scratchCardsPerWindow
-        scratchRefreshAt = nil
-        save()
-        dealScratchCard(choreCount: choreCount)
+        useTurn(now)
+        let quest = keepQuest(chore: card.chore, prize: card.bonus)
+        arriving = quest.id
+        return quest
     }
 
     // MARK: Saving
@@ -1387,13 +1404,10 @@ final class HabitStore: ObservableObject {
         var ownedOutfits: [OutfitID]?
         var wearing: OutfitID?         // the one piece, before slots; still written for older builds
         var worn: [OutfitID]?
-        var wheelSpinsLeft: Int?
-        var wheelRefreshAt: Date?
+        var questDay: QuestDay?        // the half-hour spins and cards of older saves are not read any more
         var choreLogs: [ChoreLog]?
         var waitingQuests: [WaitingQuest]?
         var lastWheelChore: Int?
-        var scratchCardsLeft: Int?
-        var scratchRefreshAt: Date?
         var scratchCard: ScratchCard?
         var ownedDecor: [String]?
         var placedDecor: [String]?
@@ -1420,9 +1434,9 @@ final class HabitStore: ObservableObject {
                             moods: moods, brainDump: brainDump, funMenu: funMenu, windDown: windDown,
                             questClaims: questClaims, joinedEvents: joinedEvents, eventDays: eventDays,
                             eventsWon: eventsWon, ownedOutfits: ownedOutfits, wearing: worn.first, worn: worn,
-                            wheelSpinsLeft: wheelSpinsLeft, wheelRefreshAt: wheelRefreshAt, choreLogs: choreLogs,
+                            questDay: questDay, choreLogs: choreLogs,
                             waitingQuests: waitingQuests, lastWheelChore: lastWheelChore,
-                            scratchCardsLeft: scratchCardsLeft, scratchRefreshAt: scratchRefreshAt, scratchCard: scratchCard,
+                            scratchCard: scratchCard,
                             ownedDecor: ownedDecor, placedDecor: placedDecor, setsDone: setsDone,
                             pawsEver: pawsEver, dotsFound: dotsFound,
                             streakShown: streakShown, streakShownOn: streakShownOn, giftStars: giftStars,
@@ -1579,14 +1593,12 @@ final class HabitStore: ObservableObject {
         eventsWon = s.eventsWon ?? []
         ownedOutfits = s.ownedOutfits ?? []
         worn = s.worn ?? s.wearing.map { [$0] } ?? []
-        wheelSpinsLeft = s.wheelSpinsLeft ?? Self.wheelSpinsPerWindow
-        wheelRefreshAt = s.wheelRefreshAt
         choreLogs = s.choreLogs ?? []
         waitingQuests = s.waitingQuests ?? []
         lastWheelChore = s.lastWheelChore
-        scratchCardsLeft = s.scratchCardsLeft ?? Self.scratchCardsPerWindow
-        scratchRefreshAt = s.scratchRefreshAt
         scratchCard = s.scratchCard
+        // From before the three turns a day: what was done today has used its turns; what waits stays.
+        questDay = s.questDay ?? QuestDay(day: Self.dayKey(Date()), used: questsDone())
         ownedDecor = s.ownedDecor ?? []
         placedDecor = s.placedDecor ?? []
         setsDone = s.setsDone ?? []
@@ -1646,9 +1658,9 @@ final class HabitStore: ObservableObject {
         streakShown = 0; streakShownOn = nil
         pawsEver = 0; dotsFound = 0; giftStars = 0; freshFind = nil
         focusSession = nil; focusLogs = []; parkedThoughts = []
-        wheelSpinsLeft = Self.wheelSpinsPerWindow; wheelRefreshAt = nil; choreLogs = []
+        questDay = nil; arriving = nil; choreLogs = []
         waitingQuests = []; lastWheelChore = nil
-        scratchCardsLeft = Self.scratchCardsPerWindow; scratchRefreshAt = nil; scratchCard = nil
+        scratchCard = nil
         moods = []; brainDump = []; goodThings = []
         questClaims = [:]; joinedEvents = []; eventDays = [:]; eventsWon = []
         ownedOutfits = []; worn = []

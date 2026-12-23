@@ -41,6 +41,8 @@ struct ChoreLog: Codable {
     var date: Date
     var chore: String
     var paws: Int?          // what it paid (nil in old saves, 0 = just for fun)
+    /// A goal of your own done from Quests: it paid as a goal, and is one of the day's three.
+    var goal: Bool?
 }
 
 /// A quest someone got from the wheel or a card and has not done yet. It waits, with its prize,
@@ -49,6 +51,7 @@ struct WaitingQuest: Codable, Equatable, Identifiable {
     var chore: Int          // index into Chore.all; -1 for one of your own (`mine`)
     var prize: Int          // paws
     var mine: MineTask? = nil   // a slice from your own list (2026-12-16); nil for the 30 quests
+    var swapped: Bool? = nil    // it came for another one ("Not this one"): once for each turn
     var id: String { mine.map { "mine-\($0.ref)" } ?? "quest-\(chore)" }
 }
 
@@ -60,6 +63,13 @@ struct MineTask: Codable, Equatable, Hashable {
     var kind: Kind
     var ref: UUID           // the habit's or the note's id
     var text: String        // its words when it was won
+    var picture: String? = nil  // a goal's own icon, for its slice
+}
+
+/// Today's turns on Quests, wheel and cards together (2026-12-23).
+struct QuestDay: Codable, Equatable {
+    var day: String         // `HabitStore.dayKey`
+    var used: Int
 }
 
 /// The Lucky Paw card on the table: which chore is under the silver, its bonus paws, and

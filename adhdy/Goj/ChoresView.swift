@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Where a game sits in the Quests pager: 1 is fully there, 0 is gone. Only the game's stage (the
@@ -50,6 +51,8 @@ struct ChoresView: View {
     @EnvironmentObject private var nav: GojNav
     @EnvironmentObject private var store: HabitStore
     @State private var open: WaitingQuest?
+    @State private var playing = false          // a spin or a card, until its quest screen has closed
+    @State private var ended = false            // today's turns are used: `QuestsTomorrow`
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("goj.chores.mode") private var stored = Mode.wheel.rawValue
     // Letting go always settles with the same spring, whether or not the page changed.
@@ -66,12 +69,19 @@ struct ChoresView: View {
             let raw = base - drag / w
             let p = min(1, max(0, raw)) + (raw < 0 ? raw * 0.04 : raw > 1 ? (raw - 1) * 0.04 : 0)   // a hint of give at the ends
             ZStack {
-                ChoreWheelView(page: ChorePage(presence: 1 - p, side: -1, width: w, ownBackground: false))
+                if ended {
+                    QuestsTomorrow(open: { open = $0 }, home: { nav.go(.home) })
+                        .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 18)))
+                } else {
+                ChoreWheelView(page: ChorePage(presence: 1 - p, side: -1, width: w, ownBackground: false), playing: $playing)
+                    .transition(.opacity)
                     .allowsHitTesting(mode == .wheel)
                     .accessibilityHidden(mode != .wheel)
-                ScratchCardView(page: ChorePage(presence: p, side: 1, width: w, ownBackground: false))
+                ScratchCardView(page: ChorePage(presence: p, side: 1, width: w, ownBackground: false), playing: $playing)
+                    .transition(.opacity)
                     .allowsHitTesting(mode == .scratch)
                     .accessibilityHidden(mode != .scratch)
+                }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
@@ -84,7 +94,7 @@ struct ChoresView: View {
             .gesture(
                 DragGesture(minimumDistance: 18)
                     .updating($drag) { value, state, _ in
-                        guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                        guard !playing, !ended, abs(value.translation.width) > abs(value.translation.height) else { return }
                         state = value.translation.width
                     }
                     .onEnded { value in
@@ -96,10 +106,27 @@ struct ChoresView: View {
         }
         .background(alignment: .top) { ChoreBackground() }
         .fullScreenCover(item: $open) { quest in ChoreActionView(quest: quest) { open = nil } }
+        .onAppear {
+            store.startQuestDay()
+            ended = store.turnsLeft() == 0
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in store.startQuestDay() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in store.startQuestDay() }
+        .onChange(of: store.questDay) { settle() }
+        .task(id: playing) {
+            // Once the quest screen has slid away.
+            try? await Task.sleep(for: .seconds(0.45))
+            if !Task.isCancelled { settle() }
+        }
+    }
+
+    private func settle() {
+        guard !playing else { return }
+        withAnimation(.easeOut(duration: 0.35)) { ended = store.turnsLeft() == 0 }
     }
 
     private func go(_ m: Mode) {
-        guard m != mode else { return }
+        guard m != mode, !playing, !ended else { return }
         Haptics.tap()
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.86)) {
             stored = m.rawValue
@@ -109,28 +136,21 @@ struct ChoresView: View {
     // MARK: Today's paid quests, and the ones waiting
 
     private var statusRow: some View {
-        let paid = min(store.paidQuests(), HabitStore.paidQuestsPerDay), all = HabitStore.paidQuestsPerDay
-        let left = store.questPays()
+        let done = store.questsDone(), all = HabitStore.paidQuestsPerDay
         return HStack(spacing: 8) {
-            HStack(spacing: 5) {
-                Text(left ? "Today's quests" : "All \(all) done. More is just for fun.")
-                if left {
-                    ForEach(0..<all, id: \.self) { i in
-                        SoftPaw().fill(i < paid ? Theme.paw : .white.opacity(0.4))
-                            .frame(width: 15, height: 15)
-                    }
-                }
+            if done > 0 || !ended {
+                // The one place that says the count. Never a zero.
+                Text(done == 0 ? "\(all) quests for today" : "\(done) of \(all) quests done today")
+                    .contentTransition(.numericText())
+                    .padding(.horizontal, 13)
+                    .frame(height: 32)
+                    .background(Capsule().fill(Theme.action.opacity(0.85)))
             }
-            .padding(.horizontal, 13)
-            .frame(height: 32)
-            .background(Capsule().fill(Theme.action.opacity(0.85)))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(left ? "\(paid) of \(all) quests that give paws done today" : "All \(all) done. More is just for fun.")
 
-            if !store.waitingQuests.isEmpty {
+            if !store.waitingShown.isEmpty, !ended {
                 Menu {
-                    ForEach(store.waitingQuests.reversed()) { quest in
-                        let pays = left || quest.mine?.kind == .habit
+                    ForEach(store.waitingShown.reversed()) { quest in
+                        let pays = store.questPays() || quest.mine?.kind == .habit
                         Button((quest.mine?.text ?? Chore.at(quest.chore).sentence) + (pays ? " (+\(quest.prize) paws)" : "")) {
                             Haptics.tap()
                             open = quest
@@ -140,7 +160,7 @@ struct ChoresView: View {
                     Button("Clear the list", role: .destructive) { store.letQuestsGo() }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("\(store.waitingQuests.count) waiting")
+                        Text("\(store.waitingShown.count) waiting")
                         Image(systemName: "chevron.down").font(.system(size: 10, weight: .heavy))
                     }
                     .padding(.horizontal, 13)
@@ -149,7 +169,7 @@ struct ChoresView: View {
                     .background(Capsule().fill(.white))
                     .contentShape(Rectangle().inset(by: -6))
                 }
-                .accessibilityLabel("\(store.waitingQuests.count) \(store.waitingQuests.count == 1 ? "quest" : "quests") waiting")
+                .accessibilityLabel("\(store.waitingShown.count) \(store.waitingShown.count == 1 ? "quest" : "quests") waiting")
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
         }
@@ -159,14 +179,14 @@ struct ChoresView: View {
         .minimumScaleFactor(0.8)
         .padding(.horizontal, 14)
         .frame(height: 38)
-        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75), value: store.waitingQuests)
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75), value: store.waitingShown)
     }
 
     // MARK: Back to Home, and the dots
 
     private var topRow: some View {
         ZStack {
-            Button {
+            if !ended { Button {
                 go(mode == .wheel ? .scratch : .wheel)
             } label: {
                 HStack(spacing: 7) {
@@ -182,47 +202,31 @@ struct ChoresView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(mode == .wheel ? "Quest Wheel, page 1 of 2" : "Lucky Paw card, page 2 of 2")
             .accessibilityHint(mode == .wheel ? "Opens the Lucky Paw card" : "Opens the Quest Wheel")
+            }
 
             HStack {
                 Button {
                     Haptics.tap()
                     nav.go(.home)
                 } label: {
-                    SVGShape(d: "M6 6l12 12M18 6L6 18", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                        .stroke(.white, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
-                        .frame(width: 18, height: 18)
-                        .frame(width: 36, height: 36)
-                        .background(
-                            Circle().fill(.white.opacity(0.18))
-                                .overlay(Circle().stroke(.white.opacity(0.28), lineWidth: 1))
-                        )
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    QuestRoundIcon(path: "M6 6l12 12M18 6L6 18")
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close, back to Home")
                 Spacer()
-                // Testing builds only (owner asked for it back, 2026-12-09): refills the spins or cards
-                // of the game on screen. Each game does its own reset when it hears this.
+                // Testing builds only (owner asked for it back, 2026-12-09): all of today's turns again.
                 if BuildInfo.isTesting {
                     Button {
-                        NotificationCenter.default.post(name: ChoresView.resetAsked, object: mode.rawValue)
-                        store.resetPaidQuests()
+                        guard !playing else { return }
+                        store.resetQuestDay()
+                        NotificationCenter.default.post(name: ChoresView.resetAsked, object: nil)
+                        Haptics.success()
                         UserDefaults.standard.removeObject(forKey: "goj.questsDone.day")   // All quests done can play again
                     } label: {
-                        SVGShape(d: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", viewBox: CGRect(x: 0, y: 0, width: 24, height: 24))
-                            .stroke(.white, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                            .frame(width: 18, height: 18)
-                            .frame(width: 36, height: 36)
-                            .background(
-                                Circle().fill(.white.opacity(0.18))
-                                    .overlay(Circle().stroke(.white.opacity(0.28), lineWidth: 1))
-                            )
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                        QuestRoundIcon(path: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5")
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(mode == .wheel ? "Reset spins" : "Reset cards")
+                    .accessibilityLabel("Reset today's quests")
                 }
             }
             .padding(.horizontal, 10)

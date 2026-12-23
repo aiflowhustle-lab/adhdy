@@ -8,8 +8,8 @@ import SwiftUI
 /// habit from your list, which never counts as one of the three) the stamp pops softly in place.
 ///
 /// All quests done, once a day, when the third paw lands: the screen steps aside, the three gold paws
-/// float down, Mei hops in and catches them as one badge, "Three quests. Nice work.", then it all fades
-/// back by itself. A tap ends it sooner.
+/// float down, Mei hops in and catches them as one badge, "Three quests. Nice work." stands large in the
+/// title's place, then the screen closes by itself. A tap ends it sooner.
 ///
 /// Every piece is a pure function of time. Times in seconds and positions in points on the specs'
 /// 402 x 874 stage, scaled to the screen; the card, the pill and its paws are the screen's own and are
@@ -97,46 +97,27 @@ struct AllDoneFX {
     /// When a tap asked to end it: from there everything fades back in 0.25 s.
     var skipAt: Double?
 
-    static let length = 3.15
+    /// It ends with Mei still there, and the screen closes: the emptied quest page never comes back.
+    static let length = 2.75
     static let haptics = [1.06, 1.48]
-    var end: Double { skipAt.map { $0 + 0.25 } ?? Self.length }
+    var end: Double { skipAt ?? Self.length }
     var done: Bool { t >= end }
 
     /// The time the moving pieces are drawn at (held where the tap stopped them).
     var shownT: Double { min(t, skipAt ?? t) }
-    /// 0 to 1 over the quick fade a tap starts.
-    var skipFade: Double { skipAt.map { QE.seg(t, $0, $0 + 0.25) } ?? 0 }
-
-    private static func chrome(_ t: Double) -> Double {
-        t < 2.86 ? 1 - QE.inOutCubic(QE.seg(t, 0, 0.30)) : QE.inOutCubic(QE.seg(t, 2.86, 3.15))
-    }
-    private static func peek(_ t: Double) -> Double {
-        t < 2.80 ? 160 * QE.inCubic(QE.seg(t, 0, 0.32)) : 160 * (1 - QE.outCubic(QE.seg(t, 2.80, 3.15)))
-    }
     /// The title, buttons and sparkles.
-    var chrome: Double { let c = Self.chrome(shownT); return c + (1 - c) * skipFade }
+    var chrome: Double { 1 - QE.inOutCubic(QE.seg(shownT, 0.06, 0.40)) }
     /// How far the peeking Mei has sunk (stage points).
-    var peek: Double { Self.peek(shownT) * (1 - skipFade) }
+    var peek: Double { 160 * QE.inCubic(QE.seg(shownT, 0, 0.32)) }
 
     static func t0(_ i: Int) -> Double { 0.08 + 0.07 * Double(i) }
 
     /// The empty slot left in the pill where paw i was.
     func slot(_ i: Int) -> Double {
-        let u = shownT
-        var o = 0.42 * QE.inOutCubic(QE.seg(u, Self.t0(i) + 0.06, Self.t0(i) + 0.22))
-        if u >= 2.84 { o = 0.42 * (1 - QE.inOutCubic(QE.seg(u, 2.84, 3.15))) }
-        return o * (1 - skipFade)
+        0.42 * QE.inOutCubic(QE.seg(shownT, Self.t0(i) + 0.06, Self.t0(i) + 0.22))
     }
-    /// The gold paw in the pill: gone while it floats, back at the end.
-    func pillPaw(_ i: Int) -> (scale: Double, alpha: Double) {
-        if let s = skipAt, t >= s { return (1, max(shownGone(i) ? 0 : 1, skipFade)) }
-        let u = t, back = 2.84 + 0.04 * Double(i)
-        if u < Self.t0(i) { return (1, 1) }
-        if u < back { return (1, 0) }
-        let k = QE.seg(u, back, back + 0.22)
-        return (0.6 + 0.4 * QE.outBack(k, 1.8), QE.seg(u, back, back + 0.12))
-    }
-    private func shownGone(_ i: Int) -> Bool { let u = shownT; return u >= Self.t0(i) && u < 2.84 + 0.04 * Double(i) }
+    /// The gold paw in the pill: gone once it floats.
+    func pillPaw(_ i: Int) -> (scale: Double, alpha: Double) { (1, shownT < Self.t0(i) ? 1 : 0) }
 
     /// A floating paw on the stage: from its spot in the pill (stage points) to the row, then into the
     /// badge. Size in stage points.
@@ -164,7 +145,7 @@ struct AllDoneFX {
             p = CGPoint(x: row.x + (201 - row.x) * k, y: row.y - (i == 1 ? 14 : 20) * sin(.pi * k0))
             size = 34 + (26.5 - 34) * k
         }
-        let alpha = (1 - QE.seg(u, 1.04, 1.10)) * (1 - skipFade)
+        let alpha = 1 - QE.seg(u, 1.04, 1.10)
         return (p, size, rot, alpha)
     }
 
@@ -173,31 +154,24 @@ struct AllDoneFX {
     func badge(_ mei: MeiAQ) -> (p: CGPoint, scale: Double, rot: Double, alpha: Double, held: Bool)? {
         let u = shownT
         guard u >= 1.04 else { return nil }
-        let fade = (1 - skipFade)
         let d = u - 1.04, w = 2 * .pi * 2.6
         let pop = 0.62 + 0.38 * (1 - exp(-8 * d) * (cos(w * d) + 8 / w * sin(w * d)))
         if u < 1.22 {
             let y = 372 - 6 * QE.inOutSine(QE.seg(u, 1.06, 1.22))
-            return (CGPoint(x: 201, y: y), pop, 0, QE.seg(u, 1.04, 1.08) * fade, false)
+            return (CGPoint(x: 201, y: y), pop, 0, QE.seg(u, 1.04, 1.08), false)
         }
         if u < 1.48 {
             let k0 = QE.seg(u, 1.22, 1.48), k = QE.inOutCubic(k0)
             let to = MeiAQ(t: 1.48).grip
             let p = CGPoint(x: 201 + (to.x - 201) * k, y: 366 + (to.y - 366) * k - 34 * sin(.pi * k0))
-            return (p, pop + (0.72 - pop) * k, -16 * k, fade, false)
+            return (p, pop + (0.72 - pop) * k, -16 * k, 1, false)
         }
-        return (mei.grip, 0.72, -14 + mei.tilt + 0.35 * mei.armTurn, 1, true)   // fades with Mei's group
+        return (mei.grip, 0.72, -14 + mei.tilt + 0.35 * mei.armTurn, 1, true)
     }
 
-    /// Mei and the badge leave together.
-    var groupFade: Double { QE.inOutCubic(QE.seg(shownT, 2.62, 2.92)) }
-    var groupAlpha: Double { (1 - groupFade) * (1 - skipFade) }
-
-    var lineAlpha: Double {
-        let u = shownT
-        return QE.inOutCubic(QE.seg(u, 1.72, 1.98)) * (1 - QE.inOutCubic(QE.seg(u, 2.62, 2.90))) * (1 - skipFade)
-    }
-    var lineY: Double { 704 - 10 * QE.outCubic(QE.seg(shownT, 1.72, 2.06)) }
+    /// The big words in the title's place.
+    var lineAlpha: Double { QE.inOutCubic(QE.seg(shownT, 0.34, 0.60)) }
+    var lineY: Double { 14 * (1 - QE.outCubic(QE.seg(shownT, 0.34, 0.68))) }
 }
 
 /// Mei's pose in All quests done, on the stage.
@@ -215,15 +189,18 @@ struct MeiAQ {
     var ears = 0.0, tail = 0.0
     var shadowScale = 1.0, shadowAlpha = 1.0
 
+    /// Mei stands. Was 0.92: the page stood empty before Mei came (2026-12-23).
+    private static let landed = 0.64
+
     private static func hop(_ t: Double) -> (x: Double, lift: Double, stretch: Double, arc: Double) {
         switch t {
-        case ..<0.30: return (-110, 0, 0, 21.3)
-        case ..<0.60:
-            let k = QE.seg(t, 0.30, 0.60)
+        case ..<0.02: return (-110, 0, 0, 21.3)
+        case ..<0.32:
+            let k = QE.seg(t, 0.02, 0.32)
             return (-110 + 178.3 * QE.inOutSine(k), 21.3 * sin(.pi * k), sin(.pi * k), 21.3)
-        case ..<0.62: return (68.3, 0, 0, 15.3)
-        case ..<0.92:
-            let k = QE.seg(t, 0.62, 0.92)
+        case ..<0.34: return (68.3, 0, 0, 15.3)
+        case ..<landed:
+            let k = QE.seg(t, 0.34, landed)
             return (68.3 + 121.7 * QE.inOutCubic(k), 15.3 * sin(.pi * k), sin(.pi * k), 15.3)
         default: return (190, 0, 0, 15.3)
         }
@@ -245,8 +222,8 @@ struct MeiAQ {
         let h = Self.hop(t)
         feet = CGPoint(x: h.x, y: 650)
         lift = h.lift
-        let w1 = t < 0.62 ? 1.6 * Self.damped(t, 0.60, hz: 2.8, decay: 8) : 0
-        let w2 = 1.6 * Self.damped(t, 0.92, hz: 2.8, decay: 8)
+        let w1 = t < 0.34 ? 1.6 * Self.damped(t, 0.32, hz: 2.8, decay: 8) : 0
+        let w2 = 1.6 * Self.damped(t, Self.landed, hz: 2.8, decay: 8)
         let wc = Self.damped(t, 1.48, hz: 3.0, decay: 8)
         let breath = t > 1.90 ? sin(2 * .pi * 0.62 * (t - 1.90)) * QE.seg(t, 1.90, 2.30) : 0
         sy = (1 + 0.05 * h.stretch) * (1 - 0.07 * w1) * (1 - 0.06 * w2) * (1 - 0.035 * wc) * (1 + 0.01 * breath)
@@ -255,7 +232,7 @@ struct MeiAQ {
 
         // The left arm: at the hip, then up to catch, then holding the badge high.
         if t < 1.12 {
-            arm = "Hip"; armTurn = 6 * Self.damped(t, 0.92, hz: 2.4, decay: 6)
+            arm = "Hip"; armTurn = 6 * Self.damped(t, Self.landed, hz: 2.4, decay: 6)
         } else {
             arm = "Up"
             armTurn = t < 1.44 ? 67.5 + (-6 - 67.5) * QE.inOutCubic(QE.seg(t, 1.12, 1.44)) : -6
@@ -265,11 +242,11 @@ struct MeiAQ {
                 armTurn += 3 * sin(2 * .pi * 2.5 * (t - 1.58) + 0.9) * sin(.pi * QE.seg(t, 1.58, 2.22))
             }
         }
-        sunTurn = -3 * Self.damped(t, 0.92, hz: 2.2, decay: 6)
+        sunTurn = -3 * Self.damped(t, Self.landed, hz: 2.2, decay: 6)
 
         switch t {
-        case ..<0.86: eyes = "Open"
-        case ..<0.94: eyes = "Closed"
+        case ..<0.58: eyes = "Open"
+        case ..<0.66: eyes = "Closed"
         case ..<1.08: eyes = "Open"
         case ..<1.48: eyes = "Sparkle"
         default: eyes = "Happy"

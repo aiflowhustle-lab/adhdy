@@ -53,6 +53,7 @@ extension HabitStore.Snapshot {
         check("wearing", OutfitID.self)
         check("focusSession", FocusSession.self)
         check("scratchCard", ScratchCard.self)
+        check("questDay", QuestDay.self)
         check("questClaims", [String: [QuestKind]].self)
         check("eventDays", [String: [String]].self)
 

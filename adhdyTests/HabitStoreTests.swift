@@ -349,6 +349,91 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(s.streak, 0)
     }
 
+    // MARK: Three turns a day (2026-12-23)
+
+    func testThreeTurnsADayForWheelAndCardsTogether() {
+        let s = empty(), wheel = Chore.wheel(on: now)
+        XCTAssertEqual(s.turnsLeft(now: now), 3)
+        XCTAssertNotNil(s.spin(wheel, now: now))
+        XCTAssertTrue(s.dealScratchCard(now: now))
+        XCTAssertEqual(s.turnsLeft(now: now), 2, "a card on the table is free until it is opened")
+        XCTAssertNotNil(s.revealScratchCard(now: now))
+        XCTAssertNil(s.revealScratchCard(now: now), "a card opens once")
+        XCTAssertNotNil(s.spin(wheel, now: now))
+        XCTAssertEqual(s.turnsLeft(now: now), 0)
+        XCTAssertNil(s.spin(wheel, now: now))
+        XCTAssertFalse(s.dealScratchCard(now: now))
+        XCTAssertEqual(s.waitingQuests.count, 3, "every turn gave a quest of its own")
+        XCTAssertEqual(s.turnsLeft(now: now.addingTimeInterval(3 * 3600)), 0, "nothing comes back in half an hour")
+        XCTAssertEqual(s.turnsLeft(now: day(17, hour: 0)), 3, "all of them at midnight")
+    }
+
+    func testASilverCardFromYesterdayOpensToday() {
+        let s = empty()
+        XCTAssertTrue(s.dealScratchCard(now: now))
+        for _ in 0..<3 { s.spin(Chore.wheel(on: now), now: now) }
+        XCTAssertNil(s.revealScratchCard(now: now))
+        XCTAssertNotNil(s.revealScratchCard(now: day(17)))
+        XCTAssertEqual(s.turnsLeft(now: day(17)), 2)
+    }
+
+    func testAQuestIsKeptFromTheMomentItsTurnIsUsed() {
+        let defaults = scratch()
+        let s = HabitStore(defaults: defaults, live: false)
+        let won = s.spin(Chore.wheel())!
+        XCTAssertTrue(s.waitingShown.isEmpty, "not shown while the wheel still turns")
+        let again = HabitStore(defaults: defaults, live: false)          // the app was closed in the middle
+        XCTAssertEqual(again.waitingShown, [won.quest])
+        XCTAssertEqual(again.turnsLeft(), 2)
+        s.questArrived()
+        XCTAssertEqual(s.waitingShown, [won.quest])
+    }
+
+    func testNotThisOneGivesAnotherQuestOnceForEachTurn() {
+        let s = empty()
+        let first = s.keepQuest(chore: 4, prize: 20)
+        let other = s.swapQuest(first)!
+        XCTAssertNotEqual(other.chore, 4)
+        XCTAssertEqual(other.prize, 20, "the card's prize stays")
+        XCTAssertEqual(s.waitingQuests, [other])
+        XCTAssertEqual(s.turnsLeft(now: now), 3, "it is free")
+        XCTAssertNil(s.swapQuest(other))
+        XCTAssertEqual(s.finishQuest(first, name: "q", now: now), 0, "the first one is gone")
+        XCTAssertEqual(s.finishQuest(other, name: "q", now: now), 20)
+    }
+
+    func testSwappingAGoalLeavesTheGoalAlone() {
+        let s = with(["Walk"])
+        let other = s.swapQuest(s.keepMine(s.mineForWheel[0]))!
+        XCTAssertNil(other.mine)
+        XCTAssertEqual(other.prize, HabitStore.wheelPrize)
+        XCTAssertFalse(s.habits[0].isDoneToday)
+        XCTAssertEqual(s.habits.count, 1)
+    }
+
+    func testUpdatingInTheMiddleOfAHalfHourLosesNothingAndPaysOnce() {
+        // A save as the build before wrote it: two done and paid, two waiting, one spin and one card left.
+        let defaults = scratch(), t = Date()
+        var snap = HabitStore.Snapshot(habits: [], completions: [], paws: 15, tripIndex: 0, giftsReady: 0, startDate: t, pawsEver: 15)
+        snap.choreLogs = [ChoreLog(date: t, chore: Chore.all[0].sentence, paws: 5), ChoreLog(date: t, chore: Chore.all[1].sentence, paws: 10)]
+        snap.waitingQuests = [WaitingQuest(chore: 5, prize: 5), WaitingQuest(chore: 6, prize: 20)]
+        snap.scratchCard = ScratchCard(chore: 9, bonus: 15, revealed: false)
+        var raw = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(snap)) as! [String: Any]
+        raw["questDay"] = nil
+        raw["wheelSpinsLeft"] = 1; raw["wheelRefreshAt"] = t.addingTimeInterval(900).timeIntervalSinceReferenceDate
+        raw["scratchCardsLeft"] = 1; raw["scratchRefreshAt"] = t.addingTimeInterval(900).timeIntervalSinceReferenceDate
+        defaults.set(try! JSONSerialization.data(withJSONObject: raw), forKey: HabitStore.saveKey)
+
+        let s = HabitStore(defaults: defaults, live: false)
+        XCTAssertEqual(s.waitingQuests.map(\.chore), [5, 6])
+        XCTAssertEqual(s.questsDone(), 2)
+        XCTAssertEqual(s.turnsLeft(), 1)
+        XCTAssertEqual(s.scratchCard?.chore, 9, "the card on the table is still there")
+        XCTAssertEqual(s.finishQuest(s.waitingQuests[1], name: "q"), 20)
+        XCTAssertEqual(s.finishQuest(s.waitingQuests[0], name: "q"), 0, "three a day pay, with the two from before")
+        XCTAssertEqual(s.pawsEver, 35)
+    }
+
     // MARK: Big streak days
 
     /// A store with those ticks where a streak of `shown` days was celebrated on day `on`.
@@ -975,6 +1060,7 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(earned, s.pawsPerHabit)
         XCTAssertTrue(s.habits[0].isDoneToday)
         XCTAssertEqual(s.paidQuests(), 0)
+        XCTAssertEqual(s.questsDone(), 1, "it is one of the day's three")
         XCTAssertTrue(s.mineForWheel.isEmpty)
         XCTAssertEqual(s.finishMine(q), 0)                       // never twice
     }
@@ -1004,16 +1090,6 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(Chore.short("Take my meds"), "Take meds")
         XCTAssertEqual(Chore.short("Drink a glass of water"), "Drink water")
         XCTAssertEqual(Chore.short("Get out of bed"), "Out of bed")
-    }
-
-    func testYourWordsShowWholeOnTwoLines() {
-        XCTAssertEqual(Chore.lines("Walk"), ["Walk"])
-        XCTAssertEqual(Chore.lines("Call the dentist"), ["Call the", "dentist"])
-        XCTAssertEqual(Chore.lines("Stretch like a cat"), ["Stretch", "like a cat"])
-        XCTAssertEqual(Chore.lines("Get out of bed"), ["Get out", "of bed"])
-        for text in ["Drink a glass of water", "Walk to the mailbox", "Supercalifragilistic expialidocious x"] {
-            XCTAssertTrue(Chore.lines(text).allSatisfy { $0.count <= 11 }, text)
-        }
     }
 
     func testAQuestNeverSaysTheSameAsYours() {

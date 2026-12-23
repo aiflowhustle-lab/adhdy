@@ -41,13 +41,16 @@ struct Chore: Identifiable {
 
     let id: Int
     let group: Group
-    let label: String       // on the wheel: 11 letters at most
+    let label: String       // under the wheel: 11 letters at most
     let sentence: String    // on the action card
     let icon: String        // SVG path, 24x24 line icon
     var mine: MineTask? = nil   // one of your own things, not one of the 30
 
     var fill: Color { mine == nil ? group.fill : Color(hex: 0xECE6FF) }
     var ink: Color { mine == nil ? group.ink : Color(hex: 0x5B47C9) }
+
+    /// What its slice looks like, to know when the wheel has to be drawn again.
+    var look: String { mine.map { "\($0.kind.rawValue)\($0.picture ?? "")" } ?? "\(id)" }
 
     private static let rows: [(Group, String, String, String)] = [
         (.home, "Small Sweep", "Sweep one small spot", "M17 2l-6 10M5 12h10l2 9H3z"),
@@ -149,25 +152,6 @@ struct Chore: Identifiable {
     /// Words that fit on a slice: whole words up to 11 letters, else the first 10 and a dot dot dot.
     /// Small words are left out first ("Take my meds" is "Take meds"); when it still doesn't fit, the
     /// first and last words ("Drink a glass of water" is "Drink water").
-    /// What a slice shows: a quest's name, or your own words whole on up to two even lines
-    /// (owner, 2026-12-17: cut words like "Call…" or "Like cat" looked cringe). Each line fits
-    /// the slice (11 letters); only when two lines are not enough is it shortened to one.
-    var wheelLines: [String] { mine.map { Self.lines($0.text) } ?? [label] }
-
-    static func lines(_ text: String, max: Int = 11) -> [String] {
-        let all = text.split(whereSeparator: \.isWhitespace).map(String.init)
-        if all.joined(separator: " ").count <= max { return [all.joined(separator: " ")] }
-        let articles: Set<String> = ["a", "an", "the", "my", "your", "some"]
-        for words in [all, all.filter { !articles.contains($0.lowercased()) }] where words.count > 1 {
-            let splits = (1..<words.count).map { (words[..<$0].joined(separator: " "), words[$0...].joined(separator: " ")) }
-                .filter { $0.0.count <= max && $0.1.count <= max }
-            if let best = splits.min(by: { Swift.max($0.0.count, $0.1.count) < Swift.max($1.0.count, $1.1.count) }) {
-                return [best.0, best.1]
-            }
-        }
-        return [short(text, max: max)]
-    }
-
     static func short(_ text: String, max: Int = 11) -> String {
         let all = text.split(whereSeparator: \.isWhitespace).map(String.init)
         if all.joined(separator: " ").count <= max { return all.joined(separator: " ") }
