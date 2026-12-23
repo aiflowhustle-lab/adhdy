@@ -176,6 +176,8 @@ struct PaywallView: View {
             .lineSpacing(-2)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 20)
+            // Every page has a title of two lines at this same height (owner, 2026-12-23), so nothing jumps between pages.
+            .padding(.top, Phone.small ? 6 : Self.row > 70 ? 52 : 26)
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel(read ?? (text + blue).replacingOccurrences(of: "\n", with: " "))
     }
@@ -212,8 +214,7 @@ struct PaywallView: View {
 
     private var picturesPage: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            title("Less chaos.\(Phone.small ? " " : "\n")", blue: "More you.", read: "Mei Plus. Less chaos. More you.")
+            title("Less chaos.\n", blue: "More you.", read: "Mei Plus. Less chaos. More you.")
             PaywallReveal(start: start, still: reduceMotion) { name, dim, zoom in picture(name, dim: dim, zoom: zoom) }
                 .padding(.horizontal, 24)
                 .padding(.top, Phone.small ? 14 : 24)
@@ -243,9 +244,9 @@ struct PaywallView: View {
     private var comparePage: some View {
         let tall = Self.row, side: CGFloat = 92, free: CGFloat = 58
         return VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            title("More Mei with ", blue: "Plus")
-                .padding(.bottom, Phone.small ? 12 : 26)
+            title("More Mei\n", blue: "with Plus")
+                .padding(.bottom, Phone.small ? 8 : 12)
+            Spacer(minLength: 0)
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     Spacer()
@@ -316,14 +317,16 @@ struct PaywallView: View {
     // MARK: 3. Mei's promise
 
     private var reminderPage: some View {
-        let end = Calendar.current.date(byAdding: .day, value: trialPlan?.trialDays ?? 7, to: Date()) ?? Date()
+        let days = trialPlan?.trialDays ?? 7
+        let end = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
         let day = canRemind ? TrialReminder.date(end: end) : nil
         let last = TrialReminder.cancelBy(end: end)
         let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day()
         return VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            title(day == nil ? "Enjoy it first.\n" : "I'll remind you\n", blue: day == nil ? "Decide later." : "before you pay")
-                .padding(.bottom, Phone.small ? 10 : 22)
+            title(day == nil ? (days == 7 ? "Your first week\n" : "Your first \(days) days\n") : "I'll remind you\n",
+                  blue: day == nil ? (days == 7 ? "is on me" : "are on me") : "before you pay")
+                .padding(.bottom, Phone.small ? 8 : 16)
+            Spacer(minLength: 0)
             TrialTimeline(stops: [.init(day: "Today", note: "Free days start"),
                                   .init(day: (day ?? last).formatted(short), note: day == nil ? "Last day to choose" : "I remind you"),
                                   .init(day: end.formatted(short), note: trialPlan.map { "\($0.price) a \($0.yearly ? "year" : "month")" } ?? "Free days end")],
@@ -355,11 +358,10 @@ struct PaywallView: View {
 
     private var plansPage: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            title("Pick ", blue: "your plan")
+            title("Pick the plan\n", blue: "that fits you")
             line("No limit on goals, extra outfits and rooms,\ntwice the stars and longer focus.")
                 .padding(.top, 8)
-                .padding(.bottom, Phone.small ? 18 : 30)
+                .padding(.bottom, Phone.small ? 14 : 22)
             if plus.plans.isEmpty {
                 noPrices
                     .frame(height: 200)
@@ -371,7 +373,7 @@ struct PaywallView: View {
                 Text("Cancel any time in your phone's Settings.")
                     .font(Theme.font(14, .bold, scales: false))
                     .foregroundStyle(Theme.muted)
-                    .padding(.top, 16)
+                    .padding(.top, 14)
             }
             HStack(spacing: 22) {
                 Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
@@ -379,7 +381,9 @@ struct PaywallView: View {
             }
             .font(Theme.font(14, .heavy, scales: false))
             .foregroundStyle(Theme.ink)
-            Spacer(minLength: 14)
+            Spacer(minLength: 0)
+            PlusPeek()
+            Spacer(minLength: 10)
 
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? plan?.terms ?? " ")
@@ -475,7 +479,7 @@ struct PaywallView: View {
                 .minimumScaleFactor(0.6)
             }
             .padding(.horizontal, 16)
-            .frame(height: Phone.small ? 78 : 96)
+            .frame(height: Phone.small ? 78 : Self.row > 70 ? 96 : 86)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
                 .shadow(color: on ? Theme.periShadow : .clear, radius: 12, y: 6))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 2.5))
@@ -536,6 +540,49 @@ struct PaywallView: View {
     private func finish() {
         Haptics.success()
         withAnimation(.easeInOut(duration: reduceMotion ? 0.2 : 0.35)) { done = true }
+    }
+}
+
+/// A few real Plus pieces under the plans, so the page's end is not empty (owner, 2026-12-23). They pop
+/// in one after another, then one of them hops now and then. Only pieces that are in the shops today.
+private struct PlusPeek: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var beat = 0
+    private let icons = [OutfitID.strawberryBonnet.icon, Decor.floorCatTree.rawValue, OutfitID.moonNightcap.icon,
+                         Decor.wallMoon.rawValue, OutfitID.matchaBeret.icon]
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("Waiting for you inside")
+                .font(Theme.font(15, .black, scales: false))
+                .foregroundStyle(Theme.ink)
+            HStack(spacing: 10) {
+                ForEach(Array(icons.enumerated()), id: \.offset) { n, icon in
+                    Image(icon).resizable().scaledToFit()
+                        .padding(9)
+                        .frame(width: 56, height: 56)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.8)))
+                        .keyframeAnimator(initialValue: 0.0, trigger: beat % icons.count == n ? beat : 0) { tile, y in
+                            tile.offset(y: y)
+                        } keyframes: { _ in
+                            KeyframeTrack {
+                                CubicKeyframe(-7, duration: 0.18)
+                                SpringKeyframe(0, duration: 0.5, spring: .bouncy)
+                            }
+                        }
+                        .arrives(n, after: 0.35)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Outfits and room pieces are waiting for you inside Plus")
+        .task {
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.4))
+                if !Task.isCancelled { beat += 1 }
+            }
+        }
     }
 }
 
