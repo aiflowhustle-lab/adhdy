@@ -233,6 +233,9 @@ struct JourneyView: View {
         let shown = arrived ? walked : max(0, walked - 0.22)
         let here = done || !meiIsHere ? point(Self.perMap, width: width) : spot(from: trips - before, at: shown, width: width)
 
+        let meiX = here.x + (!done && shown == 0 ? (here.x < width / 2 ? 1 : -1) * (trips == before ? 58 : 46) : 0)
+        let mei = CGRect(x: meiX - 36, y: here.y - (done ? 96 : 26) - 38, width: 72, height: 76)
+
         return ZStack(alignment: .topLeading) {
             Image("JourneyMap" + road.art)
                 .resizable()
@@ -285,7 +288,7 @@ struct JourneyView: View {
 
             home.position(point(0, width: width))
             ForEach(1...Self.perMap, id: \.self) { i in
-                stop(before + i).position(point(i, width: width))
+                stop(before + i, nameAbove: meiIsHere && nameHits(i, mei: mei)).position(point(i, width: width))
             }
 
             if meiIsHere {
@@ -293,12 +296,12 @@ struct JourneyView: View {
             GojDressed(wearing: store.worn)
                 .frame(width: 72, height: 76)
                 .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 5, x: 0, y: 4)
-                .position(x: here.x + (!done && shown == 0 ? (here.x < width / 2 ? 1 : -1) * (trips == before ? 58 : 46) : 0), y: here.y - (done ? 96 : 26))      // at the end he stands above the last place
+                .position(x: mei.midX, y: mei.midY)      // at the end he stands above the last place
                 .allowsHitTesting(false)
                 .accessibilityLabel(done ? "\(MeiName.shown) has been to all twenty places"
                                          : "\(MeiName.shown) is \(state.paws) of \(cost) paws along the way to \(Souvenir.all[trips].place)")
             }
-            if let find = openFind { findLabel(find, width: width) }
+            if let find = openFind { findLabel(find, width: width, mei: meiIsHere ? mei : nil) }
 
             // What the screen scrolls to. (`position` would make it as big as the whole map.)
             // Its bottom edge is 330 pt under Goj, so scrolling that edge to the screen's bottom centres him.
@@ -307,9 +310,37 @@ struct JourneyView: View {
         .frame(width: width, height: height, alignment: .topLeading)
     }
 
+    /// Room a line of small heavy words takes, with a little to spare.
+    private func wide(_ words: String, size: CGFloat, pad: CGFloat) -> CGFloat {
+        let font = UIFont(name: "Nunito-ExtraBold", size: size) ?? .systemFont(ofSize: size, weight: .heavy)
+        return (words as NSString).size(withAttributes: [.font: font]).width + pad * 2
+    }
+
+    /// Whether Mei stands on the next stop's name (then it goes over the stop).
+    private func nameHits(_ i: Int, mei: CGRect) -> Bool {
+        guard before + i == min(state.trips, count) + 1 else { return false }
+        let p = point(i, width: UIScreen.main.bounds.width), w = wide(Souvenir.all[before + i - 1].place, size: 12, pad: 9)
+        return CGRect(x: p.x - w / 2, y: p.y + 24, width: w, height: 24).intersects(mei)
+    }
+
+    /// Under its dot when that is free, else the nearest place that covers no stop, no name and not Mei.
+    private func labelPlace(_ thing: String, dot: CGPoint, width: CGFloat, mei: CGRect?) -> CGPoint {
+        let half = wide(thing, size: 14, pad: 13) / 2 + 2
+        var taken = (0...Self.perMap).map { i -> CGRect in
+            let p = point(i, width: width)
+            return CGRect(x: p.x - 41, y: p.y - 49, width: 82, height: i == min(state.trips, count) - before + 1 ? 97 : 84)
+        }
+        if let mei { taken.append(mei.insetBy(dx: 4, dy: 4)) }
+        func free(_ c: CGPoint) -> Bool { let r = CGRect(x: c.x - half, y: c.y - 16, width: half * 2, height: 32); return !taken.contains { $0.intersects(r) } }
+        func at(_ dx: CGFloat, _ dy: CGFloat) -> CGPoint { CGPoint(x: min(max(dot.x + dx, half + 10), width - half - 10), y: dot.y + dy) }
+        let tries = [30, 44, 58, 72, 86].flatMap { dy in [0, 30, -30, 60, -60, 90, -90].map { at(CGFloat($0), CGFloat(dy)) } } + [at(0, -84), at(50, -84), at(-50, -84)]
+        return tries.first(where: free) ?? at(0, 30)
+    }
+
     /// What was found, on a white pill under its dot (Mei stands above it), kept inside the screen.
-    private func findLabel(_ find: RoadFind, width: CGFloat) -> some View {
+    private func findLabel(_ find: RoadFind, width: CGFloat, mei: CGRect?) -> some View {
         let k = scale(width), p = road.dots[find.trip - before][find.dot]
+        let place = labelPlace(find.thing, dot: CGPoint(x: p.x * k, y: p.y * k), width: width, mei: mei)
         return Text(find.thing.prefix(1).uppercased() + find.thing.dropFirst())
             .font(Theme.font(14, .heavy, scales: false))
             .foregroundStyle(Theme.ink)
@@ -321,7 +352,7 @@ struct JourneyView: View {
             .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.25), radius: 6, x: 0, y: 3)
             .id(find.id)
             .transition(.scale(scale: 0.6, anchor: .top).combined(with: .opacity))
-            .position(x: min(max(p.x * k, 112), width - 112), y: p.y * k + 30)
+            .position(place)
             .allowsHitTesting(false)
             .accessibilityHidden(true)          // the dot's own label says it
     }
@@ -344,7 +375,7 @@ struct JourneyView: View {
     }
 
     @ViewBuilder
-    private func stop(_ i: Int) -> some View {
+    private func stop(_ i: Int, nameAbove: Bool = false) -> some View {
         let souvenir = Souvenir.all[i - 1]
         let trips = min(state.trips, count)
         let art = "Stop" + souvenir.place.replacingOccurrences(of: " ", with: "")
@@ -374,7 +405,7 @@ struct JourneyView: View {
             .accessibilityLabel("Trip \(i), \(souvenir.place). A gift is waiting on Home")
         } else {
             let next = i == trips + 1
-            named(next ? souvenir.place : "") {
+            named(next ? souvenir.place : "", above: nameAbove) {
                 sticker("StopLocked", i: i, size: next ? 74 : 62, dim: !next)
                     .overlay(alignment: .topTrailing) {
                         if next {
@@ -394,7 +425,7 @@ struct JourneyView: View {
 
     /// A stop's circle, centred on its point of the road, with its name on a small white pill under it
     /// (the painted map is busy, so plain white words would be lost).
-    private func named<Stop: View>(_ name: String, @ViewBuilder circle: () -> Stop) -> some View {
+    private func named<Stop: View>(_ name: String, above: Bool, @ViewBuilder circle: () -> Stop) -> some View {
         circle()
             .overlay(alignment: .bottom) {
                 if !name.isEmpty {
@@ -407,7 +438,7 @@ struct JourneyView: View {
                         .padding(.vertical, 3)
                         .background(Capsule().fill(.white))
                         .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.2), radius: 3, x: 0, y: 2)
-                        .offset(y: 14)
+                        .offset(y: above ? -104 : 14)       // over the flag when Mei stands under the stop
                 }
             }
     }
