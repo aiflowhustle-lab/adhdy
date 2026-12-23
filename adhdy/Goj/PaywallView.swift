@@ -155,10 +155,10 @@ struct PaywallView: View {
         }
         .overlay {
             Text("Mei Plus")
-                .font(Theme.font(14, .black, scales: false))
+                .font(Theme.font(16, .black, scales: false))
                 .foregroundStyle(Theme.action)
-                .padding(.horizontal, 14)
-                .frame(height: 30)
+                .padding(.horizontal, 17)
+                .frame(height: 35)
                 .background(Capsule().fill(.white))
                 .accessibilityHidden(true)       // read with the title
         }
