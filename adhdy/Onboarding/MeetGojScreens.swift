@@ -392,6 +392,7 @@ struct YourNameScreen: View {
     @State private var beat = 0
     @FocusState private var typing: Bool
 
+    private let meiWidth: CGFloat = Phone.small ? 56 : 132
     private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -409,8 +410,15 @@ struct YourNameScreen: View {
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(GojoColor.option))
                 .padding(.horizontal, 24)
-            WelcomeMei(width: Phone.small ? 56 : 132, cue: cue, beat: beat)
-                .padding(.top, 10)
+            // Mei gives way to the keyboard: everything else keeps its size, so "Skip" stays above it
+            // and the back button is not pushed up beside the clock.
+            GeometryReader { geo in
+                WelcomeMei(width: min(meiWidth, geo.size.height * 510 / 540), cue: cue, beat: beat)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(maxHeight: meiWidth * 540 / 510)
+            .layoutPriority(1)
+            .padding(.top, 10)
             TextField("Your name", text: $name)
                 .font(Theme.font(20, .heavy, scales: false))
                 .foregroundStyle(GojoColor.ink)
