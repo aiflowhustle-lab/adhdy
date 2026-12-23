@@ -19,6 +19,8 @@ struct GojPet: View {
     var sleepy = false
     var resting = false
     var nudge = false
+    /// Told when Mei wakes up at night (a tap or a tick), and when that night is over.
+    var onWake: (Bool) -> Void = { _ in }
     /// The outfit Goj has on (owner's four layers, 2026-12-09, design/goj-outfits): drawn over him on
     /// the frames where his body stands as in the idle one; the rug lies under his feet all the time.
     var wearing: [OutfitID] = []
@@ -135,8 +137,9 @@ struct GojPet: View {
             show(playSteps)
             if playHop { hop(hearts: false) }
         }
+        .onChange(of: sleepy) { woke = false; onWake(false) }
         .onChange(of: cheering) { _, now in
-            if now { woke = true; return }
+            if now { wake(); return }
             // The cheer is over: a glance down at the list, unless a scene has started.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                 if !cheering, face == .idle, base == .idle, active { show([(.lookDown, 1.1)]) }
@@ -203,12 +206,18 @@ struct GojPet: View {
         }
     }
 
+    private func wake() {
+        guard sleepy, !woke else { return }
+        woke = true
+        onWake(true)
+    }
+
     // MARK: Petting
 
     private func pet() {
         Haptics.purr()          // no sound (owner, 2026-12-15: "just leave the vibration")
         if base == .sleep {
-            woke = true
+            wake()
             show([(.surprised, 0.7), (.happy, 1.2)])
         } else if Int.random(in: 0..<4) == 0 {
             show([(.wink, 1.1)])

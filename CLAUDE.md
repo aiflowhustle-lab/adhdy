@@ -702,3 +702,10 @@ Three Yes cards used to push every other answer out of the plan. `Onboarding/Sta
 - **"Making your plan"** (same length): the six answers land one by one as small pills (`StarterPlan.said`), stay, and go up into the ring at 100%. The first-habit pictures show only what is in the plan, with the plan's own words.
 - The first-day line names the plan's first goal of the day or no goal. Goals of people who finished the welcome are not touched.
 - Tests go through all 11,520 ways to answer, with no Yes card, each one, each pair, and all six: the count, no repeats, true reasons, and that changing any one answer changes something on screen.
+
+## Mei's lines fit the moment (review number 5, 2026-12-23)
+Home used to open on one of four "Tick one habit..." lines nearly every hour. `MeiLines.swift` holds all of Mei's lines now, in 29 groups; this replaces older lines about `idleLine` (fixed per hour) and the hello's own words.
+- **Which group** (`MeiLines.group`, tested over every moment): asleep first (from 10 pm, sleepy lines exactly while Mei sleeps; `GojPet.onWake` tells Home when a tap or tick wakes Mei), then a break, a hard mood (Stressed, Sad or Tired: never a cheerful line), a low energy day, nothing to do, back after two days, the first day, a streak of 3 or more (only the first visit of the day), then the hour with nothing, some or all done.
+- **One line for each visit** (`newVisit`, at launch and when the app comes to the front). A group is used up before a line in it comes back, and no line is said on two visits in a row (`goj.lines.*`, cleared by Start over). Mei's mood of the day is one line among the others. The hello plays its pose and says the visit's own line.
+- **A new line:** everyday words, no guilt, nothing about the day the app does not know, one row at 14 pt on a 375 pt phone. The test checks the width and the words.
+- Not used: "missed" anywhere. After a tick on a hard or low energy day Mei is gentle, with no mood-of-the-day thanks.

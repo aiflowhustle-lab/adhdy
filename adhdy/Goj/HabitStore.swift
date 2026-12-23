@@ -136,9 +136,15 @@ final class HabitStore: ObservableObject {
     /// False in tests: no widget, reminders or iCloud.
     private let live: Bool
 
+    /// The first day's line, made from the welcome's answers.
+    var firstDayWords: String? { defaults.string(forKey: Self.firstDayLineKey) }
+    /// What Mei says on Home, one line for each visit.
+    let lines: MeiLines
+
     init(defaults: UserDefaults = .standard, live: Bool = true) {
         self.defaults = defaults
         self.live = live
+        lines = MeiLines(defaults: defaults)
         loading = true
         // A new phone or a reinstall: nothing saved here yet, so take the copy in iCloud (2026-12-15).
         if !load() {
@@ -177,6 +183,8 @@ final class HabitStore: ObservableObject {
         // Coming back to the front: take in what was ticked on the widget, clear the widget's ticks
         // if a new day began, and top up the next days' reminders.
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.objectWillChange.send()
+            self?.lines.newVisit()
             self?.takeWidgetTicks()
             self?.noticeLostStreak()
             self?.publishWidget()
@@ -238,42 +246,6 @@ final class HabitStore: ObservableObject {
     var doneTodayCount: Int { today.filter(\.isDoneToday).count }
     var allDoneToday: Bool { !today.isEmpty && today.allSatisfy(\.isDoneToday) }
     var tripName: String { trips[tripIndex % trips.count] }
-
-    /// What Goj says when nothing is happening. Chill and cool.
-    var idleLine: String {
-        if isOnBreak(Date()) && doneTodayCount == 0 { return "You're on a break. Rest well. I'll be here." }
-        if lowHabit != nil { return allDoneToday ? "That was enough for today. Rest well." : "Low energy today. Just this one thing." }
-        if today.isEmpty, habits.contains(where: { $0.repeatRule != .once }) {
-            return Calendar.current.isDateInWeekend(Date()) ? "Nothing to do today. Enjoy your weekend." : "Nothing to do today. Enjoy the free day."
-        }
-        if today.isEmpty { return "Add one tiny thing. I'll be here." }
-        if allDoneToday { return "All done for today. Time to rest." }
-        if currentBatch.allSatisfy(\.isDoneToday) { return "All three done. Take a break." }
-        // The same line all hour, so it never flickers; it changes with the time of day and the streak.
-        let hour = Calendar.current.component(.hour, from: Date())
-        if doneTodayCount == 0 {
-            // The very first day: a line made from the welcome's answers.
-            if completions.isEmpty, Calendar.current.isDateInToday(startDate),
-               let first = defaults.string(forKey: Self.firstDayLineKey) { return first }
-            if hour < 5 { return "It's late. Time to rest." }   // not "Morning" at 1 am
-            // Mei's mood of the day (2026-12-15) asks for the first tick.
-            if hour >= 8 { return MeiMood.of().ask }
-            if streak >= 3 { return "One habit today makes it \(streak + 1) days." }
-            if hour < 11 { return "Good morning. Start with one small thing." }
-            if hour >= 18 { return "Good evening. There's still time for one." }
-            return "No rush. Pick one. You got this."
-        }
-        if hour >= 18 { return "Good job today. One more, or rest?" }
-        return MeiMood.of().after
-    }
-
-    /// What Goj says right after a tick.
-    func cheerLine() -> String {
-        if doneTodayCount == 1, !currentBatch.allSatisfy(\.isDoneToday) { return MeiMood.of().thanks }
-        if allDoneToday { return "All done for today. Amazing!" }
-        if currentBatch.allSatisfy(\.isDoneToday) { return "All three done. Take a break." }
-        return ["Nice one!", "Well done!", "Look at you go!", "You did it!"].randomElement()!
-    }
 
     // MARK: Other days (Home's day switcher)
 
@@ -1658,6 +1630,7 @@ final class HabitStore: ObservableObject {
         defaults.removeObject(forKey: saveKey)
         defaults.removeObject(forKey: Self.unreadableKey)
         defaults.removeObject(forKey: Self.firstDayLineKey)
+        lines.forget()
         defaults.removeObject(forKey: ShopDeal.closetKey)
         defaults.removeObject(forKey: ShopDeal.roomKey)
         defaults.removeObject(forKey: OutfitSet.seenKey)

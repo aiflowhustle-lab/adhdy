@@ -817,7 +817,7 @@ final class HabitStoreTests: XCTestCase {
         let s = HabitStore(defaults: scratch(), live: false)
         s.useStarterPlan(answers: ["wakeup": "gt30", "relate_chair": "yes", "relate_tabs": "no"], blockers: [])
         XCTAssertEqual(s.today.map(\.title), ["Sit up, feet on the floor", "Put 5 things away", "Do one thing I like"])
-        XCTAssertEqual(s.idleLine, "Slow mornings are OK. First: sit up, feet on the floor.")
+        XCTAssertEqual(s.idleLine(asleep: false, part: .midday), "Slow mornings are OK. First: sit up, feet on the floor.")
     }
 
     func testThePlanNeverReplacesProgress() {

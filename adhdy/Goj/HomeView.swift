@@ -37,6 +37,7 @@ struct HomeView: View {
     @State private var moodLanded = 0           // the picked face reached its place beside "Today"
     @State private var moodPaws = 0             // what that check-in earned, flown when Home is back
     @State private var awayDays = 0
+    @State private var meiAwake = false     // woken up at night
     @State private var toTop = 0
     @State private var calmWait: Task<Void, Never>?
     @State private var showGood = false
@@ -526,6 +527,7 @@ struct HomeView: View {
                        sleepy: isToday && isNight,
                        resting: isPast && store.status(of: day) == .rest,
                        nudge: isToday && store.currentBatch.contains { !$0.isDoneToday },
+                       onWake: { meiAwake = $0 },
                        wearing: store.worn)
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                     .offset(y: bounce ? -18 : 0)
@@ -589,7 +591,7 @@ struct HomeView: View {
         let last = lastOpenDay > 0 ? Date(timeIntervalSinceReferenceDate: lastOpenDay) : nil
         lastOpenDay = today.timeIntervalSinceReferenceDate
         var away = last.map { cal.dateComponents([.day], from: $0, to: today).day ?? 0 } ?? 1
-        var morning = cal.component(.hour, from: Date()) < 11
+        var morning = MeiLines.Part.now == .morning
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "debug.gojGreet") {
         case "back": away = 3
@@ -603,20 +605,18 @@ struct HomeView: View {
         guard !isNight, away >= 1 else { return }
 
         var steps: [(GojPet.Face, Double)]
-        let words: String
         if away >= 7 {
             // A week or more away: the hug gets its own screen.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { if isToday, moment == nil, !coverUp { moment = .hug } }
             return
         } else if away >= 2 {
-            steps = [(.miss, 2.6)]; words = "You're back. Good to see you."
+            steps = [(.miss, 2.6)]
         } else if morning {
-            steps = [(.yawn, 1.1), (.stretch, 1.2), (.wave, 1.3)]; words = "Good morning. Pick one small thing."
-        } else if store.doneTodayCount == 0, !store.today.isEmpty {
-            let mood = MeiMood.of()
-            steps = [(.wave, 1.0), (mood.face, 1.8)]; words = mood.ask
+            steps = [(.yawn, 1.1), (.stretch, 1.2), (.wave, 1.3)]
         } else {
-            steps = [(.wave, 1.6)]; words = "Hey. Good to see you."
+            steps = [(.wave, 1.6)]
+            // Asking for the first tick: with the pose that goes with it.
+            if line == MeiMood.of().ask { steps = [(.wave, 1.0), (MeiMood.of().face, 1.8)] }
         }
         if store.giftsReady > 0 { steps.append((.surprised, 1.2)) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {      // after the opening screen has gone
@@ -624,7 +624,7 @@ struct HomeView: View {
             play(steps)
             celebrationID += 1
             let cid = celebrationID
-            withAnimation(.easeInOut(duration: 0.25)) { cheer = words }
+            cheer = line            // the visit's own line: nothing changes when the hello is over
             DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
                 guard cid == celebrationID else { return }
                 withAnimation(.easeInOut) { cheer = nil }
@@ -757,7 +757,7 @@ struct HomeView: View {
     // MARK: Goj's line
 
     private var line: String {
-        if isToday { return store.idleLine }
+        if isToday { return store.idleLine(asleep: isNight && !meiAwake) }
         let list = store.habits(on: day)
         if isPast {
             if canFix, !list.isEmpty, store.wins(on: day) == 0 { return "Did you do one yesterday? Tap it. It still counts." }
@@ -1390,7 +1390,7 @@ struct HomeView: View {
             after.append((.proud, 1.6))
         } else if store.streak > streakBefore {
             after = [(.streak, 2.0)]
-        } else if store.doneTodayCount == 1 {
+        } else if store.tickHelpsMei {
             after = [(MeiMood.of().thanksFace, 1.6)]     // the mood of the day, taken care of
         }
         // A big moment gets its own screen once the cheer is over: a finished trip first, then a
