@@ -373,6 +373,12 @@ struct PaywallView: View {
                     .foregroundStyle(Theme.muted)
                     .padding(.top, 16)
             }
+            HStack(spacing: 22) {
+                Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                Link("Privacy", destination: MeiLinks.privacy).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .font(Theme.font(14, .heavy, scales: false))
+            .foregroundStyle(Theme.ink)
             Spacer(minLength: 14)
 
             // The whole deal in one line, right over the button (3.1.2).
@@ -390,15 +396,8 @@ struct PaywallView: View {
             bigButton(plan?.button ?? "Get Mei Plus", action: buy)
                 .opacity(plan == nil ? 0.5 : 1)
                 .disabled(plan == nil)
-
-            HStack(spacing: 22) {
-                Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                Link("Privacy", destination: MeiLinks.privacy).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-            }
-            .font(Theme.font(13, .heavy, scales: false))
-            .foregroundStyle(Theme.ink)
-            .frame(height: Phone.small ? 36 : 44)
-            .padding(.top, 2)
+            // The same place as the button on every page before (owner, 2026-12-22): nothing under it.
+            .padding(.bottom, Phone.small ? 16 : 24)
         }
     }
 
