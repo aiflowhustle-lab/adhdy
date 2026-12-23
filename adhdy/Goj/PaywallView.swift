@@ -82,6 +82,9 @@ struct PaywallView: View {
 
     // MARK: The pages
 
+    /// The room under the big button, the same on every page.
+    private static let foot: CGFloat = 44
+
     /// How roomy the rows are: they grow with the phone, so the page is neither crowded nor empty.
     private static let row: CGFloat = Phone.small ? 56 : min(UIScreen.main.bounds.height - 78, tallest) < 780 ? 69 : 76
 
@@ -232,7 +235,7 @@ struct PaywallView: View {
                 Haptics.typeTick()
                 show(.compare)
             }
-            .padding(.bottom, Phone.small ? 16 : 24)
+            .padding(.bottom, Self.foot)
         }
     }
 
@@ -312,7 +315,7 @@ struct PaywallView: View {
                 show(.plans)
             }
             .background { if !reduceMotion { TrialTimelineWarmUp() } }      // unseen behind the button
-            .padding(.bottom, Phone.small ? 16 : 24)
+            .padding(.bottom, Self.foot)
         }
     }
 
@@ -350,16 +353,7 @@ struct PaywallView: View {
                 }
                 .padding(.horizontal, 20)
             }
-            // One quiet line: how to stop, and the two links (3.1.2). What Plus holds is on the page before.
-            HStack(spacing: 14) {
-                Text("Cancel any time").font(big(14, .bold)).foregroundStyle(Theme.muted)
-                Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                Link("Privacy", destination: MeiLinks.privacy).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-            }
-            .font(big(14, .heavy))
-            .foregroundStyle(Theme.ink)
-            .padding(.top, Phone.small ? 0 : 4)
-            Spacer(minLength: 0)
+            Spacer(minLength: 10)
 
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? (grow > 1.1 ? plan?.terms.replacingOccurrences(of: ", until", with: ",\nuntil") : plan?.terms) ?? " ")
@@ -377,8 +371,16 @@ struct PaywallView: View {
             bigButton(plan?.button ?? "Get Mei Plus", action: tryIt)
                 .opacity(plan == nil ? 0.5 : 1)
                 .disabled(plan == nil)
-            // The same place as the button on every page before (owner, 2026-12-22): nothing under it.
-            .padding(.bottom, Phone.small ? 16 : 24)
+            // Under the button, small, as most apps have it (owner, 2026-12-23): how to stop, and the two
+            // links (3.1.2). It fills the room every page keeps there, so the button is at the same place on all.
+            HStack(spacing: 14) {
+                Text("Cancel any time").font(big(13, .bold)).foregroundStyle(Theme.muted)
+                Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: Self.foot).contentShape(Rectangle())
+                Link("Privacy", destination: MeiLinks.privacy).frame(minWidth: 44, minHeight: Self.foot).contentShape(Rectangle())
+            }
+            .font(big(13, .heavy))
+            .foregroundStyle(Theme.ink)
+            .frame(height: Self.foot)
         }
     }
 

@@ -106,11 +106,12 @@ struct TrialTimelineWarmUp: View {
 
 private enum Story {
     static let stop: [Double] = [58, 181, 304]
-    static let feet = TrialTimeline.mei * 1.03             // Mei's ears are at the top
-    static let line = feet + 18                            // where the line runs, just under the feet
+    static let line = TrialTimeline.mei * 1.03 + 18        // where the line runs
+    /// A thin gap over the circles (owner, 2026-12-23: "move the cat a little bit up"). Hops and the shadow follow.
+    static let feet = line - 18 - (Phone.small ? 5 : 7)
 
     struct Hop { var from, to, x0, x1, up: Double }
-    static let hops = [Hop(from: 0.55, to: 0.95, x0: -95, x1: 58, up: 32),
+    static let hops = [Hop(from: 0.55, to: 0.95, x0: -95, x1: 58, up: 26),
                        Hop(from: 1.72, to: 2.04, x0: 58, x1: 116, up: 12),
                        Hop(from: 2.14, to: 2.54, x0: 116, x1: 181, up: 18)]        // low: the title is right above
     static let lands = 3.12                    // the bell rings
