@@ -73,18 +73,9 @@ struct OnboardingFlowView: View {
     @State private var name = ""
     /// Habits typed on the plan screen.
     @State private var ownHabits: [String] = []
-    /// "Here's where we start": the cards shown and the ones still picked (nil until it opens).
-    /// The first-habit cards shown and kept, at most four (meds never: only someone who takes them would pick it).
-    private var pickedFixes: [String] { StarterFix.prePicked(fixCards) }
-    /// What Home will start with: the picks, then the quiz fills up to three.
-    private var plannedHabits: [Habit] {
-        let shown = fixCards.map(\.id)
-        return StarterFix.plan(picked: pickedFixes.filter { shown.contains($0) },
-                               declined: shown.filter { !pickedFixes.contains($0) },
-                               answers: answers, blockers: multiAnswers["blockers"] ?? [])
-    }
-    private var fixCards: [StarterFix] {
-        StarterFix.cards(relateYes: relatePicked.map(\.id), answers: answers, blockers: multiAnswers["blockers"] ?? [])
+    /// What Home will start with, and why (`StarterPlan`).
+    private var plan: StarterPlan {
+        StarterPlan(yes: relatePicked.map(\.id), answers: answers, blockers: multiAnswers["blockers"] ?? [])
     }
     @State private var jo = JoController()   // one Jo for the whole quiz, so Jo stays on screen between questions
     @State private var isAdvancing = false
@@ -95,7 +86,7 @@ struct OnboardingFlowView: View {
 
     /// The flow, with the "Do you relate?" slot filled in: one picture card per statement
     /// whose picture is in the app, or the two older screens when there are none.
-    static let steps: [JourneyStep] = plan.flatMap { step -> [JourneyStep] in
+    static let steps: [JourneyStep] = pages.flatMap { step -> [JourneyStep] in
         if case .firstHabits = step { return StarterFix.ready.isEmpty ? [.hereForYou] : [step] }
         guard case .relateSlot = step else { return [step] }
         let ready = RelateStatement.ready
@@ -111,7 +102,7 @@ struct OnboardingFlowView: View {
     // Six steps were taken out on the owner's word (2026-12-11): how it works, the chart, the
     // benefits picture, "Made for ADHD brains", "habits that actually stick" and the starter tasks.
     // Their screens are still in the code. Home then starts with the store's own first habits.
-    private static let plan: [JourneyStep] = [
+    private static let pages: [JourneyStep] = [
         .gift, .pronoun, .nickname, .name, .intro,
         .question(id: "sleep", title: "How long do you usually sleep?", options: [
             .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
@@ -331,20 +322,20 @@ struct OnboardingFlowView: View {
         case .hereForYou:
             HereForYouScreen(relate: relatePicked, onNext: next)
         case .firstHabits:
-            let shownFixes = fixCards.filter { pickedFixes.contains($0.id) }
-            if shownFixes.isEmpty {
+            let cards = plan.cards
+            if cards.isEmpty {
                 HereForYouScreen(relate: [], onNext: next)
             } else {
-                FirstHabitsScreen(cards: shownFixes, onNext: next)
+                FirstHabitsScreen(cards: cards, onNext: next)
             }
         case .planBuilding:
-            PlanBuildingScreen(onDone: next)
+            PlanBuildingScreen(answers: StarterPlan.said(answers: answers, blockers: multiAnswers["blockers"] ?? []), onDone: next)
         case .hello:
-            HelloTimeScreen(suggested: plannedHabits.first?.time, onNext: next)
+            HelloTimeScreen(suggested: plan.hello, why: plan.helloWhy, onNext: next)
         case let .celebrate(title, big):
             CelebrateScreen(title: title, big: big, onNext: next)
         case .ready:
-            PlanReadyScreen(name: name, habits: plannedHabits, own: $ownHabits, onStart: finish)
+            PlanReadyScreen(name: name, plan: plan, own: $ownHabits, onStart: finish)
         }
     }
 
@@ -400,10 +391,6 @@ struct OnboardingFlowView: View {
         for (key, value) in multiAnswers { defaults.set(Array(value), forKey: "adhdy.answer.\(key)") }
         for (key, value) in relateAnswers { defaults.set(value ? "yes" : "no", forKey: "adhdy.answer.\(key)") }
         if !relateAnswers.isEmpty { defaults.set(relateYes, forKey: "adhdy.answer.relateYes") }
-        // Picked first habits, in the cards' order (none picked: Home gets the quiz's own plan).
-        let shown = fixCards.map(\.id)
-        defaults.set(pickedFixes.filter { shown.contains($0) }, forKey: StarterFix.pickedKey)
-        defaults.set(shown.filter { !pickedFixes.contains($0) }, forKey: StarterFix.declinedKey)
         defaults.set(ownHabits, forKey: StarterFix.ownKey)
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !called.isEmpty { defaults.set(called, forKey: "goj.profileName") }

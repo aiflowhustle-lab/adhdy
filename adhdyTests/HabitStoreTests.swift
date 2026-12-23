@@ -684,33 +684,125 @@ final class HabitStoreTests: XCTestCase {
 
     // MARK: Plan from the welcome
 
-    func testPlanAlwaysStartsWithWaterAndStaysSmall() {
-        let plan = HabitStore.starterPlan(answers: [:], blockers: [])
-        XCTAssertEqual(plan.first?.title, "Drink a glass of water")
-        XCTAssertGreaterThanOrEqual(plan.count, 3)
-        XCTAssertLessThanOrEqual(plan.count, 6)
+    private static let quiz: [(id: String, options: [String])] = [
+        ("sleep", ["lt6", "6to8", "8to10", "gt10"]), ("wakeup", ["0to10", "10to20", "20to30", "gt30"]),
+        ("energy", ["high", "medium", "low"]), ("goal", ["productive", "active", "consistent", "calm", "unsure"]),
+        ("support", ["strong", "some", "few"]),
+    ]
+    /// "Nothing" stands alone; the other four in any mix.
+    private static let blockerSets: [Set<String>] = [["nothing"]] + (1..<16).map { bits in
+        Set(["adhd", "motivation", "plan", "time"].enumerated().filter { bits >> $0.offset & 1 == 1 }.map(\.element))
     }
 
-    func testSlowMorningsAndADHDShapeThePlan() {
-        let plan = HabitStore.starterPlan(answers: ["wakeup": "gt30"], blockers: ["adhd"]).map(\.title)
-        XCTAssertTrue(plan.contains("Get out of bed"))
-        XCTAssertTrue(plan.contains("Take my meds"))
-        let none = HabitStore.starterPlan(answers: ["wakeup": "0to10"], blockers: ["nothing"]).map(\.title)
-        XCTAssertFalse(none.contains("Get out of bed"))
-        XCTAssertFalse(none.contains("Take my meds"))
+    /// Every reason a plan may give, and the answer it needs.
+    private func isTrue(_ reason: String, yes: Set<String>, _ a: [String: String], _ b: Set<String>) -> Bool {
+        switch reason {
+        case "Because you get up quickly": return a["wakeup"] == "0to10"
+        case "Because getting up takes a moment": return a["wakeup"] == "10to20"
+        case "Because getting up takes a while": return a["wakeup"] == "20to30"
+        case "Because mornings are slow": return a["wakeup"] == "gt30"
+        case "Because you want to get more done": return a["goal"] == "productive"
+        case "Because you want to move more": return a["goal"] == "active"
+        case "Because you want to be consistent": return a["goal"] == "consistent"
+        case "Because you want to feel calmer": return a["goal"] == "calm"
+        case "Because you're not sure yet": return a["goal"] == "unsure"
+        case "Because clothes pile up on your chair": return yes.contains("relate_chair")
+        case "Because one task becomes twenty": return yes.contains("relate_tabs")
+        case "Because your coffee goes cold": return yes.contains("relate_coffee")
+        case "Because you forget why you walked in": return yes.contains("relate_doorway")
+        case "Because minutes on your phone add up": return yes.contains("relate_time")
+        case "Because you forget to eat when focused": return yes.contains("relate_hyperfocus")
+        case "Because your nights are short": return a["sleep"] == "lt6"
+        case "Because you often feel on your own": return a["support"] == "few"
+        case "Because of your ADHD brain": return b.contains("adhd")
+        case "Because motivation runs low": return b.contains("motivation")
+        case "Because your day has no plan yet": return b.contains("plan")
+        case "Because time is tight": return b.contains("time")
+        case "Because your energy is low": return a["energy"] == "low"
+        case "Because your energy fades later": return a["energy"] == "medium"
+        case "Because you have plenty of energy": return a["energy"] == "high"
+        default: return false
+        }
     }
 
-    func testPutOffAndShortSleepAddTheirHabits() {
-        let plan = HabitStore.starterPlan(answers: ["procrastinate": "yes", "sleep": "lt6"], blockers: []).map(\.title)
-        XCTAssertTrue(plan.contains("Start one task for 2 minutes"))
-        XCTAssertTrue(plan.contains("Phone on the charger at bedtime"))
+    /// All 11,520 ways to answer the six questions, for one set of Yes cards.
+    private func checkEveryAnswer(yes: [String]) {
+        let quiz = Self.quiz, sets = Self.blockerSets, counts = quiz.map(\.options.count) + [sets.count]
+        let total = counts.reduce(1, *), yesSet = Set(yes)
+        var seen = [Int](repeating: 0, count: total), wrong: [String] = []
+        for n in 0..<total {
+            var rest = n, a: [String: String] = [:]
+            for q in quiz { a[q.id] = q.options[rest % q.options.count]; rest /= q.options.count }
+            let b = sets[rest], plan = StarterPlan(yes: yes, answers: a, blockers: b)
+            let titles = plan.goals.map(\.title)
+            func check(_ ok: Bool, _ what: String) { if !ok { wrong.append("\(what): \(yes) \(a) \(b) \(titles)") } }
+            check(titles.count == (yes.count >= 2 ? 4 : 3), "how many")
+            check(Set(titles).count == titles.count, "twice the same")
+            check(!titles.contains { $0.lowercased().contains("meds") }, "meds")
+            check(plan.goals.allSatisfy { $0.reason.map { isTrue($0, yes: yesSet, a, b) } == true }, "a reason nobody gave")
+            check(plan.goals.filter { $0.picture != nil && $0.picture != "fix_bed" }.count == min(yes.count, 2), "Yes cards")
+            if let line = plan.firstDay, let named = line.components(separatedBy: "First: ").dropFirst().first {
+                check(titles.contains { $0.lowercased() + "." == named.lowercased() }, "first day names something else")
+            }
+            var h = Hasher()
+            for g in plan.goals { h.combine(g.title); h.combine(g.duration); h.combine(g.time); h.combine(g.reason) }
+            h.combine(plan.words); h.combine(plan.hello); h.combine(plan.helloWhy)
+            seen[n] = h.finalize()
+        }
+        // One answer changed, the rest the same: something the person sees is different.
+        var step = 1
+        for (q, count) in counts.enumerated() {
+            for n in 0..<total where n / step % count == 0 {
+                if Set((0..<count).map { seen[n + $0 * step] }).count != count {
+                    wrong.append("\(q < quiz.count ? quiz[q].id : "blockers") changes nothing, yes \(yes), n \(n)")
+                }
+            }
+            step *= count
+        }
+        XCTAssertTrue(wrong.isEmpty, "\(wrong.count) wrong, first: \(wrong.first ?? "")")
     }
 
-    func testPlanHasNoRepeatsAndOnlyRealIcons() {
-        let plan = HabitStore.starterPlan(answers: ["goal": "active", "distraction": "very", "support": "few"],
-                                          blockers: ["adhd", "plan", "motivation"])
-        XCTAssertEqual(Set(plan.map(\.title)).count, plan.count)
-        for h in plan { XCTAssertNotNil(UIImage(named: h.icon), "missing icon \(h.icon)") }
+    func testEveryAnswerChangesThePlanWithoutAYesCard() { checkEveryAnswer(yes: []) }
+
+    func testEveryAnswerChangesThePlanWithOneYesCard() {
+        for card in RelateStatement.all { checkEveryAnswer(yes: [card.id]) }
+    }
+
+    func testEveryAnswerChangesThePlanWithTwoYesCards() {
+        let ids = RelateStatement.all.map(\.id)
+        for i in ids.indices { for j in ids.indices where j > i { checkEveryAnswer(yes: [ids[i], ids[j]]) } }
+    }
+
+    func testEveryYesCardStillLeavesRoomForTheOtherAnswers() { checkEveryAnswer(yes: RelateStatement.all.map(\.id)) }
+
+    func testLowEnergyGivesTheSmallestSteps() {
+        for card in RelateStatement.all {
+            for wake in Self.quiz[1].options { for goal in Self.quiz[3].options {
+                let low = StarterPlan(yes: [card.id], answers: ["energy": "low", "wakeup": wake, "goal": goal], blockers: ["time"])
+                XCTAssertTrue(low.goals.allSatisfy { ["10 sec", "1 min"].contains($0.duration) }, "\(low.goals.map(\.title))")
+            } }
+        }
+    }
+
+    func testNothingIsMadeUpWithoutAnswers() {
+        let plan = StarterPlan(yes: [], answers: [:], blockers: [])
+        XCTAssertEqual(plan.goals.count, 3)
+        XCTAssertTrue(plan.goals.allSatisfy { $0.reason == nil })
+        XCTAssertNil(plan.helloWhy)
+        XCTAssertNil(plan.firstDay)
+    }
+
+    func testPlanIconsAreInTheAppAndPicturesUseThePlansWords() {
+        for energy in ["low", "medium", "high"] { for goal in Self.quiz[3].options { for wake in Self.quiz[1].options {
+            for b in Self.blockerSets {
+                let a = ["energy": energy, "goal": goal, "wakeup": wake]
+                for yes in [[], RelateStatement.all.map(\.id)] {
+                    let plan = StarterPlan(yes: yes, answers: a, blockers: b)
+                    for g in plan.goals { XCTAssertNotNil(UIImage(named: g.icon), "missing icon \(g.icon)") }
+                    for card in plan.cards { XCTAssertTrue(plan.goals.contains { $0.title == card.habit }) }
+                }
+            }
+        } } }
     }
 
     func testOwnHabitsFromThePlanScreenComeAfterThePlan() {
@@ -723,9 +815,9 @@ final class HabitStoreTests: XCTestCase {
 
     func testUsingThePlanReplacesTheBuiltInList() {
         let s = HabitStore(defaults: scratch(), live: false)
-        s.useStarterPlan(answers: ["wakeup": "gt30"], blockers: [])
-        XCTAssertTrue(s.habits.contains { $0.title == "Get out of bed" })
-        XCTAssertEqual(s.idleLine, HabitStore.firstDayLine(answers: ["wakeup": "gt30"]))
+        s.useStarterPlan(answers: ["wakeup": "gt30", "relate_chair": "yes", "relate_tabs": "no"], blockers: [])
+        XCTAssertEqual(s.today.map(\.title), ["Sit up, feet on the floor", "Put 5 things away", "Do one thing I like"])
+        XCTAssertEqual(s.idleLine, "Slow mornings are OK. First: sit up, feet on the floor.")
     }
 
     func testThePlanNeverReplacesProgress() {
@@ -978,18 +1070,6 @@ final class HabitStoreTests: XCTestCase {
     func testEveryNotificationCanCarryMeisFace() {
         XCTAssertNotNil(MeiFace.attachment())
         XCTAssertNotNil(MeiFace.attachment())         // a fresh copy each time
-    }
-
-    func testPickedFirstHabitsComeFirstAndTheQuizFillsTheRest() {
-        let plan = StarterFix.plan(picked: ["fix_chair"], declined: ["fix_tabs"], answers: ["wakeup": "gt30"], blockers: ["adhd"])
-        XCTAssertEqual(plan.first?.title, "Put 5 things away")
-        XCTAssertFalse(plan.contains { $0.title == "One tab, one task" })
-        // The quiz still adds water and bed, up to three.
-        XCTAssertTrue(plan.contains { $0.title == "Drink a glass of water" })
-        XCTAssertTrue(plan.contains { $0.title == "Get out of bed" })
-        XCTAssertLessThanOrEqual(plan.count, 3)
-        XCTAssertEqual(StarterFix.plan(picked: [], declined: [], answers: [:], blockers: []).map(\.title),
-                       Array(HabitStore.starterPlan(answers: [:], blockers: []).prefix(3)).map(\.title))
     }
 
     // MARK: Tiny steps (2026-12-21)

@@ -3,12 +3,14 @@ import SwiftUI
 /// "Mei is making your plan" (owner, 2026-12-19: after the first-habit cards, "just a loading animation
 /// with animated text that shows a personalized experience is made", as good as the streak's moment;
 /// no habits shown, no cloud). Mei thinks inside a glowing ring that fills with stalls like real work,
-/// orbited by three paws, on our blue with drifting light; the percent counts up and four lines write
-/// themselves on letter by letter, each pushed out by the next. At 100% the ring flashes and bursts
+/// orbited by three paws, on our blue with drifting light; the percent counts up and the
+/// person's own answers land one by one (2026-12-23). At 100% they go up into the ring, which flashes and bursts
 /// into paws and stars, "Made just for you.", Mei cheers, the sunglasses come down, a wink.
 ///
 /// Every frame is drawn from Mei's parts (`Rig...`) in the coat and the time since the start.
 struct PlanBuildingScreen: View {
+    /// What they said, a few words each (`StarterPlan.said`).
+    var answers: [String] = []
     var onDone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,7 +20,7 @@ struct PlanBuildingScreen: View {
     @State private var buttonIn = false
 
     private var still: Bool { reduceMotion || voiceOver }
-    private var scene: PlanScene { PlanScene(coat: .current) }
+    private var scene: PlanScene { PlanScene(coat: .current, said: answers) }
 
     /// Debug builds: `-debug.planAt 3.2` holds one instant, to look at it.
     private static let held: Double? = {
@@ -90,7 +92,7 @@ struct PlanBuildingScreen: View {
         }
         let s = scene
         var beats: [(Double, () -> Void)] = [(PlanScene.peep, { Haptics.typeTick() })]
-        for at in PlanScene.lineAt.dropFirst() { beats.append((at, { Haptics.typeTick() })) }
+        for at in s.landAt { beats.append((at, { Haptics.typeTick() })) }
         beats += [
             (s.stamp, { Haptics.typeTick() }),
             (s.stamp + 0.12, { Haptics.success() }),
@@ -140,11 +142,13 @@ private func star(_ c: CGPoint, _ r: Double, _ turn: Double = 0) -> Path {
 /// One instant, drawn for a page 402 pt wide and scaled to the screen (as the streak celebration).
 struct PlanScene {
     let coat: GojCoat
+    /// The person's own answers: each lands as a small pill and stays until 100% (2026-12-23; four
+    /// general lines before).
+    var said: [String] = []
 
     // The beats, in seconds.
     static let peep = 0.2
-    static let lines = ["Reading your answers", "Learning what gets in your way", "Choosing small first steps", "Setting a gentle pace"]
-    static let lineAt = [0.5, 1.45, 2.45, 3.35]
+    var landAt: [Double] { said.indices.map { 0.6 + 3.0 * Double($0) / Double(max(1, said.count - 1)) } }
     /// The ring's fill over time: quick, a stall, quick, a stall, as real work looks.
     private static let fill: [(Double, Double)] = [(0.35, 0), (1.0, 0.21), (1.45, 0.27), (2.15, 0.55), (2.5, 0.6), (3.3, 0.84), (3.9, 0.95), (4.3, 1)]
     let stamp = 4.3                         // 100%
@@ -315,12 +319,34 @@ struct PlanScene {
         if c.opacity > 0 {
             c.draw(Text("\(pct)%").font(.custom("Nunito-Black", fixedSize: 44)).foregroundColor(.white), at: P(201, 612))
         }
-        // The lines, each pushed out by the next.
-        for (n, line) in Self.lines.enumerated() {
-            let next = n + 1 < Self.lineAt.count ? Self.lineAt[n + 1] : stamp
-            write(g, line, at: P(201, 668), size: 19, weight: "Nunito-ExtraBold", colour: soft, t: t - Self.lineAt[n], out: part(t, next - 0.18, next + 0.1), gap: 0.018)
-        }
+        pills(g, t)
         write(g, "Small steps, picked for you.", at: P(201, 640), size: 19, weight: "Nunito-ExtraBold", colour: soft, t: f - 0.55, out: 0, gap: 0.018)
+    }
+
+    /// Two in a row: each drops onto the page, and at 100% they all go up into the ring.
+    private func pills(_ g: GraphicsContext, _ t: Double) {
+        let rows = (said.count + 1) / 2, gap = 8.0, high = 34.0
+        for r in 0..<rows {
+            let row = Array(said[(2 * r)..<min(2 * r + 2, said.count)])
+            let texts = row.map { g.resolve(Text($0).font(.custom("Nunito-ExtraBold", fixedSize: 15)).foregroundColor(Theme.ink)) }
+            let wide = texts.map { $0.measure(in: CGSize(width: 400, height: 100)).width + 28 }
+            var x = 201 - (wide.reduce(0, +) + gap * Double(row.count - 1)) / 2
+            for n in row.indices {
+                let i = 2 * r + n, a = t - landAt[i]
+                let q = min(1.06, spring(a, 13, 10)), up = easeInOut(part(t, stamp - 0.12 + 0.03 * Double(i), stamp + 0.3 + 0.03 * Double(i)))
+                let home = P(x + wide[n] / 2, 664 + Double(r) * (high + gap))
+                x += wide[n] + gap
+                guard a > 0, up < 1 else { continue }
+                var c = g
+                c.opacity = clamp(a / 0.12) * (1 - up)
+                c.translateBy(x: mix(home.x, Self.centre.x, up), y: mix(home.y, Self.centre.y, up) + 26 * (1 - q))
+                let z = (0.8 + 0.2 * q) * (1 - 0.6 * up)
+                c.scaleBy(x: z, y: z)
+                let box = CGRect(x: -wide[n] / 2, y: -high / 2, width: wide[n], height: high)
+                c.fill(Path(roundedRect: box, cornerRadius: high / 2), with: .color(.white.opacity(0.92)))
+                c.draw(texts[n], at: .zero, anchor: .center)
+            }
+        }
     }
 
     // MARK: Mei
@@ -336,7 +362,7 @@ struct PlanScene {
         turn += 2.2 * sin(t * 2.1) * part(t, 0.5, 1.0) * (1 - part(t, stamp - 0.3, stamp))
         let blink = (t - 1.1).truncatingRemainder(dividingBy: 1.9)
         if t > 1.1, blink < 0.16 { eyes = blink > 0.05 && blink < 0.11 ? "RigEyesClosed" : "RigEyesHalf" }
-        for at in Self.lineAt.dropFirst() {
+        for at in landAt {
             let a = t - at
             if a > 0, a < 0.3 { eyes = "RigEyesHappy" }
             sy -= 0.05 * sin(part(a, 0, 0.22) * .pi)

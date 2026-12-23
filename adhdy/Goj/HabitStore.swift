@@ -1638,63 +1638,18 @@ final class HabitStore: ObservableObject {
         "Wash my face", "Stretch like a cat",
     ].map { ListItem(text: $0) }
 
-    /// The welcome's answers turned into Home's first habits (2026-12-15). The quiz used to be
-    /// saved and never read. Water always comes; the rest is picked by what the person said,
-    /// at most six, so the first three on Home are the ones that fit them best.
-    static func starterPlan(answers: [String: String], blockers: Set<String>) -> [Habit] {
-        typealias Pick = (score: Int, order: Int, habit: Habit)
-        func h(_ t: String, _ d: String, _ i: String, _ tile: UInt32, _ time: TimeOfDay) -> Habit {
-            Habit(title: t, duration: d, icon: i, tileHex: tile, time: time)
-        }
-        let a = answers
-        let slowMornings = ["20to30", "gt30"].contains(a["wakeup"] ?? "")
-        let lowEnergy = a["energy"] == "low" || a["sleep"] == "lt6"
-        let scattered = ["very", "sometimes"].contains(a["distraction"] ?? "")
-        var picks: [Pick] = [
-            (100, 0, h("Drink a glass of water", "1 min", "icon-water", 0xDDF2FD, .morning)),
-            ((slowMornings ? 90 : 0), 1, h("Get out of bed", "1 min", "icon-sun", 0xFFF2D2, .morning)),
-            ((lowEnergy ? 60 : 20), 2, h("Open the curtains", "10 sec", "icon-curtains", 0xFFF2D2, .morning)),
-            ((blockers.contains("adhd") ? 70 : 0), 3, h("Take my meds", "10 sec", "icon-pills", 0xE0F7EE, .morning)),
-            ((a["goal"] == "active" || a["motivation"] == "health" ? 60 : 25), 4, h("Stretch like a cat", "2 min", "icon-stretch", 0xEEE8FC, .morning)),
-            ((a["goal"] == "active" || a["motivation"] == "health" ? 55 : 15), 5, h("Walk to the mailbox", "5 min", "icon-sneaker", 0xFFE7E1, .afternoon)),
-            ((a["goal"] == "calm" || a["distraction"] == "very" ? 55 : 10), 6, h("Take a deep breath", "10 sec", "icon-wind", 0xDDF2FD, .anytime)),
-            ((a["procrastinate"] == "yes" || blockers.contains("motivation") ? 55 : 0), 7, h("Start one task for 2 minutes", "2 min", "icon-bolt", 0xFFF2D2, .anytime)),
-            ((scattered || a["procrastinate"] == "yes" ? 45 : 15), 8, h("Brain dump for 2 min", "2 min", "icon-notebook", 0xEEE8FC, .evening)),
-            ((blockers.contains("plan") || ["productive", "consistent"].contains(a["goal"] ?? "") ? 50 : 0), 9, h("Write tomorrow's one thing", "1 min", "icon-map", 0xE3E6FB, .evening)),
-            ((a["sleep"] == "lt6" ? 50 : 0), 10, h("Phone on the charger at bedtime", "10 sec", "icon-phone", 0xE3E6FB, .evening)),
-            ((["some", "few"].contains(a["support"] ?? "") ? 40 : 10), 11, h("Reply to one text", "1 min", "icon-phone", 0xE3E6FB, .afternoon)),
-            ((a["satisfaction"] == "notReally" || a["motivation"] == "feel" ? 45 : 5), 12, h("Do one thing that brings me joy", "5 min", "icon-heart", 0xFFE7E1, .anytime)),
-        ]
-        picks.sort { $0.score == $1.score ? $0.order < $1.order : $0.score > $1.score }
-        let chosen = picks.filter { $0.score > 0 }.prefix(6)
-        // Keep the plan's own order inside each time of day (Home sorts by time of day first).
-        return chosen.sorted { $0.order < $1.order }.map(\.habit)
-    }
-
-    /// Goj's line on the very first day, from the same answers (nil = his usual lines).
-    static func firstDayLine(answers: [String: String]) -> String? {
-        if ["20to30", "gt30"].contains(answers["wakeup"] ?? "") { return "Slow mornings are fine. Bed first, then we see." }
-        if answers["energy"] == "low" { return "Low energy day? One tiny thing is plenty." }
-        if answers["goal"] == "calm" { return "No rush here. One calm thing." }
-        if answers["procrastinate"] == "yes" { return "Two minutes. That's all I'm asking." }
-        return nil
-    }
-
     static let firstDayLineKey = "goj.firstDayLine"
 
     /// First run only: Home starts with the plan from the welcome's answers instead of the
     /// built-in list. Does nothing once anything has been ticked.
     func useStarterPlan(answers: [String: String], blockers: Set<String>) {
         guard completions.isEmpty, habits.allSatisfy({ $0.doneOn == nil }) else { return }
-        let picks = UserDefaults.standard.stringArray(forKey: StarterFix.pickedKey) ?? []
-        let declined = UserDefaults.standard.stringArray(forKey: StarterFix.declinedKey) ?? []
+        let made = StarterPlan(yes: StarterPlan.yesCards(in: answers), answers: answers, blockers: blockers)
         let own = (UserDefaults.standard.stringArray(forKey: StarterFix.ownKey) ?? []).map {
             Habit(title: $0, icon: "icon-star", tileHex: 0xE8EDFE, time: .anytime)
         }
-        let plan = StarterFix.plan(picked: picks, declined: declined, answers: answers, blockers: blockers) + own
-        guard !plan.isEmpty else { return }
-        habits = plan
-        defaults.set(Self.firstDayLine(answers: answers), forKey: Self.firstDayLineKey)
+        habits = made.habits + own
+        defaults.set(made.firstDay, forKey: Self.firstDayLineKey)
         save()
     }
 

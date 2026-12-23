@@ -2,9 +2,7 @@ import SwiftUI
 
 /// "Here's where we start" (owner, 2026-12-18): after "Mei's got you", the person's first habits as
 /// picture cards, each one the fix for a relate picture they said Yes to (the same woman, same
-/// scene), plus water, meds and getting up from the quiz. They come already picked; a tap unpicks.
-/// Shows only once the fix pictures are in the app (`design/art-brief/pack28/`); until then
-/// Home's first habits come from `HabitStore.starterPlan` as before.
+/// scene), plus getting up from the quiz. Only the ones that are in the plan (`StarterPlan.cards`).
 struct StarterFix: Identifiable, Equatable {
     /// The picture's name in the asset catalogue, also what is saved in `pickedKey`.
     var image: String
@@ -38,24 +36,10 @@ struct StarterFix: Identifiable, Equatable {
               tile: 0xFFF2D2, time: .morning, answers: nil),
     ]
 
-    static let pickedKey = "adhdy.starterPicks"
-    static let declinedKey = "adhdy.starterDeclined"
     /// Habits typed on the plan screen ("Add my own"), added after the plan.
     static let ownKey = "adhdy.starterOwn"
 
     static var ready: [StarterFix] { all.filter { UIImage(named: $0.image) != nil } }
-
-    /// One card for each relate picture answered Yes, in the quiz's order (owner, 2026-12-19:
-    /// "like the do you relate" cards, one at a time, only for the Yes ones).
-    /// Then meds for an ADHD brain and bed for slow mornings, from the quiz (owner, 2026-12-19,
-    /// sent those two pictures again: they should show too).
-    static func cards(relateYes: [String], answers: [String: String] = [:], blockers: Set<String> = []) -> [StarterFix] {
-        var out = relateYes.compactMap { yes in ready.first { $0.answers == yes } }
-        func add(_ name: String) { if let f = ready.first(where: { $0.image == name }), !out.contains(f) { out.append(f) } }
-        if blockers.contains("adhd") { add("fix_meds") }
-        if ["20to30", "gt30"].contains(answers["wakeup"] ?? "") { add("fix_bed") }
-        return out
-    }
 
     /// What the card says, handwritten under the picture.
     var line: String {
@@ -73,22 +57,6 @@ struct StarterFix: Identifiable, Equatable {
 
     var statement: RelateStatement {
         RelateStatement(image: image, text: line, scene: "The same woman doing it: \(habit).", short: habit)
-    }
-
-    /// Home's first habits: the Yes cards, then the quiz's own plan without the ones answered No.
-    static func plan(picked: [String], declined: [String], answers: [String: String], blockers: Set<String>) -> [Habit] {
-        let fixes = picked.compactMap { name in all.first { $0.image == name } }
-        let skip = Set((fixes + declined.compactMap { name in all.first { $0.image == name } }).map(\.habit))
-        let rest = HabitStore.starterPlan(answers: answers, blockers: blockers).filter { !skip.contains($0.title) }
-        // Three at most (review, 2026-12-19: six on the first day felt like being behind already).
-        // Up to four picks are kept; the quiz only fills up to three.
-        return (fixes.map(\.asHabit) + rest).prefix(max(3, min(fixes.count, 4))).map { $0 }
-    }
-
-    /// The cards picked when the screen opens: the first three, never meds (only someone who
-    /// takes meds should pick that one, so it waits for their tap).
-    static func prePicked(_ cards: [StarterFix]) -> [String] {
-        Array(cards.filter { $0.image != "fix_meds" }.prefix(4).map(\.id))
     }
 }
 

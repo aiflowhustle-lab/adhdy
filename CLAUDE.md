@@ -691,3 +691,14 @@ Starting is the hard part, so every open goal on today's list has a small blue p
 - **Never paid twice:** `HabitStore.tickAfterFocus` does nothing when the goal was ticked meanwhile (widget, reminder); the page then shows it as done with only "Nice". The tick belongs to the day the time was up.
 - **App closed in between:** `settleFocus` keeps a round whose time is up, so Home opens it on "You did it". Over 6 hours late it ends quietly with its minutes and no tick.
 - "5 more minutes" and "Another round" stay with the same goal while it is open.
+
+## Every welcome answer changes the plan (review number 4, 2026-12-23)
+Three Yes cards used to push every other answer out of the plan. `Onboarding/StarterPlan.swift` makes it now, for the plan screen and for Home; `HabitStore.starterPlan`, `firstDayLine`, `StarterFix.plan`, `prePicked` and `cards` are gone. This replaces older lines about them, about water always coming first, "up to four picks" and the hello time following the first habit.
+- **Who picks what:** getting up picks the day's first goal; "what would make your life better" picks one more; Yes cards count most, up to two (the first two in the quiz's order). Without a Yes, one goal comes from what was said besides (`need`: short nights, on your own, then the blockers, else water). So three goals, four with two or more Yes cards.
+- **Energy sets the size of every goal:** each has three sizes, low energy the smallest ("Sit up in bed", 10 sec).
+- **Sleep picks Mei's hello time** and the line under it ("Afternoon, because you sleep less than 6 hours."). Under 6 hours also keeps the evening free, except for the bedtime goal. "No plan for the day" gives "any time" goals the afternoon. All blockers and the support are in Mei's words on the plan screen (`words`).
+- **A reason under every goal**, always from a real answer; no answer, no reason. A new goal or reason needs its line in the test's `isTrue`.
+- **"Take my meds" is never put in the plan.** With "My ADHD brain" it is only the example in "Add my own".
+- **"Making your plan"** (same length): the six answers land one by one as small pills (`StarterPlan.said`), stay, and go up into the ring at 100%. The first-habit pictures show only what is in the plan, with the plan's own words.
+- The first-day line names the plan's first goal of the day or no goal. Goals of people who finished the welcome are not touched.
+- Tests go through all 11,520 ways to answer, with no Yes card, each one, each pair, and all six: the count, no repeats, true reasons, and that changing any one answer changes something on screen.

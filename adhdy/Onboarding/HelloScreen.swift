@@ -4,8 +4,9 @@ import SwiftUI
 /// notifications: what they look like, when they come, and an easy way to say no. The system's own
 /// question comes only after a time is picked.
 struct HelloTimeScreen: View {
-    /// The time of day of their first habit: that time is picked already (review, 2026-12-19).
+    /// The time picked already, from how they sleep, and why (2026-12-23).
     var suggested: TimeOfDay? = nil
+    var why: String? = nil
     var onNext: () -> Void
     @EnvironmentObject private var store: HabitStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,6 +18,14 @@ struct HelloTimeScreen: View {
     private var cue: WelcomeMei.Cue {
         guard tap > 0 else { return .hello }
         switch picked {
+        case .afternoon: return .afternoon
+        case .evening: return .evening
+        default: return .morning
+        }
+    }
+
+    private var first: MeiHello.Time {
+        switch suggested {
         case .afternoon: return .afternoon
         case .evening: return .evening
         default: return .morning
@@ -43,13 +52,23 @@ struct HelloTimeScreen: View {
                         Text("One message a day, only if nothing is ticked yet.")
                             .font(Theme.font(16, .semibold, scales: false))
                             .foregroundStyle(GojoColor.inkSoft)
+                        // Its room stays when another time is picked, so nothing jumps.
+                        if let why {
+                            Text(why)
+                                .font(Theme.font(15, .heavy, scales: false))
+                                .foregroundStyle(Theme.action)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .opacity(tap == 0 || picked == first ? 1 : 0)
+                                .accessibilityHidden(picked != first)
+                        }
                     }
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
                     // Mei acts out the time: a yawn and a stretch, a wink, a sleepy nod.
-                    WelcomeMei(width: Phone.small ? 84 : 126, cue: cue, beat: tap)
-                        .padding(.top, 14)
+                    WelcomeMei(width: Phone.small ? 66 : 126, cue: cue, beat: tap)
+                        .padding(.top, Phone.small ? 4 : 14)
 
                     banner
                         .keyframeAnimator(initialValue: 0.0, trigger: tap) { view, k in
@@ -111,13 +130,7 @@ struct HelloTimeScreen: View {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { picked = MeiHello.Time.allCases[n - 1]; tap += 1 }
         }
         .onAppear {
-            if picked == nil {
-                switch suggested {
-                case .afternoon: picked = .afternoon
-                case .evening: picked = .evening
-                default: picked = .morning
-                }
-            }
+            if picked == nil { picked = first }
             withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.7).delay(0.35)) { shown = true }
         }
     }

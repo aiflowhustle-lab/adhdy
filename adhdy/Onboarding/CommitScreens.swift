@@ -12,9 +12,10 @@ import SwiftUI
 /// first habits Home will start with, and "Add my own" for up to two of their own (owner, same day).
 struct PlanReadyScreen: View {
     var name: String = ""
-    var habits: [Habit] = []
+    var plan: StarterPlan
     @Binding var own: [String]
     var onStart: () -> Void
+    private var habits: [StarterPlan.Goal] { plan.goals }
     @State private var shown = false
     @State private var adding = false
     @State private var text = ""
@@ -34,7 +35,7 @@ struct PlanReadyScreen: View {
                 VStack(spacing: 14) {
                     if !typing {
                         // Mei watches the plan land, then cheers.
-                        WelcomeMei(width: Phone.small ? 110 : 140, cue: own.isEmpty ? .watch : .love, beat: own.count,
+                        WelcomeMei(width: Phone.small ? 84 : habits.count > 3 ? 104 : 140, cue: own.isEmpty ? .watch : .love, beat: own.count,
                                    watching: 0.45 + Double(habits.count) * 0.22)
                             .transition(.opacity)
                     }
@@ -44,15 +45,15 @@ struct PlanReadyScreen: View {
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.7)
                         .lineLimit(2)
-                    Text("Small steps, picked for you. Let's do the first one together.")
+                    Text(plan.words)
                         .font(GojoFont.body(17))
                         .foregroundStyle(GojoColor.inkSoft)
                         .multilineTextAlignment(.center)
                     VStack(spacing: 10) {
                         ForEach(habits.indices, id: \.self) { i in
                             let h = habits[i]
-                            row(icon: h.icon, tile: h.tile, title: h.title,
-                                sub: h.time == .anytime ? "Any time" : h.time.rawValue)
+                            row(icon: h.icon, tile: Color(hex: h.tile), title: h.title,
+                                sub: "\(h.time == .anytime ? "Any time" : h.time.rawValue), \(h.duration)", why: h.reason)
                                 .offset(y: shown ? 0 : -34)
                                 .scaleEffect(shown ? 1 : 0.92)
                                 .opacity(shown ? 1 : 0)
@@ -98,7 +99,7 @@ struct PlanReadyScreen: View {
     @ViewBuilder private var addRow: some View {
         if adding {
             HStack(spacing: 10) {
-                TextField("Something small, like stretch", text: $text)
+                TextField(plan.ownHint, text: $text)
                     .font(Theme.font(17, .heavy, scales: false))
                     .foregroundStyle(GojoColor.ink)
                     .focused($typing)
@@ -156,14 +157,14 @@ struct PlanReadyScreen: View {
         typing = false
     }
 
-    private func row<Trailing: View>(icon: String, tile: Color, title: String, sub: String,
+    private func row<Trailing: View>(icon: String, tile: Color, title: String, sub: String, why: String? = nil,
                                      @ViewBuilder trailing: () -> Trailing = { EmptyView() }) -> some View {
         HStack(spacing: 14) {
             Image(icon).resizable().scaledToFit()
                 .frame(width: 30, height: 30)
                 .frame(width: 50, height: 50)
                 .background(Circle().fill(tile))
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: why == nil ? 2 : 0) {
                 Text(title)
                     .font(Theme.font(17, .heavy, scales: false))
                     .foregroundStyle(GojoColor.ink)
@@ -172,12 +173,20 @@ struct PlanReadyScreen: View {
                 Text(sub)
                     .font(Theme.font(14, .semibold, scales: false))
                     .foregroundStyle(GojoColor.inkSoft)
+                // Why this one: something they said.
+                if let why {
+                    Text(why)
+                        .font(Theme.font(14, .heavy, scales: false))
+                        .foregroundStyle(Theme.action)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
             Spacer(minLength: 0)
             trailing()
         }
         .padding(.horizontal, 16)
-        .frame(height: 74)
+        .frame(height: why == nil ? 74 : 80)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0xEBEDF2), lineWidth: 2))
         .accessibilityElement(children: .combine)
