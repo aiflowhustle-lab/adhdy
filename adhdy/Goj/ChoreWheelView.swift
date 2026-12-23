@@ -636,7 +636,7 @@ struct ChoreActionView: View {
     private var pays: Bool { checked ? earned > 0 : (quest.mine?.kind == .habit || store.questPays()) }
     private var from: String? {
         switch quest.mine?.kind {
-        case .habit: return "From your habits"
+        case .habit: return "From your goals"
         case .note: return "From \(MeiName.shown)'s jar"
         case nil: return nil
         }
