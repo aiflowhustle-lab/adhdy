@@ -238,6 +238,9 @@ struct MeiAQ {
         return exp(-decay * d) * sin(2 * .pi * hz * d)
     }
 
+    /// Standing, for a scene that sets the pose itself (`SliceCatch.swift`).
+    init() {}
+
     init(t: Double) {
         let h = Self.hop(t)
         feet = CGPoint(x: h.x, y: 650)
@@ -322,11 +325,7 @@ struct MeiAQView: View {
     var body: some View {
         let fur = coat.suffix, face = coat.lightFace ? "Light" : ""
         ZStack(alignment: .topLeading) {
-            // The shadow stays on the floor.
-            part("HomeRigShadow" + fur)
-                .scaleEffect(x: m.shadowScale * MeiAQ.s, y: m.shadowScale * MeiAQ.s, anchor: at(209, 512))
-                .opacity(m.shadowAlpha)
-                .position(x: m.feet.x - (209 - 255), y: m.feet.y - (512 - 270))
+            floorShadow(fur)
             figure(back: true, fur: fur, face: face)
             if let b = badge, b.held { QuestBadgeView(b: b) }
             figure(back: false, fur: fur, face: face)
@@ -334,7 +333,15 @@ struct MeiAQView: View {
         .frame(width: 402, height: 874, alignment: .topLeading)
     }
 
-    private func figure(back: Bool, fur: String, face: String) -> some View {
+    /// The shadow stays on the floor.
+    func floorShadow(_ fur: String) -> some View {
+        part("HomeRigShadow" + fur)
+            .scaleEffect(x: m.shadowScale * MeiAQ.s, y: m.shadowScale * MeiAQ.s, anchor: at(209, 512))
+            .opacity(m.shadowAlpha)
+            .position(x: m.feet.x - (209 - 255), y: m.feet.y - (512 - 270))
+    }
+
+    func figure(back: Bool, fur: String, face: String) -> some View {
         ZStack {
             if back {
                 part("HomeRigTail" + fur).rotationEffect(.degrees(-m.tail), anchor: at(352, 440))

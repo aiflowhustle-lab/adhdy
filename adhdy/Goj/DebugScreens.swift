@@ -42,6 +42,12 @@ struct DebugScreen: View {
         case "me": MeView()
         case "quests": ChoresView()
         case "quest": ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5)) {}
+        case "slice":
+            // `-debug.width 375 -debug.height 667`: as on a small iPhone.
+            let w = UserDefaults.standard.double(forKey: "debug.width"), h = UserDefaults.standard.double(forKey: "debug.height")
+            SliceCatchDemo {}
+                .frame(width: w > 0 ? w : nil, height: h > 0 ? h : nil)
+                .clipped()
         case "good": GoodThingView()
         case "questdemo":   // -debug.questGold N: paws gold before the tap (2 plays All quests done)
             ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5),

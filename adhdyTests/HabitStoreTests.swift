@@ -1150,4 +1150,31 @@ final class FriendHelloTests: XCTestCase {
         XCTAssertEqual(FriendHello.from("  "), "From me and Mei")
         XCTAssertEqual(FriendHello.from("Sam"), "From Sam and Mei")
     }
+
+    /// The moment after the wheel stops: the paw is on the slice when it takes it, nothing jumps from
+    /// one frame to the next, the card ends exactly in its place, and no tap works before the quest is saved.
+    func testMeiTakesTheSliceWithoutAJump() {
+        func fx(_ t: Double, skip: Double? = nil) -> SliceFX {
+            SliceFX(t: t, skipAt: skip, centre: CGPoint(x: 201, y: 380), unit: 0.75)
+        }
+        let grab = fx(SliceFX.grab), before = fx(SliceFX.grab - 0.0001)
+        let paw = grab.mei()!.grip, held = before.slice(before.mei()!).hold
+        XCTAssertEqual(paw.x, held.x, accuracy: 1)
+        XCTAssertEqual(paw.y, held.y, accuracy: 1)
+
+        var last: MeiAQ?
+        for i in 0...200 {
+            let mei = fx(Double(i) / 60).mei()
+            if let a = last, let b = mei {
+                XCTAssertLessThan(hypot(a.feet.x - b.feet.x, a.feet.y - a.lift - b.feet.y + b.lift), 75, "frame \(i)")
+            }
+            last = mei
+        }
+        let place = CGPoint(x: 201, y: 300), end = fx(SliceFX.card)
+        XCTAssertEqual(end.flight(from: .zero, to: place).y, place.y, accuracy: 0.5)
+        XCTAssertEqual(fx(SliceFX.length).cardLook().x, 1, accuracy: 0.01)
+        XCTAssertFalse(fx(0.9, skip: 0.4).canTap)
+        XCTAssertTrue(fx(1.6, skip: 0.4).canTap)
+        XCTAssertTrue(fx(SliceFX.length).canTap)
+    }
 }

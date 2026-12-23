@@ -357,12 +357,16 @@ enum TrialReminder {
 
     static func body(end: Date) -> String {
         let style = Date.FormatStyle.dateTime.weekday(.wide)
-        return "Your free days end on \(end.formatted(style)). To pay nothing, cancel before "
-            + "\(cancelBy(end: end).formatted(style.hour().minute()))."
+        // Mei's voice, not a bill (owner, 2026-12-22), but the day and the hour stay: that is the promise.
+        return "I hope you like Plus! Your free days end on \(end.formatted(style)). To keep it, do nothing. "
+            + "Not for you? Turn it off in Settings before \(cancelBy(end: end).formatted(style.hour().minute()))."
     }
 
     static func possible() async -> Bool {
-        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .denied
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "debug.canRemind") { return true }     // the page as with notifications on
+        #endif
+        return await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .denied
     }
 
     static func set(end: Date?) {

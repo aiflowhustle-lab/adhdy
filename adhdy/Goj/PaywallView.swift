@@ -176,6 +176,8 @@ struct PaywallView: View {
             .lineSpacing(-2)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 20)
+            // Every page has a title of two lines at this same height (owner, 2026-12-23), so nothing jumps between pages.
+            .padding(.top, Phone.small ? 6 : Self.row > 70 ? 52 : 26)
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel(read ?? (text + blue).replacingOccurrences(of: "\n", with: " "))
     }
@@ -212,8 +214,7 @@ struct PaywallView: View {
 
     private var picturesPage: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            title("Less chaos.\(Phone.small ? " " : "\n")", blue: "More you.", read: "Mei Plus. Less chaos. More you.")
+            title("Less chaos.\n", blue: "More you.", read: "Mei Plus. Less chaos. More you.")
             PaywallReveal(start: start, still: reduceMotion) { name, dim, zoom in picture(name, dim: dim, zoom: zoom) }
                 .padding(.horizontal, 24)
                 .padding(.top, Phone.small ? 14 : 24)
@@ -243,9 +244,9 @@ struct PaywallView: View {
     private var comparePage: some View {
         let tall = Self.row, side: CGFloat = 92, free: CGFloat = 58
         return VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            title("More Mei with ", blue: "Plus")
-                .padding(.bottom, Phone.small ? 12 : 26)
+            title("More Mei\n", blue: "with Plus")
+                .padding(.bottom, Phone.small ? 8 : 12)
+            Spacer(minLength: 0)
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     Spacer()
@@ -316,19 +317,21 @@ struct PaywallView: View {
     // MARK: 3. Mei's promise
 
     private var reminderPage: some View {
-        let end = Calendar.current.date(byAdding: .day, value: trialPlan?.trialDays ?? 7, to: Date()) ?? Date()
+        let days = trialPlan?.trialDays ?? 7
+        let end = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
         let day = canRemind ? TrialReminder.date(end: end) : nil
         let last = TrialReminder.cancelBy(end: end)
-        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day(), long = Date.FormatStyle.dateTime.weekday(.wide)
+        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month().day()
         return VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            title(day == nil ? "Try it first.\n" : "I'll remind you\n", blue: day == nil ? "Pay later, or never." : "before you pay")
-                .padding(.bottom, Phone.small ? 10 : 22)
+            title(day == nil ? (days == 7 ? "Your first week\n" : "Your first \(days) days\n") : "I'll remind you\n",
+                  blue: day == nil ? (days == 7 ? "is on me" : "are on me") : "before you pay")
+                .padding(.bottom, Phone.small ? 8 : 16)
+            Spacer(minLength: 0)
             TrialTimeline(stops: [.init(day: "Today", note: "Free days start"),
-                                  .init(day: (day ?? last).formatted(short), note: day == nil ? "Cancel by then" : "I message you"),
+                                  .init(day: (day ?? last).formatted(short), note: day == nil ? "Last day to choose" : "I remind you"),
                                   .init(day: end.formatted(short), note: trialPlan.map { "\($0.price) a \($0.yearly ? "year" : "month")" } ?? "Free days end")],
-                          message: day == nil ? "Cancel by \(last.formatted(long)) and pay nothing."
-                                              : "Your free days end on \(end.formatted(long)).",
+                          message: day == nil ? "Keep Plus or not? It's up to you."
+                                              : "I hope you like Plus!",
                           bell: day != nil)
                 .frame(maxWidth: .infinity)
                 .frame(height: Phone.small ? 316 : Self.row > 70 ? 430 : 386)
@@ -355,11 +358,8 @@ struct PaywallView: View {
 
     private var plansPage: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            title("Pick ", blue: "your plan")
-            line("No limit on goals, extra outfits and rooms,\ntwice the stars and longer focus.")
-                .padding(.top, 8)
-                .padding(.bottom, Phone.small ? 18 : 30)
+            title("Pick the plan\n", blue: "that fits you")
+                .padding(.bottom, Phone.small ? 18 : 32)
             if plus.plans.isEmpty {
                 noPrices
                     .frame(height: 200)
@@ -368,18 +368,19 @@ struct PaywallView: View {
                     ForEach(plus.plans.sorted { $0.yearly && !$1.yearly }) { planCard($0) }
                 }
                 .padding(.horizontal, 20)
-                Text("Cancel any time in your phone's Settings.")
-                    .font(Theme.font(14, .bold, scales: false))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.top, 16)
             }
-            HStack(spacing: 22) {
+            // One quiet line: how to stop, and the two links (3.1.2). What Plus holds is on the page before.
+            HStack(spacing: 14) {
+                Text("Cancel any time").font(Theme.font(14, .bold, scales: false)).foregroundStyle(Theme.muted)
                 Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 Link("Privacy", destination: MeiLinks.privacy).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .font(Theme.font(14, .heavy, scales: false))
             .foregroundStyle(Theme.ink)
-            Spacer(minLength: 14)
+            .padding(.top, 4)
+            Spacer(minLength: 8)
+            if let days = plan?.trialDays, plan?.trial != nil { nothingToday(days) }
+            Spacer(minLength: 8)
 
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? plan?.terms ?? " ")
@@ -399,6 +400,27 @@ struct PaywallView: View {
             // The same place as the button on every page before (owner, 2026-12-22): nothing under it.
             .padding(.bottom, Phone.small ? 16 : 24)
         }
+    }
+
+    /// The one thing between the plans and the button. We have no awards or reviews to show, so it is
+    /// a true promise, shown only with free days. Smaller than the prices (3.1.2).
+    private func nothingToday(_ days: Int) -> some View {
+        HStack(spacing: 16) {
+            SoftPaw().fill(Theme.periSoft).frame(width: 30, height: 30).rotationEffect(.degrees(-18))
+            VStack(spacing: 1) {
+                Text("Nothing to pay today")
+                    .font(Theme.font(18, .black, scales: false))
+                    .foregroundStyle(Theme.ink)
+                Text("Your \(days) free days come first")
+                    .font(Theme.font(14, .bold, scales: false))
+                    .foregroundStyle(Theme.muted)
+                    .contentTransition(.identity)
+            }
+            SoftPaw().fill(Theme.periSoft).frame(width: 30, height: 30).rotationEffect(.degrees(18))
+        }
+        .fixedSize()
+        .transaction { $0.animation = nil }
+        .accessibilityElement(children: .combine)
     }
 
     /// No prices, nothing to buy: say so and offer to try again, never a made-up price.
@@ -475,7 +497,7 @@ struct PaywallView: View {
                 .minimumScaleFactor(0.6)
             }
             .padding(.horizontal, 16)
-            .frame(height: Phone.small ? 78 : 96)
+            .frame(height: Phone.small ? 78 : Self.row > 70 ? 104 : 98)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
                 .shadow(color: on ? Theme.periShadow : .clear, radius: 12, y: 6))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 2.5))

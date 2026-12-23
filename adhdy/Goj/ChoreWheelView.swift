@@ -128,6 +128,8 @@ struct ChoreWheelView: View {
     @State private var tickGate = TickGate()
     @State private var catPose: WheelCatPose = .idle  // the cat beside the wheel
     @State private var zoomed = false                 // wheel zoomed in, cat off to the left
+    @State private var wheelFrame = CGRect.zero       // where the wheel is on the screen
+    @State private var won: SliceStart?               // the slice Mei takes off the wheel
     @Environment(\.displayScale) private var displayScale
 
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -221,8 +223,12 @@ struct ChoreWheelView: View {
             newMixIfNeeded(date)
         }
         .fullScreenCover(item: $action) { quest in
-            ChoreActionView(quest: quest) { action = nil }
+            ChoreActionView(quest: quest, slice: won) { action = nil }
+                .presentationBackground(.clear)      // the wheel is seen until Mei has taken the slice
         }
+        #if DEBUG
+        .onAppear { if FilmCue.name == "spin" { FilmCue.wait { startSpin() } } }
+        #endif
     }
 
     /// A new day: ten other quests. Never in the middle of a spin.
@@ -263,6 +269,8 @@ struct ChoreWheelView: View {
                 .frame(width: 380, height: 380)
                 .scaleEffect(0.66, anchor: .topLeading)
                 .frame(width: 380 * 0.66, height: 380 * 0.66, alignment: .topLeading)
+                .readFrame { wheelFrame = $0 }
+                .background { if spinning && !reduceMotion { SliceCatchWarmUp() } }
                 .offset(x: 134, y: 40)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Quest wheel with ten quests")
@@ -352,17 +360,39 @@ struct ChoreWheelView: View {
             spinning = false
             Haptics.success()
             WheelSounds.shared.landed()
-            // The cat comes back cheering ("Yay!"), then the action screen opens.
+            let chore = chores[pick]
+            func keep() -> WaitingQuest {
+                chore.mine.map { store.keepMine($0) } ?? store.keepQuest(chore: chore.id, prize: HabitStore.wheelPrize)
+            }
+            guard reduceMotion || UIAccessibility.isVoiceOverRunning else {
+                // Mei takes the slice off the wheel and it becomes the quest card (SliceCatch.swift).
+                // The quest screen starts out clear, right on top of the wheel.
+                won = SliceStart(chore: chore, wheel: wheelFrame)
+                // On its own, after the changes above, or it would slide up with their animation.
+                try? await Task.sleep(nanoseconds: 30_000_000)
+                let quest = chore.mine.map { WaitingQuest(chore: -1, prize: $0.kind == .habit ? store.pawsPerHabit : HabitStore.wheelPrize, mine: $0) }
+                    ?? WaitingQuest(chore: chore.id, prize: HabitStore.wheelPrize)
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { action = quest }
+                // Saved once the wheel is covered, so "1 waiting" does not pop up behind Mei; the
+                // buttons work only after that (`SliceFX.saved`).
+                try? await Task.sleep(for: .seconds(SliceFX.saved - 0.2))
+                _ = keep()
+                try? await Task.sleep(for: .seconds(0.4))
+                zoomed = false
+                catPose = .idle
+                return
+            }
+            // Reduce Motion and VoiceOver: the cat comes back cheering ("Yay!"), then the action screen opens.
+            won = nil
+            let quest = keep()
             try? await Task.sleep(nanoseconds: 600_000_000)
             catPose = .cheer
             zoomed = false
             try? await Task.sleep(nanoseconds: 1_100_000_000)
             catPose = .idle
-            if let task = chores[pick].mine {
-                action = store.keepMine(task)
-            } else {
-                action = store.keepQuest(chore: chores[pick].id, prize: HabitStore.wheelPrize)
-            }
+            action = quest
         }
     }
 }
@@ -500,7 +530,7 @@ private struct HubRing: Shape {
 /// Ten pastel slices with their names and icons, drawn in the design's 300-unit viewBox (20…320).
 /// Equatable so SwiftUI keeps the drawn slices while the wheel turns: during a spin only the
 /// rotation changes, so the Canvas (text, icons) is drawn once instead of 60 times a second.
-private struct WheelSlices: View, Equatable {
+struct WheelSlices: View, Equatable {
     let chores: [Chore]
     static func == (a: Self, b: Self) -> Bool { a.chores.map(\.wheelLines) == b.chores.map(\.wheelLines) && a.chores.map(\.id) == b.chores.map(\.id) }
     private static let slice = "M170 170 L123.6 27.3 A150 150 0 0 1 216.4 27.3 Z"
@@ -516,7 +546,13 @@ private struct WheelSlices: View, Equatable {
                 c.translateBy(x: 170, y: 170)
                 c.rotate(by: .degrees(Double(i) * step))
                 c.translateBy(x: -170, y: -170)
+                Self.draw(chore, in: c)
+            }
+        }
+    }
 
+    /// One slice, pointing up from (170, 170).
+    static func draw(_ chore: Chore, in c: GraphicsContext) {
                 let wedge = SVGPath.path(Self.slice)
                 c.fill(wedge, with: .color(chore.fill))
                 c.stroke(wedge, with: .color(.white), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
@@ -535,8 +571,6 @@ private struct WheelSlices: View, Equatable {
                 ic.scaleBy(x: 0.62, y: 0.62)
                 ic.stroke(SVGPath.path(chore.icon), with: .color(chore.ink),
                           style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
-            }
-        }
     }
 }
 
@@ -569,6 +603,8 @@ struct ChoreActionView: View {
     let quest: WaitingQuest
     /// Test animations: plays Quest done with this many paws gold before, and saves nothing.
     var demo: Int? = nil
+    /// From the wheel: Mei brings the winning slice, and it turns into the card (`SliceCatch.swift`).
+    var slice: SliceStart? = nil
     let onClose: () -> Void
 
     @EnvironmentObject private var store: HabitStore
@@ -588,6 +624,12 @@ struct ChoreActionView: View {
     @State private var paws: [Int: CGRect] = [:]
     @State private var played: Set<Int> = []
     @State private var closing = false
+    @State private var catchStart: Date?
+    @State private var catchSkip: Double?
+    @State private var heldSteps = 0                  // debug stills
+    @State private var caught = false                 // it is over: the screen stands by itself
+
+    private var catching: Bool { slice != nil && !reduceMotion && !caught }
 
     private var chore: Chore { quest.mine.map { Chore(mine: $0, number: 0) } ?? Chore.at(quest.chore) }
     /// A habit from your list always pays its own paws; quests and jar notes only the first three a day.
@@ -602,12 +644,23 @@ struct ChoreActionView: View {
     private var prizeWords: String { pays ? "+\(checked ? earned : quest.prize) paws" : "Just for fun. Paws are back tomorrow." }
 
     var body: some View {
-        TimelineView(Beat(fps: 60, paused: fxStart == nil || closing)) { tl in
+        TimelineView(Beat(fps: 60, paused: (fxStart == nil || closing) && !catching)) { tl in
             let t = fxStart.map { tl.date.timeIntervalSince($0) } ?? -1
-            screen(t)
+            let c = catching ? held ?? max(0, tl.date.timeIntervalSince(catchStart ?? tl.date)) : -1
+            screen(t, c)
                 .onChange(of: Int(max(0, t) * 60)) { _, _ in tick(t) }
+                .onChange(of: Int(max(0, c) * 60)) { _, _ in catchTick(c) }
         }
         .onAppear {
+            if catching {
+                Haptics.prepareType()
+                catchStart = Date()
+                shown = true
+                #if DEBUG
+                if FilmCue.name == "slice" { FilmCue.wait { heldSteps += 1 } }
+                #endif
+                return
+            }
             withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.55, dampingFraction: 0.58).delay(0.4)) {
                 shown = true
             }
@@ -616,12 +669,52 @@ struct ChoreActionView: View {
 
     private var liveGold: Int { demo ?? min(store.paidQuests(), HabitStore.paidQuestsPerDay) }
 
-    @ViewBuilder private func screen(_ t: Double) -> some View {
+    /// `-debug.sliceAt 1.3` holds one instant of Mei's catch; with `-debug.play slice` each cue is 0.15 s later.
+    private var held: Double? {
+        #if DEBUG
+        let at = UserDefaults.standard.double(forKey: "debug.sliceAt")
+        return at > 0 ? at + 0.15 * Double(heldSteps) : nil
+        #else
+        return nil
+        #endif
+    }
+
+    /// The touches you feel while Mei brings the slice, and its end.
+    private func catchTick(_ t: Double) {
+        guard catching, held == nil else { return }
+        for (i, at) in SliceFX.haptics.enumerated() where t >= at && t < at + 0.25 && catchSkip == nil && !played.contains(100 + i) {
+            played.insert(100 + i)
+            Haptics.typeTick()
+            Haptics.prepareType()
+        }
+        if t >= (catchSkip.map { max(SliceFX.saved, $0 + 0.5) } ?? SliceFX.length) { caught = true }
+    }
+
+    /// The stage of 402 x 874 on this screen: its scale and its corner, in screen points.
+    private func stage(_ g: CGRect) -> (k: Double, x: Double, y: Double) {
+        let k = min(g.width / 402, g.height / 874)
+        return (k, g.minX + (g.width - 402 * k) / 2, g.minY + (g.height - 874 * k) / 2)
+    }
+
+    private func catchFX(_ t: Double, on s: (k: Double, x: Double, y: Double)) -> SliceFX? {
+        guard let slice, catching, t >= 0 else { return nil }
+        return SliceFX(t: t, skipAt: catchSkip,
+                       centre: CGPoint(x: (slice.wheel.midX - s.x) / s.k, y: (slice.wheel.midY - s.y) / s.k),
+                       unit: slice.wheel.width / 380 * 310 / 300 / s.k)
+    }
+
+    @ViewBuilder private func screen(_ t: Double, _ caughtAt: Double) -> some View {
         let q: QuestFX? = fxStart == nil ? nil : QuestFX(t: t, fun: goldAfter == goldBefore)
         let a: AllDoneFX? = allDone && t >= 1.0 ? AllDoneFX(t: t - 1.0, skipAt: skipAt) : nil
         let chrome = a?.chrome ?? 1
         GeometryReader { geo in
             let cardWidth = max(0, min(340, geo.size.width - 44))
+            let f = geo.frame(in: .global), inset = geo.safeAreaInsets
+            let s = stage(CGRect(x: f.minX - inset.leading, y: f.minY - inset.top, width: f.width + inset.leading + inset.trailing,
+                                 height: f.height + inset.top + inset.bottom))
+            let c = catchFX(caughtAt, on: s)
+            let place = CGPoint(x: (cardFrame.midX - s.x) / s.k, y: (cardFrame.midY - s.y) / s.k)
+            let look = c?.cardLook(), title = c?.title()
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
                     HStack {
@@ -642,11 +735,14 @@ struct ChoreActionView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.top, 4)
+                    .opacity(c?.topRow ?? 1)
 
                     BigTitle(lines: ["\(MeiName.shown) picked", "this one!"])
                         .shadow(color: Color(hex: 0x2F45A8).opacity(0.3), radius: 6, x: 0, y: 2)
                         .padding(.top, 4)
-                        .opacity(chrome)
+                        .opacity(chrome * (title?.alpha ?? 1))
+                        .scaleEffect(title?.scale ?? 1)
+                        .offset(y: title?.y ?? 0)
                         .accessibilityAddTraits(.isHeader)
 
                     card(q)
@@ -657,6 +753,11 @@ struct ChoreActionView: View {
                         .rotationEffect(.degrees(shown || reduceMotion ? 0 : -14))
                         .offset(y: shown || reduceMotion ? 0 : 40)
                         .opacity(shown ? 1 : 0)
+                        // From the wheel: the slice Mei tossed turns over into it.
+                        .scaleEffect(x: look?.x ?? 1, y: look?.y ?? 1)
+                        .rotationEffect(.degrees(look?.rot ?? 0))
+                        .offset(c.map { cardOffset($0, place, s.k) } ?? .zero)
+                        .opacity(look?.alpha ?? 1)
                         .background(GeometryReader { g in
                             Color.clear
                                 .onAppear { cardFrame = g.frame(in: .global) }
@@ -678,6 +779,8 @@ struct ChoreActionView: View {
                                 .shadow(color: Theme.action.opacity(0.3), radius: 12, x: 0, y: 6)
                         }
                         .buttonStyle(PressScale())
+                        .opacity(c?.button(0).alpha ?? 1)
+                        .offset(y: c?.button(0).y ?? 0)
                         Button { onClose() } label: {
                             Text("Save for later")
                                 .font(Theme.font(18, .heavy, scales: false))
@@ -689,6 +792,8 @@ struct ChoreActionView: View {
                         }
                         .buttonStyle(PressScale())
                         .disabled(checked)
+                        .opacity(c?.button(1).alpha ?? 1)
+                        .offset(y: c?.button(1).y ?? 0)
                     }
                     .padding(.top, geo.size.height < 700 ? 34 : 70)
                     .offset(y: shown || reduceMotion ? 0 : 30)
@@ -706,10 +811,63 @@ struct ChoreActionView: View {
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .allowsHitTesting(c?.canTap ?? true)
         }
-        .background { background }
-        .overlay(alignment: .bottom) { catPeek(sink: a?.peek ?? 0) }
+        .background { sky(caughtAt) }
+        .overlay(alignment: .bottom) { catPeek(sink: catching ? catchFX(caughtAt, on: (1, 0, 0))?.peekSink ?? 160 : a?.peek ?? 0) }
+        .overlay { if catching { catchLayer(caughtAt) } }
         .overlay { fxLayer(q, a) }
+    }
+
+    /// The flying card's way from its place on the page.
+    private func cardOffset(_ c: SliceFX, _ place: CGPoint, _ k: Double) -> CGSize {
+        guard c.tossed, c.skipped == 0, let mei = c.mei() else { return .zero }
+        let s = c.slice(mei), p = c.flight(from: CGPoint(x: s.hold.x, y: s.hold.y - 47 * s.scale), to: place)
+        return CGSize(width: (p.x - place.x) * k, height: (p.y - place.y) * k)
+    }
+
+    /// The page's sky. From the wheel it opens as a circle out of the gap the slice left; before that
+    /// the wheel is seen through a little shade.
+    private func sky(_ t: Double) -> some View {
+        ZStack {
+            if catching {
+                GeometryReader { g in
+                    let f = g.frame(in: .global), s = stage(f)
+                    if let c = catchFX(t, on: s) {
+                        ZStack {
+                            Color(hex: 0x22337F).opacity(c.dim)
+                            background.mask {
+                                Circle()
+                                    .frame(width: 2 * c.worldRadius * s.k, height: 2 * c.worldRadius * s.k)
+                                    .position(x: c.centre.x * s.k + s.x - f.minX, y: (c.centre.y - 110 * c.unit) * s.k + s.y - f.minY)
+                            }
+                        }
+                    }
+                }
+                .ignoresSafeArea()
+            } else {
+                background
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Mei and the slice, over the page. A tap skips to the card.
+    private func catchLayer(_ t: Double) -> some View {
+        GeometryReader { g in
+            let f = g.frame(in: .global), s = stage(f)
+            if let c = catchFX(t, on: s) {
+                SliceCatchScene(fx: c, chore: chore, card: CGPoint(x: (cardFrame.midX - s.x) / s.k, y: (cardFrame.midY - s.y) / s.k))
+                    .scaleEffect(s.k, anchor: .topLeading)
+                    .offset(x: s.x - f.minX, y: s.y - f.minY)
+                    .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if catchSkip == nil, c.t > 0.3 { catchSkip = c.t } }
+                    .allowsHitTesting(!c.canTap)
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 
     /// The stamp in flight, and All quests done on its 402 x 874 stage, over the whole screen.
@@ -942,6 +1100,32 @@ struct ChoreActionView: View {
         }
         Haptics.prepareType()
         fxStart = Date()
+    }
+}
+
+/// Test animations: the wheel standing still, then Mei takes its top slice. Nothing is saved.
+struct SliceCatchDemo: View {
+    var onClose: () -> Void
+    @State private var wheel = CGRect.zero
+    @State private var on = false
+    private let chores = Chore.wheel()
+
+    var body: some View {
+        ZStack {
+            ChoreBackground()
+            WheelStack(chores: chores, image: nil, rotation: 0, spin: nil)
+                .scaleEffect(0.86)
+                .frame(width: 380 * 0.86, height: 380 * 0.86)
+                .readFrame { wheel = $0 }
+            if on {
+                ChoreActionView(quest: WaitingQuest(chore: chores[0].id, prize: 5), demo: 1,
+                                slice: SliceStart(chore: chores[0], wheel: wheel), onClose: onClose)
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(0.8))
+            on = true
+        }
     }
 }
 
