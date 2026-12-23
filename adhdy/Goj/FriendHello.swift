@@ -5,6 +5,9 @@ import SwiftUI
 /// it with the system's share sheet. Free for everyone. Mei wears her own coat and clothes on it.
 /// Opened from Me. Anything that leaves the app says Mei, never the nickname.
 struct FriendHello: Identifiable, Equatable {
+    /// Hidden for now (owner, 2026-12-23): true puts the row back on Me. Everything else is kept.
+    static let isOn = false
+
     let id: String              // the scene's picture is "Hello" + id once pack 32 is in
     let name: String
     let words: String

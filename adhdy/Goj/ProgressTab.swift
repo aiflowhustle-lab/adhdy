@@ -173,15 +173,17 @@ struct ProgressTab: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
-                    // A card from you and Mei (2026-12-22).
-                    Button {
-                        Haptics.tap()
-                        showHello = true
-                    } label: {
-                        MeRow(icon: "icon-chat", title: "Say hello to a friend", note: "Send a small card from you and \(MeiName.shown)") { MeArrow(colour: Theme.muted) }
-                            .contentShape(Rectangle())
+                    // A card from you and Mei (2026-12-22). Hidden for now (owner, 2026-12-23).
+                    if FriendHello.isOn {
+                        Button {
+                            Haptics.tap()
+                            showHello = true
+                        } label: {
+                            MeRow(icon: "icon-chat", title: "Say hello to a friend", note: "Send a small card from you and \(MeiName.shown)") { MeArrow(colour: Theme.muted) }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressScale())
                     }
-                    .buttonStyle(PressScale())
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)

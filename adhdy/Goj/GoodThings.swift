@@ -52,6 +52,10 @@ struct GoodThingView: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onAppear {
+            #if DEBUG
+            // `-debug.goodText "The sun came out"`: the line already written, no keyboard (for pictures).
+            if let given = UserDefaults.standard.string(forKey: "debug.goodText") { text = given; return }
+            #endif
             if today == nil {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { typing = true }
             }
@@ -147,7 +151,8 @@ struct GoodThingView: View {
                             .frame(minHeight: 44)
                     }
                 }
-                Text(today.text)
+                // The space at the end: Caveat's last letter leans out of its box and was cut off.
+                Text(today.text + "\u{00A0}")
                     .font(Theme.hand(30))
                     .foregroundStyle(Theme.inkSlate)
                     .fixedSize(horizontal: false, vertical: true)
@@ -167,7 +172,7 @@ struct GoodThingView: View {
                 .padding(.leading, 4)
             ForEach(past.prefix(60)) { thing in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thing.text)
+                    Text(thing.text + "\u{00A0}")
                         .font(Theme.hand(25))
                         .foregroundStyle(Theme.inkSlate)
                         .fixedSize(horizontal: false, vertical: true)

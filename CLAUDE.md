@@ -770,3 +770,9 @@ The old navy `#142B4D` sat outside our blue (greener, almost no colour), so word
 - `Theme.inkSlate` (`#2F3550`, First tick, Good things, the mood moment) is the owner's own pick of 2026-12-18 and was left alone. The clock at the very top is the phone's and stays black.
 - Group names on My goals and "Ideas from Mei" are 19 pt words now, not small capitals.
 - Checked: about 40 screens on an iPhone 17 Pro Max simulator and seven on an iPhone SE, at rest, before and after (`design/colours/One-blue-before-after.png`). 144 tests pass, with the test purchase (second try, as before). Not checked: a real phone, Home and the tab bar on an iPhone SE, the island, the sunset light, large text, the scratch card.
+
+## "Say hello to a friend" is hidden, and the Good things animation is on its way (owner, 2026-12-23)
+- **Hidden, not deleted:** `FriendHello.isOn` is false, so Me has no row for it. Everything in "A hello from Mei" is kept and tested; true brings it back.
+- **Good things:** the owner asked for an animation as rich as First tick. My story, for the owner's Claude Duet: the card with your words bends into a cat-eared paper lantern, Mei reads it, a tap lights it, it lifts Mei off the floor, and it joins one lantern for each good thing kept before. Prompt and pictures: `design/art-brief/pack33/`. Not built: it waits for Duet's video, spec and parts.
+- Caveat's last letter was cut off on that screen ("came out", "called"): a no-break space ends the line now, as on the welcome's cards. Do the same for any new line in `Theme.hand`.
+- For pictures: `-debug.goodText "The sun came out"` (written, no keyboard), `-debug.goodThings kept` (a week with today's).

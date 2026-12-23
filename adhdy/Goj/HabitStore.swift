@@ -155,14 +155,18 @@ final class HabitStore: ObservableObject {
         guard live else { return }
         HabitStore.live = self
         #if DEBUG
-        // -debug.goodThings clear (Home asks again) or sample (a week of them, for screenshots).
+        // -debug.goodThings clear (Home asks again) sample (a week of them, for screenshots)
+        // or kept (the same with today's).
         switch UserDefaults.standard.string(forKey: "debug.goodThings") {
         case "clear": goodThings.removeAll { Calendar.current.isDateInToday($0.date) }
-        case "sample":
+        case "sample", "kept":
             let lines = ["Tea with a friend", "The sun came out after lunch", "Finished the laundry",
                          "A long hot shower", "My sister called", "Ate a real breakfast"]
             goodThings = lines.enumerated().map { i, t in
                 GoodThing(text: t, date: Calendar.current.date(byAdding: .day, value: -(lines.count - i), to: Date()) ?? Date())
+            }
+            if UserDefaults.standard.string(forKey: "debug.goodThings") == "kept" {
+                goodThings.append(GoodThing(text: "The sun came out", date: Date()))
             }
         default: break
         }
