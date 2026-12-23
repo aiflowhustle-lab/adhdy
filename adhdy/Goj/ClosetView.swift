@@ -107,7 +107,7 @@ struct GojDressed: View {
         ZStack {
             ForEach(wearing.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit().transition(.opacity) }
             // Clothes go into the rig, so they tilt and hop with Mei's reactions.
-            GojHomeRig(eyes: eyes, act: act, wear: wearing.filter { $0.slot != .floor }.map(\.layer),
+            GojHomeRig(eyes: eyes, act: act, wear: wearing.clothes,
                        happy: happy, autoBlink: eyes == .open, frown: frown, blush: blush)
         }
         // One picture for whoever adds a shadow: without this every part (ears, arms, clothes)
@@ -117,6 +117,11 @@ struct GojDressed: View {
         .accessibilityLabel(wearing.isEmpty ? "\(MeiName.shown), no outfit on"
                             : "\(MeiName.shown) wearing the " + wearing.map { $0.name.lowercased() }.joined(separator: " and the "))
     }
+}
+
+extension [OutfitID] {
+    /// The layers that go into Mei's rig: everything but the floor.
+    var clothes: [String] { filter { $0.slot != .floor }.map(\.layer) }
 }
 
 // `ClosetView`, the dressing room, is in `DressingRoom.swift`.

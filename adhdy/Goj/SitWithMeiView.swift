@@ -177,7 +177,7 @@ struct SitWithMeiView: View {
 
     /// One stage for the whole round, so Mei is never swapped for another picture (2026-12-22).
     private var stage: some View {
-        DeskScene(moment: moment, glad: glad, bounce: bounce, alreadySeated: wasRunning)
+        DeskScene(moment: moment, glad: glad, bounce: bounce, alreadySeated: wasRunning, wear: store.worn.clothes)
             .frame(maxWidth: .infinity, maxHeight: stageHeight)
             .overlay(RisingHearts(trigger: hearts).offset(y: -50))
             .contentShape(Rectangle())

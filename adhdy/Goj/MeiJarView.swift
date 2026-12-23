@@ -100,7 +100,7 @@ struct MeiJarView: View {
     private var mei: some View {
         VStack(spacing: 6) {
             HStack(alignment: .bottom, spacing: 2) {
-                WelcomeMei(width: 140, cue: cue, beat: beat)
+                WelcomeMei(width: 140, cue: cue, beat: beat, wear: store.worn.clothes)
                 jar
             }
             Text(line)

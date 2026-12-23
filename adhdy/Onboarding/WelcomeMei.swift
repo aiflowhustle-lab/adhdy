@@ -15,6 +15,8 @@ struct WelcomeMei: View {
     var beat = 0
     /// How long `watch` looks down at what is landing under Mei.
     var watching = 0.8
+    /// Clothes, in Mei's jar. In the welcome there are none yet.
+    var wear: [String] = []
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var act: GojHomeRig.Act = .stand
@@ -37,7 +39,7 @@ struct WelcomeMei: View {
     private struct Hop { var up = 0.0; var tall = 1.0 }
 
     var body: some View {
-        GojHomeRig(eyes: eyes, act: act, happy: blush, earTwitch: ear, autoBlink: true, blush: blush)
+        GojHomeRig(eyes: eyes, act: act, wear: wear, happy: blush, earTwitch: ear, autoBlink: true, blush: blush)
             .frame(width: width, height: width * 540 / 510)
             .keyframeAnimator(initialValue: Hop(), trigger: hops) { view, h in
                 view.scaleEffect(x: 2 - h.tall, y: h.tall, anchor: .bottom).offset(y: -h.up * width)

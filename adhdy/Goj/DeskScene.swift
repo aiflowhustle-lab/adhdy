@@ -43,6 +43,8 @@ struct DeskScene: View {
     var bounce = 0
     /// Opened with a round already running: Mei is seated from the start.
     var alreadySeated = false
+    /// What Mei wears on Home. Floor pieces stay there.
+    var wear: [String] = []
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.stageCovered) private var covered
@@ -345,7 +347,7 @@ struct DeskScene: View {
                 .scaleEffect(max(0.3, 1 - p.up / 420), anchor: UnitPoint(x: 215.0 / 510, y: 520.0 / 540))
                 .offset(x: p.x * k)
         }
-        GojHomeRig(eyes: p.eyes, act: p.act, happy: p.blush, moving: !reduceMotion, autoBlink: p.eyes == .open,
+        GojHomeRig(eyes: p.eyes, act: p.act, wear: wear, happy: p.blush, moving: !reduceMotion, autoBlink: p.eyes == .open,
                    noArms: p.bare, blush: p.blush, shadow: false)
             .frame(width: 510 * k, height: 540 * k)
             .compositingGroup()
