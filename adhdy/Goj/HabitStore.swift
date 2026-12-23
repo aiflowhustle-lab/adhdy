@@ -867,14 +867,24 @@ final class HabitStore: ObservableObject {
         return (minutes, ticked)
     }
 
-    /// The app was closed during Sit with Mei: a round whose time is up counts and ticks its habit, one
-    /// left on pause for hours ends with its minutes, and one still running is opened by Home.
+    /// "Tick it off" after a round: the habit, on the day the time was up. False when it was ticked
+    /// meanwhile (the widget, a reminder), so it never pays twice.
+    @discardableResult
+    func tickAfterFocus(_ id: UUID, at end: Date) -> Bool {
+        guard let habit = habits.first(where: { $0.id == id }), !isDone(habit, on: end) else { return false }
+        applyTicks([(id, end)])
+        return true
+    }
+
+    /// The app was closed during Sit with Mei. Home opens a round that still runs, and one whose time is
+    /// up, to ask whether the habit is done: nothing is ticked by itself (2026-12-23). One left for hours,
+    /// or on pause for hours, ends quietly with its minutes.
     func settleFocus(now: Date = Date()) {
         if let s = focusSession {
             if s.isPaused {
                 if now.timeIntervalSince(s.startedAt) > 6 * 3600 { endFocus(now: now) }
-            } else if s.isFinished(at: now) {
-                endFocus(done: true, now: now)
+            } else if now.timeIntervalSince(s.endDate) > 6 * 3600 {
+                endFocus(now: now)
             }
         }
         // Its timer (or a break's) must not stay behind on the Lock Screen.

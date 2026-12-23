@@ -38,6 +38,8 @@ final class MeiPlus: ObservableObject {
     /// Sit with Mei: 5, 10 and 25 minutes are free. The long ones are never shown before Mei Plus is on
     /// sale, so nobody loses something they had.
     nonisolated static let longFocus = [45, 60]
+    /// Free for everyone, always.
+    nonisolated static let freeFocus = [2, 5, 10, 25]
     nonisolated static var showsLongFocus: Bool { selling || unlocked }
     nonisolated static func locksFocus(_ minutes: Int) -> Bool { !unlocked && longFocus.contains(minutes) }
 

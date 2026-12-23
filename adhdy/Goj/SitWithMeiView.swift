@@ -3,9 +3,10 @@ import UserNotifications
 
 // MARK: - Sit with Mei (focus buddy, 2026-12-15)
 
-/// Body doubling: pick one thing and 5, 10 or 25 minutes, and Mei works beside you. Silent: no sounds
-/// here, only haptics (owner, 2026-12-15). When the time is up the habit ticks itself and the
-/// minutes are logged (`HabitStore.endFocus`, which also gives the hidden 10-minute bonus).
+/// Body doubling: pick one thing and 2 to 25 minutes, and Mei works beside you. Silent: no sounds
+/// here, only haptics (owner, 2026-12-15). When the time is up the minutes are logged
+/// (`HabitStore.endFocus`, which also gives the hidden 10-minute bonus) and you say whether the habit is
+/// done or needs five more minutes: it never ticks by itself (2026-12-23).
 /// Uses the store's `FocusSession`, so the timer survives the app going to the background.
 struct SitWithMeiView: View {
     @EnvironmentObject private var store: HabitStore
@@ -13,9 +14,9 @@ struct SitWithMeiView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
 
-    /// The habit to start with (from a habit card's menu); nil = the first one not done.
+    /// The habit to start with (the play button on its card); nil = the first one not done.
     var startWith: Habit? = nil
-    /// The length picked when it opens (a foggy mood offers 5).
+    /// The length picked when it opens (a card's play button offers 2, a foggy mood 5).
     var startMinutes = 10
 
     @State private var pickedID: UUID?
@@ -42,10 +43,13 @@ struct SitWithMeiView: View {
     @State private var filmed = 0
     #endif
     @State private var wind = 1.0              // the clock winds up on Start
+    @State private var tickPaid = false        // this tick earned its paws
+    @State private var asks = false            // the time is up: done, or five more minutes?
+    @State private var last: FocusSession?     // the round that just ended
     @State private var breakBegan = Date()
     @State private var breakOver = false
 
-    private var choices: [Int] { [5, 10, 25] + (MeiPlus.showsLongFocus ? MeiPlus.longFocus : []) }
+    private var choices: [Int] { MeiPlus.freeFocus + (MeiPlus.showsLongFocus ? MeiPlus.longFocus : []) }
     @ObservedObject private var plus = MeiPlus.shared
     @State private var showPlus = false
     @State private var wanted: Int?            // the long time tapped before Mei Plus
@@ -117,7 +121,7 @@ struct SitWithMeiView: View {
             if store.focusSession == nil { FocusActivity.end() }
         }
         .confirmationDialog("Stop now?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("Stop, it still counts") { finish(early: true) }
+            Button("Stop, it still counts") { finish(.early) }
             Button("Keep going", role: .cancel) {}
         } message: {
             Text("The minutes still count. The habit stays open.")
@@ -141,7 +145,32 @@ struct SitWithMeiView: View {
             .accessibilityLabel(session != nil && finished == nil ? "Stop focusing" : "Close")
             Spacer()
         }
+        .overlay(alignment: .top) { if moment == .waiting, let goal = picked { goalPill(goal).padding(.horizontal, 54) } }
         .padding(.top, 8)
+    }
+
+    private var picked: Habit? { open.first { $0.id == pickedID } }
+
+    /// What the round is for, over Mei while you set it up.
+    private func goalPill(_ habit: Habit) -> some View {
+        HStack(spacing: 10) {
+            Image(habit.icon).resizable().scaledToFit().frame(width: 22, height: 22)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Color(hex: habit.tileHex)))
+            Text(habit.title)
+                .font(Theme.font(17, .heavy))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)     // two lines may hang below the row
+        }
+        .padding(.leading, 6)
+        .padding(.trailing, 16)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.pill))
+        .id(habit.id)
+        .transition(.opacity)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: The desk
@@ -234,7 +263,7 @@ struct SitWithMeiView: View {
             .arrives(3)
 
             label("For how long?").arrives(4)
-            HStack(spacing: choices.count > 3 ? 7 : 10) {
+            HStack(spacing: choices.count > 4 ? 6 : 10) {
                 ForEach(choices, id: \.self) { m in timeCard(m) }
             }
             .padding(.horizontal, 22)
@@ -298,7 +327,7 @@ struct SitWithMeiView: View {
     }
 
     private func timeCard(_ m: Int) -> some View {
-        let on = minutes == m, locked = MeiPlus.locksFocus(m), five = choices.count > 3
+        let on = minutes == m, locked = MeiPlus.locksFocus(m), five = choices.count > 4
         return Button {
             Haptics.tap()
             if locked { wanted = m; showPlus = true; return }
@@ -410,7 +439,7 @@ struct SitWithMeiView: View {
                 // Done with the thing early: it still ticks (the X is for stopping without it).
                 Button {
                     Haptics.tap()
-                    finish(early: false)
+                    finish(.saidDone)
                 } label: {
                     Text("I'm done")
                         .font(Theme.font(17, .heavy))
@@ -420,6 +449,8 @@ struct SitWithMeiView: View {
                 }
                 .buttonStyle(PressScale())
             }
+            .opacity(ending == nil ? 1 : 0)         // over: the next page has its own buttons
+            .animation(.easeOut(duration: 0.15), value: ending == nil)
         }
         .padding(.horizontal, 22)
         .transition(Self.swap)
@@ -429,12 +460,12 @@ struct SitWithMeiView: View {
             guard !s.isPaused, ending == nil else { return }
             try? await Task.sleep(for: .seconds(max(0, s.remaining()) + 0.02))
             guard !Task.isCancelled, finished == nil, let now = store.focusSession, !now.isPaused, now.remaining() <= 0 else { return }
-            finish(early: false)
+            finish(.timeUp)
         }
         .onChange(of: phase) { _, now in
             // Back from the background with the time already up.
             if now == .active, let s = store.focusSession, !s.isPaused, s.remaining() <= 0, finished == nil {
-                finish(early: false)
+                finish(.timeUp)
             }
         }
     }
@@ -448,7 +479,7 @@ struct SitWithMeiView: View {
 
     /// The last step is the whole thing done, the same as "I'm done".
     private func stepDone(_ habit: Habit) {
-        if store.takeStep(habit) { smile(for: 1.4) } else { finish(early: false) }
+        if store.takeStep(habit) { smile(for: 1.4) } else { finish(.saidDone) }
     }
 
     private func workLine(left: TimeInterval, total: TimeInterval) -> String {
@@ -474,7 +505,9 @@ struct SitWithMeiView: View {
     private func doneWords(_ logged: Int) -> some View {
         VStack(spacing: 16) {
             Group {
-                if logged > 0 {
+                if asks {
+                    Text("You did it")
+                } else if logged > 0 {
                     CountingText(value: logged, from: 1, delay: wait + 0.1) { $0 == 1 ? "1 minute together" : "\($0) minutes together" }
                 } else {
                     Text("You sat down. That counts.")
@@ -484,10 +517,10 @@ struct SitWithMeiView: View {
             .foregroundStyle(.white)
             .multilineTextAlignment(.center)
             .arrives(0, after: wait)
-            if let tickedTitle {
-                tickedCard(tickedTitle).arrives(1, after: wait)
+            if let title = tickedTitle ?? (asks ? tickedHabit?.title : nil) {
+                tickedCard(title).arrives(1, after: wait)
             } else {
-                Text("No rush. Same time tomorrow?")
+                Text(asks ? (logged == 1 ? "1 minute together" : "\(logged) minutes together") : "No rush. Same time tomorrow?")
                     .font(Theme.font(16, .heavy))
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 16)
@@ -512,34 +545,48 @@ struct SitWithMeiView: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            // What the tick earns, as on Home.
+            if tickedTitle == nil || !asks || tickPaid {
+                HStack(spacing: 3) {
+                    Text("+5").font(Theme.font(14, .heavy, scales: false)).foregroundStyle(Theme.muted)
+                    Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
+                        .foregroundStyle(Theme.paw)
+                        .frame(width: 14, height: 14)
+                }
+                .scaleEffect(tickIn && !reduceMotion ? 1.25 : 1)
+                .animation(.spring(response: 0.3, dampingFraction: 0.5), value: tickIn)
+            }
             TickMark(p: tickIn ? 1 : 0, done: tickIn)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title): done")
+        .accessibilityLabel(tickedTitle == nil ? title : "\(title): done")
     }
 
     private func doneButtons(_ logged: Int) -> some View {
-        VStack(spacing: 12) {
+        let toTick = asks && tickedHabit != nil && tickedTitle == nil
+        let more = asks && (toTick || tickedHabit == nil)
+        return VStack(spacing: 12) {
             Button {
                 Haptics.tap()
-                dismiss()
+                if toTick { tickItOff() } else { dismiss() }
             } label: {
-                Text("Nice")
+                Text(toTick ? "Tick it off" : more ? "Done" : "Nice")
                     .font(Theme.font(18, .heavy))
                     .foregroundStyle(Theme.action)
+                    .contentTransition(.opacity)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(Capsule().fill(Color.white))
             }
             .buttonStyle(PressScale())
-            if logged >= 5 {
+            if more {
                 Button {
                     Haptics.tap()
-                    startBreak()
+                    fiveMore()
                 } label: {
-                    Text("Take a 5 minute break")
+                    Text("5 more minutes")
                         .font(Theme.font(17, .heavy))
                         .foregroundStyle(Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 52)
@@ -547,7 +594,24 @@ struct SitWithMeiView: View {
                 }
                 .buttonStyle(PressScale())
             }
+            if logged >= 5 {
+                // The break stays, quieter while there is something to choose.
+                Button {
+                    Haptics.tap()
+                    startBreak()
+                } label: {
+                    Text("Take a 5 minute break")
+                        .font(Theme.font(more ? 16 : 17, .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .frame(maxWidth: .infinity, minHeight: more ? 44 : 52)
+                        .background(Capsule().fill(more ? .clear : Theme.pill))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PressScale())
+            }
         }
+        // The same room before and after the tick, so Mei does not slide down when a button leaves.
+        .frame(minHeight: asks ? (logged >= 5 ? 176 : 120) : 0, alignment: .bottom)
         .arrives(3, after: wait + 0.35)
         .transition(Self.page)
     }
@@ -671,14 +735,32 @@ struct SitWithMeiView: View {
         scheduleNote(in: 5 * 60, body: "Break's over. Another round with Mei?")
     }
 
-    private func anotherRound() {
+    /// The goal, now that you say it is done: Home's tick, with its paws. Once only, whatever happens.
+    private func tickItOff() {
+        guard tickedTitle == nil, let habit = tickedHabit else { return }
+        tickPaid = store.tickAfterFocus(habit.id, at: last?.endDate ?? Date())
+        withAnimation(.easeInOut(duration: 0.2)) { tickedTitle = habit.title }
+        Haptics.success()
+        smile(for: 2.4)
+        if tickPaid { cheers += 1 }
+        withAnimation(reduceMotion ? nil : .linear(duration: TickMark.duration)) { tickIn = true }
+    }
+
+    private func fiveMore() { goAgain(minutes: 5) }
+    private func anotherRound() { goAgain(minutes: lastMinutes) }
+
+    /// Another round: for the same goal while it is open, else just focus.
+    private func goAgain(minutes: Int) {
         cancelEndNote()
+        let goal = tickedTitle == nil ? store.habits.first { $0.id == last?.habitID && !$0.isDoneToday } : nil
+        lastMinutes = minutes
         sitDown()
         withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) {
             breakEnd = nil
             finished = nil
             tickedTitle = nil
-            store.startFocus(task: "Just focus", habitID: nil, minutes: lastMinutes)
+            asks = false
+            store.startFocus(task: goal?.title ?? "Just focus", habitID: goal?.id, minutes: minutes)
         }
         scheduleEndNote()
         updateActivity()
@@ -690,28 +772,37 @@ struct SitWithMeiView: View {
         FocusActivity.show(end: s.endDate, pausedLeft: s.pausedRemaining, onBreak: false, task: s.task)
     }
 
-    /// Ends the session. Time up or "I'm done" ticks its habit; stopping with the X logs the minutes only.
-    private func finish(early: Bool) {
+    private enum End { case timeUp, saidDone, early }
+
+    /// Ends the session. "I'm done" ticks its habit; when the time is up you are asked first; stopping
+    /// with the X logs the minutes only.
+    private func finish(_ how: End) {
         cancelEndNote()
-        guard ending == nil, finished == nil, var last = session else { return }
-        last.pausedRemaining = last.remaining()       // the picture of it stands still
+        guard ending == nil, finished == nil, var round = session else { return }
+        last = round
+        round.pausedRemaining = round.remaining()       // the picture of it stands still
         let habit = store.habits.first { $0.id == session?.habitID }
-        let (logged, ticked) = store.endFocus(done: !early)
+        let (logged, ticked) = store.endFocus(done: how == .saidDone)
+        // Ticked meanwhile, on the widget or a reminder: shown as done, and never paid again.
+        let already = how == .timeUp && habit.map { store.isDone($0, on: round.endDate) } == true
         tickedHabit = habit
-        gladEnd = !early
+        tickPaid = ticked != nil
+        asks = how == .timeUp
+        lastMinutes = round.minutes
+        gladEnd = how != .early
         glad = false
         winding = false
         wind = 1
         tickIn = false
-        tickedTitle = ticked
+        tickedTitle = already ? habit?.title : ticked
         FocusActivity.endSoon()
         Haptics.success()
         guard !reduceMotion else {
             finished = logged
-            tickIn = ticked != nil
+            tickIn = tickedTitle != nil
             return
         }
-        ending = last
+        ending = round
         if gladEnd { withAnimation(.easeInOut(duration: 0.45)) { ringFull = true } }
         after(0.62) {
             withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) {
@@ -722,7 +813,7 @@ struct SitWithMeiView: View {
         }
         let wait = DeskScene.landing
         after(wait) { Haptics.typeTick(); if gladEnd { cheers += 1 } }
-        guard ticked != nil else { return }
+        guard tickedTitle != nil else { return }
         after(wait + 0.62) {
             Haptics.success()
             withAnimation(.linear(duration: TickMark.duration)) { tickIn = true }

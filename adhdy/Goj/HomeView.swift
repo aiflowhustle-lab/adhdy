@@ -43,6 +43,7 @@ struct HomeView: View {
     @State private var showMood = false
     @State private var showFocus = false
     @State private var focusHabit: Habit?
+    @State private var focusMinutes = 10
     @State private var openSteps: UUID?          // the habit showing its tiny steps
     @Environment(\.requestReview) private var requestReview
     /// Asked once, after the 7-day streak moment closes: a good day, never in the middle of a task.
@@ -180,7 +181,7 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showJar) { MeiJarView().environmentObject(store) }
         .fullScreenCover(isPresented: $showMood) { MoodCheckInView(go: { nav.go($0) }).environmentObject(store) }
         .fullScreenCover(isPresented: $showGood) { GoodThingView().environmentObject(store) }
-        .fullScreenCover(isPresented: $showFocus) { SitWithMeiView(startWith: focusHabit).environmentObject(store) }
+        .fullScreenCover(isPresented: $showFocus) { SitWithMeiView(startWith: focusHabit, startMinutes: focusMinutes).environmentObject(store) }
         .onReceive(NotificationCenter.default.publisher(for: .openMeiJar)) { _ in showJar = true }
         .sheet(item: $shortcut) { item in
             switch item {
@@ -1113,6 +1114,7 @@ struct HomeView: View {
                           kick: cardKicks[habit.id],
                           // Hold a card to change it (owner, 2026-12-19: straight to edit, no menu).
                           onHold: { editingHabit = habit },
+                          onStart: isToday ? { startWithMei(habit) } : nil,
                           steps: stepsControl(habit),
                           note: isToday || canFix ? store.weekLine(habit, on: day) : nil) {
                     kick(card: habit.id)
@@ -1143,6 +1145,15 @@ struct HomeView: View {
         }
         .padding(.horizontal, 4)
         .padding(.top, 6)
+    }
+
+    /// The play button on a card: Sit with Mei for that goal, two minutes picked. Starting is the hard part.
+    private func startWithMei(_ habit: Habit) {
+        guard !cheering else { return }
+        Haptics.tap()
+        focusHabit = habit
+        focusMinutes = 2
+        showFocus = true
     }
 
     /// New cards rise into place one after another, from the top; old ones step aside at once.
@@ -1204,6 +1215,7 @@ struct HomeView: View {
         Button {
             Haptics.tap()
             focusHabit = nil
+            focusMinutes = 10
             showFocus = true
         } label: {
             HStack(spacing: 14) {
@@ -1655,6 +1667,8 @@ struct ChainCard: View {
     let tilt: Double
     let kick: Kick?
     var onHold: (() -> Void)? = nil
+    /// The small play button on the icon, today's cards only.
+    var onStart: (() -> Void)? = nil
     /// Only for a habit split into tiny steps and not done: a tap opens the card, the check ticks it all.
     var steps: Steps? = nil
     /// "1 of 3 this week", for a habit done some times a week.
@@ -1701,6 +1715,20 @@ struct ChainCard: View {
 
     var body: some View {
         pressable
+            // The play button lies over the card as a button of its own: far from the tick, and VoiceOver
+            // finds it by itself.
+            .overlayPreferenceValue(StartSpot.self) { spot in
+                if let onStart, !done, let spot {
+                    GeometryReader { g in
+                        let at = g[spot]
+                        Button(action: onStart) { Color.clear.contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                            .frame(width: 52, height: 52)
+                            .position(x: at.midX, y: at.midY)
+                            .accessibilityLabel("Start \(habit.title) with \(MeiName.shown)")
+                    }
+                }
+            }
             .modifier(KickRotation(kick: kick, keys: Keyframes.swing,
                                    duration: Keyframes.swingDuration, pivotY: -24))
             .accessibilityLabel(editable ? (done ? "Mark not done: \(habit.title)" : "Mark done: \(habit.title)\(note.map { ", \($0)" } ?? "")\(stepWords)")
@@ -1745,6 +1773,20 @@ struct ChainCard: View {
                     .frame(width: 42, height: 42)
                     .background(Circle().fill(habit.tile))
                     .opacity(done ? 0.6 : 1)
+                    .overlay(alignment: .bottomTrailing) {
+                        if onStart != nil {
+                            playMark(20)
+                                .offset(x: 4, y: 3)
+                                .scaleEffect(done && !reduceMotion ? 0.4 : 1)
+                                .opacity(done ? 0 : 1)
+                                .animation(.easeOut(duration: 0.18), value: done)
+                        }
+                    }
+                    .anchorPreference(key: StartSpot.self, value: .bounds) { $0 }
+            } else if onStart != nil, !done {
+                playMark(28)                // no icon at the largest text sizes, so the mark stands alone
+                    .padding(.horizontal, -4)
+                    .anchorPreference(key: StartSpot.self, value: .bounds) { $0 }
             }
             VStack(alignment: .leading, spacing: 1) {
               Text(habit.title)
@@ -1806,6 +1848,17 @@ struct ChainCard: View {
         }
     }
 
+    private func playMark(_ size: CGFloat) -> some View {
+        Image(systemName: "play.fill")
+            .font(.system(size: size * 0.42, weight: .black))
+            .foregroundStyle(.white)
+            .offset(x: size * 0.03)
+            .frame(width: size, height: size)
+            .background(Circle().fill(Theme.action))
+            .background(Circle().fill(.white).padding(-2))
+            .accessibilityHidden(true)
+    }
+
     private var check: some View {
         TickMark(p: done ? 1 : 0, done: done)
             // Straight time: the curves are inside. Un-ticking is quick and quiet.
@@ -1816,6 +1869,12 @@ struct ChainCard: View {
                                        value: [habit.id: g.frame(in: .named(HomeView.space))])
             })
     }
+}
+
+/// Where a card's play button is.
+private struct StartSpot: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>?
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
 /// The well fills with green from its middle, the tick is drawn, and a few sparks leave it (2026-12-21;

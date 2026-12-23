@@ -198,15 +198,54 @@ final class HabitStoreTests: XCTestCase {
 
     // MARK: Sit with Mei after the app was closed
 
-    func testATimerThatRanOutWhileClosedCounts() {
+    func testATimerThatRanOutWhileClosedAsksAndNeverTicksByItself() {
         let s = HabitStore(defaults: scratch(), live: false), h = s.today[0]
         s.startFocus(task: h.title, habitID: h.id, minutes: 10)
         s.settleFocus()
-        XCTAssertNotNil(s.focusSession, "still running: Home opens it again")
         s.settleFocus(now: Date().addingTimeInterval(601))
-        XCTAssertNil(s.focusSession)
-        XCTAssertEqual(s.completions.map(\.habitID), [h.id])
+        XCTAssertNotNil(s.focusSession, "time is up: Home opens it to ask")
+        XCTAssertTrue(s.completions.isEmpty)
+        s.endFocus(now: Date().addingTimeInterval(601))
         XCTAssertEqual(s.focusLogs.map(\.minutes), [10])
+        XCTAssertTrue(s.completions.isEmpty)
+    }
+
+    func testARoundForgottenForHoursEndsQuietly() {
+        let s = HabitStore(defaults: scratch(), live: false), h = s.today[0]
+        s.startFocus(task: h.title, habitID: h.id, minutes: 2)
+        s.settleFocus(now: Date().addingTimeInterval(7 * 3600))
+        XCTAssertNil(s.focusSession)
+        XCTAssertEqual(s.focusLogs.map(\.minutes), [2])
+        XCTAssertTrue(s.completions.isEmpty)
+    }
+
+    func testTickItOffTicksAndPaysOnce() {
+        let s = HabitStore(defaults: scratch(), live: false), h = s.today[0]
+        s.startFocus(task: h.title, habitID: h.id, minutes: 2)
+        let end = Date()
+        s.endFocus(now: end)
+        let before = s.pawsEver
+        XCTAssertTrue(s.tickAfterFocus(h.id, at: end))
+        XCTAssertEqual(s.pawsEver, before + s.pawsPerHabit)
+        XCTAssertFalse(s.tickAfterFocus(h.id, at: end), "a second tap does nothing")
+        XCTAssertEqual(s.pawsEver, before + s.pawsPerHabit)
+        XCTAssertEqual(s.completions.count, 1)
+    }
+
+    func testAGoalTickedDuringTheRoundIsNotPaidAgain() {
+        let s = HabitStore(defaults: scratch(), live: false), h = s.today[0]
+        s.startFocus(task: h.title, habitID: h.id, minutes: 2)
+        s.toggle(h)
+        let paws = s.pawsEver
+        s.endFocus()
+        XCTAssertFalse(s.tickAfterFocus(h.id, at: Date()))
+        XCTAssertEqual(s.pawsEver, paws)
+        XCTAssertEqual(s.completions.count, 1)
+    }
+
+    func testTwoMinutesIsFree() {
+        XCTAssertEqual(MeiPlus.freeFocus, [2, 5, 10, 25])
+        XCTAssertFalse(MeiPlus.freeFocus.contains { MeiPlus.locksFocus($0) })
     }
 
     func testAForgottenPauseEndsWithoutATick() {

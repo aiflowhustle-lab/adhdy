@@ -682,3 +682,12 @@ Three goals are whole above the tab bar on an iPhone 17 Pro, two on an iPhone SE
 - **Mei's line keeps to one line** when it fits at 16 or 14 pt (`meiWords`), so the list does not start lower on a narrow phone.
 - **Never a zero for the streak:** `HabitStore.streakWords` is "Day 1 with <nickname>" on the first day, later "One tick starts it". The streak screen shows those words over Mei instead of a 0, hides "Best" when there is none, and has no share button at 0. Me says "One tick starts your streak", with no "Longest 0". Counting is unchanged. Test: `testNoZeroStreakOnHome`.
 - Long goal names over two lines, large text and the mood card still push the last goal down.
+
+## Start with Mei on every goal (review number 3, 2026-12-23)
+Starting is the hard part, so every open goal on today's list has a small blue play mark on the corner of its icon. It opens Sit with Mei for that goal with 2 minutes picked; one more tap starts. This replaces older lines that say a round ticks its habit by itself.
+- **The play button** (`ChainCard(onStart:)`, `StartSpot`): 52 pt to tap, over the icon at the left, far from the tick; the card is not taller. It is a button of its own over the card ("Start <goal> with Mei"). Not on done goals or other days. With the largest text sizes the icon is gone and the mark stands alone.
+- **Times:** `MeiPlus.freeFocus` = 2, 5, 10, 25, free for everyone, always. Opened from the "Sit with Mei" row it still starts on 10. The picked goal shows at the top of the setup page (`goalPill`).
+- **At 0:00 nothing ticks by itself:** "You did it", the goal, then "Tick it off" or "5 more minutes"; without a goal "Done" or "5 more minutes". The 5 minute break is a quiet third line after 5 minutes or more. "I'm done" and the last tiny step still tick, because the person said so. The X logs the minutes and never blames.
+- **Never paid twice:** `HabitStore.tickAfterFocus` does nothing when the goal was ticked meanwhile (widget, reminder); the page then shows it as done with only "Nice". The tick belongs to the day the time was up.
+- **App closed in between:** `settleFocus` keeps a round whose time is up, so Home opens it on "You did it". Over 6 hours late it ends quietly with its minutes and no tick.
+- "5 more minutes" and "Another round" stay with the same goal while it is open.
