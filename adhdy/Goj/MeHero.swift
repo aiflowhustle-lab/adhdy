@@ -344,13 +344,24 @@ struct MeRow<Trailing: View>: View {
 
     var body: some View {
         if wide && typeSize > .xLarge {
-            VStack(alignment: .leading, spacing: 8) {
-                row { EmptyView() }
-                trailing().padding(.leading, 30 + gap)
+            under
+        } else if wide && note == nil {
+            // Beside the title only when the title stays on one line ("Mei's place" broke in two).
+            ViewThatFits(in: .horizontal) {
+                row(trailing)
+                under
             }
         } else {
             row(trailing)
         }
+    }
+
+    private var under: some View {
+        VStack(alignment: .leading, spacing: note == nil ? -8 : 8) {       // a title alone leaves air under it
+            row { EmptyView() }
+            trailing().padding(.leading, 30 + gap)
+        }
+        .padding(.bottom, note == nil ? 8 : 0)
     }
 
     /// Tighter at the accessibility text sizes: a long word needs the room ("support" broke on a small phone).

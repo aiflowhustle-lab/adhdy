@@ -66,6 +66,14 @@ struct SettingsView: View {
                 }
                 .padding(.bottom, 28)
             }
+            // Cards fade out under the title instead of being cut in a straight line.
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                    Color.black
+                }
+                .ignoresSafeArea(edges: .bottom)
+            }
         }
         .background(MeSky())
         // Start over sends the app back to the welcome: close this screen first.

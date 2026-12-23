@@ -177,7 +177,7 @@ struct MeSettingsCard: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 150)
+                    .frame(width: 124)
                 }, wide: true)
                 .accessibilityElement(children: .combine)
                 VStack(alignment: .leading, spacing: 6) {
