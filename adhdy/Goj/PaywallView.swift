@@ -331,7 +331,7 @@ struct PaywallView: View {
                                               : "Your free days end on \(end.formatted(long)).",
                           bell: day != nil)
                 .frame(maxWidth: .infinity)
-                .frame(height: Phone.small ? 316 : Self.row > 70 ? 376 : 340)
+                .frame(height: Phone.small ? 316 : Self.row > 70 ? 430 : 386)
                 .padding(.horizontal, 6)
             Spacer(minLength: 12)
             bigButton(day == nil ? "See the plans" : "Remind me") {

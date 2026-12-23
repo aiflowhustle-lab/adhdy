@@ -14,7 +14,10 @@ struct TrialTimeline: View {
     var message: String
     var bell: Bool
 
-    static let size = CGSize(width: 362, height: 336)
+    /// Air between Mei's message and the line below (owner, 2026-12-22: "push the timeline a little down
+    /// and the notification up"). None on the smallest phones, where there is no room for it.
+    static let air = Phone.small ? 0.0 : 48.0
+    static let size = CGSize(width: 362, height: 336 + air)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.distantFuture
@@ -34,7 +37,7 @@ struct TrialTimeline: View {
                     }
                 }
             }
-            .overlay { RisingHearts(trigger: hearts).position(x: Story.stop[1], y: 118) }
+            .overlay { RisingHearts(trigger: hearts).position(x: Story.stop[1], y: 118 + Self.air) }
             .frame(width: Self.size.width, height: Self.size.height)
             .scaleEffect(k)
             .frame(width: g.size.width, height: g.size.height)
@@ -104,8 +107,8 @@ struct TrialTimelineWarmUp: View {
 
 private enum Story {
     static let stop: [Double] = [58, 181, 304]
-    static let line = 244.0                    // where the line runs; Mei's feet are just above it
-    static let feet = 226.0
+    static let line = 244.0 + TrialTimeline.air                    // where the line runs; Mei's feet are just above it
+    static let feet = 226.0 + TrialTimeline.air
 
     struct Hop { var from, to, x0, x1, up: Double }
     static let hops = [Hop(from: 0.55, to: 0.95, x0: -95, x1: 58, up: 58),
