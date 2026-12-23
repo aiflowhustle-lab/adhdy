@@ -104,7 +104,7 @@ struct CloseButton: View {
                 .font(.system(size: 14, weight: .heavy))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color(hex: 0xEEF8FD)))
+                .background(Circle().fill(Theme.periWash))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Close")
@@ -291,7 +291,7 @@ struct EditableList: View {
                         } label: {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(item.isDoneToday ? Theme.sky : Color(hex: 0xF4FAFE))
+                                    .fill(item.isDoneToday ? Theme.sky : Theme.rowFill)
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                                     .strokeBorder(item.isDoneToday ? Theme.sky : Theme.chipLine, lineWidth: 2)
                                 if item.isDoneToday {

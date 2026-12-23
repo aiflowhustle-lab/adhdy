@@ -97,7 +97,7 @@ struct GojTabBar: View {
         }
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(onPeri ? Color.white.opacity(0.92) : Theme.periWash)
+                .fill(Theme.periWash)
                 .matchedGeometryEffect(id: selection, in: bar, isSource: false)
                 .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: selection)
         }
@@ -106,23 +106,12 @@ struct GojTabBar: View {
         .frame(height: Self.height)
         .frame(maxWidth: .infinity)
         .background(
-            ZStack {
-                // Home's bar is the page's own periwinkle, a touch lighter, so the screen is one
-                // colour world (owner vs Finch, 2026-12-09). Me keeps the white bar, which fades in
-                // over the blue one: two half-clear bars would let the page show through.
-                Theme.peri.overlay(Color.white.opacity(0.12))
-                    .shadow(color: Color(hex: 0x2F45A8, opacity: 0.18), radius: 14, x: 0, y: -4)
-                if !onPeri {
-                    Color.white
-                        .shadow(color: Theme.accentBottom.opacity(0.10), radius: 16, x: 0, y: -4)
-                }
-            }
+            // The same white bar on every tab (owner, 2026-12-23: dark icons on Home's blue bar looked black).
+            Color.white
+                .shadow(color: Theme.periShadow, radius: 14, x: 0, y: -4)
             .ignoresSafeArea(.container, edges: .bottom)
         )
-        .animation(.easeInOut(duration: 0.2), value: onPeri)
     }
-
-    private var onPeri: Bool { selection == .home }
 
     private struct Hop {
         var tall = 1.0
@@ -137,16 +126,14 @@ struct GojTabBar: View {
             selection = tab
         } label: {
             VStack(spacing: 3) {
-                // Quests has one picture (the owner's sparkle), greyed when it isn't selected.
+                // Blue when picked, the greyed blue when not: no black, no other colour in the bar.
                 Image(tab == .wheel ? "tab-chores" : tab.icon(selected: selected))
-                    .renderingMode(onPeri && !selected ? .template : .original)     // plain navy on Home's blue bar
+                    .renderingMode(selected ? .original : .template)
                     .resizable()
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.tabIcon)
                     .scaledToFit()
                     .frame(width: 28, height: 28)
-                    .saturation(tab == .wheel && !selected && !onPeri ? 0.15 : 1)
-                    .opacity(tab == .wheel && !selected && !onPeri ? 0.8 : 1)
-                    .colorMultiply(onPeri && selected ? Theme.peri : .white)      // the pale house, deep enough for its white tile
+                    .colorMultiply(selected && tab == .home ? Theme.peri : .white)      // the pale house, deep enough for its tile
                     // A picked icon ducks and hops once.
                     .keyframeAnimator(initialValue: Hop(), trigger: hops[tab, default: 0]) { icon, h in
                         icon.scaleEffect(x: h.wide, y: h.tall, anchor: .bottom).offset(y: h.up)
@@ -171,7 +158,7 @@ struct GojTabBar: View {
                     }
                 Text(tab.rawValue)
                     .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
-                    .foregroundStyle(onPeri ? Theme.ink : (selected ? Theme.action : Theme.muted))
+                    .foregroundStyle(selected ? Theme.action : Theme.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }

@@ -139,7 +139,7 @@ struct MoodCheckInView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+            Theme.bluePage
                 .ignoresSafeArea()
             VStack(spacing: 0) {
                 topRow
@@ -148,7 +148,7 @@ struct MoodCheckInView: View {
                     VStack(spacing: 0) {
                         Text("How do you feel today?")
                             .font(Theme.font(28, .black))
-                            .foregroundStyle(Theme.ink)
+                            .foregroundStyle(Theme.onBlue)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
@@ -246,9 +246,9 @@ struct MoodCheckInView: View {
             }
             Text(line)
                 .font(Theme.font(17, .heavy))
-                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .onPill()
                 .frame(minHeight: 24)
                 .id(line)
                 .transition(.asymmetric(insertion: .opacity, removal: .identity))   // never two lines at once

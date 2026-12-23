@@ -103,7 +103,7 @@ enum Mood: String, CaseIterable, Identifiable, Codable {
 
     var color: Color {
         switch self {
-        case .sparky: return Theme.sky
+        case .sparky: return Color(hex: 0x3FA9F5)
         case .okay: return Color(hex: 0x9BE3C9)
         case .foggy: return Color(hex: 0xC9B6F0)
         case .scattered: return Color(hex: 0xFFD66B)

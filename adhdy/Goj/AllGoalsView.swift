@@ -31,10 +31,9 @@ struct AllGoalsView: View {
                         HStack(spacing: 8) {
                             Image(group.time.icon).resizable().frame(width: 22, height: 22)
                                 .accessibilityHidden(true)
-                            Text(group.time.rawValue.uppercased())
-                                .font(Theme.font(13, .black))
-                                .kerning(1.2)
-                                .foregroundStyle(Theme.ink)
+                            Text(group.time.rawValue)
+                                .font(Theme.font(19, .heavy))
+                                .foregroundStyle(Theme.onBlue)
                                 .accessibilityAddTraits(.isHeader)
                         }
                         .padding(.top, 6)
@@ -50,7 +49,7 @@ struct AllGoalsView: View {
             .padding(.bottom, 120)
         }
         .background(
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+            Theme.bluePage
                 .ignoresSafeArea()
         )
         .overlay(alignment: .bottom) { addButton }
@@ -68,12 +67,12 @@ struct AllGoalsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("My goals")
                     .font(Theme.font(30, .black))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onBlue)
                     .accessibilityAddTraits(.isHeader)
                 Text(store.habits.count == 1 ? "1 goal. Tap it to change it."
                      : "\(store.habits.count) goals. Tap one to change it.")
                     .font(Theme.font(14, .bold))
-                    .foregroundStyle(Theme.ink)
+                    .onPill()
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -197,7 +196,7 @@ struct AllGoalsView: View {
                 .accessibilityHidden(true)
             Text("No goals yet. Add a tiny one.")
                 .font(Theme.font(16, .heavy))
-                .foregroundStyle(Theme.ink)
+                .onPill()
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)

@@ -36,7 +36,7 @@ struct StreakView: View {
                     // No big zero: Mei, and how it begins.
                     Text("One tick starts it")
                         .font(Theme.font(32, .black, scales: false))
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.onBlue)
                         .padding(.top, 18)
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -71,23 +71,23 @@ struct StreakView: View {
             .background { UpAndDownOnly() }
             .background(alignment: .top) {
                 VStack(spacing: 0) {
-                    LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+                    Theme.bluePage
                         .frame(height: 420)
-                    Theme.peri
+                    Color(hex: 0x6480F2)
                 }
             }
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .background {
             // Only seen when the page is pulled past its ends: periwinkle above, white below.
-            VStack(spacing: 0) { Theme.periLight; Color.white }
+            VStack(spacing: 0) { Theme.peri; Color.white }
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $showKeepsakes) { SouvenirShelfView(keepsakesFirst: true).environmentObject(store) }
         .overlay(alignment: .top) {
             // Keeps the page from scrolling under the clock.
             Color.clear.frame(height: 0)
-                .background(Theme.periLight.ignoresSafeArea(edges: .top))
+                .background(Theme.peri.ignoresSafeArea(edges: .top))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -203,7 +203,7 @@ struct StreakView: View {
         VStack(spacing: -22) {
             CountingText(value: ready ? store.streak : 0, arrived: { if ready, store.streak > 0 { greeting() } }) { "\($0)" }
                 .font(Theme.font(92, .black, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
                 .keyframeAnimator(initialValue: 1.0, trigger: landed) { number, size in
                     number.scaleEffect(size, anchor: .bottom)
                 } keyframes: { _ in
@@ -213,7 +213,7 @@ struct StreakView: View {
                 .background { LandingSparks(trigger: landed) }
             Text(store.streak == 1 ? "day in a row" : "days in a row")
                 .font(Theme.font(20, .heavy, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
         }
         .shadow(color: Theme.periShadow, radius: 8, y: 4)
         .contentShape(Rectangle())

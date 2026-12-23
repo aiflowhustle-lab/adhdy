@@ -252,7 +252,7 @@ struct WheelCat: View {
     private var speechBubble: some View {
         Text(bubble)
             .font(Theme.font(bubbleSize, .black, scales: false))
-            .foregroundStyle(Color(hex: 0x1C1C1E))
+            .foregroundStyle(Theme.ink)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 14)

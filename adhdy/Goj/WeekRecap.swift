@@ -184,17 +184,17 @@ private struct WeekRecapPoster: View {
         VStack(spacing: 4) {
             Text("My week with Mei")
                 .font(Theme.font(28, .black, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
             Text(recap.range)
                 .font(Theme.font(15, .bold, scales: false))
-                .foregroundStyle(Theme.ink)
+                .onPill()
                 .padding(.bottom, 14)
             WeekRecapCard(recap: recap)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 30)
         .frame(width: 390)
-        .background(LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom))
+        .background(Theme.bluePage)
     }
 }
 
@@ -210,7 +210,7 @@ struct WeekRecapView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+            Theme.bluePage
                 .ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack {
@@ -240,13 +240,13 @@ struct WeekRecapView: View {
                 Spacer(minLength: 12)
                 Text(soFar ? "Your week so far" : "Your week with \(MeiName.shown)")
                     .font(Theme.font(32, .black))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onBlue)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                 Text(recap.range)
                     .font(Theme.font(16, .bold))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.top, 2)
+                    .onPill()
+                    .padding(.top, 4)
                     .padding(.bottom, 18)
                 WeekRecapCard(recap: recap)
                     .padding(.horizontal, 22)

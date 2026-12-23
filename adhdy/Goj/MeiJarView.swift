@@ -39,7 +39,7 @@ struct MeiJarView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+            Theme.bluePage
                 .ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 18) {
@@ -89,7 +89,7 @@ struct MeiJarView: View {
             Spacer()
             Text("\(MeiName.shown)'s jar")
                 .font(Theme.font(22, .black))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.onBlue)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Color.clear.frame(width: 44, height: 44)        // keeps the title in the middle
@@ -105,9 +105,9 @@ struct MeiJarView: View {
             }
             Text(line)
                 .font(Theme.font(16, .heavy))
-                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .onPill()
                 .id(line)
                 .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: reduceMotion ? 0 : 8)).animation(.easeOut(duration: 0.25).delay(0.13)),
                                         removal: .opacity.animation(.easeIn(duration: 0.1))))
@@ -186,13 +186,13 @@ struct MeiJarView: View {
     private var jarList: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(notes.isEmpty ? "The jar is empty" : "In the jar")
-                .font(Theme.font(18, .black))
-                .foregroundStyle(Theme.ink)
+                .font(Theme.font(19, .black))
+                .foregroundStyle(Theme.onBlue)
                 .accessibilityAddTraits(.isHeader)
             if notes.isEmpty {
                 Text("Your head's clear for now. Nice.")
                     .font(Theme.font(15, .bold))
-                    .foregroundStyle(Theme.ink)
+                    .onPill()
             }
             ForEach(notes) { note in
                 NoteRow(note: note,

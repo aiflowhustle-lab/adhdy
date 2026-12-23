@@ -209,9 +209,9 @@ struct AddHabitView: View {
 
     var body: some View {
         ScrollViewReader { page in form(page) }
-            .overlay(alignment: .top) { StatusBarCover().opacity(leaving == nil ? 1 : 0) }      // the card never runs under the clock
+            .overlay(alignment: .top) { StatusBarCover(top: Theme.peri).opacity(leaving == nil ? 1 : 0) }      // the card never runs under the clock
             .background(
-                LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom)
+                Theme.bluePage
                     .ignoresSafeArea()
                     .opacity(leaving == nil ? 1 : 0)
             )
@@ -341,11 +341,11 @@ struct AddHabitView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(editing == nil ? "New goal" : "Edit goal")
                     .font(Theme.font(30, .black))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.onBlue)
                     .accessibilityAddTraits(.isHeader)
                 Text("Keep it tiny. One small thing.")
                     .font(Theme.font(14, .bold))
-                    .foregroundStyle(Theme.ink)
+                    .onPill()
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -537,10 +537,9 @@ struct AddHabitView: View {
 
     private func ideasSection(_ page: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("IDEAS FROM MEI")
-                .font(Theme.font(13, .black))
-                .kerning(1.2)
-                .foregroundStyle(Theme.ink)
+            Text("Ideas from Mei")
+                .font(Theme.font(19, .heavy))
+                .foregroundStyle(Theme.onBlue)
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {

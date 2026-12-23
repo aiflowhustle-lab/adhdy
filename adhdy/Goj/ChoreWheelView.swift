@@ -7,11 +7,11 @@ import SwiftUI
 
 /// Colours from the Chore Wheel design (owner's pick; outside the app's usual sky-blue family).
 enum WheelColors {
-    static let ink = Color(hex: 0x1A1A1A)
+    static let ink = Theme.ink
     // Our blue, not black (owner, 2026-12-17: the design's black pills were another app's look).
     static let button = Theme.action
     static let buttonOff = Color(hex: 0xAEBDF2)
-    static let caption = Color(hex: 0x6E6E78)
+    static let caption = Theme.muted
     static let badgeOuter = Theme.action
     static let badgeInner = Color(hex: 0x5873E3)
     static let resultBand = Color(hex: 0xE8EDFE)

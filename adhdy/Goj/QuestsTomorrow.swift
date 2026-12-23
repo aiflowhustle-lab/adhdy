@@ -25,7 +25,7 @@ struct QuestsTomorrow: View {
                     .padding(.top, 22)
                     Text(waiting.isEmpty ? "That's all for today." : waiting.count == 1 ? "This one can still be done." : "These can still be done.")
                         .font(Theme.font(19, .heavy))
-                        .foregroundStyle(Theme.ink)
+                        .onPill()
                         .multilineTextAlignment(.center)
                         .padding(.top, 20)
                     if waiting.isEmpty { Spacer(minLength: 0) } else { list(waiting) }
