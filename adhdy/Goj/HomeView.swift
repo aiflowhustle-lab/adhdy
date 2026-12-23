@@ -470,7 +470,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(PressScale())
                     .position(x: w - 30 * sx - 30, y: floorY - 27)
-                    .accessibilityLabel("Souvenir shelf, \(store.souvenirs.count) of \(Souvenir.all.count)")
+                    .accessibilityLabel("Souvenir shelf, \(store.souvenirs.count) of \(Souvenir.shown(store.souvenirs.count))")
                 }
 
                 // Mei's mood of the day: its props beside Mei (pack 25), today only, not at night.

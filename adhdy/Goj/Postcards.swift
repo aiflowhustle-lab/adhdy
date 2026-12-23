@@ -23,8 +23,18 @@ extension Souvenir {
         "Everything there is sweet. I only ate a little. Okay, a lot.",
         "The wind took my hat twice. I got it back both times.",
         "The sky turned green and pink. I wished you could see it.",
+        "I helped keep the light on. A boat waved at me.",
+        "The flowers are taller than me. I got lost, but happily.",
+        "Everyone lives in a teapot. I had tea in a house. I think.",
+        "The fireflies followed me home. Well, almost home.",
+        "It is so quiet there. I could hear my own tail.",
+        "The cave glows all by itself. I said hi, and it said hi back.",
+        "I sat on the bridge until the petals covered me.",
+        "Snow on my ears, warm water on my belly. Best bath ever.",
+        "I went up in a balloon. Our house looks very small from there.",
+        "A real castle, on a cloud. I had the best nap of my life.",
     ]
-    /// After the tenth place: short trips close to home, a different line each time.
+    /// After the last place: short trips close to home, a different line each time.
     static func homeStory(trip: Int) -> String {
         let lines = ["A short trip this time. I missed home a little.",
                      "I went the long way, just to see the view.",
@@ -72,7 +82,7 @@ struct PostcardRow: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(alignment: .top, spacing: 12) {
-            ForEach(Array(Souvenir.all.enumerated()), id: \.element.id) { i, souvenir in
+            ForEach(Array(Souvenir.all.prefix(Souvenir.shown(have)).enumerated()), id: \.element.id) { i, souvenir in
               Group {
                 if i < have {
                     Button {

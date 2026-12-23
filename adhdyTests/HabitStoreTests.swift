@@ -428,7 +428,13 @@ final class HabitStoreTests: XCTestCase {
         var days = 0
         while s.tripIndex < 10 { s.addPaws(5); s.addPaws(5); s.addPaws(15); s.addPaws(5); days += 1 }   // three habits, the bonus, a mood
         XCTAssertTrue((38...45).contains(days), "\(days) days")
+        while s.tripIndex < Souvenir.all.count { s.addPaws(5); s.addPaws(5); s.addPaws(15); s.addPaws(5); days += 1 }
+        XCTAssertTrue((108...120).contains(days), "both maps: \(days) days")
         XCTAssertEqual(s.pawsEver, days * 30)
+        s.openGifts()
+        XCTAssertEqual(s.souvenirs.count, 20)
+        s.addPaws(Trip.costAfter)
+        XCTAssertEqual(s.souvenirs.count, 20, "after the last place no new one comes")
     }
 
     func testEveryDotIsFoundOnceEvenAfterUnticking() {
@@ -851,7 +857,14 @@ final class HabitStoreTests: XCTestCase {
 
     func testEveryPlaceHasATripStory() {
         XCTAssertEqual(Souvenir.stories.count, Souvenir.all.count)
-        for place in Souvenir.all { XCTAssertFalse(place.story.isEmpty) }
+        for place in Souvenir.all {
+            XCTAssertFalse(place.story.isEmpty)
+            let stop = "Stop" + place.place.replacingOccurrences(of: " ", with: "")
+            for name in [place.asset, place.postcard, stop] { XCTAssertNotNil(UIImage(named: name), name) }
+        }
+        XCTAssertEqual(Set(RoadFind.things.flatMap { $0 }).count, RoadFind.things.flatMap { $0 }.count, "every find is its own")
+        XCTAssertEqual([Souvenir.shown(0), Souvenir.shown(9), Souvenir.shown(10)], [10, 10, 20])
+        for h in FriendHello.all { XCTAssertNotNil(UIImage(named: h.scene), h.scene) }
     }
 
     func testABreakHoldsTheStreakAndEnds() {

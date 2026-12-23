@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Goj's journey (Pack 8, 2026-12-09): the ten places as stops on one winding path that climbs the
+/// Goj's journey (Pack 8, 2026-12-09): the places as stops on one winding path that climbs the
 /// screen, Home at the bottom. Goj stands on the path where the paws have taken him: every paw moves
 /// him a little toward the next place, so the level bar's numbers become a walk you can see.
 /// Stops he has been to show their postcard (a tap opens it big); a stop whose gift is not opened
@@ -20,14 +20,21 @@ struct JourneyView: View {
     private static let mapSize = CGSize(width: 1206, height: 6100)
     private static let sky = Color(hex: 0xA3B6FB)           // the picture's top 150 px
 
-    /// The eleven clearings on the painted road, in the picture's pixels: Home, then the ten places.
-    private static let stops: [CGPoint] = [
+    /// One map: its pictures, the eleven clearings on its road (where it starts, then ten places) and
+    /// the four painted dots between each two, bottom to top, in the picture's pixels (`map.txt`).
+    /// A trip is five equal steps (`Trip`), and every dot Mei stepped on is a find to tap.
+    private struct RoadMap {
+        let art: String             // JourneyMap, JourneyMapBottom and JourneyFront, each plus this
+        let start: String           // the first clearing's sticker
+        let startLabel: String
+        let stops: [CGPoint]
+        let dots: [[CGPoint]]
+    }
+    /// The second map, across the sea, is pack 32 (`design/goj-journey/sea/`).
+    private static let maps = [
+      RoadMap(art: "", start: "StopHome", startLabel: "Home, where the journey starts", stops: [
         CGPoint(x: 603, y: 5720), CGPoint(x: 930, y: 5250), CGPoint(x: 300, y: 4800), CGPoint(x: 760, y: 4230), CGPoint(x: 240, y: 3700), CGPoint(x: 900, y: 3250), CGPoint(x: 420, y: 2700), CGPoint(x: 960, y: 2180), CGPoint(x: 260, y: 1680), CGPoint(x: 820, y: 1160), CGPoint(x: 603, y: 620),
-    ]
-
-    /// The four small dots painted between each two clearings (from `map.txt`), bottom to top:
-    /// a trip is five equal steps (`Trip`), and every dot Mei stepped on is a find to tap.
-    private static let dots: [[CGPoint]] = [
+      ], dots: [
         [CGPoint(x: 847, y: 5673), CGPoint(x: 972, y: 5615), CGPoint(x: 1076, y: 5522), CGPoint(x: 1111, y: 5390)],
         [CGPoint(x: 655, y: 5194), CGPoint(x: 483, y: 5150), CGPoint(x: 311, y: 5092), CGPoint(x: 169, y: 4997)],
         [CGPoint(x: 589, y: 4776), CGPoint(x: 771, y: 4730), CGPoint(x: 908, y: 4604), CGPoint(x: 945, y: 4421)],
@@ -38,7 +45,38 @@ struct JourneyView: View {
         [CGPoint(x: 633, y: 2170), CGPoint(x: 418, y: 2130), CGPoint(x: 205, y: 2078), CGPoint(x: 87, y: 1904)],
         [CGPoint(x: 527, y: 1602), CGPoint(x: 692, y: 1579), CGPoint(x: 839, y: 1487), CGPoint(x: 950, y: 1366)],
         [CGPoint(x: 563, y: 1088), CGPoint(x: 422, y: 1015), CGPoint(x: 330, y: 891), CGPoint(x: 375, y: 748)],
+      ]),
+      RoadMap(art: "2", start: "StopHarbour", startLabel: "The harbour, where the second journey starts", stops: [
+        CGPoint(x: 603, y: 5720), CGPoint(x: 280, y: 5260), CGPoint(x: 880, y: 4790), CGPoint(x: 350, y: 4300), CGPoint(x: 930, y: 3760), CGPoint(x: 520, y: 3230), CGPoint(x: 250, y: 2680), CGPoint(x: 860, y: 2210), CGPoint(x: 380, y: 1700), CGPoint(x: 900, y: 1170), CGPoint(x: 603, y: 620),
+      ], dots: [
+        [CGPoint(x: 427, y: 5754), CGPoint(x: 254, y: 5712), CGPoint(x: 154, y: 5570), CGPoint(x: 166, y: 5392)],
+        [CGPoint(x: 532, y: 5256), CGPoint(x: 786, y: 5264), CGPoint(x: 1024, y: 5177), CGPoint(x: 1071, y: 4936)],
+        [CGPoint(x: 632, y: 4770), CGPoint(x: 385, y: 4798), CGPoint(x: 169, y: 4682), CGPoint(x: 158, y: 4439)],
+        [CGPoint(x: 603, y: 4307), CGPoint(x: 853, y: 4327), CGPoint(x: 1056, y: 4189), CGPoint(x: 1078, y: 3940)],
+        [CGPoint(x: 643, y: 3718), CGPoint(x: 358, y: 3751), CGPoint(x: 152, y: 3580), CGPoint(x: 247, y: 3320)],
+        [CGPoint(x: 788, y: 3176), CGPoint(x: 943, y: 2967), CGPoint(x: 788, y: 2764), CGPoint(x: 522, y: 2700)],
+        [CGPoint(x: 185, y: 2503), CGPoint(x: 287, y: 2345), CGPoint(x: 472, y: 2281), CGPoint(x: 668, y: 2254)],
+        [CGPoint(x: 1061, y: 2112), CGPoint(x: 1055, y: 1879), CGPoint(x: 858, y: 1756), CGPoint(x: 619, y: 1724)],
+        [CGPoint(x: 159, y: 1602), CGPoint(x: 177, y: 1359), CGPoint(x: 391, y: 1229), CGPoint(x: 645, y: 1194)],
+        [CGPoint(x: 1058, y: 1084), CGPoint(x: 1065, y: 895), CGPoint(x: 962, y: 737), CGPoint(x: 793, y: 649)],
+      ]),
     ]
+    /// Places on one map.
+    private static let perMap = Souvenir.perMap
+    /// The map the person turned to; nil is the one Mei is on.
+    @State private var turnedTo: Int?
+    private var meiMap: Int { min(state.trips / Self.perMap, Self.maps.count - 1) }
+    private var page: Int { turnedTo ?? meiMap }
+    private var road: RoadMap { Self.maps[page] }
+    private var meiIsHere: Bool { page == meiMap }
+    /// Trips finished before this map starts.
+    private var before: Int { page * Self.perMap }
+
+    private func turn() {
+        Haptics.tap()
+        openFind = nil
+        withAnimation(.easeInOut(duration: reduceMotion ? 0.2 : 0.35)) { turnedTo = page == 0 ? 1 : 0 }
+    }
 
     // Trips finished, postcards in hand, paws into the trip he is on.
     private var state: (trips: Int, cards: Int, paws: Int) {
@@ -58,7 +96,7 @@ struct JourneyView: View {
         state.trips == store.tripIndex ? store.dotsFound : Trip.dotsPassed(paws: state.paws, trip: state.trips)
     }
     private var finds: [RoadFind] {
-        (0..<min(state.trips + 1, count)).flatMap { t in
+        (before..<max(before, min(state.trips + 1, before + Self.perMap))).flatMap { t in
             (0..<(t < state.trips ? Trip.dots : found)).map { RoadFind(trip: t, dot: $0) }
         }
     }
@@ -79,6 +117,8 @@ struct JourneyView: View {
                         map(width: g.size.width)
                             .padding(.top, 60)          // the header covers the map's plain sky
                     }
+                    .id(page)                           // a turned map opens at its own place
+                    .transition(.opacity)
                     .ignoresSafeArea(edges: .bottom)    // the map runs to the very bottom of the screen
                     .onAppear {
                         reader.scrollTo("goj", anchor: .bottom)
@@ -86,7 +126,7 @@ struct JourneyView: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                             reader.scrollTo("goj", anchor: .bottom)
                         }
-                        guard !reduceMotion else { arrived = true; return }
+                        guard !reduceMotion, !arrived else { arrived = true; return }
                         withAnimation(.easeInOut(duration: 1.1).delay(0.35)) { arrived = true }
                         // The newest find of this trip shows its name as Mei gets there.
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
@@ -131,6 +171,21 @@ struct JourneyView: View {
             .padding(.leading, 12)
             .padding(.top, 30)
         }
+        // Once Mei has crossed the sea, the other map is one tap away.
+        .overlay(alignment: .topTrailing) {
+            if state.trips >= Self.perMap {
+                Button(action: turn) {
+                    Image(systemName: "map.fill")
+                        .font(.system(size: 17, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(.white.opacity(0.28)))
+                }
+                .accessibilityLabel(page == 0 ? "See the second map" : "See the first map")
+                .padding(.trailing, 12)
+                .padding(.top, 30)
+            }
+        }
         .padding(.bottom, 12)
         .background(
             LinearGradient(stops: [.init(color: Self.sky, location: 0),
@@ -142,7 +197,7 @@ struct JourneyView: View {
     }
 
     private var headline: String {
-        if done { return "All ten places. What a traveller." }
+        if done { return "All twenty places. What a traveller." }
         let left = max(0, cost - state.paws)
         let place = Souvenir.all[state.trips].place
         if state.paws == 0 { return "Next stop: \(place)" }
@@ -153,17 +208,17 @@ struct JourneyView: View {
 
     private func scale(_ width: CGFloat) -> CGFloat { width / Self.mapSize.width }
 
-    /// Where stop `i` sits (0 is Home, at the bottom).
+    /// Where this map's stop `i` sits (0 is where it starts, at the bottom).
     private func point(_ i: Int, width: CGFloat) -> CGPoint {
-        let p = Self.stops[min(max(i, 0), Self.stops.count - 1)], k = scale(width)
+        let p = road.stops[min(max(i, 0), road.stops.count - 1)], k = scale(width)
         return CGPoint(x: p.x * k, y: p.y * k)
     }
 
     /// The point a share `t` of the way from stop `i` to the next, going from dot to dot.
     private func spot(from i: Int, at t: CGFloat, width: CGFloat) -> CGPoint {
-        guard i < Self.dots.count else { return point(i, width: width) }
+        guard road.dots.indices.contains(i) else { return point(i, width: width) }
         let k = scale(width)
-        let pts = [point(i, width: width)] + Self.dots[i].map { CGPoint(x: $0.x * k, y: $0.y * k) } + [point(i + 1, width: width)]
+        let pts = [point(i, width: width)] + road.dots[i].map { CGPoint(x: $0.x * k, y: $0.y * k) } + [point(i + 1, width: width)]
         let f = min(max(t, 0), 1) * CGFloat(pts.count - 1)
         let n = min(Int(f), pts.count - 2), part = f - CGFloat(n)
         return CGPoint(x: pts[n].x + (pts[n + 1].x - pts[n].x) * part, y: pts[n].y + (pts[n + 1].y - pts[n].y) * part)
@@ -176,10 +231,10 @@ struct JourneyView: View {
         let walked = done ? 0 : CGFloat(state.paws) / CGFloat(cost)
         // Goj starts one stride back and walks up to where he is.
         let shown = arrived ? walked : max(0, walked - 0.22)
-        let here = done ? point(count, width: width) : spot(from: trips, at: shown, width: width)
+        let here = done || !meiIsHere ? point(Self.perMap, width: width) : spot(from: trips - before, at: shown, width: width)
 
         return ZStack(alignment: .topLeading) {
-            Image("JourneyMap")
+            Image("JourneyMap" + road.art)
                 .resizable()
                 .frame(width: width, height: height)
                 // Under the map its own last row of pixels carries on, so pulling the page up never
@@ -187,7 +242,7 @@ struct JourneyView: View {
                 // Under the map its own last row of pixels carries on, so pulling the page up never
                 // shows a band of sky under it (owner, 2026-12-09, as on Home).
                 .overlay(alignment: .bottom) {
-                    Image("JourneyMapBottom")
+                    Image("JourneyMapBottom" + road.art)
                         .resizable()
                         .frame(width: width, height: 700)
                         .offset(y: 699)
@@ -198,7 +253,7 @@ struct JourneyView: View {
                 // 2026-12-09, as on Finch's map).
                 .overlay(alignment: .bottom) {
                     GeometryReader { m in
-                        Image("JourneyFront")
+                        Image("JourneyFront" + road.art)
                             .resizable()
                             .frame(width: width, height: 240 * k)
                             .offset(y: max(0, UIScreen.main.bounds.height - m.frame(in: .global).maxY))
@@ -225,22 +280,24 @@ struct JourneyView: View {
                 }
                 .buttonStyle(PressScale())
                 .accessibilityLabel("\(MeiName.shown) found \(find.thing)")
-                .position(x: Self.dots[find.trip][find.dot].x * k, y: Self.dots[find.trip][find.dot].y * k)
+                .position(x: road.dots[find.trip - before][find.dot].x * k, y: road.dots[find.trip - before][find.dot].y * k)
             }
 
             home.position(point(0, width: width))
-            ForEach(1...count, id: \.self) { i in
-                stop(i).position(point(i, width: width))
+            ForEach(1...Self.perMap, id: \.self) { i in
+                stop(before + i).position(point(i, width: width))
             }
 
+            if meiIsHere {
             // Goj on the road, his feet on it.
             GojDressed(wearing: store.worn)
                 .frame(width: 72, height: 76)
                 .shadow(color: Color(hex: 0x2B2F7A, opacity: 0.3), radius: 5, x: 0, y: 4)
-                .position(x: here.x + (!done && shown == 0 ? (here.x < width / 2 ? 46 : -46) : 0), y: here.y - (done ? 96 : 26))      // at the end he stands above the last place
+                .position(x: here.x + (!done && shown == 0 ? (here.x < width / 2 ? 1 : -1) * (trips == before ? 58 : 46) : 0), y: here.y - (done ? 96 : 26))      // at the end he stands above the last place
                 .allowsHitTesting(false)
-                .accessibilityLabel(done ? "\(MeiName.shown) has been to all ten places"
+                .accessibilityLabel(done ? "\(MeiName.shown) has been to all twenty places"
                                          : "\(MeiName.shown) is \(state.paws) of \(cost) paws along the way to \(Souvenir.all[trips].place)")
+            }
             if let find = openFind { findLabel(find, width: width) }
 
             // What the screen scrolls to. (`position` would make it as big as the whole map.)
@@ -252,7 +309,7 @@ struct JourneyView: View {
 
     /// What was found, on a white pill under its dot (Mei stands above it), kept inside the screen.
     private func findLabel(_ find: RoadFind, width: CGFloat) -> some View {
-        let k = scale(width), p = Self.dots[find.trip][find.dot]
+        let k = scale(width), p = road.dots[find.trip - before][find.dot]
         return Text(find.thing.prefix(1).uppercased() + find.thing.dropFirst())
             .font(Theme.font(14, .heavy, scales: false))
             .foregroundStyle(Theme.ink)
@@ -281,9 +338,9 @@ struct JourneyView: View {
     }
 
     private var home: some View {
-        sticker("StopHome", i: 0)
+        sticker(road.start, i: 0)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Home, where the journey starts")
+            .accessibilityLabel(road.startLabel)
     }
 
     @ViewBuilder

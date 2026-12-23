@@ -99,7 +99,7 @@ struct HelloCard: View {
         ZStack {
             ForEach(worn.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit() }
             GojHomeRig(eyes: eyes ?? hello.eyes, act: act ?? hello.act, wear: worn.filter { $0.slot != .floor }.map(\.layer),
-                       happy: !still && (act ?? hello.act).glad, moving: !still, autoBlink: true, blush: blush ?? hello.blush)
+                       happy: !still && (act ?? hello.act).glad, moving: !still, autoBlink: true, blush: blush ?? hello.blush, ownMoon: false)
         }
         .compositingGroup()
     }
@@ -251,7 +251,7 @@ struct FriendHelloView: View {
             .padding(.horizontal, 18)
             .padding(.top, 8)
             Text("Say hello to a friend")
-                .font(Theme.font(Phone.small ? 25 : 30, .black, scales: false))
+                .font(Theme.font(Phone.small ? 21 : 30, .black, scales: false))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -293,7 +293,13 @@ struct FriendHelloView: View {
             file = nil
             try? await Task.sleep(nanoseconds: 450_000_000)
             guard !Task.isCancelled else { return }
-            file = HelloCard.file(hello, words: words, from: from, worn: store.worn)
+            // Making it can fail while the app is not in front (a system box over it at that moment),
+            // which left "Send it" doing nothing: try again until it is there.
+            while !Task.isCancelled {
+                file = HelloCard.file(hello, words: words, from: from, worn: store.worn)
+                if file != nil { return }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
         }
         .onAppear {
             withAnimation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.7).delay(0.12)) { here = true }

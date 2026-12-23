@@ -501,7 +501,7 @@ enum OutfitID: String, Codable, CaseIterable, Identifiable {
 }
 
 /// What Goj brings back from a trip (owner's 10 pictures, 2026-12-09, design/goj-souvenirs).
-/// Trip N gives `Souvenir.all[N - 1]`; after the tenth the places repeat and no new one comes.
+/// Trip N gives `Souvenir.all[N - 1]`; places 11 to 20 (pack 32) are on the second map. After the last no new one comes.
 struct Souvenir: Identifiable, Equatable {
     var place: String
     var asset: String
@@ -518,7 +518,22 @@ struct Souvenir: Identifiable, Equatable {
         Souvenir(place: "Candy Canyon", asset: "SouvenirCandyCanyon"),
         Souvenir(place: "Windy Dunes", asset: "SouvenirWindyDunes"),
         Souvenir(place: "Aurora Bay", asset: "SouvenirAuroraBay"),
+        Souvenir(place: "Lighthouse Rock", asset: "SouvenirLighthouseRock"),
+        Souvenir(place: "Sunflower Fields", asset: "SouvenirSunflowerFields"),
+        Souvenir(place: "Teapot Town", asset: "SouvenirTeapotTown"),
+        Souvenir(place: "Firefly Marsh", asset: "SouvenirFireflyMarsh"),
+        Souvenir(place: "Bamboo Valley", asset: "SouvenirBambooValley"),
+        Souvenir(place: "Crystal Cave", asset: "SouvenirCrystalCave"),
+        Souvenir(place: "Blossom Bridge", asset: "SouvenirBlossomBridge"),
+        Souvenir(place: "Hot Spring Hills", asset: "SouvenirHotSpringHills"),
+        Souvenir(place: "Balloon Valley", asset: "SouvenirBalloonValley"),
+        Souvenir(place: "Sky Castle", asset: "SouvenirSkyCastle"),
     ]
+    /// Places on one map.
+    static let perMap = 10
+    /// How many places to show or count for someone with `have` of them: the second map's ten stay
+    /// out of sight until the first ten are done, so the shelf is never a long row of empty shapes.
+    static func shown(_ have: Int) -> Int { have < perMap ? perMap : all.count }
 }
 
 // MARK: - Day status for the streak card

@@ -112,7 +112,7 @@ final class HabitStore: ObservableObject {
     let batchSize = 3                                 // habits shown at once
     let trips = Souvenir.all.map(\.place)
 
-    /// Souvenirs on the shelf: one per finished trip whose gift has been opened, up to all ten.
+    /// Souvenirs on the shelf: one per finished trip whose gift has been opened, up to all twenty.
     var souvenirs: [Souvenir] {
         #if DEBUG
         if let forced = UserDefaults.standard.object(forKey: "debug.souvenirs") as? String, let n = Int(forced) {

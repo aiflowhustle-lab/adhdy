@@ -2,12 +2,15 @@ import SwiftUI
 
 /// How long each trip is, and the small things Mei finds on the way (owner, 2026-12-16: the journey
 /// was over after about ten days of daily use). The first trip stays one good day; the later ones
-/// grow, so the ten places last about six weeks. Each road between two places has four painted dots:
+/// grow, so the first ten places last about six weeks. Ten more came on 2026-12-22 (pack 32, the
+/// second map across the sea): about ten weeks more. Each road between two places has four painted dots:
 /// stepping on one is a find, with a line and a few stars, so a long trip never feels empty.
 enum Trip {
-    /// Paws for each of the ten trips (1225 in all: about six weeks at 25 to 30 paws a day).
+    /// Paws for each trip: 1225 for the first map (about six weeks at 25 to 30 paws a day), 2225 for
+    /// the second. Never change the first ones: saves count paws into the current trip.
     /// Always a multiple of 25, so every dot sits on whole paws.
-    static let costs = [25, 50, 75, 100, 125, 150, 150, 175, 175, 200]
+    static let costs = [25, 50, 75, 100, 125, 150, 150, 175, 175, 200,
+                        200, 200, 200, 200, 225, 225, 225, 250, 250, 250]
     /// After the last place, until there are new ones.
     static let costAfter = 100
 
@@ -47,5 +50,15 @@ struct RoadFind: Equatable, Identifiable {
         ["a striped candy", "a jar of honey", "a gummy bear", "a warm cookie"],
         ["a long kite ribbon", "a desert flower", "a tiny cactus", "a smooth wooden bead"],
         ["a green marble", "a silver bell", "a small wooden boat", "a friendly seal"],
+        ["a coil of rope", "a white seagull", "an old ship's wheel", "a light far away"],
+        ["a yellow petal", "a busy bumblebee", "a scarecrow with a big smile", "a handful of seeds"],
+        ["a silver spoon", "a sugar cube", "a kind old baker", "a cup with no handle"],
+        ["a singing frog", "a long green reed", "a dragonfly", "a tiny glowing light"],
+        ["a bamboo flute", "a sleepy panda", "a quiet waterfall", "a very big green leaf"],
+        ["an echo that says hello", "a purple stone", "a friendly bat", "a very small dragon"],
+        ["a paper fan", "a golden fish", "a wish on a ribbon", "a pink petal"],
+        ["a warm towel", "a monkey in the bath", "a round snowball", "a wooden bucket"],
+        ["a loose balloon string", "a bird's nest", "a bit of wind in a jar", "a hill shaped like a cat"],
+        ["a big old key", "a knight's lost glove", "a cloud you can sit on", "a door with a cat flap"],
     ]
 }

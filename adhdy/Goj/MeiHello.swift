@@ -29,7 +29,7 @@ enum MeiHello {
     struct Facts: Equatable {
         var tickedToday = false
         var giftWaiting = false
-        var nextPlace: String?          // nil once all ten places are reached
+        var nextPlace: String?          // nil once all twenty places are reached
         var pawsLeft = 0                // to that place
         var findIsClose = false         // one habit reaches the next dot on the road
         var streak = 0

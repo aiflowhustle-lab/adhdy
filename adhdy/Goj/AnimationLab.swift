@@ -29,7 +29,7 @@ struct AnimationLabView: View {
             case .streak100: return "Streak, 100 days"
             case .streak365: return "Streak, one year"
             case .trip: return "Trip done, gift"
-            case .tripLast: return "Trip done, after the tenth"
+            case .tripLast: return "Trip done, after the last place"
             case .hug: return "Hug"
             case .week: return "Your week"
             case .questDone: return "Quest done"

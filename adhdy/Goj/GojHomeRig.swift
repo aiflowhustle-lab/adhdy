@@ -58,6 +58,8 @@ struct GojHomeRig: View {
     var blush = false
     /// Off when Mei is moved around by a scene that draws the shadow on the floor itself.
     var shadow = true
+    /// Off where the picture behind already has a moon (the hello card "Rest today").
+    var ownMoon = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.stageCovered) private var covered
@@ -218,7 +220,7 @@ struct GojHomeRig: View {
                         .modifier(Lift(px: 34 + coin.bob))      // the chubby raised arm ends by his cheek (pack 22)
                 }
                 part("HomeRigBodyNoArm" + fur)
-                if let moon { part("HomeRigMoon").rotationEffect(.degrees(moon), anchor: at(63, 80)) }
+                if ownMoon, let moon { part("HomeRigMoon").rotationEffect(.degrees(moon), anchor: at(63, 80)) }
                 if !armOverFace && !noArms {
                     part("HomeRigArmL" + left + fur)
                         .rotationEffect(.degrees(leftTurn), anchor: left == "Hip" ? at(78, 332) : at(88, 338))
