@@ -658,6 +658,18 @@ final class HabitStore: ObservableObject {
         rests(inWeekOf: day, asOf: now).weekly
     }
 
+    /// The very first day with Mei: "0 day streak" is no hello.
+    var isFirstDay: Bool { Calendar.current.isDateInToday(startDate) }
+
+    /// Home's streak pill. Never a zero, and never about a streak that ended (2026-12-23).
+    var streakWords: String {
+        switch streak {
+        case 0: return isFirstDay ? "Day 1 with \(MeiName.shown)" : "One tick starts it"
+        case 1: return "1 day streak"
+        default: return "\(streak) day streak"
+        }
+    }
+
     /// The days of that week without a tick that keep the streak: first the free ones a "3 times a week"
     /// habit leaves, then the weekly rest day.
     private func rests(inWeekOf day: Date, asOf now: Date) -> (free: [Date], weekly: Date?) {

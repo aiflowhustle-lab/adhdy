@@ -30,8 +30,16 @@ struct StreakView: View {
                 topBar
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
-                hero
-                    .padding(.top, 2)
+                if store.streak > 0 {
+                    hero.padding(.top, 2)
+                } else {
+                    // No big zero: Mei, and how it begins.
+                    Text("One tick starts it")
+                        .font(Theme.font(32, .black, scales: false))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.top, 18)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 meiOnStage
                     .padding(.top, 12)
                 chips
@@ -176,7 +184,8 @@ struct StreakView: View {
             }
             .accessibilityLabel("Close")
             Spacer()
-            ShareLink(item: store.streak == 1 ? "I'm on a 1 day streak with Mei." : "I'm on a \(store.streak) day streak with Mei.") {
+            if store.streak > 0 {
+              ShareLink(item: store.streak == 1 ? "I'm on a 1 day streak with Mei." : "I'm on a \(store.streak) day streak with Mei.") {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Theme.ink)
@@ -184,6 +193,7 @@ struct StreakView: View {
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.pill))
             }
             .accessibilityLabel("Share your streak")
+            }
         }
     }
 
@@ -217,7 +227,7 @@ struct StreakView: View {
 
     private var line: String {
         store.streak > 0 ? "Small steps every day.\nI'm proud of you."
-                         : "One tiny thing today\nand we start again."
+                         : "One tiny thing today.\nNo rush."
     }
 
     private var meiOnStage: some View {
@@ -259,19 +269,22 @@ struct StreakView: View {
     private var chips: some View {
         let left = store.restDaysLeftThisWeek
         return HStack(spacing: 10) {
-            Button(action: tapBest) {
-                chip(icon: "glossy-star", title: "Best",
-                     value: store.longestStreak == 1 ? "1 day" : "\(store.longestStreak) days", move: .turn, beat: beats[0])
+            if store.longestStreak > 0 {
+                Button(action: tapBest) {
+                    chip(icon: "glossy-star", title: "Best",
+                         value: store.longestStreak == 1 ? "1 day" : "\(store.longestStreak) days", move: .turn, beat: beats[0])
+                }
+                    .buttonStyle(PressScale())
+                    .arrives(1, after: 0.1)
+                    .accessibilityLabel("Longest: \(store.longestStreak) days")
             }
-                .buttonStyle(PressScale())
-                .arrives(1, after: 0.1)
-                .accessibilityLabel("Longest: \(store.longestStreak) days")
             Button(action: tapRest) {
                 chip(icon: "glossy-moon", title: "Rest day", value: left > 0 ? "1 left this week" : "Used this week",
                      faded: left == 0, move: .sway, beat: beats[1])
             }
                 .buttonStyle(PressScale())
                 .arrives(2, after: 0.1)
+                .frame(maxWidth: store.longestStreak > 0 ? .infinity : 230)
                 .accessibilityLabel(left > 0 ? "Rest day: one left this week. Miss one day a week and your streak stays."
                                              : "Rest day used this week. Miss one day a week and your streak stays.")
         }

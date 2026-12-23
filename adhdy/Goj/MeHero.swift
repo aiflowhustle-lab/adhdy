@@ -167,13 +167,19 @@ struct MeStreakBanner: View {
         HStack(spacing: 0) {
             Color.clear.frame(width: 26)
             VStack(alignment: .leading, spacing: 3) {
-                CountingText(value: store.streak, from: min(Self.counted, store.streak), delay: 0.25) { "\($0) day streak" }
+                Group {
+                    if store.streak > 0 {
+                        CountingText(value: store.streak, from: min(Self.counted, store.streak), delay: 0.25) { "\($0) day streak" }
+                    } else {
+                        Text("One tick starts your streak")
+                    }
+                }
                     .onDisappear { Self.counted = store.streak }
                     .font(Theme.font(26, .black))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text("Longest \(store.longestStreak) · \(store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "rest day used")")
+                Text(facts)
                     .font(Theme.font(15, .bold))
                     .foregroundStyle(.white.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
@@ -191,7 +197,14 @@ struct MeStreakBanner: View {
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(store.streak) day streak, longest \(store.longestStreak)")
+        .accessibilityLabel(store.streak > 0 ? "\(store.streak) day streak, longest \(store.longestStreak)"
+                                             : "One tick starts your streak. \(facts)")
+    }
+
+    /// No "Longest 0".
+    private var facts: String {
+        let rest = store.restDaysLeftThisWeek == 1 ? "1 rest day left" : "rest day used"
+        return store.longestStreak > 0 ? "Longest \(store.longestStreak) · \(rest)" : rest.prefix(1).uppercased() + rest.dropFirst()
     }
 }
 

@@ -674,3 +674,11 @@ White words on the light periwinkle were 2 to 3:1. The sky, shapes, sizes and wo
 - **Tab bar on Home:** the chosen tab is a white tile with the house in our blue; the other icons and all labels are navy. Me's white bar is unchanged.
 - Insights: "See all goals" is `Theme.action`; the small grey words are a deeper grey.
 - Left alone on purpose: the paywall, the wheel, the mood of the day, the big celebrations. Sit with Mei's page is a deeper blue: big words stay white there, small ones are on a pill.
+
+## Goals first on Home, and no big zeros (review number 2, 2026-12-23)
+Three goals are whole above the tab bar on an iPhone 17 Pro, two on an iPhone SE (it was two and one). This replaces older lines about `roomAir`, the streak pill at the left and "two habits show".
+- **The room is shorter, Mei and the cards are not smaller:** `HomeView.roomAir` is 60 pt on small phones, else the screen's height minus 802, between 58 and 110. The art and every flight follow it. On a small phone "Today" is 31 pt.
+- **The streak pill sits beside the menu, at the right:** with the shorter wall the pieces over the window (`Decor.Spot.left`) hang where it was. Don't move it back to the left.
+- **Mei's line keeps to one line** when it fits at 16 or 14 pt (`meiWords`), so the list does not start lower on a narrow phone.
+- **Never a zero for the streak:** `HabitStore.streakWords` is "Day 1 with <nickname>" on the first day, later "One tick starts it". The streak screen shows those words over Mei instead of a 0, hides "Best" when there is none, and has no share button at 0. Me says "One tick starts your streak", with no "Longest 0". Counting is unchanged. Test: `testNoZeroStreakOnHome`.
+- Long goal names over two lines, large text and the mood card still push the last goal down.

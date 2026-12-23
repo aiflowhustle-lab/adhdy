@@ -313,6 +313,25 @@ final class HabitStoreTests: XCTestCase {
     // MARK: Big streak days
 
     /// A store with those ticks where a streak of `shown` days was celebrated on day `on`.
+    /// Home's streak pill says words instead of a zero (2026-12-23).
+    func testNoZeroStreakOnHome() {
+        let new = HabitStore(defaults: scratch(), live: false)
+        XCTAssertEqual(new.streak, 0)
+        XCTAssertEqual(new.streakWords, "Day 1 with \(MeiName.shown)")
+        let ago = { (d: Int) in Calendar.current.date(byAdding: .day, value: -d, to: Date())! }
+        func words(_ days: [Int]) -> String {
+            let defaults = scratch(), id = UUID()
+            let snap = HabitStore.Snapshot(habits: [], completions: days.map { Completion(habitID: id, date: ago($0)) },
+                                           paws: 0, tripIndex: 0, giftsReady: 0, startDate: ago(20))
+            defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+            return HabitStore(defaults: defaults, live: false).streakWords
+        }
+        XCTAssertEqual(words([]), "One tick starts it")
+        XCTAssertEqual(words([12, 11, 10]), "One tick starts it")
+        XCTAssertEqual(words([0]), "1 day streak")
+        XCTAssertEqual(words([1, 0]), "2 day streak")
+    }
+
     private func store(ticked days: [Int], shown: Int, on: Int? = nil) -> HabitStore {
         let defaults = scratch()
         let id = UUID()

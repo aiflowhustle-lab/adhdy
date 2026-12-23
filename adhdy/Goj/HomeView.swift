@@ -273,15 +273,17 @@ struct HomeView: View {
                 // The week strip left Home on 2026-12-09 so Goj is the first thing on the page
                 // (`WeekStrip` is kept in its file); the streak screen has the calendar.
                 streakLabel
-                    .padding(.leading, 14)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(CardPress(animate: !reduceMotion))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+            .accessibilityLabel(store.streakWords)
             .accessibilityHint("Opens your streak calendar")
             .accessibilityAddTraits(.isButton)
+            // Beside the menu, not at the left: with the shorter wall the pieces over the window hang there.
+            .padding(.trailing, 62)
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.top, 6)                  // the streak stays at the top (owner, 2026-12-09)
             // The owner's menu icon at the top right opens Settings (2026-12-11).
             .overlay(alignment: .trailing) {
@@ -307,18 +309,15 @@ struct HomeView: View {
                 .padding(.top, Self.roomAir)   // upper wall or high sky, so Goj stands near the middle
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             levelBar
-                .padding(.top, 8)                // on the plain floor, clear of the rug
-                .padding(.bottom, 8)
-            Text(cheer ?? line)
-                .font(Theme.font(16, .heavy))
+                .padding(.top, 4)                // on the plain floor, clear of the rug
+                .padding(.bottom, 4)
+            meiWords(cheer ?? line)
                 .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 // The floor behind it changes with the hour: neither white nor navy reads on all of them.
                 .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.pill))
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 14)
                 .id(cheer ?? line)
                 // The old words are gone before the new ones show, so two lines never mix.
                 .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
@@ -331,11 +330,22 @@ struct HomeView: View {
         }
     }
 
-    /// "N day streak" above the week strip.
+    /// One line whenever it fits, a touch smaller if that is what it takes, so the goals start higher.
+    private func meiWords(_ words: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(words).font(Theme.font(16, .heavy)).lineLimit(1)
+            Text(words).font(Theme.font(14, .heavy)).lineLimit(1)
+            Text(words).font(Theme.font(16, .heavy))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// "N day streak" at the top; words instead of a zero.
     private var streakLabel: some View {
         HStack(spacing: 6) {
             SoftPaw().fill(Theme.action).frame(width: 16, height: 16)
-            Text(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+            Text(store.streakWords)
                 .font(Theme.font(14, .heavy, scales: false))
                 .foregroundStyle(Theme.ink)
             Image(systemName: "chevron.right")
@@ -346,7 +356,7 @@ struct HomeView: View {
         .frame(height: 32)
         .background(Capsule().fill(Theme.pill))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
+        .accessibilityLabel(store.streakWords)
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -463,9 +473,9 @@ struct HomeView: View {
     /// Goj on Home: 20% smaller than the first 175 x 185 (owner, 2026-12-08).
     static let gojSize = CGSize(width: 140, height: 148)
     static let sceneHeight: CGFloat = 172
-    /// The room's upper wall (high shelf, skylight) or high sky above the streak label, so Goj stands
-    /// near the middle of the screen and two habits show (owner's own pulled-down screenshot).
-    static let roomAir: CGFloat = Phone.small ? 98 : 146     // a small phone needs the room for habits
+    /// The wall or sky between the streak pill and the scene. Goals come first (2026-12-23): only as much
+    /// as leaves three of them whole above the tab bar (two on a small phone); it was 146 and 98.
+    static let roomAir: CGFloat = Phone.small ? 60 : min(110, max(58, UIScreen.main.bounds.height - 802))
 
     private var scene: some View {
         GeometryReader { geo in
@@ -783,7 +793,7 @@ struct HomeView: View {
                 withAnimation(.easeInOut(duration: 0.25)) { day = cal.startOfDay(for: Date()) }
             } label: {
                 Text(dayTitle)
-                    .font(Theme.font(38, .black))
+                    .font(Theme.font(Phone.small ? 31 : 38, .black))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -854,8 +864,8 @@ struct HomeView: View {
 
         }
         .padding(.horizontal, 24)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.top, 2)
+        .padding(.bottom, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
