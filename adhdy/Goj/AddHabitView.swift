@@ -307,9 +307,9 @@ struct AddHabitView: View {
                     } label: {
                         Text("Delete this habit")
                             .font(Theme.font(15, .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Capsule(style: .continuous).fill(.white.opacity(0.18)))
+                            .background(Capsule(style: .continuous).fill(Theme.pill))
                     }
                     .buttonStyle(PressScale())
                     .padding(.top, 16)
@@ -340,11 +340,11 @@ struct AddHabitView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(editing == nil ? "New goal" : "Edit goal")
                     .font(Theme.font(30, .black))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text("Keep it tiny. One small thing.")
                     .font(Theme.font(14, .bold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -354,9 +354,9 @@ struct AddHabitView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white.opacity(0.22)))
+                    .background(Circle().fill(Theme.pill))
             }
             .buttonStyle(PressScale())
             .accessibilityLabel("Close")
@@ -539,7 +539,7 @@ struct AddHabitView: View {
             Text("IDEAS FROM MEI")
                 .font(Theme.font(13, .black))
                 .kerning(1.2)
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -588,17 +588,17 @@ struct AddHabitView: View {
                             .background(Circle().fill(.white))
                         Text(idea.title)
                             .font(Theme.font(17, .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Text(idea.duration)
                             .font(Theme.font(13, .bold))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(Theme.ink)
                     }
                     .padding(.horizontal, 12)
                     .frame(minHeight: 66)
-                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.white.opacity(0.18)))
+                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.pill))
                 }
                 .buttonStyle(PressScale())
                 .remembers(idea.title, in: box)

@@ -163,9 +163,9 @@ struct JourneyView: View {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white.opacity(0.28)))
+                    .background(Circle().fill(Theme.pill))
             }
             .accessibilityLabel("Close")
             .padding(.leading, 12)
@@ -177,9 +177,9 @@ struct JourneyView: View {
                 Button(action: turn) {
                     Image(systemName: "map.fill")
                         .font(.system(size: 17, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .frame(width: 44, height: 44)
-                        .background(Circle().fill(.white.opacity(0.28)))
+                        .background(Circle().fill(Theme.pill))
                 }
                 .accessibilityLabel(page == 0 ? "See the second map" : "See the first map")
                 .padding(.trailing, 12)

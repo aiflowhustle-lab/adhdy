@@ -241,9 +241,9 @@ struct FriendHelloView: View {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 17, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .frame(width: 44, height: 44)
-                        .background(Circle().fill(.white.opacity(0.22)))
+                        .background(Circle().fill(Theme.pill))
                 }
                 .accessibilityLabel("Close")
                 Spacer()
@@ -252,7 +252,7 @@ struct FriendHelloView: View {
             .padding(.top, 8)
             Text("Say hello to a friend")
                 .font(Theme.font(Phone.small ? 21 : 30, .black, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 20)
@@ -271,7 +271,7 @@ struct FriendHelloView: View {
             } label: {
                 Label(own == nil ? "Write your own words" : "Change your words", systemImage: "pencil")
                     .font(Theme.font(16, .heavy, scales: false))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(minHeight: 44)
                     .padding(.horizontal, 16)
                     .contentShape(Rectangle())
@@ -338,10 +338,10 @@ struct FriendHelloView: View {
                         Button { pick(h) } label: {
                             Text(h.name)
                                 .font(Theme.font(15, .heavy, scales: false))
-                                .foregroundStyle(on ? Theme.action : .white)
+                                .foregroundStyle(on ? .white : Theme.ink)
                                 .padding(.horizontal, 16)
                                 .frame(height: 44)
-                                .background(Capsule().fill(on ? .white : .white.opacity(0.2)))
+                                .background(Capsule().fill(on ? Theme.action : Theme.pill))
                         }
                         .buttonStyle(PressScale())
                         .accessibilityAddTraits(on ? .isSelected : [])

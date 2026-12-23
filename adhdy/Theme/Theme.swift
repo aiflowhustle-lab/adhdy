@@ -48,7 +48,9 @@ enum Theme {
     static let periLight  = Color(hex: 0x86A2F8)    // top of the page gradient
     static let periWash   = Color(hex: 0xE8EDFE)    // pale tiles on white (avatar, gift, tab)
     static let periShadow = Color(hex: 0x2F45A8, opacity: 0.22)  // card shadow on periwinkle
-    static let periInset  = Color(hex: 0x3F5BD0, opacity: 0.42)  // pressed-in rows on periwinkle
+    static let periInset  = Color(hex: 0x3F5BD0, opacity: 0.66)  // pressed-in rows on periwinkle: white words on it are 4.5:1
+    /// Pills and round buttons on periwinkle, always with `ink` on them: white on a pale pill was 2.5:1 (2026-12-23).
+    static let pill       = Color.white.opacity(0.8)
     /// Filled pieces on Me (tabs, notebook footers, the clip): a lighter, brighter periwinkle than
     /// `action`, which read as heavy there. White text on it must be 14 pt bold or bigger (3.3:1 at the top).
     static let periSoft = LinearGradient(colors: [Color(hex: 0x6B86F6), Color(hex: 0x5B74F0)], startPoint: .top, endPoint: .bottom)

@@ -99,7 +99,7 @@ struct InsightsView: View {
 
     static let page = Color(hex: 0xF5F6FA)
     static let dot = Color(hex: 0xDDE1EA)
-    static let faint = Color(hex: 0x8E9AAD)
+    static let faint = Color(hex: 0x54718C)     // small grey words, still 4.5:1 on the page
 
     var body: some View {
         let data = InsightData(store: store, span: span)
@@ -213,7 +213,7 @@ struct InsightsView: View {
             Button { Haptics.tap(); openGoals() } label: {
                 Text("See all goals")
                     .font(Theme.font(16, .heavy))
-                    .foregroundStyle(Self.faint)
+                    .foregroundStyle(Theme.action)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(PressScale())

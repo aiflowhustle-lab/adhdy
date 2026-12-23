@@ -35,7 +35,7 @@ struct GoodThingView: View {
                         .padding(.top, 4)
                     Text(line.isEmpty ? (asking ? "Big or tiny. A warm drink counts." : "I'm keeping this one safe.") : line)
                         .font(Theme.font(16, .bold))
-                        .foregroundStyle(.white.opacity(0.92))
+                        .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
                         .id(line)
                         .transition(.opacity)
@@ -68,15 +68,15 @@ struct GoodThingView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color.white.opacity(0.22)))
+                    .background(Circle().fill(Theme.pill))
             }
             .accessibilityLabel("Close")
             Spacer()
             Text("Good things")
                 .font(Theme.font(22, .black))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Color.clear.frame(width: 44, height: 44)
@@ -163,7 +163,7 @@ struct GoodThingView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Before")
                 .font(Theme.font(20, .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .padding(.leading, 4)
             ForEach(past.prefix(60)) { thing in
                 VStack(alignment: .leading, spacing: 2) {
@@ -234,7 +234,7 @@ struct GoodThingRow: View {
                         .foregroundStyle(.white)
                     Text("Tell \(MeiName.shown). One line is enough.")
                         .font(Theme.font(13, .bold))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(.white)
                 }
                 Spacer(minLength: 0)
             }

@@ -34,7 +34,7 @@ struct AllGoalsView: View {
                             Text(group.time.rawValue.uppercased())
                                 .font(Theme.font(13, .black))
                                 .kerning(1.2)
-                                .foregroundStyle(.white.opacity(0.9))
+                                .foregroundStyle(Theme.ink)
                                 .accessibilityAddTraits(.isHeader)
                         }
                         .padding(.top, 6)
@@ -68,12 +68,12 @@ struct AllGoalsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("My goals")
                     .font(Theme.font(30, .black))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text(store.habits.count == 1 ? "1 tiny thing. Tap it to change it."
                      : "\(store.habits.count) tiny things. Tap one to change it.")
                     .font(Theme.font(14, .bold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -84,10 +84,10 @@ struct AllGoalsView: View {
                 } label: {
                     Text(sorting ? "Done" : "Order")
                         .font(Theme.font(14, .heavy))
-                        .foregroundStyle(sorting ? Theme.action : .white)
+                        .foregroundStyle(sorting ? Theme.action : Theme.ink)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .background(Capsule().fill(.white.opacity(sorting ? 1 : 0.22)))
+                        .background(Capsule().fill(sorting ? Color.white : Theme.pill))
                 }
                 .buttonStyle(PressScale())
                 .accessibilityLabel(sorting ? "Done changing the order" : "Change the order")
@@ -98,9 +98,9 @@ struct AllGoalsView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white.opacity(0.22)))
+                    .background(Circle().fill(Theme.pill))
             }
             .buttonStyle(PressScale())
             .accessibilityLabel("Close")
@@ -197,7 +197,7 @@ struct AllGoalsView: View {
                 .accessibilityHidden(true)
             Text("Nothing here yet. Add one tiny thing.")
                 .font(Theme.font(16, .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)

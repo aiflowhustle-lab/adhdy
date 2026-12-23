@@ -273,7 +273,7 @@ struct HomeView: View {
                 // The week strip left Home on 2026-12-09 so Goj is the first thing on the page
                 // (`WeekStrip` is kept in its file); the streak screen has the calendar.
                 streakLabel
-                    .padding(.leading, 22)
+                    .padding(.leading, 14)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -308,19 +308,22 @@ struct HomeView: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             levelBar
                 .padding(.top, 8)                // on the plain floor, clear of the rug
-                .padding(.bottom, 12)
+                .padding(.bottom, 8)
             Text(cheer ?? line)
                 .font(Theme.font(16, .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                // The floor behind it changes with the hour: neither white nor navy reads on all of them.
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.pill))
+                .padding(.horizontal, 20)
                 .id(cheer ?? line)
                 // The old words are gone before the new ones show, so two lines never mix.
                 .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
                                         removal: .opacity.animation(.easeOut(duration: 0.1))))
                 .accessibilityLabel("\(MeiName.shown) says: \(cheer ?? line)")
-                .padding(.bottom, 6)
         }
         .overlay {
             ConfettiBurst(trigger: confetti)
@@ -331,15 +334,17 @@ struct HomeView: View {
     /// "N day streak" above the week strip.
     private var streakLabel: some View {
         HStack(spacing: 6) {
-            SoftPaw().fill(.white).frame(width: 16, height: 16)
+            SoftPaw().fill(Theme.action).frame(width: 16, height: 16)
             Text(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
                 .font(Theme.font(14, .heavy, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .heavy))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(Theme.ink)
         }
-        .shadow(color: Color(hex: 0x2F45A8, opacity: 0.45), radius: 3, x: 0, y: 1)   // the room's pale wall
+        .padding(.horizontal, 12)
+        .frame(height: 32)
+        .background(Capsule().fill(Theme.pill))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(store.streak == 1 ? "1 day streak" : "\(store.streak) day streak")
         .accessibilityAddTraits(.isHeader)
@@ -362,10 +367,10 @@ struct HomeView: View {
             HStack(spacing: 8) {
                 Text("Lv.\(level)")
                     .font(Theme.font(14, .black, scales: false))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.3))
+                        Capsule().fill(Theme.peri.opacity(0.28))
                         // Paws are the page's one warm colour: the bar fills in gold.
                         Capsule().fill(LinearGradient(colors: [Color(hex: 0xFFD27A), Theme.paw],
                                                       startPoint: .leading, endPoint: .trailing))
@@ -386,7 +391,7 @@ struct HomeView: View {
                 HStack(spacing: 3) {
                     Text("\(value)/\(cost)")
                         .font(Theme.font(14, .heavy, scales: false))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .monospacedDigit()
                         .contentTransition(.numericText(value: Double(value)))
                     Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
@@ -406,7 +411,7 @@ struct HomeView: View {
             .padding(.horizontal, 14)
             .frame(height: 40)                   // medium: was 32 tall in a 270 pt row (owner, 2026-12-11)
             .background(
-                Capsule().fill(Color.white.opacity(0.18))
+                Capsule().fill(Theme.pill)
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
             )
             .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
@@ -965,10 +970,10 @@ struct HomeView: View {
                             .rotationEffect(.degrees(showMore ? 180 : 0))
                             .accessibilityHidden(true)
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 18)
                     .frame(minHeight: 36)
-                    .background(Capsule().fill(Color.white.opacity(0.18)))
+                    .background(Capsule().fill(Theme.pill))
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
@@ -988,10 +993,10 @@ struct HomeView: View {
                             .font(.system(size: 11, weight: .heavy))
                             .accessibilityHidden(true)
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 18)
                     .frame(minHeight: 36)
-                    .background(Capsule().fill(Color.white.opacity(0.18)))
+                    .background(Capsule().fill(Theme.pill))
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
@@ -1071,10 +1076,10 @@ struct HomeView: View {
                     .font(.system(size: 11, weight: .heavy))
                     .accessibilityHidden(true)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.ink)
             .padding(.horizontal, 18)
             .frame(minHeight: 36)
-            .background(Capsule().fill(Color.white.opacity(0.18)))
+            .background(Capsule().fill(Theme.pill))
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -1204,7 +1209,7 @@ struct HomeView: View {
                         .foregroundStyle(.white)
                     Text("Hard to start? \(MeiName.shown) works beside you.")
                         .font(Theme.font(13, .bold))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(.white)
                 }
                 Spacer(minLength: 0)
             }

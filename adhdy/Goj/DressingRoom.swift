@@ -114,15 +114,15 @@ struct ClosetView: View {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white.opacity(0.24)))
+                    .background(Circle().fill(Theme.pill))
             }
             .accessibilityLabel("Close")
             Spacer()
             Text("\(MeiName.shown)'s closet")
                 .font(Theme.font(20, .black, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             HStack(spacing: 5) {
@@ -182,10 +182,10 @@ struct ClosetView: View {
                         Image("tab-home-on").resizable().scaledToFit().frame(width: 22, height: 22)
                         Text("Room").font(Theme.font(14, .heavy, scales: false))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 12)
                     .frame(height: 40)
-                    .background(Capsule().fill(.white.opacity(0.24)))
+                    .background(Capsule().fill(Theme.pill))
                     .frame(minHeight: 44)
                 }
                 .buttonStyle(PressScale())
@@ -207,9 +207,9 @@ struct ClosetView: View {
                     } label: {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: 16, weight: .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                             .frame(width: 44, height: 44)
-                            .background(Circle().fill(.white.opacity(0.24)))
+                            .background(Circle().fill(Theme.pill))
                     }
                     .buttonStyle(PressScale())
                     .accessibilityLabel("Take everything off")

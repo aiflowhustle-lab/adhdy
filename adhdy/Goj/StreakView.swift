@@ -170,18 +170,18 @@ struct StreakView: View {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white.opacity(0.22)))
+                    .background(Circle().fill(Theme.pill))
             }
             .accessibilityLabel("Close")
             Spacer()
             ShareLink(item: store.streak == 1 ? "I'm on a 1 day streak with Mei." : "I'm on a \(store.streak) day streak with Mei.") {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 48, height: 44)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.22)))
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.pill))
             }
             .accessibilityLabel("Share your streak")
         }
@@ -193,7 +193,7 @@ struct StreakView: View {
         VStack(spacing: -22) {
             CountingText(value: ready ? store.streak : 0, arrived: { if ready, store.streak > 0 { greeting() } }) { "\($0)" }
                 .font(Theme.font(92, .black, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .keyframeAnimator(initialValue: 1.0, trigger: landed) { number, size in
                     number.scaleEffect(size, anchor: .bottom)
                 } keyframes: { _ in
@@ -203,7 +203,7 @@ struct StreakView: View {
                 .background { LandingSparks(trigger: landed) }
             Text(store.streak == 1 ? "day in a row" : "days in a row")
                 .font(Theme.font(20, .heavy, scales: false))
-                .foregroundStyle(.white.opacity(0.95))
+                .foregroundStyle(Theme.ink)
         }
         .shadow(color: Theme.periShadow, radius: 8, y: 4)
         .contentShape(Rectangle())
@@ -288,10 +288,10 @@ struct StreakView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .font(Theme.font(12, .bold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink)
                 Text(value)
                     .font(Theme.font(15, .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
@@ -300,7 +300,7 @@ struct StreakView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity)
-        .background(Capsule().fill(.white.opacity(0.2)))
+        .background(Capsule().fill(Theme.pill))
         .accessibilityElement(children: .ignore)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }

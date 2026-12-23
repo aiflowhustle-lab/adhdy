@@ -97,7 +97,7 @@ struct GojTabBar: View {
         }
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(onPeri ? Color.white.opacity(0.24) : Theme.periWash)
+                .fill(onPeri ? Color.white.opacity(0.92) : Theme.periWash)
                 .matchedGeometryEffect(id: selection, in: bar, isSource: false)
                 .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: selection)
         }
@@ -139,12 +139,14 @@ struct GojTabBar: View {
             VStack(spacing: 3) {
                 // Quests has one picture (the owner's sparkle), greyed when it isn't selected.
                 Image(tab == .wheel ? "tab-chores" : tab.icon(selected: selected))
+                    .renderingMode(onPeri && !selected ? .template : .original)     // plain navy on Home's blue bar
                     .resizable()
+                    .foregroundStyle(Theme.ink)
                     .scaledToFit()
                     .frame(width: 28, height: 28)
-                    .saturation(tab == .wheel && !selected ? 0.15 : 1)
-                    .opacity(tab == .wheel && !selected ? 0.8 : 1)
-                    .brightness(onPeri && !selected ? 0.35 : 0)      // pale on the periwinkle bar
+                    .saturation(tab == .wheel && !selected && !onPeri ? 0.15 : 1)
+                    .opacity(tab == .wheel && !selected && !onPeri ? 0.8 : 1)
+                    .colorMultiply(onPeri && selected ? Theme.peri : .white)      // the pale house, deep enough for its white tile
                     // A picked icon ducks and hops once.
                     .keyframeAnimator(initialValue: Hop(), trigger: hops[tab, default: 0]) { icon, h in
                         icon.scaleEffect(x: h.wide, y: h.tall, anchor: .bottom).offset(y: h.up)
@@ -169,8 +171,7 @@ struct GojTabBar: View {
                     }
                 Text(tab.rawValue)
                     .font(Theme.font(13, selected ? .heavy : .bold, scales: false))
-                    .foregroundStyle(onPeri ? Color.white.opacity(selected ? 1 : 0.85)
-                                     : (selected ? Theme.action : Theme.muted))
+                    .foregroundStyle(onPeri ? Theme.ink : (selected ? Theme.action : Theme.muted))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }

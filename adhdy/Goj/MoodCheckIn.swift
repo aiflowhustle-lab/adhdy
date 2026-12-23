@@ -148,7 +148,7 @@ struct MoodCheckInView: View {
                     VStack(spacing: 0) {
                         Text("How do you feel today?")
                             .font(Theme.font(28, .black))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
@@ -197,9 +197,9 @@ struct MoodCheckInView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color.white.opacity(0.22)))
+                    .background(Circle().fill(Theme.pill))
             }
             .accessibilityLabel("Close")
             Spacer()
@@ -246,7 +246,7 @@ struct MoodCheckInView: View {
             }
             Text(line)
                 .font(Theme.font(17, .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 24)

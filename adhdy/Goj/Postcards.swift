@@ -137,12 +137,12 @@ private struct PostcardPoster: View {
             PostcardCard(souvenir: souvenir)
             Text(BalancedLines.split(souvenir.story, maxPerLine: 34))
                 .font(Theme.font(16, .bold, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Text("A postcard from Mei")
                 .font(Theme.font(15, .heavy, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
         }
         .padding(.horizontal, 24)
         .padding(.top, 28)
@@ -169,9 +169,9 @@ struct PostcardView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 17, weight: .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                             .frame(width: 44, height: 44)
-                            .background(Circle().fill(.white.opacity(0.22)))
+                            .background(Circle().fill(Theme.pill))
                     }
                     .accessibilityLabel("Close")
                     Spacer()
@@ -179,9 +179,9 @@ struct PostcardView: View {
                         ShareLink(item: poster, preview: SharePreview("A postcard from Mei", image: Image(souvenir.postcard))) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.system(size: 17, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.ink)
                                 .frame(width: 48, height: 44)
-                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.22)))
+                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.pill))
                         }
                         .accessibilityLabel("Share this postcard")
                     }
@@ -207,11 +207,11 @@ struct PostcardView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(souvenir.story)
                             .font(Theme.font(17, .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Text("- \(MeiName.shown)")
                             .font(Theme.font(15, .heavy))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(Theme.ink)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(MeiName.shown) says: \(souvenir.story)")

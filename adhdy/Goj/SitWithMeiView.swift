@@ -489,7 +489,10 @@ struct SitWithMeiView: View {
             } else {
                 Text("No rush. Same time tomorrow?")
                     .font(Theme.font(16, .heavy))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(Theme.pill))
                     .arrives(1, after: wait)
             }
         }
@@ -538,9 +541,9 @@ struct SitWithMeiView: View {
                 } label: {
                     Text("Take a 5 minute break")
                         .font(Theme.font(17, .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Capsule().fill(Color.white.opacity(0.22)))
+                        .background(Capsule().fill(Theme.pill))
                 }
                 .buttonStyle(PressScale())
             }
@@ -619,9 +622,9 @@ struct SitWithMeiView: View {
             } label: {
                 Text("Done for now")
                     .font(Theme.font(17, .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(Color.white.opacity(0.22)))
+                    .background(Capsule().fill(Theme.pill))
             }
             .buttonStyle(PressScale())
             .arrives(3)

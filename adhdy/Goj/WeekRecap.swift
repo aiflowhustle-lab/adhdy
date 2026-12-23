@@ -184,10 +184,10 @@ private struct WeekRecapPoster: View {
         VStack(spacing: 4) {
             Text("My week with Mei")
                 .font(Theme.font(28, .black, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
             Text(recap.range)
                 .font(Theme.font(15, .bold, scales: false))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Theme.ink)
                 .padding(.bottom, 14)
             WeekRecapCard(recap: recap)
         }
@@ -217,9 +217,9 @@ struct WeekRecapView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 17, weight: .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                             .frame(width: 44, height: 44)
-                            .background(Circle().fill(.white.opacity(0.22)))
+                            .background(Circle().fill(Theme.pill))
                     }
                     .accessibilityLabel("Close")
                     Spacer()
@@ -227,9 +227,9 @@ struct WeekRecapView: View {
                         ShareLink(item: poster, preview: SharePreview("My week with Mei", image: Image("GojHead"))) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.system(size: 17, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.ink)
                                 .frame(width: 48, height: 44)
-                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.22)))
+                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.pill))
                         }
                         .accessibilityLabel("Share your week")
                     }
@@ -240,12 +240,12 @@ struct WeekRecapView: View {
                 Spacer(minLength: 12)
                 Text(soFar ? "Your week so far" : "Your week with \(MeiName.shown)")
                     .font(Theme.font(32, .black))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                 Text(recap.range)
                     .font(Theme.font(16, .bold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Theme.ink)
                     .padding(.top, 2)
                     .padding(.bottom, 18)
                 WeekRecapCard(recap: recap)

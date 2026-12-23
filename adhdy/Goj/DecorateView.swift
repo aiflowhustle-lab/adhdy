@@ -103,24 +103,24 @@ struct DecorateView: View {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white.opacity(0.24)))
+                    .background(Circle().fill(Theme.pill))
             }
             .accessibilityLabel("Close")
             Spacer()
             Text("\(MeiName.shown)'s room")
                 .font(Theme.font(20, .black, scales: false))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if let shareFile {
                 ShareLink(item: shareFile, preview: SharePreview("Mei's room", image: Image("SplashCat"))) {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 16, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .frame(width: 44, height: 44)
-                        .background(Circle().fill(.white.opacity(0.24)))
+                        .background(Circle().fill(Theme.pill))
                 }
                 .accessibilityLabel("Share \(MeiName.shown)'s room")
             }
@@ -184,7 +184,7 @@ struct DecorateView: View {
             if placeRaw != "room" {
                 Text("Shows when \(MeiName.shown)'s place is the room.")
                     .font(Theme.font(15, .heavy, scales: false))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
                     .frame(minHeight: 22)
                     .padding(.horizontal, 24)

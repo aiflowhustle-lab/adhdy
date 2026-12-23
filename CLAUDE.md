@@ -664,3 +664,13 @@ From seven screenshots on their iPhone (375 pt wide), with Finch's page beside o
 - **"Mei's back!" always fits:** the bubble starts beside the head and moves left rather than leave the screen (14 pt margin); a nickname over 5 letters puts "back!" on a second line.
 - **Name screen with the keyboard up:** Mei gives way (`layoutPriority`), nothing else, so Skip stays above the keyboard and the back button in its place.
 - **Settings at the accessibility text sizes:** a control goes under its words (`MeRow(wide:)`), or words break in the middle. Give a new row with a switch or button the same.
+
+## Readable words on the blue screens (review number 1, owner: "Yes start", 2026-12-23)
+White words on the light periwinkle were 2 to 3:1. The sky, shapes, sizes and wording stay. This replaces "white labels", "white text on the page" and "frosted" in older lines for the screens below.
+- **`Theme.pill`** (white 80%) with **`Theme.ink`** on it is the one look for a pill or round button on periwinkle: Home's streak label (a small pill now), level bar, Mei's line, "N more later", "All goals", the quiet pills, the streak screen's chips, every X and share button. Never white words on a pale pill.
+- **Words straight on the light periwinkle are `Theme.ink`** (titles, small lines, group names, the streak number). Only Home's day title stays white: big, on the deeper `Theme.peri` (3.1:1).
+- Mei's line on Home has a pill because the floor behind it changes with the hour: neither white nor navy reads on all four.
+- `Theme.periInset` (Add a goal, Sit with Mei, One good thing) is a little deeper so white words on it are 4.5:1, with no see-through white.
+- **Tab bar on Home:** the chosen tab is a white tile with the house in our blue; the other icons and all labels are navy. Me's white bar is unchanged.
+- Insights: "See all goals" is `Theme.action`; the small grey words are a deeper grey.
+- Left alone on purpose: the paywall, the wheel, the mood of the day, the big celebrations. Sit with Mei's page is a deeper blue: big words stay white there, small ones are on a pill.

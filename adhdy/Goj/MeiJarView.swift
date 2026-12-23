@@ -81,15 +81,15 @@ struct MeiJarView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color.white.opacity(0.22)))
+                    .background(Circle().fill(Theme.pill))
             }
             .accessibilityLabel("Close")
             Spacer()
             Text("\(MeiName.shown)'s jar")
                 .font(Theme.font(22, .black))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Color.clear.frame(width: 44, height: 44)        // keeps the title in the middle
@@ -105,7 +105,7 @@ struct MeiJarView: View {
             }
             Text(line)
                 .font(Theme.font(16, .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .id(line)
@@ -187,12 +187,12 @@ struct MeiJarView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(notes.isEmpty ? "The jar is empty" : "In the jar")
                 .font(Theme.font(18, .black))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             if notes.isEmpty {
                 Text("Your head's clear for now. Nice.")
                     .font(Theme.font(15, .bold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink)
             }
             ForEach(notes) { note in
                 NoteRow(note: note,
