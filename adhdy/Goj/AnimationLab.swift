@@ -11,7 +11,7 @@ struct AnimationLabView: View {
     @AppStorage(MeiPlus.demoKey) private var plusDemo = false
 
     enum Item: String, Identifiable, CaseIterable {
-        case firstTick, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
+        case moodOfDay, firstTick, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
         case trip, tripLast, hug, week
         case questDone, questDoneGold, questsAllDone
         case keepsake, plusGift, paywall
@@ -19,6 +19,7 @@ struct AnimationLabView: View {
 
         var title: String {
             switch self {
+            case .moodOfDay: return "Mood of the day"
             case .firstTick: return "First tick (welcome)"
             case .dayDone: return "Day done"
             case .firstHabit: return "First habit"
@@ -42,6 +43,7 @@ struct AnimationLabView: View {
         }
         var note: String {
             switch self {
+            case .moodOfDay: return "The first open of the day"
             case .firstTick: return "After \"That's my Mei\""
             case .dayDone: return "The day's three ticked"
             case .firstHabit: return "The very first tick"
@@ -133,6 +135,10 @@ struct AnimationLabView: View {
     @ViewBuilder private func play(_ item: Item) -> some View {
         let close = { playing = nil }
         switch item {
+        case .moodOfDay:
+            DailyMoodView(show: DailyMoodShow(start: .splash, demo: true), worn: store.worn,
+                          nextIcon: store.currentBatch.first?.icon, save: { _ in }, onDone: { _ in close() })
+                .presentationBackground(.clear)
         case .firstTick:
             MeiChosenView(onDone: close)
         case .dayDone:

@@ -47,7 +47,8 @@ final class MeiNotifications: NSObject, UNUserNotificationCenterDelegate {
         case Self.laterAction:
             if let habitID { GojReminders.snooze(content, habit: habitID) }
         default:
-            break
+            // Opened from a goal's reminder: that goal comes first, not the mood check-in.
+            if habitID != nil { Task { @MainActor in DailyMood.shared.cameToDoSomething() } }
         }
         completionHandler()
     }

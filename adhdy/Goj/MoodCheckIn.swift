@@ -76,7 +76,7 @@ enum MoodWhy: String, CaseIterable, Identifiable {
     }
 }
 
-private extension Mood {
+extension Mood {
     var act: GojHomeRig.Act {
         switch self {
         case .sparky: return .cheer(0)

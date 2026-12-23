@@ -31,6 +31,14 @@ struct HomeView: View {
     @AppStorage(OutfitSet.seenKey) private var seenSet = ""
     @State private var wantsGoal = false        // the paywall was opened by "Add a goal"
     @State private var showJar = false
+    // The day's first mood check-in (`DailyMood.swift` has the rule).
+    @ObservedObject private var daily = DailyMood.shared
+    @State private var dailyMood: DailyMoodShow?
+    @State private var moodLanded = 0           // the picked face reached its place beside "Today"
+    @State private var moodPaws = 0             // what that check-in earned, flown when Home is back
+    @State private var awayDays = 0
+    @State private var toTop = 0
+    @State private var calmWait: Task<Void, Never>?
     @State private var showGood = false
     @State private var showMood = false
     @State private var showFocus = false
@@ -46,7 +54,7 @@ struct HomeView: View {
     @State private var scenePassed = false
     private var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
-            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil || showPlus || showTaste || keepsake != nil
+            || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil || dailyMood != nil || showPlus || showTaste || keepsake != nil
     }
 
     // Goj and the celebration
@@ -96,8 +104,16 @@ struct HomeView: View {
         ScrollViewReader { page in
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    topSection
+                    topSection.id("top")
                     header
+                    if isToday, daily.hasCard(), store.moodToday == nil {
+                        MoodInviteCard(open: { openMood(.home) },
+                                       close: { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { daily.dropCard() } })
+                            .padding(.horizontal, 24)
+                            .padding(.top, 4)
+                            .padding(.bottom, 8)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.86, anchor: .top).combined(with: .opacity))
+                    }
                     board
                         .padding(.horizontal, 20)
                 }
@@ -109,6 +125,7 @@ struct HomeView: View {
                     Color.clear.preference(key: HomeScroll.self, value: g.frame(in: .named(Self.space)).minY)
                 })
             }
+            .onChange(of: toTop) { page.scrollTo("top", anchor: .top) }
             // The place a new goal goes to is brought into view while the New goal page clears.
             .onChange(of: landing) {
                 guard let id = landing else { return }
@@ -116,6 +133,7 @@ struct HomeView: View {
             }
         }
         .coordinateSpace(name: Self.space)
+        .remembers("page", in: spots)
         .onPreferenceChange(HomeScroll.self) { y in
             let moved = y < 40          // the content starts at the safe area's top (47 to 62 pt)
             if moved != scrolledHome { scrolledHome = moved }
@@ -186,6 +204,12 @@ struct HomeView: View {
             }
             .presentationBackground(.clear)
         }
+        .fullScreenCover(item: $dailyMood) { show in
+            DailyMoodView(show: show, worn: store.worn,
+                          nextIcon: store.currentBatch.first { !$0.isDoneToday }?.icon,
+                          save: savedMood, onDone: moodDone)
+                .presentationBackground(.clear)
+        }
         .fullScreenCover(item: $moment) { m in
             GojMomentView(moment: m, openGift: { store.openGifts() }, done: {
                 moment = nil
@@ -198,6 +222,7 @@ struct HomeView: View {
         }
         .onAppear {
             greet()
+            askMood(after: 0.7)         // while the opening logo is still there: Mei comes out of it
             offerRecap()
             tellWaitingFind()
             showWaitingStreak()
@@ -220,6 +245,7 @@ struct HomeView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             greet()
+            askMood(after: 0.4)         // a tap on a reminder or the widget arrives before this
             offerRecap()
             tellWaitingFind()
             showWaitingStreak()
@@ -488,6 +514,8 @@ struct HomeView: View {
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
                     .offset(y: bounce ? -18 : 0)
                     .frame(width: Self.gojSize.width, height: Self.gojSize.height)
+                    .remembers("mei", in: spots)
+                    .opacity(dailyMood == nil ? 1 : 0)      // Mei is up there, asking
                     .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
             }
         }
@@ -498,6 +526,7 @@ struct HomeView: View {
     private var isNight: Bool {
         #if DEBUG
         if UserDefaults.standard.string(forKey: "debug.gojGreet") == "night" { return true }
+        if let part = UserDefaults.standard.string(forKey: "debug.dayPart") { return part == "night" }
         #endif
         let h = cal.component(.hour, from: Date())
         return h >= 22 || h < 5
@@ -537,6 +566,7 @@ struct HomeView: View {
     }
 
     private func greet() {
+        awayDays = 0
         let today = cal.startOfDay(for: Date())
         guard greetedDay != today.timeIntervalSinceReferenceDate else { return }
         greetedDay = today.timeIntervalSinceReferenceDate
@@ -553,6 +583,7 @@ struct HomeView: View {
         default: break
         }
         #endif
+        awayDays = away
         guard !isNight, away >= 1 else { return }
 
         var steps: [(GojPet.Face, Double)]
@@ -573,7 +604,7 @@ struct HomeView: View {
         }
         if store.giftsReady > 0 { steps.append((.surprised, 1.2)) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {      // after the opening screen has gone
-            guard isToday, !cheering else { return }
+            guard isToday, !cheering, dailyMood == nil else { return }     // the mood check-in is a hello of its own
             play(steps)
             celebrationID += 1
             let cid = celebrationID
@@ -582,6 +613,128 @@ struct HomeView: View {
                 guard cid == celebrationID else { return }
                 withAnimation(.easeInOut) { cheer = nil }
             }
+        }
+    }
+
+    // MARK: The day's first mood check-in
+
+    /// One full screen for each opening: either the mood, or what else is due. `DailyMood.door` decides.
+    private func askMood(after wait: Double) {
+        #if DEBUG
+        if let film = FilmCue.name, !film.hasPrefix("mood") { return }
+        // `-debug.play moodday`: each cue is the next tap: close the big screen, the small card, the pick.
+        if FilmCue.name == "moodday" {
+            FilmCue.wait {
+                filmStep += 1
+                if moment != nil { moment = nil }
+                else if dailyMood != nil { NotificationCenter.default.post(name: DailyMoodView.filmTap, object: nil) }
+                else if daily.hasCard() { openMood(.home) }
+            }
+        }
+        #endif
+        let away = awayDays
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            var facts = DailyMood.Facts()
+            facts.shownOn = daily.shownOn
+            facts.checkedIn = store.moodToday != nil
+            facts.firstDay = cal.isDateInToday(store.startDate)
+            facts.bigOneDue = bigOneDue || away >= 7
+            facts.cameToDo = daily.cameToDo()
+            facts.busy = coverUp || cheering || cheer != nil || shortcut != nil || showSouvenirs || !isToday || !daily.isFresh()
+            facts.onBreak = store.breakUntil != nil
+            facts.active = UIApplication.shared.applicationState != .background
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "debug.gojMoment") != nil { facts.bigOneDue = true }
+            #endif
+            switch DailyMood.door(facts) {
+            case .full: openMood(SplashView.isUp ? .splash : .home)
+            case .card: inviteWhenCalm()
+            case .later, .none: break
+            }
+        }
+    }
+
+    /// Something with its own screen is waiting to be shown on this opening.
+    private var bigOneDue: Bool {
+        store.owedStreak() != nil || store.recapDue != nil || store.owedKeepsake() != nil
+            || store.focusSession != nil || PlusTaste.isDue(store: store)
+    }
+
+    private func openMood(_ start: DailyMoodShow.Start) {
+        guard !coverUp else { return }
+        daily.markShown()
+        toTop += 1                  // Home's face and Mei have to be where the ending flies to
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            guard !coverUp else { return }
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { dailyMood = DailyMoodShow(start: start, button: spots["mood"], mei: spots["mei"]) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { daily.dropCard() }
+        }
+    }
+
+    /// The small card, once nothing has been open, playing or on its way for a moment. What was due
+    /// goes first; if it never comes (it can wait for a better time), the card stops waiting for it.
+    private func inviteWhenCalm() {
+        calmWait?.cancel()
+        calmWait = Task { @MainActor in
+            var calm = 0, waited = 0
+            while calm < 3 {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard !Task.isCancelled, store.moodToday == nil, daily.shownOn != HabitStore.dayKey(Date()) else { return }
+                waited += 1
+                let free = isToday && !coverUp && shortcut == nil && !showSouvenirs && !cheering && cheer == nil
+                    && UIApplication.shared.applicationState == .active
+                calm = free && (!bigOneDue || waited > 30) ? calm + 1 : 0
+            }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { daily.showCard() }
+        }
+    }
+
+    /// At the pick: saved at once. Home already says Mei's line behind the moment; the paws wait.
+    private func savedMood(_ mood: Mood) {
+        shownPaws = store.paws
+        shownTrip = store.tripIndex
+        moodPaws = store.checkIn(mood)
+        celebrationID += 1
+        cheer = mood.line
+    }
+
+    /// The picked face has landed beside "Today" and Mei is back in place.
+    private func moodDone(_ mood: Mood?) {
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) { dailyMood = nil }
+        gaveGift = true             // nothing else big right behind it
+        guard let mood else { return }
+        moodLanded += 1
+        say(mood.line, face: mood.homeFace, for: 3, spoken: false)
+        let cid = celebrationID
+        if moodPaws > 0, !mood.isHard, !reduceMotion { flyMoodPaws(cid) } else {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
+        }
+        if !mood.isHard { DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { tellWaitingFind() } }
+    }
+
+    /// "+5" from the face up to the level bar, as from a tick.
+    private func flyMoodPaws(_ cid: Int) {
+        let page = spots["page"]?.origin ?? .zero
+        if let from = spots["mood"], counterFrame != .zero {
+            let f = Flyer(from: CGPoint(x: from.midX - page.x, y: from.midY - page.y),
+                          to: CGPoint(x: counterFrame.midX, y: counterFrame.midY), amount: moodPaws)
+            flyers.append(f)
+            DispatchQueue.main.async {
+                withAnimation(.linear(duration: 0.8)) {
+                    if let i = flyers.firstIndex(where: { $0.id == f.id }) { flyers[i].landed = true }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { flyers.removeAll { $0.id == f.id } }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
+            guard cid == celebrationID else { return }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
+            pawLanded += 1
+            Haptics.tap()
         }
     }
 
@@ -652,7 +805,15 @@ struct HomeView: View {
                                 Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: 1, y: 3)
                             }
                         }
+                        .keyframeAnimator(initialValue: 1.0, trigger: moodLanded) { face, size in
+                            face.scaleEffect(size)
+                        } keyframes: { _ in
+                            SpringKeyframe(1.32, duration: 0.12, spring: .snappy)
+                            SpringKeyframe(1.0, duration: 0.45, spring: .bouncy)
+                        }
                         .frame(width: 44, height: 44)
+                        .remembers("mood", in: spots)
+                        .opacity(dailyMood == nil ? 1 : 0)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
@@ -725,12 +886,12 @@ struct HomeView: View {
     }
 
     /// Mei says a few words with a face, then goes back to the usual line.
-    private func say(_ words: String, face: GojPet.Face, for seconds: Double = 2.6) {
+    private func say(_ words: String, face: GojPet.Face, for seconds: Double = 2.6, spoken: Bool = true) {
         celebrationID += 1
         let cid = celebrationID
         play([(face, min(seconds, 2.4))])
         withAnimation(.easeInOut(duration: 0.25)) { cheer = words }
-        UIAccessibility.post(notification: .announcement, argument: words)
+        if spoken { UIAccessibility.post(notification: .announcement, argument: words) }
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
             guard cid == celebrationID else { return }
             withAnimation(.easeInOut) { cheer = nil }
@@ -1123,7 +1284,7 @@ struct HomeView: View {
     /// motion (`tabs` is in `GojRootView`).
     @State private var filmStep = 0
     private func playForCamera() {
-        guard let name = FilmCue.name, name != "tabs", name != "me", name != "taste", name != "keepsake" else { return }
+        guard let name = FilmCue.name, !name.hasPrefix("mood"), name != "tabs", name != "me", name != "taste", name != "keepsake" else { return }
         FilmCue.wait {
             func at(_ t: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: run) }
             switch name {

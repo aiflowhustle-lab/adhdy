@@ -7,6 +7,9 @@ struct AdhdyApp: App {
     init() {
         Theme.registerFonts()
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { MeiPlus.shared.start() }  // in tests the test store has to come first                  // what is paid for, and the two plans
+        #if DEBUG
+        if DailyMoodFilm.folder != nil { DispatchQueue.main.async { DailyMoodFilm.run() } }
+        #endif
         MeiNotifications.shared.register()      // Done and In 30 minutes on a habit reminder
     }
 
@@ -16,6 +19,8 @@ struct AdhdyApp: App {
                 .overlay { SplashView() }
                 .font(Theme.font(17, .semibold))
                 .environmentObject(habits)
+                // The widget opens the app with a link: they came to do something, not to be asked first.
+                .onOpenURL { if $0.scheme == "mei-widget" { DailyMood.shared.cameToDoSomething() } }
                 .preferredColorScheme(.light)     // the colours are fixed; Dark Mode is not designed yet
         }
     }
@@ -69,6 +74,8 @@ struct SplashView: View {
     @State private var pop = false
     @State private var leaving = false
     @State private var gone = false
+    /// The logo is standing there: the day's first mood check-in starts out of it (`DailyMoodMoment`).
+    static private(set) var isUp = false
 
     var body: some View {
         if !gone {
@@ -83,9 +90,11 @@ struct SplashView: View {
             .opacity(leaving ? 0 : 1)
             .accessibilityHidden(true)
             .task {
+                Self.isUp = true
                 try? await Task.sleep(nanoseconds: 450_000_000)
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { pop = true }
                 try? await Task.sleep(nanoseconds: 500_000_000)
+                Self.isUp = false
                 withAnimation(.easeOut(duration: 0.28)) { leaving = true }
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 gone = true

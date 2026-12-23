@@ -355,6 +355,7 @@ struct GojWidgetView: View {
             default: LockView(snap: entry.snap)
             }
         }
+        .widgetURL(URL(string: "mei-widget://today"))       // the app knows the widget opened it
         .containerBackground(for: .widget) {
             LinearGradient(colors: [Look.periLight, Look.peri], startPoint: .top, endPoint: .bottom)
         }
