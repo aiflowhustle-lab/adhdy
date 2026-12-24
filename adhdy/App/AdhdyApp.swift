@@ -9,6 +9,7 @@ struct AdhdyApp: App {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { MeiPlus.shared.start() }  // in tests the test store has to come first                  // what is paid for, and the two plans
         #if DEBUG
         if DailyMoodFilm.folder != nil { DispatchQueue.main.async { DailyMoodFilm.run() } }
+        if GardenFilm.folder != nil { DispatchQueue.main.async { GardenFilm.run() } }
         #endif
         MeiNotifications.shared.register()      // Done and In 30 minutes on a habit reminder
     }
