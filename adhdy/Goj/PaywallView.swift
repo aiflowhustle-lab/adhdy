@@ -434,7 +434,8 @@ struct PaywallView: View {
     }
 
     /// Two wide cards, one under the other (owner, 2026-12-24, after two tall ones side by side): how long and
-    /// the free days at the left, what is billed at the right. The picked one is white, the other a deeper blue.
+    /// the free days at the left, what is billed at the right. Both are the same
+    /// blue; only a white border shows the picked one (owner, 2026-12-24: "just the border").
     private func planCard(_ p: PlusPlan) -> some View {
         let on = pick == p.id
         return Button { choose(p.id) } label: {
@@ -447,10 +448,10 @@ struct PaywallView: View {
                         if p.save != nil {
                             Text("Best deal")
                                 .font(big(12, .black, most: 1))
-                                .foregroundStyle(on ? .white : Theme.action)
+                                .foregroundStyle(Theme.action)
                                 .padding(.horizontal, 9)
                                 .frame(height: 22)
-                                .background(Capsule().fill(on ? Theme.action : .white))
+                                .background(Capsule().fill(.white))
                         }
                     }
                     if let extra = extra(p) { Text(extra).font(big(14, .heavy, most: 1.12)) }
@@ -464,13 +465,14 @@ struct PaywallView: View {
                 }
                 .layoutPriority(1)
             }
-            .foregroundStyle(on ? Theme.action : .white)
+            .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
             .frame(height: Self.card)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(on ? Color.white : Theme.ink.opacity(0.26)))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.action))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0), lineWidth: 3.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
