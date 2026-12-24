@@ -243,14 +243,12 @@ private struct TimelineScene: View {
             Path(roundedRect: CGRect(x: from, y: y - 4, width: max(0, to - from), height: 8), cornerRadius: 4)
         }
         guard drawn > a + 1 else { return }
-        g.fill(bar(a, drawn), with: .color(.white))
-        let blue = GraphicsContext.Shading.linearGradient(Gradient(colors: [Theme.peri, Theme.action]),
-                                                          startPoint: CGPoint(x: a, y: y), endPoint: CGPoint(x: Story.stop[1], y: y))
+        g.fill(bar(a, drawn), with: .color(.white.opacity(0.26)))
         let x = Story.filled(t)
-        if x > a + 1 { g.fill(bar(a, x), with: blue) }
-        // The rest of the way is only a paler blue: those days have not come, and need not.
+        if x > a + 1 { g.fill(bar(a, x), with: .color(.white)) }
+        // The rest of the way is only a little lighter: those days have not come, and need not.
         let run = Story.smooth(Story.seg(t, Story.run, Story.arrives))
-        if run > 0 { g.fill(bar(Story.stop[1], Story.stop[1] + (Story.stop[2] - Story.stop[1]) * run), with: .color(Theme.peri.opacity(0.4))) }
+        if run > 0 { g.fill(bar(Story.stop[1], Story.stop[1] + (Story.stop[2] - Story.stop[1]) * run), with: .color(.white.opacity(0.2))) }
 
         // The light that runs on, once in the story and once a round.
         func light(_ p: Double) {
@@ -258,7 +256,7 @@ private struct TimelineScene: View {
             let at = Story.stop[1] + (Story.stop[2] - Story.stop[1]) * Story.smooth(p), k = sin(p * .pi)
             for (r, o) in [(13.0, 0.16), (8.5, 0.3), (4.5, 1.0)] {
                 g.fill(Path(ellipseIn: CGRect(x: at - r, y: y - r, width: 2 * r, height: 2 * r)),
-                       with: .color((r < 5 ? Color.white : Theme.action).opacity(o * min(1, k * 2))))
+                       with: .color(Color.white.opacity(o * min(1, k * 2))))
             }
         }
         light(Story.seg(t, Story.run, Story.arrives))
@@ -271,7 +269,7 @@ private struct TimelineScene: View {
                 for j in 0..<3 {
                     let d = (26 + 11 * Double(j)) * Story.out(p) + 10, r = (4.6 - Double(j)) * (1 - p)
                     let c = CGPoint(x: h.x1 + side * d, y: Story.feet - 3 - 9 * Double(j % 2 + 1) * sin(p * .pi) * 0.7)
-                    g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(Theme.peri.opacity(0.45)))
+                    g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.45)))
                 }
             }
         }
@@ -279,12 +277,12 @@ private struct TimelineScene: View {
         for (i, at) in lit.enumerated() where t > at && t < at + 0.6 {
             let p = Story.seg(t, at, at + 0.6), c = CGPoint(x: Story.stop[i], y: y), r = 18 + 22 * Story.out(p)
             g.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
-                     with: .color(Theme.action.opacity(0.5 * (1 - p))), lineWidth: 3 * (1 - p) + 0.5)
+                     with: .color(.white.opacity(0.6 * (1 - p))), lineWidth: 3 * (1 - p) + 0.5)
             for j in 0..<8 {
                 let turn = Double(j) / 8 * 2 * .pi + 0.4, d = 20 + 24 * Story.out(p), s = 2.8 * (1 - p)
                 let q = CGPoint(x: c.x + cos(turn) * d, y: c.y + sin(turn) * d)
                 g.fill(Path(ellipseIn: CGRect(x: q.x - s, y: q.y - s, width: 2 * s, height: 2 * s)),
-                       with: .color(j % 2 == 0 ? Theme.action : Theme.peri))
+                       with: .color(.white.opacity(j % 2 == 0 ? 1 : 0.6)))
             }
         }
         // The bell's sound, two small arcs on each side.
@@ -296,7 +294,7 @@ private struct TimelineScene: View {
                 var arc = Path()
                 arc.addArc(center: CGPoint(x: Story.stop[1], y: y), radius: 23 + 12 * Story.out(p),
                            startAngle: .degrees(side - 30), endAngle: .degrees(side + 30), clockwise: false)
-                g.stroke(arc, with: .color(Theme.action.opacity(0.75 * (1 - p))), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                g.stroke(arc, with: .color(.white.opacity(0.85 * (1 - p))), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             }
         }
     }
@@ -311,11 +309,11 @@ private struct TimelineScene: View {
         let on = Story.smooth(Story.seg(t, lit[i], lit[i] + 0.12))
         let thump = 0.24 * Story.ring(t, lit[i], hz: 2.8, decay: 7)
         return ZStack {
-            Circle().fill(.white).shadow(color: Theme.action.opacity(0.18), radius: 5, y: 3)
+            Circle().fill(Theme.peri)              // solid, so the line does not show through
             if i < 2 {
-                Circle().fill(Theme.periSoft).scaleEffect(on)
+                Circle().fill(.white).scaleEffect(on)
             } else {
-                Circle().strokeBorder(Theme.action, lineWidth: 3).opacity(on)      // open: nothing is paid yet
+                Circle().strokeBorder(.white, lineWidth: 3).opacity(on)            // open: nothing is paid yet
             }
             Group {
                 switch i {
@@ -326,9 +324,9 @@ private struct TimelineScene: View {
                 default: Image(systemName: "creditcard.fill").font(.system(size: 13, weight: .black))
                 }
             }
-            .foregroundStyle(i < 2 ? Color.white : Theme.action)
+            .foregroundStyle(i < 2 ? Theme.action : .white)
             .opacity(on)
-            Circle().fill(Theme.quietIcon.opacity(0.55)).frame(width: 9, height: 9).opacity(1 - on)
+            Circle().fill(.white.opacity(0.7)).frame(width: 9, height: 9).opacity(1 - on)
         }
         .frame(width: 36, height: 36)
         .scaleEffect(max(0, born) * (1 + thump * 0.6))
@@ -339,10 +337,10 @@ private struct TimelineScene: View {
         return VStack(spacing: 1) {
             Text(stops[i].day)
                 .font(Theme.font(16 * min(grow, 1.08), .black, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(.white)
             Text(stops[i].note)
                 .font(Theme.font(13 * min(grow, 1.16), .heavy, scales: false))
-                .foregroundStyle(i == 1 ? Theme.action : Theme.muted)
+                .foregroundStyle(.white)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -449,7 +447,7 @@ private struct TrialMei: View {
         let high = wide * 540 / 510, u = wide / 510
         ZStack(alignment: .topLeading) {
             Ellipse()
-                .fill(Theme.action.opacity(0.16))
+                .fill(Theme.ink.opacity(0.22))
                 .frame(width: wide * 0.61, height: 8)
                 .scaleEffect(1 - min(0.5, pose.up / 110))
                 .position(x: pose.x, y: Story.feet - 1)

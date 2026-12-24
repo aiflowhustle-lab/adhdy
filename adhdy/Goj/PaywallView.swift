@@ -86,7 +86,9 @@ struct PaywallView: View {
     private static let foot: CGFloat = 44
 
     /// How roomy the rows are: they grow with the phone, so the page is neither crowded nor empty.
-    private static let row: CGFloat = Phone.small ? 56 : min(UIScreen.main.bounds.height - 78, tallest) < 780 ? 69 : 76
+    private static let row: CGFloat = Phone.small ? 54 : min(UIScreen.main.bounds.height - 78, tallest) < 780 ? 65 : 72
+    /// The one edge everything on the page starts and ends on: titles, table, cards, pictures, button.
+    private static let edge: CGFloat = 24
 
     /// `-debug.width 375 -debug.height 734` shows the page as big as on a smaller iPhone (the height without the clock and the home bar).
     private static var tallest: CGFloat {
@@ -126,7 +128,8 @@ struct PaywallView: View {
         }
         .frame(maxWidth: Self.widest, maxHeight: Self.tallest)
         .frame(maxWidth: .infinity)
-        .background(MeSky())
+        .background(Theme.action.ignoresSafeArea())
+        .statusBarHidden()
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
@@ -141,61 +144,44 @@ struct PaywallView: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.86)) { page = to }
     }
 
+    /// Only the X (owner, 2026-12-24, beside Finch's pages: "why does it look so premium"). Restore is on
+    /// the last page, beside Terms.
     private var topBar: some View {
         HStack {
             Button { Haptics.tap(); close() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(.white.opacity(0.7)))
+                    .background(Circle().fill(.white.opacity(0.2)))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Close")
             Spacer()
-            Button(action: restore) {
-                Text("Restore")
-                    .font(big(15, .heavy, most: 1.2))
-                    .foregroundStyle(Theme.ink)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Restore a purchase")
-        }
-        .overlay {
-            Text("Mei Plus")
-                .font(big(16, .black, most: 1.2))
-                .foregroundStyle(Theme.action)
-                .padding(.horizontal, 17)
-                .frame(height: 35)
-                .background(Capsule().fill(.white))
-                .accessibilityHidden(true)       // read with the title
         }
         .disabled(busy)
-        .padding(.leading, 14)
-        .padding(.trailing, 24)
+        .padding(.horizontal, Self.edge - 4)          // the circle stands on the edge
+        .padding(.top, Phone.small ? 8 : 0)
     }
 
-    /// `blue`: the part of the title in the app's blue.
-    private func title(_ text: String, blue: String = "", read: String? = nil) -> some View {
-        (Text(text) + Text(blue).foregroundColor(Theme.action))
-            .font(big(Phone.small ? 26 : 31, .black, most: 1.15))
-            .foregroundStyle(Theme.ink)
-            .multilineTextAlignment(.center)
-            .lineSpacing(-2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 20)
-            // Every page has a title of two lines at this same height (owner, 2026-12-23), so nothing jumps between pages.
-            .padding(.top, Phone.small ? 6 : Self.row > 70 ? 52 : 26)
+    /// The only loud words on a page: one line, at the same height on all three.
+    private func title(_ text: String, read: String? = nil) -> some View {
+        Text(text)
+            .font(big(Phone.small ? 27 : 30, .black, most: 1.12))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, Self.edge)
+            .padding(.top, Phone.small ? 8 : Self.row > 70 ? 44 : 26)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityLabel(read ?? (text + blue).replacingOccurrences(of: "\n", with: " "))
+            .accessibilityLabel(read ?? text)
     }
 
     private func line(_ text: String) -> some View {
         Text(text)
             .font(big(16, .bold))
-            .foregroundStyle(Theme.muted)
+            .foregroundStyle(.white)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 24)
@@ -205,30 +191,29 @@ struct PaywallView: View {
         Button(action: action) {
             ZStack {
                 Text(label).opacity(busy ? 0 : 1).transaction { $0.animation = nil }
-                if busy { ProgressView().tint(.white) }
+                if busy { ProgressView().tint(Theme.action) }
             }
             .font(big(18, .black))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.action)
             .frame(maxWidth: .infinity)
             .frame(height: Phone.small ? 52 : 58)
-            .background(Capsule().fill(Theme.action))
-            .shadow(color: Theme.periShadow, radius: 12, y: 6)
+            .background(Capsule().fill(.white))
         }
         .buttonStyle(PressScale())
         .disabled(busy)
         .accessibilityLabel(busy ? "One moment" : label)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Self.edge)
     }
 
     // MARK: 1. The pictures
 
     private var picturesPage: some View {
         VStack(spacing: 0) {
-            title("Less chaos.\n", blue: "More you.", read: "Mei Plus. Less chaos. More you.")
+            title("Less chaos. More you.", read: "Mei Plus. Less chaos. More you.")
             PaywallReveal(start: start, still: reduceMotion) { name, dim, zoom in picture(name, dim: dim, zoom: zoom) }
-                .padding(.horizontal, 24)
-                .padding(.top, Phone.small ? 14 : 24)
-                .frame(maxHeight: Phone.small ? 370 : Self.row < 70 ? 450 : 530)
+                .padding(.horizontal, Self.edge)
+                .padding(.top, Phone.small ? 18 : 34)
+                .frame(maxHeight: Phone.small ? 390 : Self.row < 70 ? 490 : 570)
                 .layoutPriority(-1)              // the pictures give way first on a short phone
             Spacer(minLength: 20)
             bigButton("See what's inside") {
@@ -254,17 +239,18 @@ struct PaywallView: View {
     private var comparePage: some View {
         let wide = grow > 1.1, side: CGFloat = wide ? 76 : 92, free: CGFloat = wide ? 50 : 58
         // On the smallest phone the head row gives its height to the words.
-        let tall = Self.row, words = tall + (wide && Phone.small ? 3 : 0), head = tall - (wide && Phone.small ? 12 : 0)
+        let tall = Self.row, words = tall + (wide && Phone.small ? 3 : 0), head = tall - (Phone.small ? 12 : 8)
+        // Mei stands on the Plus column, so the page can only be ours.
+        let mei: CGFloat = Phone.small ? 78 : Self.row > 70 ? 112 : 92
         return VStack(spacing: 0) {
-            title("More Mei\n", blue: "with Plus")
-                .padding(.bottom, Phone.small ? 8 : 12)
-            Spacer(minLength: 0)
+            title("More Mei with Plus")
+            Spacer(minLength: mei * 1.02)
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     Spacer()
                     Text("Free")
                         .font(big(16, .bold, most: 1.25))
-                        .foregroundStyle(Theme.muted)
+                        .foregroundStyle(.white)
                         .fixedSize()
                         .frame(width: free)
                     Text("Plus")
@@ -280,35 +266,39 @@ struct PaywallView: View {
                 ForEach(Array(Self.rows.enumerated()), id: \.offset) { n, row in
                     HStack(spacing: 0) {
                         Text(row.name)
-                            .font(big(Phone.small ? 16 : 17, .heavy, most: Phone.small ? 1.25 : 1.3))
-                            .foregroundStyle(Theme.ink)
+                            .font(big(Phone.small ? 16 : 18, .semibold, most: Phone.small ? 1.25 : 1.2))
+                            .foregroundStyle(.white)
                             .lineSpacing(-2)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
                         if n == 0 {
                             Text("\(MeiPlus.freeGoals)")
-                                .font(big(20, .black))
-                                .foregroundStyle(Theme.action)
+                                .font(big(20, .heavy))
+                                .foregroundStyle(.white)
                                 .frame(width: free)
                         } else {
-                            mark(row.free, Theme.action).frame(width: free)
+                            Color.clear.frame(width: free, height: 1)      // empty says it, no dash
                         }
                         PlusTick(turn: n, symbol: n == 0 ? "infinity" : "checkmark").frame(width: side)
                     }
                     .frame(height: words)
-                    .overlay(alignment: .top) { Rectangle().fill(Theme.ink.opacity(0.07)).frame(height: 1) }
+                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) }
                     .arrives(n)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(n == 0 ? "Goals: \(MeiPlus.freeGoals) for free, no limit in Plus" : "\(row.name.replacingOccurrences(of: "\n", with: " ")): \(row.free ? "free, and in Plus" : "only in Plus")")
                 }
             }
             .background(alignment: .trailing) {
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.periSoft)
+                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white.opacity(0.24))
                     .overlay { PlusGlints() }
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .frame(width: side)
             }
-            .padding(.horizontal, wide ? 18 : 26)
+            .overlay(alignment: .topTrailing) {
+                WelcomeMei(width: mei, cue: .hello, wear: [])
+                    .offset(x: -(side / 2) + mei * (1 - 215.0 / 510), y: -mei * (511.0 / 510))      // the feet, on the column's middle
+            }
+            .padding(.horizontal, Self.edge)
             Spacer(minLength: 14)
             bigButton("See the plans") {
                 Haptics.typeTick()
@@ -316,14 +306,6 @@ struct PaywallView: View {
             }
             .background { if !reduceMotion { TrialTimelineWarmUp() } }      // unseen behind the button
             .padding(.bottom, Self.foot)
-        }
-    }
-
-    @ViewBuilder private func mark(_ on: Bool, _ colour: Color) -> some View {
-        if on {
-            Image(systemName: "checkmark").font(.system(size: 19, weight: .heavy)).foregroundStyle(colour)
-        } else {
-            Capsule().fill(Theme.ink.opacity(0.2)).frame(width: 10, height: 2.5)
         }
     }
 
@@ -335,7 +317,7 @@ struct PaywallView: View {
 
     private var plansPage: some View {
         VStack(spacing: 0) {
-            title("Pick the plan\n", blue: "that fits you")
+            title("Pick your Mei Plus")
             Spacer(minLength: 6)
             Group {
                 if let plan, plan.trial != nil { freeDays(plan) } else { noFreeDays }
@@ -351,14 +333,14 @@ struct PaywallView: View {
                 HStack(spacing: 12) {
                     ForEach(plus.plans.sorted { $0.yearly && !$1.yearly }) { planCard($0) }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Self.edge)
             }
             Spacer(minLength: 10)
 
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? (grow > 1.1 ? plan?.terms.replacingOccurrences(of: ", until", with: ",\nuntil") : plan?.terms) ?? " ")
                 .font(big(14, .heavy))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(note == nil && grow == 1 ? 1 : 2)
                 .minimumScaleFactor(0.75)
@@ -373,13 +355,18 @@ struct PaywallView: View {
                 .disabled(plan == nil)
             // Under the button, small, as most apps have it (owner, 2026-12-23): how to stop, and the two
             // links (3.1.2). It fills the room every page keeps there, so the button is at the same place on all.
-            HStack(spacing: 14) {
-                Text("Cancel any time").font(big(13, .bold)).foregroundStyle(Theme.muted)
+            HStack(spacing: grow > 1.1 ? 6 : 12) {
+                Text("Cancel any time")
+                Button(action: restore) { Text("Restore").frame(minWidth: 44, minHeight: Self.foot).contentShape(Rectangle()) }
+                    .disabled(busy)
+                    .accessibilityLabel("Restore a purchase")
                 Link("Terms", destination: MeiLinks.terms).frame(minWidth: 44, minHeight: Self.foot).contentShape(Rectangle())
                 Link("Privacy", destination: MeiLinks.privacy).frame(minWidth: 44, minHeight: Self.foot).contentShape(Rectangle())
             }
-            .font(big(13, .heavy))
-            .foregroundStyle(Theme.ink)
+            .font(big(13, .heavy, most: 1.15))
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .lineLimit(1)
             .frame(height: Self.foot)
         }
     }
@@ -400,20 +387,16 @@ struct PaywallView: View {
                              bell: day != nil, grow: min(grow, 1.25))
     }
 
-    /// Without free days (or without prices) nothing is promised: Mei in the first Plus set stands there.
+    /// Without free days (or without prices) nothing is promised: Mei stands there in a Plus hat.
     private var noFreeDays: some View {
-        let high = story * 0.86
-        return GojDressed(wearing: [.strawberryBonnet, .ginghamKerchief, .strawberryPicnic], act: .stand, eyes: .happy, happy: true)
-            .frame(width: high * 510 / 540, height: high)
-            .shadow(color: Theme.periShadow, radius: 10, y: 8)
-            .accessibilityHidden(true)
+        WelcomeMei(width: story * (Phone.small ? 0.84 : 0.92), wear: [.moonNightcap].clothes)
     }
 
     /// No prices, nothing to buy: say so and offer to try again, never a made-up price.
     private var noPrices: some View {
         VStack(spacing: 6) {
             if plus.loading {
-                ProgressView().tint(Theme.ink)
+                ProgressView().tint(.white)
             } else {
                 line("The App Store isn't answering right now.")
                 Button {
@@ -422,10 +405,10 @@ struct PaywallView: View {
                 } label: {
                     Text("Try again")
                         .font(big(16, .black))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.action)
                         .padding(.horizontal, 20)
                         .frame(minHeight: 44)
-                        .background(Capsule().fill(Theme.action))
+                        .background(Capsule().fill(.white))
                         .contentShape(Rectangle())
                 }
             }
@@ -440,54 +423,47 @@ struct PaywallView: View {
         withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.75)) { pick = id }
     }
 
+    private var anyTrial: Bool { plus.plans.contains { $0.trial != nil } }
+
     /// Two tall cards side by side (owner, 2026-12-23: "make it vertical for cleaner design"): how long, what
-    /// is billed, big, and the free days. Every line is on the same row in both. The picked one is white.
+    /// is billed, big, and the free days. Every line is on the same row in both. The picked one is white,
+    /// the other a deeper blue, and "Best deal" sits on the yearly one (owner, 2026-12-24).
     private func planCard(_ p: PlusPlan) -> some View {
-        let on = pick == p.id
+        let on = pick == p.id, words = on ? Theme.action : Color.white
         return Button { choose(p.id) } label: {
             VStack(spacing: 0) {
                 Text(p.yearly ? "12 months" : "1 month")
-                    .font(big(17, .black, most: 1.08))           // clear of the circle in the corner
-                    .foregroundStyle(Theme.ink)
+                    .font(big(17, .heavy, most: 1.15))
                 // 3.1.2: the amount that is billed is the biggest price on the page.
                 Text(p.price)
-                    .font(big(Phone.small ? 28 : 31, .black, most: 1.15))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.top, Phone.small ? 2 : 6)
-                Text(p.yearly ? "a year" : "a month")
-                    .font(big(14, .bold, most: 1.2))
-                    .foregroundStyle(Theme.muted)
-                // Kept as an empty row when only the other plan has free days, so the rows stay level.
-                if plus.plans.contains(where: { $0.trial != nil }) {
+                    .font(big(Phone.small ? 28 : 32, .black, most: 1.15))
+                    .padding(.top, Phone.small ? 2 : 5)
+                Text(p.yearly ? "a year" + (p.save.map { ", save \($0)%" } ?? "") : "a month")
+                    .font(big(14, .heavy, most: 1.15))
+                // Its row is there only when a plan has free days, so no card has a hole in it.
+                if anyTrial {
                     Text(p.trial.map { "\($0) free first" } ?? " ")
-                        .font(big(14, .heavy, most: 1.2))
-                        .foregroundStyle(on ? Theme.action : Theme.muted)
-                        .padding(.top, Phone.small ? 6 : 12)
+                        .font(big(14, .heavy, most: 1.15))
+                        .padding(.top, Phone.small ? 5 : 11)
                 }
             }
+            .foregroundStyle(words)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 10)
+            .padding(.top, 5)                    // clear of the tag
             .frame(maxWidth: .infinity)
-            .frame(height: Phone.small ? (grow > 1.1 ? 150 : 140) : Self.row > 70 ? 188 : 170)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(on ? Color.white : .white.opacity(0.55))
-                .shadow(color: on ? Theme.periShadow : .clear, radius: 12, y: 6))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(on ? Theme.action : .clear, lineWidth: 2.5))
-            .overlay(alignment: .topTrailing) {
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(on ? Theme.action : Theme.ink.opacity(0.3))
-                    .padding(9)
-            }
+            .frame(height: (Phone.small ? (grow > 1.1 ? 146 : 134) : Self.row > 70 ? 178 : 162) - (anyTrial ? 0 : Phone.small ? 20 : 26))
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(on ? Color.white : Theme.ink.opacity(0.26)))
             .overlay(alignment: .top) {
-                if let save = p.save {
-                    Text("Save \(save)%")
-                        .font(big(12, .black, most: 1.2))
+                if p.save != nil {
+                    Text("Best deal")
+                        .font(big(13, .black, most: 1.15))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 11)
-                        .frame(height: 23)
-                        .background(Capsule().fill(Theme.action))
-                        .offset(y: -11.5)            // sits on the card's top edge
+                        .padding(.horizontal, 13)
+                        .frame(height: 26)
+                        .background(Capsule().fill(Theme.ink))
+                        .offset(y: -13)            // sits on the card's top edge
                 }
             }
             .contentShape(Rectangle())
@@ -495,7 +471,7 @@ struct PaywallView: View {
         .buttonStyle(PressScale())
         .disabled(busy)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(p.yearly ? "12 months" : "1 month"), \(p.terms)" + (p.save.map { " Saves \($0) percent." } ?? ""))
+        .accessibilityLabel("\(p.yearly ? "12 months" : "1 month"), \(p.terms)" + (p.save.map { " Best deal, saves \($0) percent." } ?? ""))
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -597,7 +573,7 @@ private struct PlusThanks: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.periLight, Theme.peri], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            Theme.action.ignoresSafeArea()
             VStack(spacing: 0) {
                 Spacer()
                 GojDressed(wearing: [.strawberryBonnet, .ginghamKerchief, .strawberryPicnic], act: act,
@@ -734,7 +710,6 @@ struct PaywallReveal<Card: View>: View {
             .rotationEffect(.degrees(-1.5 * split))
             .offset(x: -slot * split, y: 3 * sin(t * 1.3 + 2.2) * clamp((t - PaywallTiming.split - 1.15) / 0.8))
             .opacity(split > 0 ? clamp(split * 2) : 0)
-            .shadow(color: Color(hex: 0x2A3B6E).opacity(0.16 * split), radius: 18, y: 12)
             .zIndex(0)
         Group {
             if k == 0 { swept(pairs[0].tired, true, pairs[0].calm, false, pr, zoomT, w: w, h: h) }
@@ -746,7 +721,6 @@ struct PaywallReveal<Card: View>: View {
         .rotationEffect(.degrees(2 * (1 - enter)))
         .offset(x: slot * split, y: 40 * (1 - enter) + float)
         .opacity(clamp((t - 0.1) / 0.3))
-        .shadow(color: (p > 0.5 ? Theme.action : Color(hex: 0x2A3B6E)).opacity(0.2 * enter), radius: 20, y: 12)
         .zIndex(1)
     }
 
