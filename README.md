@@ -1,8 +1,10 @@
-# Goj
+# Mei
 
-An ADHD-friendly habit app for iPhone. You tick off tiny habits, Goj (a white cat in round sunglasses) cheers, and you earn paws for his trips and outfits.
+An ADHD-friendly habit app for iPhone (called Goj before; the code still uses that name). You tick off small goals, Mei, a white cat in round sunglasses, cheers, and you earn paws for trips and stars for outfits.
 
-Built with SwiftUI only, no third-party packages. iOS 17+, iPhone, portrait, light mode. Everything is saved on the phone; there is no account and no network use. Version 1.0 is free, with no purchases.
+Built with SwiftUI only, no third-party packages. iOS 17+, iPhone, portrait, light mode. No account. Progress stays on the phone, with a copy in the person's own iCloud. Mei Plus is an optional subscription.
+
+New here? Start with `CONTEXT.md`.
 
 ## Run it
 
@@ -16,19 +18,6 @@ From the command line:
 xcodebuild -project adhdy.xcodeproj -scheme adhdy -destination 'platform=iOS Simulator,name=iPhone 17' build
 ```
 
-## What is in the app
-
-- **Welcome:** a short quiz, a promise, and a pick of first tiny tasks, which become the first habits on Home.
-- **Home:** today's habits three at a time, the week strip and streak, Goj, paws toward the next trip. Hold a habit to edit or delete it.
-- **Quests:** the Chore Wheel and the Lucky Paw scratch card.
-- **Me:** Goj club card, streak, trip, closet, quest collection, mood month, and settings (daily reminder, sounds, haptics, start over).
-
-Debug builds add a "Preview onboarding" button at the bottom of Me, and holding the countdown on Quests refills spins and cards.
-
 ## Where things are
 
-`CLAUDE.md` holds the design rules and the file map. Design sources are in `design/`.
-
-## Before the App Store
-
-The checklist is in the Claude Doc "Goj: App Store readiness audit". Still needed from the owner: privacy policy and support URLs, the App Store Connect record, screenshots, and a TestFlight run on a real iPhone.
+`CONTEXT.md` is the short overview and where the work stands. `CLAUDE.md` holds the design rules and the full history. Design sources are in `design/`.

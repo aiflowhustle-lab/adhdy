@@ -1,5 +1,7 @@
 # Mei (was Goj) — ADHD-friendly habit app (iOS, SwiftUI)
 
+**New chat? Read `CONTEXT.md` first**: what the app is, what the owner likes, where the work stands and what is next. Keep its "Where the work stands" part up to date when that changes.
+
 Shown name: **Mei** since 2026-12-15 (see Shipping plan). Everywhere below, "Goj" means the cat Mei.
 
 Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj reacts, and they earn **paws**. Built for people with ADHD: little on screen at once, no shame, quick wins. Game features: paws and trips, Goj's closet (outfits bought with stars). The Tools and Quests tabs were removed by the owner on 2026-12-07.
