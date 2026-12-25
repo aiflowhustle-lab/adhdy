@@ -155,6 +155,7 @@ struct ProgressTab: View {
 
                 // Good things: a living piece of Mei's garden, and the way into it (2026-12-25).
                 GardenCard(open: $showGood)
+                    .environment(\.stageCovered, coverUp)        // it knows itself when it is off the screen; the page rests as soon as Mei is
                     .padding(.horizontal, 18)
                     .padding(.top, 14)
                     .arrives(4, after: 0.02)

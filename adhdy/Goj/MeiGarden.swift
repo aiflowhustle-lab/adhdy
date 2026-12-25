@@ -71,7 +71,9 @@ final class GardenHeads {
     }
     private func printBlank(_ n: Int) {
         lock.lock(); let ready = blank[n] != nil; lock.unlock()
-        guard !ready, let p = press.print(Self.shape(Double(n) / Self.rate), ink: nil, sharp: 1.7, on: bench) else { return }
+        var f = Self.shape(Double(n) / Self.rate)
+        f.dye = .plain
+        guard !ready, let p = press.print(f, ink: nil, sharp: 1.7, on: bench) else { return }
         lock.lock(); blank[n] = p; lock.unlock()
     }
     /// Lets the pictures between go when only the card is left.
@@ -87,24 +89,27 @@ final class GardenHeads {
         if let p = blank[n] { return p }
         return n < 5 ? blank[0] : blank[Self.steps - 1] ?? blank[0]
     }
-    func words(_ text: String) -> FlowerPress.Print? {
+    /// The colour goes with the flower's place, so the same words may be there in two colours.
+    private static func key(_ text: String, _ n: Int) -> String { "\(n % PaperFlower.Paper.all.count)" + text }
+    func words(_ text: String, _ n: Int) -> FlowerPress.Print? {
         lock.lock(); defer { lock.unlock() }
-        return own[text]
+        return own[Self.key(text, n)]
     }
     /// Prints these if they are missing and forgets the ones that are not near any more.
-    func want(_ texts: [String]) {
-        let near = Set(texts)
+    func want(_ flowers: [(text: String, n: Int)]) {
+        let near = Set(flowers.map { Self.key($0.text, $0.n) })
         lock.lock()
         if own.count > 40 { own = own.filter { near.contains($0.key) } ; asked = asked.intersection(near) }
-        let new = texts.filter { !asked.contains($0) }
-        asked.formUnion(new)
+        let new = flowers.filter { asked.insert(Self.key($0.text, $0.n)).inserted }
         lock.unlock()
-        for text in new {
+        for (text, n) in new {
             queue.async { [weak self] in
                 autoreleasepool {
+                    var f = Self.shape(9)
+                    f.dye = .of(n)
                     guard let self, let ink = self.ink(text, 3),
-                          let p = self.press.print(Self.shape(9), ink: ink, wordColour: rgb(0x2C3D88), sharp: 2.4, on: self.bench) else { return }
-                    self.lock.lock(); self.own[text] = p; self.lock.unlock()
+                          let p = self.press.print(f, ink: ink, wordColour: rgb(0x2C3D88), sharp: 2.4, on: self.bench) else { return }
+                    self.lock.lock(); self.own[Self.key(text, n)] = p; self.lock.unlock()
                 }
             }
         }
@@ -167,9 +172,10 @@ final class GardenWorld: ObservableObject {
     // For the buttons.
     @Published private(set) var atBud = false
     @Published private(set) var flying = false
+    @Published private(set) var here = (earlier: false, later: false)
 
     // The finger.
-    private var dragFrom: Double?, pull = 0.0
+    private var dragFrom: Double?, pull = 0.0, began = 0, pulled = 0.0
     private var flight: Flight?
     private var widen = (at: -9.0, much: 0.0, seconds: 1.0)
     private var holding: Int?                  // stays a bud until Mei is there
@@ -264,31 +270,45 @@ final class GardenWorld: ObservableObject {
 
     func drag(_ dx: Double) {
         guard !flowers.isEmpty, doorTo == 1 else { return }
-        if dragFrom == nil { dragFrom = cam; flight = nil; holding = nil; mei.y = 0; tell() }
+        if dragFrom == nil { began = focus; dragFrom = cam; flight = nil; holding = nil; mei.y = 0; tell() }
         var to = (dragFrom ?? cam) - dx * 1.35 / Self.close
         if to < start { to = start - 90 * (1 - exp((to - start) / 260)) }
         if to > last { to = last + 90 * (1 - exp((last - to) / 260)) }
-        pull = to
+        pull = to; pulled = dx
     }
-    /// Lets go: the garden runs on and stops beside a flower.
+    /// Lets go: the garden runs on and stops beside a flower. Even a light swipe goes on to the next one
+    /// (owner, 2026-12-25: it was "a little hard"), and a wild one passes four at most.
     func drop(_ ahead: Double) {
-        guard dragFrom != nil else { return }
+        guard dragFrom != nil, !flowers.isEmpty else { return }
         dragFrom = nil
-        let to = cam - ahead * 2.1 / Self.close
-        aim(flowers.indices.min { abs(place($0) - to) < abs(place($1) - to) } ?? 0)
+        let to = cam - ahead * 1.7 / Self.close, here = nearest(cam)
+        var n = min(max(nearest(to), here - 4), here + 4)
+        let way = pulled + 0.4 * ahead
+        if n == began, abs(way) > 20 { n = began + (way < 0 ? 1 : -1) }
+        aim(min(max(n, 0), flowers.count - 1))
+    }
+    private func nearest(_ x: Double) -> Int { flowers.indices.min { abs(place($0) - x) < abs(place($1) - x) } ?? 0 }
+    /// One flower on, or back: the arrows, and a tap beside the flower.
+    func next(_ way: Int) {
+        guard doorTo == 1, flight == nil, !flowers.isEmpty else { return }
+        let n = focus + way
+        guard flowers.indices.contains(n) else { camSpeed += Double(way) * 160; return }      // nothing there: a small nudge
+        aim(n)
     }
     private func aim(_ n: Int) {
         guard flowers.indices.contains(n) else { return }
-        if n != focus { blowAway(); mei.greeted = -1 }
+        if n != focus { blowAway(); mei.greeted = -1; if visiting { feel(.bloom) } }
         focus = n
         tell()
     }
     /// The buttons hear of it after the frame: this runs while the screen is being drawn.
     private func tell() {
         let bud = flowers.indices.contains(focus) && flowers[focus].bud, up = flight != nil
-        guard bud != atBud || up != flying else { return }
+        let now = (earlier: focus > 0, later: focus < flowers.count - 1)
+        guard bud != atBud || up != flying || now != here else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            if self.here != now { self.here = now }
             if self.atBud != bud { self.atBud = bud }
             if self.flying != up { self.flying = up }
         }
@@ -300,7 +320,7 @@ final class GardenWorld: ObservableObject {
         if CGRect(x: at.x - 80 * m, y: at.y - 200 * m, width: 160 * m, height: 215 * m).contains(p) { return .mei }
         for n in near().sorted(by: { flowers[$0].depth < flowers[$1].depth }) {
             let s = Self.size(back, depth, flowers[n].depth) * flowers[n].size, q = spot(flowers[n].x, 650, flowers[n].depth)
-            if s < 2, abs(p.x - q.x) < max(26, 66 * s), p.y > q.y - 215 * s, p.y < q.y + 14 { return .flower(n) }
+            if s < 2, abs(p.x - q.x) < max(34, 78 * s), p.y > q.y - 230 * s, p.y < q.y + 26 { return .flower(n) }
         }
         return .nothing
     }
@@ -312,8 +332,10 @@ final class GardenWorld: ObservableObject {
             mei.patted = now; feel(.purr)
             for n in 0..<4 { bits.append(Bit(kind: .heart, x: mei.x + Double(n - 1) * 34 - 20, y: 470, depth: mei.depth, vx: Double(n - 1) * 14 - 6, vy: -95 - 18 * Double(n % 2), size: 15 + 5 * Double(n % 3), turn: 0, spin: 0, life: 1.1)) }
         case .flower(let n):
-            if n != focus { aim(n); feel(.bloom) } else if flowers[n].bud { shake(n, 14); feel(.firm); return true } else { twirl(n) }
-        case .nothing: break
+            if n != focus { aim(n) } else if flowers[n].bud { shake(n, 14); feel(.firm); return true } else { twirl(n) }
+        case .nothing:
+            if line != nil, abs(p.y - 210) < 80 { if flowers[focus].bud { return true }; twirl(focus) }       // the words themselves
+            else if p.y > 300, p.x < 134 { next(-1) } else if p.y > 300, p.x > 268 { next(1) }
         }
         return false
     }
@@ -417,7 +439,7 @@ final class GardenWorld: ObservableObject {
                 let n = flowers.indices.min { abs(place($0) - cam) < abs(place($1) - cam) } ?? 0
                 if n != focus { aim(n) }
             } else if still { cam += (look - cam) * (1 - exp(-dt * 12)); camSpeed = 0 } else {
-                let w = 5.6
+                let w = 6.8
                 var left = dt
                 while left > 0 {
                     let h = min(left, 1.0 / 240)
@@ -448,9 +470,9 @@ final class GardenWorld: ObservableObject {
         // The words of the flowers around are printed once it is calm enough to read them.
         if Int(cam / 160) != wantedAt, abs(camSpeed) < 1400 {
             wantedAt = Int(cam / 160)
-            heads?.want(near(1).sorted { abs(flowers[$0].x - cam) < abs(flowers[$1].x - cam) }.prefix(18).filter { !flowers[$0].bud }.map { flowers[$0].text })
+            heads?.want(near(1).sorted { abs(flowers[$0].x - cam) < abs(flowers[$1].x - cam) }.prefix(18).filter { !flowers[$0].bud }.map { (flowers[$0].text, $0) })
         }
-        if let f = flight, now - f.start < dt * 1.5, !flowers[f.target].bud { heads?.want([flowers[f.target].text]) }
+        if let f = flight, now - f.start < dt * 1.5, !flowers[f.target].bud { heads?.want([(flowers[f.target].text, f.target)]) }
     }
 
     /// The flowers that can be seen, by their place in the row.
@@ -573,12 +595,22 @@ final class GardenWorld: ObservableObject {
         let words = FlowerWords.words(text)
         for size in stride(from: 46.0, through: 22, by: -2) {
             let space = FlowerWords.width(" ", size)
-            var lines: [[(String, Double)]] = [[]], w = 0.0
-            for word in words {
-                let ww = FlowerWords.width(word, size)
-                if !lines[lines.count - 1].isEmpty, w + space + ww > sky { lines.append([]); w = 0 }
-                w += (lines[lines.count - 1].isEmpty ? 0 : space) + ww
-                lines[lines.count - 1].append((word, ww))
+            func wrap(_ most: Double) -> [[(String, Double)]] {
+                var lines: [[(String, Double)]] = [[]], w = 0.0
+                for word in words {
+                    let ww = FlowerWords.width(word, size)
+                    if !lines[lines.count - 1].isEmpty, w + space + ww > most { lines.append([]); w = 0 }
+                    w += (lines[lines.count - 1].isEmpty ? 0 : space) + ww
+                    lines[lines.count - 1].append((word, ww))
+                }
+                return lines
+            }
+            var lines = wrap(sky)
+            // Lines of about the same length: never one word alone under a long line.
+            for most in stride(from: sky - 8, through: 60, by: -8) {
+                let even = wrap(most)
+                guard even.count == lines.count, even.allSatisfy({ $0.reduce(0) { $0 + $1.1 } + space * Double(max(0, $0.count - 1)) <= most }) else { break }
+                lines = even
             }
             let widest = lines.map { $0.reduce(0) { $0 + $1.1 } + space * Double(max(0, $0.count - 1)) }.max() ?? 0
             if (widest > sky || lines.count > (size > 38 ? 2 : 3)), size > 22 { continue }
@@ -735,10 +767,11 @@ struct GardenScene {
     private struct Light { var top: RGB, middle: RGB, low: RGB, dark: Double, tint: RGB, much: Double, glow: RGB, shine: Double }
     private var light: Light {
         switch world.part {
-        case .morning: return Light(top: rgb(0x6381F2), middle: rgb(0x7F9BF7), low: rgb(0xB5C5FC), dark: 0.10, tint: rgb(0xA9BDFA), much: 0.26, glow: rgb(0xFFF1DF), shine: 0.50)
-        case .day: return Light(top: rgb(0x5C7BF0), middle: rgb(0x7390F6), low: rgb(0xA3B7FB), dark: 0.05, tint: rgb(0x9DB3FA), much: 0.24, glow: rgb(0xF2F5FF), shine: 0.36)
-        case .sunset: return Light(top: rgb(0x6A72E6), middle: rgb(0x8E87F0), low: rgb(0xC3AFF6), dark: 0.42, tint: rgb(0x8F83EA), much: 0.30, glow: rgb(0xFFE3D2), shine: 0.72)
-        case .night: return Light(top: rgb(0x3A4DB6), middle: rgb(0x4C63D2), low: rgb(0x6F89EC), dark: 1, tint: rgb(0x3A4FBE), much: 0.34, glow: rgb(0xDDE5FF), shine: 0.34)
+        // Our periwinkle above, where the white words are, and blush where the sky meets the hills.
+        case .morning: return Light(top: rgb(0x6381F2), middle: rgb(0x8E9FF8), low: rgb(0xFFD6D8), dark: 0.08, tint: rgb(0xFFDCD6), much: 0.12, glow: rgb(0xFFF3E2), shine: 0.62)
+        case .day: return Light(top: rgb(0x5C7BF0), middle: rgb(0x8398F7), low: rgb(0xF6CBE2), dark: 0, tint: rgb(0x9DB3FA), much: 0.05, glow: rgb(0xFFF4F2), shine: 0.50)
+        case .sunset: return Light(top: rgb(0x6A72E6), middle: rgb(0xA08AEE), low: rgb(0xFFC2B4), dark: 0.36, tint: rgb(0xB98AE0), much: 0.24, glow: rgb(0xFFE3D2), shine: 0.76)
+        case .night: return Light(top: rgb(0x3A4DB6), middle: rgb(0x5460CE), low: rgb(0x9A8AE4), dark: 1, tint: rgb(0x3648AC), much: 0.50, glow: rgb(0xE6E2FF), shine: 0.34)
         }
     }
 
@@ -764,8 +797,15 @@ struct GardenScene {
         if !stood { cat(g, m, l) }
         for d in [0.62, 0.34, 0.08] { hill(g, v.seen, l, d) }
         air(g, v.seen, l)
-        g.fill(Path(v.seen), with: .radialGradient(Gradient(stops: [.init(color: Color(rgb(0x1E2147), 0), location: 0.6), .init(color: Color(rgb(0x1E2147), 0.10 + 0.14 * l.dark), location: 1)]),
+        g.fill(Path(v.seen), with: .radialGradient(Gradient(stops: [.init(color: Color(rgb(0x1E2147), 0), location: 0.6), .init(color: Color(rgb(0x1E2147), 0.05 + 0.19 * l.dark), location: 1)]),
                                                    center: P(201, 470), startRadius: 0, endRadius: 620))
+        if world.door < 1 {
+            // The card's own title is white: a little of the high sky behind it.
+            let top = v.seen.minY, down = 96 / v.scale
+            g.fill(Path(CGRect(x: v.seen.minX, y: top, width: v.seen.width, height: down)),
+                   with: .linearGradient(Gradient(stops: [.init(color: Color(l.top, 0.92 * (1 - world.door)), location: 0), .init(color: Color(l.top, 0.7 * (1 - world.door)), location: 0.5), .init(color: Color(l.top, 0), location: 1)]),
+                                         startPoint: P(0, top), endPoint: P(0, top + down)))
+        }
         if let w = world.gone { words(g, w) }
         if let w = world.line { words(g, w) }
     }
@@ -821,8 +861,10 @@ struct GardenScene {
     // MARK: Hills
 
     private static let hills: [Double: (high: Double, long: Double, ph: Double, colour: RGB)] = [
-        11: (900, 760, 0.3, rgb(0x93A9F7)), 7: (430, 520, 1.7, rgb(0x839BF3)), 4.2: (210, 330, 2.9, rgb(0x738DEE)), 2.6: (120, 240, 0.9, rgb(0x6782E9)),
-        1.9: (74, 200, 4.1, rgb(0x5F7AE4)), 1.45: (46, 176, 2.0, rgb(0x5973DE)), 1.22: (42, 170, 3.6, rgb(0x546DD8)), 1.0: (38, 160, 5.2, rgb(0x4F68D4)), 0.62: (30, 150, 2.4, rgb(0x4A62CE)), 0.34: (30, 170, 0.6, rgb(0x465DC9)), 0.08: (30, 160, 4.4, rgb(0x4259C4)),
+        // The journey map's colours: lilac far away, then blue air, then a mint meadow around Mei.
+        11: (900, 760, 0.3, rgb(0xC0B0F6)), 7: (430, 520, 1.7, rgb(0xABADF5)), 4.2: (210, 330, 2.9, rgb(0x98BDF0)), 2.6: (120, 240, 0.9, rgb(0x93D0DE)),
+        1.9: (74, 200, 4.1, rgb(0x92D8CB)), 1.45: (46, 176, 2.0, rgb(0x8BD6BE)), 1.22: (42, 170, 3.6, rgb(0x81CFB4)), 1.0: (38, 160, 5.2, rgb(0x78C9AB)),
+        0.62: (30, 150, 2.4, rgb(0x6CBFA0)), 0.34: (30, 170, 0.6, rgb(0x60B395)), 0.08: (30, 160, 4.4, rgb(0x56A98C)),
     ]
     private func hill(_ g: GraphicsContext, _ seen: CGRect, _ l: Light, _ d: Double) {
         guard let q = Self.hills[d] else { return }
@@ -849,14 +891,15 @@ struct GardenScene {
         let near = min(s, 1.2)
         for w in [11.0, 5] { g.stroke(edge, with: .color(Color(rgb(0x1E2147), 0.05)), style: StrokeStyle(lineWidth: w * near + 2, lineJoin: .round)) }
         let c = blend(q.colour, l.tint, l.much)
-        g.fill(body, with: .linearGradient(Gradient(stops: [.init(color: Color(blend(c, rgb(0xC4D1FF), 0.32 - 0.14 * l.dark)), location: 0), .init(color: Color(c), location: 0.4),
-                                                            .init(color: Color(blend(c, rgb(0x3F55C4), 0.20 + 0.10 * l.dark)), location: 1)]), startPoint: P(0, top), endPoint: P(0, top + 150 * s + 30)))
+        g.fill(body, with: .linearGradient(Gradient(stops: [.init(color: Color(blend(c, rgb(0xFFF8E8), 0.34 - 0.24 * l.dark)), location: 0), .init(color: Color(c), location: 0.4),
+                                                            .init(color: Color(blend(c, rgb(0x4470C8), 0.16 + 0.12 * l.dark)), location: 1)]), startPoint: P(0, top), endPoint: P(0, top + 150 * s + 30)))
         if d < 2.5 {
             var grain = g
-            grain.blendMode = .multiply; grain.opacity *= 0.42
+            grain.blendMode = .multiply; grain.opacity *= 0.32
             grain.fill(body, with: .tiledImage(Image("FlowerGrain"), origin: P((-world.ridden * s).truncatingRemainder(dividingBy: 512), 0), scale: 0.35))
         }
-        g.stroke(edge, with: .color(Color(rgb(0xC9D5FF), 0.62 - 0.2 * l.dark)), lineWidth: max(0.8, 1.8 * min(s, 1)))
+        g.stroke(edge, with: .color(Color(blend(c, rgb(0xFFFFFF), 0.62), 0.75 - 0.35 * l.dark)), lineWidth: max(0.8, 1.8 * min(s, 1)))
+        trees(g, seen, l, d, s, q)
         blossoms(g, seen, l, d, s, q)
         // Grass on it.
         guard d < 2 else { return }
@@ -884,18 +927,46 @@ struct GardenScene {
             let sway = world.still ? 0 : 0.35 * sin(world.now * 1.4 - x * 0.01) + clamp(world.camSpeed * 0.0006, -0.7, 0.7)
             let warm = dice(n, d + 9) < 0.35, a = 0.62 + 0.3 * dice(n, d + 10)
             var stalk = Path(); stalk.move(to: P(at.x, at.y + 2.6 * r)); stalk.addQuadCurve(to: P(at.x + sway * r, at.y), control: P(at.x, at.y + r))
-            g.stroke(stalk, with: .color(Color(rgb(0x3F55C4), 0.55)), lineWidth: 0.34 * r)
+            g.stroke(stalk, with: .color(Color(blend(rgb(0x3F9D82), rgb(0x3F55C4), l.dark), 0.7)), lineWidth: 0.34 * r)
             if l.dark > 0.3, warm { g.fill(Path(ellipseIn: CGRect(x: at.x + (sway - 2) * r, y: at.y - 2 * r, width: 4 * r, height: 4 * r)), with: .color(Color(rgb(0xFFF1DC), 0.14 * l.dark))) }
             var petals = Path()
             for k in 0..<5 {
                 let t = 2 * Double.pi * (Double(k) / 5 + dice(n, 3)), c = P(at.x + sway * r + 0.62 * r * cos(t), at.y + 0.56 * r * sin(t))
                 petals.addEllipse(in: CGRect(x: c.x - 0.5 * r, y: c.y - 0.46 * r, width: r, height: 0.92 * r))
             }
-            g.fill(petals, with: .color(warm ? Color(rgb(0xFFF4E4), a) : Color(rgb(0xD5DEFF), a)))
-            g.fill(Path(ellipseIn: CGRect(x: at.x + sway * r - 0.3 * r, y: at.y - 0.28 * r, width: 0.6 * r, height: 0.56 * r)), with: .color(Color(rgb(0x8EA2F2), a)))
+            g.fill(petals, with: .color(Color(blend(Self.dots[Int(dice(n, d + 11) * 3.999)], l.tint, 0.45 * l.dark), a + 0.08)))
+            g.fill(Path(ellipseIn: CGRect(x: at.x + sway * r - 0.3 * r, y: at.y - 0.28 * r, width: 0.6 * r, height: 0.56 * r)), with: .color(Color(rgb(0xFFC46B), a)))
         }
     }
-    private func c0(_ l: Light) -> RGB { blend(rgb(0xDCE4FF), rgb(0x8EA2F2), l.dark) }
+    private static let dots = [rgb(0xFFFFFF), rgb(0xFFC4D8), rgb(0xFFF1D6), rgb(0xD9CCFF)]
+
+    /// Round trees and bushes, the ones that stand along Mei's journey.
+    private func trees(_ g: GraphicsContext, _ seen: CGRect, _ l: Light, _ d: Double, _ s: Double, _ q: (high: Double, long: Double, ph: Double, colour: RGB)) {
+        guard d > 1.5, d < 8 else { return }
+        let step = 78 + 44 * d
+        let from = Int(((world.ridden + (seen.minX - 261) / s) / step).rounded(.down)), to = Int(((world.ridden + (seen.maxX - 141) / s) / step).rounded(.up))
+        for n in from...max(from, to) where dice(n, d * 5) < 0.58 {
+            let x = (Double(n) + 0.7 * dice(n, d + 13)) * step
+            let one = 0.5 + 0.5 * sin(x / q.long + q.ph), two = 0.5 + 0.5 * sin(x / (q.long * 0.62) + 2.3 * q.ph)
+            let y = 650 - q.high * (0.30 + 0.70 * pow(max(one, 0.82 * two), 1.35)) + 10 + 5 * d * dice(n, d + 14)
+            let bush = dice(n, d + 15) < 0.4, r = (13 + 6.5 * d) * (0.75 + 0.5 * dice(n, d + 16)) * s, at = P(201 + (x - world.ridden) * s, 290 + (y - GardenWorld.high) * s)
+            guard r > 1.5, at.y - 4 * r < seen.maxY else { continue }
+            let far = clamp((d - 1.9) / 6), pick = bush ? rgb(0x7FCFB2) : [rgb(0xF6B3CF), rgb(0x8AD6B8), rgb(0xC5B2F7), rgb(0xFFCDB8)][Int(dice(n, d + 17) * 3.999)]
+            let c = blend(blend(pick, q.colour, 0.42 * far), l.tint, 0.5 * l.much + 0.25 * l.dark), low = blend(c, rgb(0x5C6FD0), 0.22), sway = world.still ? 0 : 0.05 * sin(world.now * 0.9 + x * 0.02) + clamp(world.camSpeed * 0.0001, -0.12, 0.12)
+            GardenArt.glow(g, at, 1.5 * r, [(Color(rgb(0x2F5FA0), 0.22), 0), (Color(rgb(0x2F5FA0), 0), 1)], flat: 0.2)
+            var crown = Path()
+            if bush {
+                for (a, b, k) in [(-0.85, -0.40, 0.55), (0.0, -0.72, 0.78), (0.85, -0.42, 0.58)] { crown.addEllipse(in: CGRect(x: at.x + (a - k) * r, y: at.y + (b - k) * r, width: 2 * k * r, height: 2 * k * r)) }
+            } else {
+                var trunk = Path(); trunk.move(to: at); trunk.addLine(to: P(at.x + sway * r, at.y - 1.5 * r))
+                g.stroke(trunk, with: .color(Color(blend(rgb(0xA58FD8), l.tint, 0.4 * l.dark))), style: StrokeStyle(lineWidth: max(1, 0.24 * r), lineCap: .round))
+                crown.addEllipse(in: CGRect(x: at.x + (2 * sway - 0.95) * r, y: at.y - 3.1 * r, width: 1.9 * r, height: 2.1 * r))
+            }
+            let high = at.y - (bush ? 1.5 : 3.1) * r
+            g.fill(crown, with: .linearGradient(Gradient(colors: [Color(blend(c, rgb(0xFFFFFF), 0.30 - 0.2 * l.dark)), Color(c), Color(low)]), startPoint: P(at.x - 0.4 * r, high), endPoint: P(at.x + 0.3 * r, bush ? at.y : at.y - r)))
+        }
+    }
+    private func c0(_ l: Light) -> RGB { blend(rgb(0xF4FFF8), rgb(0x8EA2F2), l.dark) }
 
     // MARK: Flowers
 
@@ -929,19 +1000,24 @@ struct GardenScene {
             var h = layer
             h.translateBy(x: top.x, y: top.y)
             h.rotate(by: .degrees(p.roll))
-            if turning, let live = world.heads?.turning(f.text, Self.twirl(round)) { h.draw(live.picture, in: live.frame) } else {
-                let own = d > 0.5 ? world.heads?.words(f.text) : nil, k = own == nil ? 0 : clamp((d - 0.5) / 0.25)
-                if k < 1, let blank = world.heads?.opening(d) { h.draw(blank.picture, in: blank.frame) }
+            if turning, let live = world.heads?.turning(f.text, Self.twirl(round, n)) { h.draw(live.picture, in: live.frame) } else {
+                let own = d > 0.5 ? world.heads?.words(f.text, n) : nil, k = own == nil ? 0 : clamp((d - 0.5) / 0.25)
+                if k < 1, let blank = world.heads?.opening(d) {
+                    var h = h
+                    h.addFilter(.colorMultiply(Color(rgb(PaperFlower.Paper.of(n).wash))))
+                    h.draw(blank.picture, in: blank.frame)
+                }
                 if let own { h.opacity *= k; h.draw(own.picture, in: own.frame) }
             }
             GardenArt.tufts(layer, .zero, 1)
             layer.blendMode = .sourceAtop
-            layer.fill(Path(CGRect(x: -190, y: -280, width: 380, height: 320)), with: .color(Color(blend(rgb(0x7C95F0), l.tint, 0.5), haze)))
+            layer.fill(Path(CGRect(x: -190, y: -280, width: 380, height: 320)), with: .color(Color(blend(Self.hills[f.depth]?.colour ?? l.tint, l.tint, 0.35), haze)))
         }
     }
     /// Once round on its stem, petals flying.
-    private static func twirl(_ t: Double) -> PaperFlower {
+    private static func twirl(_ t: Double, _ n: Int) -> PaperFlower {
         var f = GardenHeads.shape(9)
+        f.dye = .of(n)
         let k = QE.outCubic(clamp(t / 1.05))
         f.spin = 360 * k
         f.flutter = 13 * exp(-2.6 * t) * QE.seg(t, 0, 0.08); f.flutterT = t
@@ -963,7 +1039,7 @@ struct GardenScene {
         let f = world.flowers[world.focus], lit = f.openedAt.map { clamp((world.now - $0) / 0.5) } ?? (f.bud ? 0.4 : 0)
         m.light = 0.42 * lit * (0.55 + 0.45 * l.dark) * (1 - clamp(abs(f.x + GardenWorld.beside - world.mei.x) / 260))
         let h = world.spot(f.x, 650 - 170 * f.size, f.depth)
-        GardenArt.mei(g, m, coat: world.coat, wear: world.wear, light: h, cool: 0.4 + 1.2 * l.dark)
+        GardenArt.mei(g, m, coat: world.coat, wear: world.wear, light: h, cool: 0.1 + 1.5 * l.dark)
     }
 
     private static let petal: Path = {
@@ -982,7 +1058,7 @@ struct GardenScene {
                 c.opacity *= clamp(b.age * 9) * (1 - QE.seg(k, 0.75, 1))
                 c.rotate(by: .radians(b.turn))
                 c.scaleBy(x: b.size * s * (0.25 + 0.75 * abs(cos(b.age * 3.1 + b.size))), y: b.size * 1.35 * s)
-                c.fill(Self.petal, with: .linearGradient(Gradient(colors: [Color(hex: 0xB9C7FA), Color(hex: 0xFFF4E2)]), startPoint: P(0, -1), endPoint: P(0, 0.6)))
+                c.fill(Self.petal, with: .linearGradient(Gradient(colors: [Color(hex: PaperFlower.Paper.of(Int(b.size * 10)).tip), Color(hex: PaperFlower.Paper.of(Int(b.size * 10)).paper)]), startPoint: P(0, -1), endPoint: P(0, 0.6)))
                 c.stroke(Self.petal, with: .color(Color(rgb(0x1E2147), 0.5)), lineWidth: 0.9 / (b.size * s))
             case .spark:
                 let r = b.size * s * (1 - k)
@@ -1004,6 +1080,26 @@ struct GardenScene {
     /// Specks of light in the air: pollen by day, fireflies at night. They stream past when you rush.
     private func air(_ g: GraphicsContext, _ seen: CGRect, _ l: Light) {
         guard !world.still else { return }
+        let rushing = clamp(abs(world.camSpeed) / 2600)
+        if l.dark < 0.5, rushing < 0.1 {
+            for n in 0..<3 {
+                let t = world.now * (0.8 + 0.15 * Double(n)) + 40 * Double(n), wide = seen.width + 80
+                var x = (Double(n) * 173 + 16 * t + 34 * sin(0.7 * t) - 0.8 * world.ridden).truncatingRemainder(dividingBy: wide)
+                if x < 0 { x += wide }
+                var c = g
+                c.opacity *= 1 - rushing * 10
+                c.translateBy(x: seen.minX - 40 + x, y: 455 + 44 * Double(n) + 26 * sin(1.1 * t) + 9 * sin(2.9 * t))
+                c.rotate(by: .degrees(18 + 12 * cos(1.1 * t)))
+                let flap = 0.25 + 0.75 * abs(sin(t * 8)), ink = PaperFlower.Paper.of([0, 2, 3][n])
+                for side in [-1.0, 1] {
+                    var w = c
+                    w.scaleBy(x: side * flap, y: 1)
+                    w.fill(Path(ellipseIn: CGRect(x: 0.4, y: -8, width: 9.5, height: 10)), with: .color(Color(hex: ink.inside)))
+                    w.fill(Path(ellipseIn: CGRect(x: 0.4, y: 0, width: 7, height: 7.5)), with: .color(Color(hex: ink.tip)))
+                }
+                c.fill(Path(roundedRect: CGRect(x: -0.9, y: -5, width: 1.8, height: 11), cornerRadius: 0.9), with: .color(Theme.ink))
+            }
+        }
         let count = world.visiting ? 26 : 12, wide = seen.width + 60, t = world.now, rush = clamp(abs(world.camSpeed) / 2600)
         for n in 0..<count {
             let near = 0.5 + 0.9 * dice(n, 21)

@@ -104,6 +104,34 @@ final class GoodThingGardenTests: XCTestCase {
         }
     }
 
+    /// A light swipe goes on to the next flower, the arrows and a tap beside the flower do too, and the ends hold.
+    func testALightTouchIsEnough() {
+        func swipe(_ w: GardenWorld, _ dx: Double, _ flick: Double) {
+            for n in 1...6 { w.drag(dx * Double(n) / 6); w.advance(1.0 / 60) }
+            w.drop(flick); run(w, 2, "swipe")
+        }
+        let w = garden(12)
+        run(w, 4, "enter")
+        XCTAssertEqual(w.focus, 11)
+        swipe(w, 28, 0); XCTAssertEqual(w.focus, 10, "a light swipe")
+        swipe(w, 12, 60); XCTAssertEqual(w.focus, 9, "a small flick")
+        swipe(w, -28, 0); XCTAssertEqual(w.focus, 10, "and back")
+        swipe(w, 8, 0); XCTAssertEqual(w.focus, 10, "a slip of the finger changes nothing")
+        swipe(w, 60, 9000); XCTAssertGreaterThanOrEqual(w.focus, 5, "a wild one does not run away")
+        let at = w.focus
+        w.next(1); run(w, 2, "arrow"); XCTAssertEqual(w.focus, at + 1)
+        XCTAssertFalse(w.tap(CGPoint(x: 60, y: 760))); run(w, 2, "tap"); XCTAssertEqual(w.focus, at, "a tap on the left")
+        for _ in 0..<15 { w.next(-1); run(w, 0.4, "to the start") }
+        run(w, 2, "start"); XCTAssertEqual(w.focus, 0)
+        XCTAssertEqual(w.cam, w.flowers[0].x + 71, accuracy: 1)
+    }
+
+    /// Neighbours never share a colour, and a good thing keeps its colour as new ones come.
+    func testEveryFlowerHasItsOwnColour() {
+        for n in 0..<30 { XCTAssertNotEqual(PaperFlower.Paper.of(n).paper, PaperFlower.Paper.of(n + 1).paper) }
+        XCTAssertEqual(PaperFlower.Paper.of(-1).tip, PaperFlower.Paper.all.last?.tip)
+    }
+
     /// Mei flies to any flower, near or years away, in under two seconds, and the hills never jump.
     func testMeiFliesToAnyFlower() {
         let w = garden(1100)

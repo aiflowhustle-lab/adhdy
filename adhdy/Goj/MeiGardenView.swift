@@ -219,24 +219,25 @@ struct GardenView: View {
                         .transition(.opacity)
                 }
                 HStack(spacing: 10) {
-                if world.atBud {
-                    big(all.isEmpty ? "Plant the first one" : "Tell \(MeiName.shown)", strong: true, action: tell)
-                        .transition(.scale(scale: 0.8).combined(with: .opacity))
-                }
-                if all.count >= 3 {
-                    big(world.atBud ? "Show me one" : "Show me a good one", strong: !world.atBud) {
-                        withAnimation(.easeOut(duration: 0.2)) { walked = true }
-                        world.surprise()
-                    }
-                    .opacity(world.flying ? 0.55 : 1)
-                    .scaleEffect(world.flying ? 0.96 : 1)
-                    .disabled(world.flying)
-                }
+                    let some = all.count + (isWaiting ? 1 : 0) > 1
+                    if some { arrow("chevron.left", "Earlier good thing", on: world.here.earlier) { world.next(-1) } }
+                    if world.atBud {
+                        big(all.isEmpty ? "Plant the first one" : "Tell \(MeiName.shown)", strong: true, action: tell)
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    } else if all.count >= 3 {
+                        big("Show me a good one", strong: true, action: show)
+                            .opacity(world.flying ? 0.55 : 1)
+                            .scaleEffect(world.flying ? 0.96 : 1)
+                            .disabled(world.flying)
+                    } else { Spacer(minLength: 0) }
+                    if world.atBud, all.count >= 3 {
+                        arrow("sparkles", "Show me a good one", on: !world.flying, action: show)
+                    } else if some { arrow("chevron.right", "Later good thing", on: world.here.later) { world.next(1) } }
                 }
             }
             .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.72), value: world.atBud)
             .animation(.easeOut(duration: 0.2), value: world.flying)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 18)
             .padding(.bottom, Phone.small ? 12 : 6)
             .offset(y: here ? 0 : 60)
         }
@@ -251,6 +252,27 @@ struct GardenView: View {
             .frame(width: 44, height: 44)
             .background(Circle().fill(Theme.pill))
             .contentShape(Circle())
+    }
+    private func arrow(_ symbol: String, _ name: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.2)) { walked = true }
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .black))
+                .foregroundStyle(Theme.action)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(Color.white))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressScale())
+        .disabled(!on)
+        .opacity(on ? 1 : 0.4)
+        .accessibilityLabel(name)
+    }
+    private func show() {
+        withAnimation(.easeOut(duration: 0.2)) { walked = true }
+        world.surprise()
     }
     private func big(_ words: String, strong: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -272,20 +294,22 @@ struct GardenView: View {
     private func touch(_ scene: GardenScene) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { v in
-                guard here, !leaving else { return }
+                guard !leaving else { return }
                 if from == nil {
-                    guard abs(v.translation.width) > 7 else { return }
+                    guard abs(v.translation.width) > 5 else { return }
                     from = v.location
                     if !walked { withAnimation(.easeOut(duration: 0.3)) { walked = true } }
                 }
                 if let from { world.drag((v.location.x - from.x) * 402 / max(320, scene.size.width)) }
             }
             .onEnded { v in
-                guard here, !leaving else { from = nil; return }
+                guard !leaving else { from = nil; return }
                 if from != nil {
                     from = nil
-                    world.drop(v.predictedEndTranslation.width - v.translation.width)
-                } else if hypot(v.translation.width, v.translation.height) < 12, world.tap(scene.stage(v.location)) { tell() }
+                    world.drop((v.predictedEndTranslation.width - v.translation.width) * 402 / max(320, scene.size.width))
+                }
+                // A finger never lands quite still: a small slip is a tap too.
+                if here, hypot(v.translation.width, v.translation.height) < 14, world.tap(scene.stage(v.location)) { tell() }
             }
     }
 
@@ -306,7 +330,7 @@ struct GardenView: View {
         Haptics.prepareType(); Haptics.prepareSlice()
         plant()
         world.enter(from: card != nil, first: !Self.entered)
-        let wait = reduceMotion || Self.entered ? 0.25 : 1.2
+        let wait = reduceMotion || Self.entered ? 0.25 : 0.8
         Self.entered = true
         withAnimation(.spring(response: 0.5, dampingFraction: 0.8).delay(card == nil ? 0.3 : wait)) { here = true }
         #if DEBUG

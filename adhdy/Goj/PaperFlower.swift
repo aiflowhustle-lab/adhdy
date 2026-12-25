@@ -22,6 +22,22 @@ struct PaperFlower {
     static let middles = [-0.8, -0.4, 0, 0.4, 0.8]          // the petals' middles across the sheet
     private static let reach = [1.05, 1, 0.86, 1, 1.05]     // the front petal opens less, so the words stay clear
 
+    /// The paper's colours: rose, white with pink tips, lilac, peach and sky, one after another through the garden
+    /// (owner, 2026-12-25: "not just the blue thing"). `plain` is for pictures many flowers share; `wash` colours those.
+    struct Paper {
+        let paper: UInt32, tip: UInt32, inside: UInt32, deep: UInt32, wash: UInt32
+        static let all = [Paper(paper: 0xFFE4EB, tip: 0xF78FB2, inside: 0xFFD3E0, deep: 0xFFA0BE, wash: 0xFFBDD1),
+                          Paper(paper: 0xFFFFFF, tip: 0xFFC3D3, inside: 0xFFFFFF, deep: 0xFFCFDB, wash: 0xFFF3F5),
+                          Paper(paper: 0xF1EAFF, tip: 0xA88CF2, inside: 0xE2D5FF, deep: 0xBBA3F7, wash: 0xD5C5FC),
+                          Paper(paper: 0xFFEBDF, tip: 0xFFA684, inside: 0xFFD8C6, deep: 0xFFB396, wash: 0xFFCDB6),
+                          Paper(paper: 0xE8F1FF, tip: 0x7EA8FB, inside: 0xCDE0FF, deep: 0x97BBFC, wash: 0xBED6FF)]
+        static let plain = Paper(paper: 0xFFFFFF, tip: 0xE9E6F0, inside: 0xFFFFFF, deep: 0xF3E9EA, wash: 0xFFFFFF)
+        /// The good thing's place in the garden, oldest first, says its colour, so it never changes.
+        static func of(_ n: Int) -> Paper { all[((n % all.count) + all.count) % all.count] }
+        fileprivate static func mix(_ h: UInt32) -> SIMD3<Double> { SIMD3(Double(h >> 16 & 255), Double(h >> 8 & 255), Double(h & 255)) / 255 }
+    }
+    var dye = Paper.all[1]
+
     var cx = 0.0, cy = 0.0
     var scale = PaperFlower.headScale
     var sheetW = PaperFlower.round, sheetH = PaperFlower.sheetHeight
@@ -165,13 +181,13 @@ struct PaperFlower {
         }
 
         // Shade.
-        let white = SIMD3(1.0, 1, 1), creamy = SIMD3(1.0, 246 / 255, 228 / 255), tip = SIMD3(169.0, 189, 250) / 255
+        let white = SIMD3(1.0, 1, 1), creamy = Paper.mix(dye.paper), tip = Paper.mix(dye.tip)
         let paper = white + (creamy - white) * cream
         let sh = min(max(max(curl * 1.4, (abs(rx) + abs(ry)) / 40), 0), 1)
         let evening = white - cool * (white - SIMD3(0.91, 0.93, 1.0))
         let sun = simd_normalize(SIMD3(-0.45, -0.55, 0.70))
-        let bounce = SIMD3(221.0, 229, 255) / 255, through = SIMD3(255.0, 235, 210) / 255
-        let warmTip = SIMD3(255.0, 244, 226) / 255, warmBase = SIMD3(255.0, 227, 189) / 255
+        let bounce = SIMD3(221.0, 229, 255) / 255, through = Paper.mix(dye.inside)
+        let warmTip = Paper.mix(dye.inside), warmBase = Paper.mix(dye.deep)
 
         var out = Mesh()
         out.points.reserveCapacity(total)

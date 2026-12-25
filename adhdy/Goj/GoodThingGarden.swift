@@ -39,7 +39,7 @@ private extension Color {
 }
 /// The art's own colours (paper, leaves, evening). The screen's words and buttons use `Theme`.
 private enum Ink {
-    static let navy = Color(hex: 0x1E2147), leaf = Color(hex: 0x4F6FE8), leafLight = Color(hex: 0x7E98F4)
+    static let navy = Color(hex: 0x1E2147), leaf = Color(hex: 0x4DB795), leafLight = Color(hex: 0x9BE3C4)
     static let haze = Color(hex: 0x86A2F8), shade = Color(hex: 0x2A3A8C)
 }
 
@@ -111,6 +111,7 @@ final class GardenShow {
     let coat: GojCoat
     let wear: [String]
     let old: [String]                   // before today, newest first
+    private let before: Int             // how many there were, for the flowers' colours
     let press: FlowerPress
     /// When the flower was tapped, in seconds since "Keep it".
     var bloomAt: Double?
@@ -127,7 +128,7 @@ final class GardenShow {
     init?(text: String, old: [String], start: GardenStart, coat: GojCoat = .current, wear: [String]) {
         guard let press = FlowerPress.shared else { return nil }
         self.press = press; self.start = start; self.coat = coat; self.wear = wear
-        self.old = Array(old.prefix(12))
+        self.old = Array(old.prefix(12)); before = old.count
         onBud = FlowerWords.bud(text)
         cardArea = CGSize(width: max(start.card.width, 366), height: start.card.height + 30)
         cardInk = press.ink(start.onCard, area: cardArea, sharp: 3.4, halo: false)
@@ -324,7 +325,9 @@ final class GardenShow {
 
     fileprivate func printHead(_ p: Plant, _ t: Double, sharp: Double) -> FlowerPress.Print? {
         let ink = t < 0.45 ? cardInk : t < 0.92 ? press.ink(words(t), area: cardArea, sharp: 3.4, halo: false) : ink(-1)
-        return press.print(p.head, ink: ink, wordColour: p.words, sharp: sharp)
+        var head = p.head
+        head.dye = .of(before)
+        return press.print(head, ink: ink, wordColour: p.words, sharp: sharp)
     }
 
     // MARK: The garden
@@ -357,6 +360,9 @@ final class GardenShow {
         return oldHead(slots[n].readable ? n : -1, step, on: nil)
     }
 
+    /// Those too far to read share one set of white pictures, coloured as they are drawn.
+    fileprivate func wash(_ n: Int) -> UInt32? { slots[n].readable ? nil : PaperFlower.Paper.of(before - 1 - n).wash }
+
     private func oldHead(_ n: Int, _ step: Int, on bench: FlowerPress.Bench?) -> FlowerPress.Print? {
         let key = (n + 1) * 100 + step
         lock.lock(); let ready = printed[key]; lock.unlock()
@@ -367,6 +373,7 @@ final class GardenShow {
         f.rx = mix(-4, -20, soft(d, 0, 0.4))
         f.warm = soft(d, 0.02, 0.42); f.heart = soft(d, 0.08, 0.45); f.wordGlow = f.warm
         f.cool = 0.5 * (1 - 0.7 * f.warm)
+        f.dye = n < 0 ? .plain : .of(before - 1 - n)
         f.place(on: .zero)
         // As many pixels as it is ever shown with.
         let sharp = n < 0 ? 1.1 : min(2.1, 3 * Self.size(2.18, slots[n].depth) * slots[n].size)
@@ -733,8 +740,9 @@ struct GardenArt {
     // MARK: Hills
 
     private static let hills: [Double: (high: Double, long: Double, ph: Double, colour: RGB)] = [
-        11: (70, 260, 0.3, rgb(0x7690EF)), 7: (60, 230, 1.7, rgb(0x6E89EC)), 4.2: (56, 210, 2.9, rgb(0x6680E8)), 2.6: (50, 190, 0.9, rgb(0x5E79E3)),
-        1.7: (44, 170, 4.1, rgb(0x5872DD)), 1.0: (38, 160, 5.2, rgb(0x526BD6)), 0.75: (34, 150, 2.4, rgb(0x4A62CF)),
+        // Lilac far away, mint close by, as in Mei's garden.
+        11: (70, 260, 0.3, rgb(0x9C96F0)), 7: (60, 230, 1.7, rgb(0x8E9BEE)), 4.2: (56, 210, 2.9, rgb(0x7FA6E6)), 2.6: (50, 190, 0.9, rgb(0x74B4D8)),
+        1.7: (44, 170, 4.1, rgb(0x6CBDC2)), 1.0: (38, 160, 5.2, rgb(0x63BDAA)), 0.75: (34, 150, 2.4, rgb(0x57AF99)),
     ]
     private func hillAlpha(_ depth: Double) -> Double {
         guard lam > 2.55 else { return 0 }
@@ -770,14 +778,14 @@ struct GardenArt {
         let c = blend(blend(rgb(0x8FA6F6), q.colour, 0.85), q.colour, e)
         var f = g
         f.opacity *= a
-        f.fill(body, with: .linearGradient(Gradient(stops: [.init(color: Color(blend(c, rgb(0xA9BDFA), 0.28)), location: 0), .init(color: Color(c), location: 0.35),
+        f.fill(body, with: .linearGradient(Gradient(stops: [.init(color: Color(blend(c, rgb(0xE6EDFF), 0.24)), location: 0), .init(color: Color(c), location: 0.35),
                                                             .init(color: Color(blend(c, rgb(0x3F55C4), 0.22)), location: 1)]),
                                            startPoint: P(0, top), endPoint: P(0, top + 140 * s + 30)))
         var grain = f
         grain.blendMode = .multiply
         grain.opacity *= 0.5
         grain.fill(body, with: .tiledImage(Image("FlowerGrain"), origin: .zero, scale: 0.35))
-        f.stroke(edge, with: .color(Color(hex: 0xB4C5FB).opacity(0.70)), lineWidth: max(0.8, 2 * min(s, 1)))
+        f.stroke(edge, with: .color(Color(hex: 0xE3EEFF).opacity(0.60)), lineWidth: max(0.8, 2 * min(s, 1)))
     }
 
     // MARK: Flowers
@@ -905,6 +913,7 @@ struct GardenArt {
             var h = l
             h.translateBy(x: top.x, y: top.y)
             h.rotate(by: .degrees(p.roll))
+            if let wash = show.wash(n) { h.addFilter(.colorMultiply(Color(hex: wash))) }
             h.draw(head.picture, in: head.frame)
             Self.tufts(l, .zero, 1)
             l.blendMode = .sourceAtop
@@ -1087,7 +1096,8 @@ struct KeptFlowers: View {
             ForEach(0..<min(4, 1 + before), id: \.self) { n in
                 let q = Self.places[n], up = n == 0 ? first : grown
                 Canvas { g, box in
-                    guard let head = n == 0 ? heads.first : heads.last else { return }
+                    guard heads.indices.contains(n) else { return }
+                    let head = heads[n]
                     var g = g
                     g.translateBy(x: box.width / 2, y: box.height - 8)
                     g.scaleBy(x: q.size * size, y: q.size * size)
@@ -1107,15 +1117,16 @@ struct KeptFlowers: View {
 
     private func print() {
         guard let press = FlowerPress.shared else { return }
-        func open(_ words: String?) -> FlowerPress.Print? {
+        func open(_ words: String?, _ n: Int) -> FlowerPress.Print? {
             var f = PaperFlower()
+            f.dye = .of(before - n)
             f.petals = [1, 1, 1, 1, 1]; f.warm = 1; f.heart = 1; f.wordGlow = 1
             f.rx = words == nil ? -20 : -24
             f.place(on: .zero)
             return press.print(f, ink: words.flatMap { press.ink(FlowerWords.bud($0), area: GardenShow.budArea, sharp: 3, halo: true) },
                                wordColour: rgb(0x2C3D88), sharp: 1.6)
         }
-        heads = [open(text), open(nil)].compactMap { $0 }
+        heads = (0..<min(4, 1 + before)).compactMap { open($0 == 0 ? text : nil, $0) }
     }
 }
 
