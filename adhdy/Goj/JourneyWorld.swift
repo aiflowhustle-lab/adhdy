@@ -154,10 +154,33 @@ final class JourneyWorld: ObservableObject {
 
     // Mei. `q` is her place on this page's road; `shown` how far the prints and dots are lit.
     private(set) var q = 0.0, shown = 0.0
-    private(set) var pos = CGPoint.zero, high = 0.0, lean = 0.0
+    private(set) var pos = CGPoint.zero, high = 0.0
     private(set) var landed = -9.0, hard = 1.0, patted = -9.0, rested = 0.0, cheered = -9.0
-    private var hops: [Double] = [], hop: (from: Double, to: Double, at: Double, seconds: Double)?, waitTill = 0.0
-    private var flight: (from: CGPoint, to: CGPoint, camFrom: CGPoint, start: Double, seconds: Double, place: Int?)?
+    private var ways: [Way] = [], way: Way?, waitTill = 0.0
+    /// How she runs just now: how far along this way, how fast, where her feet are in their round, her turn.
+    private(set) var gone = 0.0, speed = 0.0, phase = 0.0, facing = 0.0, brake = 0.0, tailSide = 1.0, upward = 0.0
+    private var side = 1.0
+    private var setOff = -9.0, top = 0.0, ear = 0.0, earV = 0.0, swish = 0.0, swishV = 0.0, tilt = 0.0, tiltV = 0.0
+    /// A stretch to run: points on the ground, how far each is from its start, and her place on the road there.
+    struct Way {
+        var points: [CGPoint], far: [Double], q: [Double]?, place: Int?, trip: Bool
+        var long: Double { far.last ?? 0 }
+        func at(_ d: Double) -> (at: CGPoint, q: Double?, way: CGVector) {
+            var lo = 0, hi = far.count - 1
+            while hi - lo > 1 { let m = (lo + hi) / 2; if far[m] <= d { lo = m } else { hi = m } }
+            let gap = far[hi] - far[lo], k = gap > 0 ? min(1, max(0, (d - far[lo]) / gap)) : 1, a = points[lo], b = points[hi], n = max(1e-6, hypot(b.x - a.x, b.y - a.y))
+            return (CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k), q.map { $0[lo] + ($0[hi] - $0[lo]) * k }, CGVector(dx: (b.x - a.x) / n, dy: (b.y - a.y) / n))
+        }
+        init(points: [CGPoint], q: [Double]?, place: Int?, trip: Bool) {
+            self.points = points; self.q = q; self.place = place; self.trip = trip
+            var d = 0.0; far = [0]
+            for (a, b) in zip(points, points.dropFirst()) { d += hypot(b.x - a.x, b.y - a.y); far.append(d) }
+        }
+        /// As fast as is fun: a stroll for a short way, a run for a trip, a dash when it is far.
+        var speed: Double { trip ? max(MeiGait.run, long / 1.75) : min(MeiGait.run, 170 + 1.5 * long) }
+    }
+    /// How long she crouches before she goes.
+    static let crouch = 0.20
     private(set) var stamped: [(q: Double, at: Double)] = []
     private(set) var popped: [Int: Double] = [:], kicked: [Int: Double] = [:], lit: [Int: Double] = [:]
     private(set) var bits: [Bit] = []
@@ -188,7 +211,7 @@ final class JourneyWorld: ObservableObject {
         if asked != nil { old = way }
         let first = clamp(old - Double(before), 0, Double(Self.per)), last = clamp(min(way, end) - Double(before), 0, Double(Self.per))
         q = still ? last : first; shown = q
-        hops = []; hop = nil; stamped = []; popped = [:]; kicked = [:]; lit = [:]; told = nil; flight = nil; visiting = nil; arrived = nil; bits = []
+        ways = []; self.way = nil; speed = 0; gone = 0; brake = 0; facing = 0; upward = 0; tailSide = 1; ear = 0; earV = 0; swish = 0; swishV = 0; tilt = 0; tiltV = 0; stamped = []; popped = [:]; kicked = [:]; lit = [:]; told = nil; visiting = nil; arrived = nil; bits = []
         dragFrom = nil; free = false; high = 0
         pos = stand(q)
         if meiIsHere { cy = pos.y - 40; cx = pos.x } else { cy = JourneyRoad.maps[page].stops[asked == 0 ? 10 : 0].y; cx = road.middle(cy) }
@@ -205,7 +228,7 @@ final class JourneyWorld: ObservableObject {
     var meiIsHere: Bool {
         let way = state.way
         return way >= Double(before) - 1e-9 && (way < Double(before + Self.per) || page == JourneyRoad.maps.count - 1 || Double(before) + q >= Double(before + Self.per) - 1e-6)
-            && !(page == 0 && way > Double(Self.per) + 1e-9 && q < Double(Self.per) - 1e-6 && hops.isEmpty && hop == nil && turned)
+            && !(page == 0 && way > Double(Self.per) + 1e-9 && q < Double(Self.per) - 1e-6 && !busyNow && turned)
     }
     private var turned = false
 
@@ -215,8 +238,8 @@ final class JourneyWorld: ObservableObject {
         while k < b - 1e-9 { marks.append(k); k += 1 }
         marks.append(b)
         for (x, y) in zip(marks, marks.dropFirst()) {
-            let n = max(2, min(9, Int(((y - x) * 13).rounded(.up))))
-            for i in 1...n { hops.append(mix(x, y, Double(i) / Double(n))) }
+            let n = max(12, Int((y - x) * 160)), qs = (0...n).map { mix(x, y, Double($0) / Double(n)) }
+            ways.append(Way(points: qs.map(stand), q: qs, place: nil, trip: false))
         }
         waitTill = now + 0.62
     }
@@ -261,7 +284,7 @@ final class JourneyWorld: ObservableObject {
     // MARK: The finger
 
     func drag(_ dy: Double) {
-        guard doorTo == 1, flight == nil, hop == nil, hops.isEmpty else { return }
+        guard doorTo == 1, !busyNow else { return }
         if dragFrom == nil { dragFrom = cy; free = true; arrived = nil; tell() }
         var to = (dragFrom ?? cy) - dy * 1.5 / (Self.wide * lens.w)
         let low = 700.0, top = 5740.0
@@ -310,7 +333,7 @@ final class JourneyWorld: ObservableObject {
         guard trip <= state.trips else { return false }
         // Not yet walked over: it waits for Mei. Otherwise what the store found counts (it stays when a tick is taken back).
         if Double(trip - before) + Double(dot + 1) / 5 <= shown + 1e-6 { return true }
-        return trip == state.trips && dot < state.found && hops.isEmpty && hop == nil
+        return trip == state.trips && dot < state.found && !(way.map { !$0.trip } ?? !ways.isEmpty)
     }
 
     func pat() {
@@ -321,18 +344,30 @@ final class JourneyWorld: ObservableObject {
     func knock(_ place: Int) { kicked[place] = now; feel(.step) }
 
     /// Mei jumps on the wind and it carries her to a place she has been to.
-    func fly(to place: Int) {
-        guard !busy, doorTo == 1, place > before, place <= before + Self.per else { return }
+    /// She runs to a place she has been to, or back to where the paws have brought her.
+    func go(to place: Int) {
+        guard !busy, !busyNow, doorTo == 1, place > before, place <= before + Self.per else { return }
         let s = road.stops[place - before]
-        go(P(s.x + (s.x < 603 ? 1 : -1) * 188, s.y + 62), place)
+        dash(P(s.x + (s.x < 603 ? 1 : -1) * 188, s.y + 62), Double(place - before), place)
     }
-    func flyBack() { guard visiting != nil, !busy else { return }; go(stand(q), nil) }
-    private func go(_ to: CGPoint, _ place: Int?) {
-        let far = abs(to.y - pos.y)
-        flight = (pos, to, P(cx, cy), now, still ? 0.01 : 1.25 + 0.75 * min(1, far / 3600), place)
-        told = nil; free = false; dragFrom = nil
-        visiting = nil
-        feel(.firm)
+    func goBack() { guard visiting != nil, !busyNow else { return }; dash(stand(q), q, nil) }
+    private var spot: Double?
+    private func dash(_ to: CGPoint, _ end: Double, _ place: Int?) {
+        let from = pos, start = spot ?? q, n = 160, many = max(1, abs(end - start))
+        // Close by she keeps to the road; for a far place she cuts its corners, or she would run in zigzags.
+        let much = min(1, 1.5 / many)
+        let points = (0...n).map { i -> CGPoint in
+            let k = Double(i) / Double(n), r = road.point(mix(start, end, k)).at, x = mix(from.x, to.x, k), y = mix(from.y, to.y, k), w = much * soft(k, 0, 0.14) * (1 - soft(k, 0.86, 1))
+            return P(mix(x, r.x, w), mix(y, r.y, w))
+        }
+        spot = place == nil ? nil : end
+        told = nil; free = false; dragFrom = nil; visiting = nil
+        if still {
+            pos = to; landed = now
+            DispatchQueue.main.async { [weak self] in self?.visiting = place }
+        } else {
+            ways = [Way(points: points, q: nil, place: place, trip: true)]; waitTill = now
+        }
         tell()
     }
 
@@ -353,8 +388,7 @@ final class JourneyWorld: ObservableObject {
             if d > 0.55 { door = doorTo }
         }
         veil = max(0, veil - dt / 0.45)
-        walk()
-        soar()
+        walk(dt)
         look(dt)
         for n in bits.indices {
             bits[n].age += dt
@@ -368,50 +402,122 @@ final class JourneyWorld: ObservableObject {
         let away = meiIsHere && free && abs(cy - pos.y) > 700
         if away != strayed || (quick != isQuick) { tell() }
     }
+    private var busyNow: Bool { way != nil || !ways.isEmpty }
     private var isQuick: Bool {
-        flight != nil || hop != nil || !hops.isEmpty || dragFrom != nil || door != doorTo || abs(vy) > 25 || abs(vz) > 0.004 || !bits.isEmpty || now - landed < 0.8 || veil > 0
+        busyNow || brake > 0 || abs(facing) > 0.5 || dragFrom != nil || door != doorTo || abs(vy) > 25 || abs(vz) > 0.004 || !bits.isEmpty || now - landed < 0.8 || veil > 0
     }
     /// The buttons hear of it after the frame: this runs while the screen is being drawn.
     private func tell() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            let busy = self.flight != nil || self.hop != nil || !self.hops.isEmpty, away = self.meiIsHere && self.free && abs(self.cy - self.pos.y) > 700
+            let busy = self.busyNow, away = self.meiIsHere && self.free && abs(self.cy - self.pos.y) > 700
             if self.busy != busy { self.busy = busy }
             if self.quick != self.isQuick { self.quick = self.isQuick }
             if self.strayed != away { self.strayed = away }
         }
     }
 
-    private func walk() {
-        if let h = hop {
-            let k = clamp((now - h.at) / h.seconds), was = shown
-            q = mix(h.from, h.to, k)
-            pos = stand(q); high = (52 + 40 * min(1, (h.to - h.from) * 6)) * 4 * k * (1 - k)
-            lean = road.point(q).way.dx * 9 * sin(.pi * k)
-            shown = max(shown, q)
-            for t in max(0, Int(was))...Int(min(shown, 9.999)) {
-                for d in 0..<Trip.dots {
-                    let at = Double(t) + Double(d + 1) / 5
-                    if at > was + 1e-9, at <= shown + 1e-9 { light(t, d) }
+    private func walk(_ dt: Double) {
+        if way == nil, !ways.isEmpty, now >= waitTill, door > 0.8 {
+            way = ways.removeFirst(); gone = 0; speed = 0; setOff = now; rested = now; brake = 0
+            // She starts with the foot that is about to push.
+            phase = 0.25
+        }
+        var pull = 0.0, lead = 0.0
+        if let w = way {
+            top = w.speed
+            if now - setOff > Self.crouch {
+                let was = shown, step = floor(phase * 2), before = speed
+                var left = dt
+                while left > 0 {
+                    let h = min(left, 1.0 / 240), rest = w.long - gone, slow = top / 0.34
+                    let want = min(top, sqrt(2 * slow * max(0, rest)) + 14)
+                    speed += clamp(want - speed, -slow * 1.6 * h, top / 0.36 * h)
+                    gone = min(w.long, gone + speed * h)
+                    phase += speed * h / (2 * MeiGait.stride(speed))
+                    // From a real run she stops with both feet out in front.
+                    if top > 380, rest < speed * speed / (2 * slow) + 6, gone > 40 { brake = min(1, brake + h / 0.09) }
+                    left -= h
                 }
+                pull = (speed - before) / max(dt, 1e-4) / (top / 0.35)
+                let here = w.at(gone)
+                pos = here.at
+                if let at = here.q { q = at; pass(was) }
+                if floor(phase * 2) > step, brake < 0.5 { footfall(here.way) }
+                if brake > 0.3, speed > 120 { puff(P(pos.x + here.way.dx * 46, pos.y + here.way.dy * 30), here.way, 1) }
+                if w.long - gone < 0.4 { stopped(w) }
             }
-            if k >= 1 { stepped(h.from, h.to) }
-        } else if !hops.isEmpty, now >= waitTill, door > 0.8 {
-            let to = hops.removeFirst()
-            hop = (q, to, now, 0.25 + min(0.08, (to - q) * 0.5))
-            rested = now
+        } else {
+            speed = 0
+            brake = max(0, brake - dt / 0.20)
+        }
+        // Where she looks: the way as it lies on the screen a step ahead of her.
+        var to = 0.0, high = 0.0
+        if let w = way {
+            let d = w.at(min(w.long, gone + 40)).way
+            if let a = project(pos.x, pos.y)?.at, let b = project(pos.x + d.dx * 20, pos.y + d.dy * 20)?.at {
+                let x = b.x - a.x, y = a.y - b.y, n = max(1e-6, hypot(x, y))
+                // In a bend she changes sides only once the new way is clear.
+                if abs(x) / n > 0.16 { side = x < 0 ? -1 : 1 }
+                to = side * (y > 0 ? 62 + 8 * y / n : 62 + 26 * y / n); high = max(0, y / n)
+            }
+            lead = sin(to * .pi / 180)
+        }
+        facing += (to - facing) * (1 - exp(-(way == nil ? 9 : 13) * dt))
+        upward += (high - upward) * (1 - exp(-9 * dt))
+        if way == nil, abs(facing) < 0.4 { facing = 0; upward = 0 }
+        tailSide += ((facing > 6 ? -1 : 1) - tailSide) * (1 - exp(-11 * dt))
+        if abs(tailSide - 1) < 0.004 { tailSide = 1 }
+        // What hangs on her follows a moment late.
+        let r = MeiGait.pace(speed), beat = cos(4 * .pi * phase), crouched = way != nil ? sin(.pi * clamp((now - setOff) / (Self.crouch + 0.1))) : 0
+        var left = dt
+        while left > 0 {
+            let h = min(left, 1.0 / 240)
+            earV += (420 * ((8 * r + 6 * r * beat + 5 * crouched - 7 * brake) - ear) - 15 * earV) * h; ear += earV * h
+            swishV += (190 * ((-24 * r + 11 * r * sin(2 * .pi * phase) + 16 * brake) - swish) - 11 * swishV) * h; swish += swishV * h
+            tiltV += (300 * (lead * (8 * r + 7 * clamp(pull, -1, 1) - 9 * crouched - 7 * brake * min(1, speed / 200)) - tilt) - 22 * tiltV) * h; tilt += tiltV * h
+            left -= h
+        }
+        self.high = way == nil ? 0 : MeiGait.rise(phase, speed) * min(1, speed / 90) * (1 - brake)
+    }
+    /// The dots and prints she has just passed.
+    private func pass(_ was: Double) {
+        shown = max(shown, q)
+        guard shown > was else { return }
+        stamped += Self.prints(before, was, shown).map { ($0, now) }
+        for t in max(0, Int(was))...Int(min(shown, 9.999)) {
+            for d in 0..<Trip.dots {
+                let at = Double(t) + Double(d + 1) / 5
+                if at > was + 1e-9, at <= shown + 1e-9 { light(t, d) }
+            }
         }
     }
-    private func stepped(_ from: Double, _ to: Double) {
-        hop = nil; q = to; pos = stand(q); high = 0; lean = 0
-        landed = now; hard = 1; waitTill = now + 0.05
-        stamped += Self.prints(before, from, to).map { ($0, now) }
-        dust(3)
-        let place = Int(to.rounded())
-        if abs(to - Double(place)) < 1e-6, before + place <= state.trips, place > 0 { arrive(place) } else { feel(.step) }
-        guard hops.isEmpty else { return }
-        rested = now
-        if told == nil, let newest = lit.filter({ now - $0.value < 6 }).max(by: { $0.key < $1.key })?.key, arrived == nil { told = (newest, now) }
+    private func footfall(_ d: CGVector) {
+        feel(.step)
+        if speed > 260 { puff(P(pos.x - d.dx * 34, pos.y - d.dy * 24), d, speed > 1100 ? 3 : 1) }
+    }
+    private func stopped(_ w: Way) {
+        way = nil; gone = 0; pos = w.points[w.points.count - 1]; high = 0
+        landed = now; hard = brake > 0.5 ? 1 : 0.5; waitTill = now + 0.10; rested = now
+        if w.trip {
+            feel(.firm)
+            if let place = w.place {
+                kicked[place] = now; cheered = now + 0.16
+                let s = road.stops[place - before]
+                for n in 0..<18 {
+                    let a = 2 * Double.pi * dice(n, now)
+                    bits.append(Bit(kind: .spark, x: s.x, y: s.y, h: 150, vx: cos(a) * 210, vy: sin(a) * 60, vh: 160 + 260 * dice(n, 2), size: 6 + 6 * dice(n, 6), colour: n % 2, turn: 0, spin: 0, life: 0.7 + 0.5 * dice(n, 7)))
+                }
+            }
+            DispatchQueue.main.async { [weak self] in self?.visiting = w.place }
+        } else {
+            let was = shown
+            q = w.q?.last ?? q; pass(was)
+            let place = Int(q.rounded())
+            if abs(q - Double(place)) < 1e-6, before + place <= state.trips, place > 0 { arrive(place) } else { feel(.step) }
+            guard ways.isEmpty else { return }
+            if told == nil, let newest = lit.filter({ now - $0.value < 6 }).max(by: { $0.key < $1.key })?.key, arrived == nil { told = (newest, now) }
+        }
         tell()
     }
     /// A new place: the cloud over it bursts and it jumps up out of the page.
@@ -438,48 +544,27 @@ final class JourneyWorld: ObservableObject {
             bits.append(Bit(kind: .spark, x: at.x, y: at.y, h: 8, vx: cos(a) * 130, vy: sin(a) * 90, vh: 190 + 110 * dice(n, 4), size: 5 + 5 * dice(n, 6), colour: n % 2, turn: 0, spin: 0, life: 0.6 + 0.4 * dice(n, 7)))
         }
     }
-    private func dust(_ n: Int) {
-        for k in 0..<n * 2 {
-            let side = k % 2 == 0 ? -1.0 : 1
-            bits.append(Bit(kind: .dust, x: pos.x + side * 46, y: pos.y + 4, h: 6, vx: side * (70 + 60 * dice(k, now)), vy: 0, vh: 16, size: 15 + 9 * dice(k, 2 + now), colour: 0, turn: 0, spin: 0, life: 0.45))
+    /// A small cloud off a foot, thrown back the way she came.
+    private func puff(_ at: CGPoint, _ d: CGVector, _ n: Int) {
+        for k in 0..<n {
+            let a = dice(k, now), b = dice(k, now + 3)
+            bits.append(Bit(kind: .dust, x: at.x + 26 * (a - 0.5), y: at.y + 10 * (b - 0.5), h: 5, vx: -d.dx * 60 + 50 * (a - 0.5), vy: -d.dy * 40, vh: 20 + 26 * b, size: 11 + 9 * a, colour: 0, turn: 0, spin: 0, life: 0.34 + 0.16 * b))
         }
-    }
-
-    private func soar() {
-        guard let f = flight else { return }
-        let u = clamp((now - f.start) / f.seconds), k = QE.inOutSine(clamp((u - 0.08) / 0.92)), side = f.to.x - f.from.x
-        pos = P(mix(f.from.x, f.to.x, k) + 90 * turn(1.5 * k) * bump(k, 0, 1), mix(f.from.y, f.to.y, k))
-        high = 330 * pow(max(0, sin(.pi * clamp((u - 0.05) / 0.95))), 0.75)
-        lean = clamp(side / 60, -12, 12) * bump(u, 0, 1) + 6 * turn(now * 1.2) * bump(u, 0.1, 0.95)
-        guard u >= 1 else { return }
-        flight = nil; pos = f.to; high = 0; lean = 0
-        landed = now; hard = 1.8; rested = now
-        feel(.firm)
-        dust(6)
-        if let place = f.place {
-            kicked[place] = now
-            cheered = now + 0.1
-            let s = road.stops[place - before]
-            for n in 0..<18 {
-                let a = 2 * Double.pi * dice(n, now)
-                bits.append(Bit(kind: .spark, x: s.x, y: s.y, h: 150, vx: cos(a) * 210, vy: sin(a) * 60, vh: 160 + 260 * dice(n, 2), size: 6 + 6 * dice(n, 6), colour: n % 2, turn: 0, spin: 0, life: 0.7 + 0.5 * dice(n, 7)))
-            }
-        }
-        DispatchQueue.main.async { [weak self] in self?.visiting = f.place }
-        tell()
     }
 
     private func look(_ dt: Double) {
         var wantY: Double, wantZ = Self.wide, wantX: Double, w = 5.0
-        if let f = flight {
-            let u = clamp((now - f.start) / f.seconds)
-            // It sees where it goes a moment before she gets there, from further back.
-            let k = QE.inOutCubic(clamp(u * 1.12))
-            wantY = mix(f.camFrom.y, f.to.y - 40, k); wantZ = Self.wide - 0.15 * bump(u, 0, 1) * min(1, abs(f.to.y - f.from.y) / 1400)
-            wantX = mix(road.middle(wantY), pos.x, 0.4); w = 14
-        } else if hop != nil || !hops.isEmpty {
-            let near = !hops.isEmpty && hop == nil && waitTill - now > 0.4 && now - landed < 3 && popped.values.contains { now - $0 < 2.4 }
-            wantY = pos.y - 70; wantZ = near ? 0.62 : Self.close; wantX = mix(road.middle(pos.y), pos.x, 0.75); w = 4.2
+        if let r = way, r.trip {
+            // It sees where she goes a moment before she gets there, from further back.
+            let ahead = r.at(min(r.long, gone + 0.30 * speed)).at
+            w = 7
+            wantY = ahead.y - 40 + (speed > 1 ? 2 / w * speed * r.at(gone).way.dy * 0.7 : 0)
+            wantZ = Self.wide - 0.12 * min(1, r.long / 2600) * min(1, speed / 900); wantX = mix(road.middle(wantY), pos.x, 0.45)
+        } else if busyNow {
+            let near = way == nil && waitTill - now > 0.4 && now - landed < 3 && popped.values.contains { now - $0 < 2.4 }
+            w = 4.2
+            let d = way?.at(gone).way ?? CGVector(dx: 0, dy: 0), lead = 2 / w * speed * 0.8
+            wantY = pos.y - 70 + d.dy * lead; wantZ = near ? 0.62 : Self.close; wantX = mix(road.middle(pos.y), pos.x, 0.75) + d.dx * lead * 0.6
         } else if free {
             wantY = pull; wantX = 603 + (road.middle(cy) - 603) * 0.45; w = dragFrom != nil ? 22 : 4.6
         } else if meiIsHere {
@@ -520,26 +605,22 @@ final class JourneyWorld: ObservableObject {
 
     func pose() -> GardenShow.Pose {
         var m = GardenShow.Pose()
-        m.size = 0.50; m.rot = -lean
-        let away = clamp(high / 260)
-        m.shadow = 1 - 0.6 * away
-        if let f = flight {
-            let u = clamp((now - f.start) / f.seconds)
-            m.arm = "Up"; m.armRot = 10 * turn(now * 2.6)
-            m.sy = 1.05; m.sx = 0.975
-            m.eyes = u < 0.2 ? "Wide" : u < 0.72 ? "Sparkle" : "Happy"; m.mouth = "Open"; m.blush = 0.8
-            m.earL = -10 - 5 * turn(now * 5); m.earR = 10 + 5 * turn(now * 5 + 0.2); m.tail = 14 * turn(now * 2.2)
-            return m
-        }
-        if let h = hop {
-            let k = clamp((now - h.at) / h.seconds), s = 4 * k * (1 - k), up = 1 - 2 * k
-            m.sy = 1 + 0.08 * s; m.sx = 1 - 0.04 * s
-            m.earL = -10 * up; m.earR = 10 * up; m.tail = 9 * turn(now * 2)
-            m.eyes = "Open"; m.mouth = "W"; m.blush = 0.6
-        }
+        m.size = 0.50
+        let away = clamp(high / 60)
+        m.shadow = 1 - 0.45 * away
+        if way != nil {
+            let r = MeiGait.pace(speed), c = sin(.pi * clamp((now - setOff) / (Self.crouch + 0.06)))
+            // Down into a crouch, up long as she pushes off, then a small give in the knees at every step.
+            let give = cos(4 * .pi * (phase - MeiGait.duty(speed) / 2)) * r * (1 - brake)
+            m.sy = 1 - 0.15 * c - 0.045 * give; m.sx = 1 + 0.09 * c + 0.03 * give
+            m.eyes = brake > 0.4 && top > 380 ? "Wide" : "Open"; m.mouth = brake > 0.4 ? "O" : r > 0.7 ? "Open" : "W"; m.blush = 0.6
+            m.rot = -tilt + (4.5 - 2 * r) * turn(phase) * min(1, speed / 90) * (1 - brake)
+        } else { m.rot = -tilt }
+        let lead = sin(facing * .pi / 180)
+        m.earL = ear * lead - 0.35 * ear * (1 - abs(lead)); m.earR = ear * lead + 0.35 * ear * (1 - abs(lead)); m.tail = swish
         let d = now - landed, w = wobble(d, 2.8, 7, hard)
         m.sy *= 1 - 0.12 * w; m.sx *= 1 + 0.07 * w
-        if hop == nil {
+        if way == nil {
             m.armRot = 6 * w; m.earL += 7 * w; m.earR -= 7 * w; m.tail += 6 * w
             let c = now - cheered
             if c > 0, c < 2.2 {
@@ -560,8 +641,31 @@ final class JourneyWorld: ObservableObject {
         m.sy *= 1 + breath; m.sx *= 1 - breath / 2
         return m
     }
+    /// Her legs, her turn and her arms while she runs, stops and comes round again; nil when she just stands.
+    func running() -> MeiRunPose? {
+        guard way != nil || brake > 0 || facing != 0 || tailSide != 1 else { return nil }
+        var r = MeiRunPose()
+        r.turn = facing; r.up = upward; r.side = tailSide
+        r.legs = way != nil || brake > 0
+        let amp = min(1, speed / 90), pace = MeiGait.pace(speed), here = project(pos.x, pos.y), d = way.map { $0.at(gone).way } ?? lastWay
+        lastWay = d
+        func foot(_ shift: Double, _ out: Double) -> (CGPoint, Double) {
+            var f = MeiGait.foot(phase + shift, speed)
+            f.along = mix(f.along * amp, out, way == nil ? brake * brake : brake); f.lift *= amp * (1 - brake); f.tip = mix(f.tip * amp, 14, brake)
+            guard let a = here, let b = project(pos.x + d.dx * f.along, pos.y + d.dy * f.along, f.lift) else { return (.zero, 0) }
+            let k = a.scale * 0.50
+            return (P((b.at.x - a.at.x) / k, (b.at.y - a.at.y) / k), f.tip)
+        }
+        (r.left, r.tipL) = foot(0, 30); (r.right, r.tipR) = foot(0.5, 20)
+        let swing = turn(phase) * amp * (1 - brake)
+        r.armL = (18 + 26 * pace) * swing - 16 * brake; r.armR = (9 + 12 * pace) * swing + 8 * brake
+        return r
+    }
+    private var lastWay = CGVector(dx: 0, dy: -1)
+    /// How much taller she stands on her legs than on her painted feet, in map pixels.
+    var stretch: Double { way == nil ? 0 : 14 * min(1, speed / 90) * (1 - 0.65 * brake) }
     /// She hops for joy when she gets somewhere.
-    var joy: Double { let c = now - cheered; return c > 0 && c < 0.84 ? 62 * abs(sin(.pi * c / 0.42)) : 0 }
+    var joy: Double { let c = now - cheered; return c > 0 && c < 0.84 ? 44 * abs(sin(.pi * c / 0.42)) : 0 }
 
     private func idle(_ m: inout GardenShow.Pose) {
         guard !still else { return }
@@ -912,7 +1016,11 @@ struct JourneyScene {
     private func mei(_ g: GraphicsContext, _ l: Light) {
         guard let p = world.project(world.pos.x, world.pos.y) else { return }
         var m = world.pose()
-        m.size *= p.scale; m.x = p.at.x; m.shadowY = p.at.y; m.y = p.at.y - (world.high + world.joy) * p.scale
+        m.size *= p.scale; m.x = p.at.x; m.shadowY = p.at.y; m.y = p.at.y - (world.high + world.stretch + world.joy) * p.scale
+        // What holds her on the ground: dark and small under a foot, paler as she leaves it.
+        let air = clamp((world.high + world.joy) / 60), wide = 118 * p.scale * (1 - 0.25 * air)
+        g.fill(Path(ellipseIn: CGRect(x: p.at.x - wide / 2, y: p.at.y - wide * 0.10, width: wide, height: wide * 0.20)), with: .color(Color(hex: 0x3C50B8).opacity(0.30 * (1 - 0.6 * air))))
+        if let run = world.running() { return MeiRunner.draw(g, m, run, coat: world.coat, wear: world.wear, cool: 1.3 * l.dark) }
         GardenArt.mei(g, m, coat: world.coat, wear: world.wear, light: .zero, cool: 1.3 * l.dark)
     }
     private static let petals: [UInt32] = [0x4F6FE8, 0xFFFFFF, 0x9DB3FA, 0xE8EDFE]

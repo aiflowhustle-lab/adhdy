@@ -219,14 +219,14 @@ final class JourneyWorldTests: XCTestCase {
         }
     }
 
-    func testMeiFliesToEveryPlaceAndBack() {
+    func testMeiRunsToEveryPlace() {
         for (trips, from) in [(10, 1), (20, 11)] {
             let w = JourneyWorld()
             w.begin(state(trips, 20), from: state(trips, 20).way, page: trips == 10 ? 0 : 1)
             run(w, 3, "rest")
             guard w.meiIsHere else { continue }
             for place in from...trips {
-                w.fly(to: place)
+                w.go(to: place)
                 XCTAssertLessThan(run(w, 3, "to \(place)"), 90)
                 let s = w.road.stops[place - w.before]
                 XCTAssertLessThan(hypot(w.pos.x - s.x, w.pos.y - s.y), 260)
@@ -250,8 +250,42 @@ final class JourneyWorldTests: XCTestCase {
         w.still = true
         w.begin(state(6, 50), from: 5.1)
         XCTAssertEqual(w.seen, state(6, 50).way, accuracy: 1e-6)
-        w.fly(to: 2)
+        w.go(to: 2)
         run(w, 0.1, "still")
         XCTAssertLessThan(abs(w.pos.y - w.road.stops[2].y), 100)
+    }
+
+    /// What made her look as if she was flying: feet that slide. On the ground a foot stays where it is.
+    func testAFootOnTheGroundStaysWhereItIs() {
+        for speed in [60.0, 200, 420, MeiGait.run] {
+            var gone = 0.0, phase = 0.0, planted: Double?, slid = 0.0, both = 0, none = 0
+            for _ in 0..<2400 {
+                gone += speed / 240; phase += speed / 240 / (2 * MeiGait.stride(speed))
+                let a = MeiGait.foot(phase, speed), b = MeiGait.foot(phase + 0.5, speed)
+                if a.lift == 0 {
+                    if let planted { slid = max(slid, abs(gone + a.along - planted)) } else { planted = gone + a.along }
+                } else { planted = nil }
+                if a.lift == 0, b.lift == 0 { both += 1 }
+                if a.lift > 0, b.lift > 0 { none += 1 }
+                XCTAssertGreaterThanOrEqual(MeiGait.rise(phase, speed), 0)
+            }
+            XCTAssertLessThan(slid, 0.5, "at \(speed)")
+            // Walking there is always a foot down; running she leaves the ground between two steps.
+            if speed < 100 { XCTAssertEqual(none, 0) } else if speed == MeiGait.run { XCTAssertEqual(both, 0); XCTAssertGreaterThan(none, 0) }
+        }
+    }
+
+    func testMeiTurnsIntoHerWayAndBackToYou() {
+        let w = JourneyWorld()
+        w.begin(state(3, 40), from: 2.4)
+        var most = 0.0, lifted = 0.0
+        for _ in 0..<(60 * 12) {
+            w.advance(1.0 / 60)
+            most = max(most, abs(w.facing)); lifted = max(lifted, w.high)
+            if let r = w.running() { for f in [r.left, r.right] { XCTAssertTrue(f.x.isFinite && f.y.isFinite); XCTAssertLessThan(hypot(f.x, f.y), 230) } }
+        }
+        XCTAssertGreaterThan(most, 50); XCTAssertLessThanOrEqual(most, 71)
+        XCTAssertLessThan(lifted, 20, "she runs, she does not fly")
+        XCTAssertNil(w.running()); XCTAssertEqual(w.facing, 0)
     }
 }

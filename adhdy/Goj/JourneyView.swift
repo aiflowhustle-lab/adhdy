@@ -129,7 +129,7 @@ struct JourneyView: View {
                 }
                 HStack(spacing: 10) {
                     if let place = world.visiting {
-                        big("Back to the road", strong: false) { world.flyBack() }
+                        big("Back to the road", strong: false) { world.goBack() }
                         big(place > state.cards ? "Open the gift" : "See the postcard", strong: true) { look(at: place) }
                     } else if let place = world.arrived, !arriving {
                         big(place > state.cards ? "Open the gift" : "See the postcard", strong: true) { look(at: place) }
@@ -267,7 +267,7 @@ struct JourneyView: View {
         case .mei: world.pat()
         case .place(let i):
             world.arrivalRead()
-            if world.visiting == i { look(at: i) } else if world.meiIsHere { world.fly(to: i) } else { world.knock(i); look(at: i) }
+            if world.visiting == i { look(at: i) } else if world.meiIsHere { world.go(to: i) } else { world.knock(i); look(at: i) }
         case .next:
             world.knock(state.trips + 1)
             asked = true
@@ -283,6 +283,9 @@ struct JourneyView: View {
         world.still = reduceMotion
         world.coat = .current
         world.wear = store.worn.clothes
+        #if DEBUG
+        if let forced = UserDefaults.standard.string(forKey: "debug.gojWear") { world.wear = forced.split(separator: ",").compactMap { OutfitID(rawValue: String($0)) }.clothes }
+        #endif
         world.part = .now
         world.size = UIScreen.main.bounds.size
         world.feel = { kind in
@@ -364,8 +367,8 @@ struct JourneyView: View {
             switch cue {
             case 1: swipe(330, 0.3, flick: 420)
             case 2: Haptics.tap(); world.backToMei()
-            case 3: world.arrivalRead(); world.fly(to: max(world.before + 1, last - 2))
-            case 4: world.flyBack()
+            case 3: world.arrivalRead(); world.go(to: max(world.before + 1, last - 2))
+            case 4: world.goBack()
             case 5: world.pat()
             default: leave()
             }
