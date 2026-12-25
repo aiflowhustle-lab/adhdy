@@ -663,7 +663,7 @@ final class JourneyWorld: ObservableObject {
     }
     private var lastWay = CGVector(dx: 0, dy: -1)
     /// How much taller she stands on her legs than on her painted feet, in map pixels.
-    var stretch: Double { way == nil ? 0 : 14 * min(1, speed / 90) * (1 - 0.65 * brake) }
+    var stretch: Double { way == nil ? 0 : 3.5 * min(1, speed / 90) * (1 - 0.5 * brake) }
     /// She hops for joy when she gets somewhere.
     var joy: Double { let c = now - cheered; return c > 0 && c < 0.84 ? 44 * abs(sin(.pi * c / 0.42)) : 0 }
 

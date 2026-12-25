@@ -22,19 +22,21 @@ struct MeiGait {
     /// Map pixels for one step. Past a full run the steps get longer, or the legs would only flicker.
     static func stride(_ speed: Double) -> Double { speed <= run ? 40 + 58 * pace(speed) : 98 * speed / run * max(0.62, 1 - 0.11 * (speed / run - 1)) }
     /// The part of a turn a foot is on the ground: walking always has one down, running has moments with none.
-    static func duty(_ speed: Double) -> Double { mix(0.60, 0.30, pace(speed)) }
+    static func duty(_ speed: Double) -> Double { max(0.2, min(mix(0.60, 0.30, pace(speed)), reach(speed) / (2 * stride(speed)))) }
+    /// How far a foot may go from front to back while it is down: more, and her short legs look like stilts (owner).
+    static func reach(_ speed: Double) -> Double { mix(54, 39, pace(speed)) }
 
     static func foot(_ phase: Double, _ speed: Double) -> Foot {
-        let p = phase - phase.rounded(.down), d = duty(speed), r = pace(speed), long = min(2 * stride(speed) * d, 74)
+        let p = phase - phase.rounded(.down), d = duty(speed), r = pace(speed), long = min(2 * stride(speed) * d, reach(speed))
         if p < d { return Foot(along: long * (0.5 - p / d), lift: 0, tip: 0) }
         let u = (p - d) / (1 - d), k = u * u * (3 - 2 * u)
         // It kicks up behind first, then reaches forward low, toes up.
         let up = sin(.pi * pow(u, 0.8))
-        return Foot(along: long * (k - 0.5), lift: (9 + 9 * r) * up, tip: (-52 * r - 12) * sin(.pi * clamp(u / 0.62)) + 22 * sin(.pi * clamp((u - 0.6) / 0.4)))
+        return Foot(along: long * (k - 0.5), lift: (7 + 5 * r) * up, tip: (-52 * r - 12) * sin(.pi * clamp(u / 0.62)) + 22 * sin(.pi * clamp((u - 0.6) / 0.4)))
     }
     /// How high the body is over its lowest point: lowest as it passes over a foot, highest between two.
     static func rise(_ phase: Double, _ speed: Double) -> Double {
-        (4 + 11 * pace(speed)) * 0.5 * (1 - cos(4 * .pi * (phase - duty(speed) / 2)))
+        (3 + 5 * pace(speed)) * 0.5 * (1 - cos(4 * .pi * (phase - duty(speed) / 2)))
     }
 }
 
