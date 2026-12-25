@@ -70,6 +70,9 @@ struct HomeView: View {
     @State private var pawLanded = 0                  // each "+5" that reaches the level bar
     @State private var buttonFrames: [UUID: CGRect] = [:]
     @State private var counterFrame: CGRect = .zero
+    @State private var barFrame: CGRect = .zero           // the paws bar on the screen: the journey opens out of it
+    @State private var journeyFrom: CGRect?
+    @State private var journeyArrives = false             // opened by the tick that finished a trip
     @State private var celebrationID = 0
     @State private var moment: GojMoment?
     @State private var dayDone: DayDoneShow?             // "Day done": the day's three, posted
@@ -95,6 +98,7 @@ struct HomeView: View {
     @AppStorage(HomePlace.key) private var placeName = HomePlace.room.rawValue
     private var place: HomePlace { HomePlace(rawValue: placeName) ?? .room }
     @State private var scrolledHome = false
+    @State private var pillFade = 1.0            // the streak pill and the menu, gone before they reach the clock
 
     private var cal: Calendar { Calendar.current }
     private var isToday: Bool { cal.isDateInToday(day) }
@@ -124,7 +128,7 @@ struct HomeView: View {
                 .padding(.bottom, 24)
                 .background(alignment: .top) { HomePlaceArt(place: place, part: dayPart) }
                 .background(GeometryReader { g in
-                    Color.clear.preference(key: HomeScroll.self, value: g.frame(in: .named(Self.space)).minY)
+                    Color.clear.preference(key: HomeScroll.self, value: g.frame(in: .global).minY)
                 })
             }
             .onChange(of: toTop) { page.scrollTo("top", anchor: .top) }
@@ -139,6 +143,8 @@ struct HomeView: View {
         .onPreferenceChange(HomeScroll.self) { y in
             let moved = y < Phone.top - 7       // the content starts at the safe area's top (20 to 62 pt)
             if moved != scrolledHome { scrolledHome = moved }
+            let fade = min(1, max(0, (y + 28 - Phone.top) / 16))      // the row's middle is 28 pt into the page
+            if fade != pillFade { pillFade = fade }
             let passed = y < -560
             if passed != scenePassed { scenePassed = passed }
         }
@@ -165,7 +171,11 @@ struct HomeView: View {
             // One calendar (owner, 2026-12-18): a tap on a day in the streak screen's month takes Home there.
             StreakView(shownDay: day, onPickDay: { day = Calendar.current.startOfDay(for: $0) }).environmentObject(store)
         }
-        .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showJourney, onDismiss: { journeyArrives = false }) {
+            JourneyView(from: journeyFrom, arriving: journeyArrives)
+                .environmentObject(store)
+                .presentationBackground(.clear)         // it grows out of the paws bar, over Home
+        }
         .sheet(isPresented: $showSouvenirs, onDismiss: { shelfOnKeepsakes = false }) {
             SouvenirShelfView(keepsakesFirst: shelfOnKeepsakes).environmentObject(store)
         }
@@ -306,9 +316,9 @@ struct HomeView: View {
                 .padding(.top, 6)
             }
             // Gone before it reaches the clock, so no slice of the menu icon stays there (2026-12-23).
-            .visualEffect { [top = Phone.top] row, p in
-                row.opacity(min(1, max(0, (p.frame(in: .global).midY - top) / 16)))
-            }
+            // Not with `.visualEffect`: on iOS 27.2 that stopped the whole page from being drawn again, so a
+            // tick was saved but never seen (2026-12-25).
+            .opacity(pillFade)
             .zIndex(1)
             scene
                 .frame(height: Self.sceneHeight)
@@ -376,8 +386,8 @@ struct HomeView: View {
         return HStack(spacing: 8) {
           // The bar opens Goj's journey: the same paws, as a walk on the map.
           Button {
-            Haptics.tap()
-            showJourney = true
+            Haptics.typeTick()
+            openJourney()
           } label: {
             HStack(spacing: 8) {
                 GeometryReader { g in
@@ -433,6 +443,7 @@ struct HomeView: View {
             .padding(.vertical, -2)
           }
           .buttonStyle(PressScale())
+          .readFrame { barFrame = $0 }
           .accessibilityElement(children: .ignore)
           .accessibilityLabel("\(store.paws) of \(store.pawsPerTrip) paws to \(store.nextPlace ?? "the next trip")")
           .accessibilityHint("Opens \(MeiName.shown)'s journey")
@@ -562,6 +573,16 @@ struct HomeView: View {
     private func tripMoment() -> GojMoment {
         .trip(trips: store.tripIndex, stars: store.giftStars,
               souvenir: (1...Souvenir.all.count).contains(store.tripIndex) ? Souvenir.all[store.tripIndex - 1] : nil)
+    }
+
+    /// The journey grows out of the paws bar; with the bar scrolled away it slides up like any page.
+    private func openJourney(arriving: Bool = false) {
+        let seen = barFrame.minY > 40 && barFrame.maxY < UIScreen.main.bounds.height - 60
+        journeyFrom = seen && !reduceMotion ? barFrame : nil
+        journeyArrives = arriving
+        var quiet = Transaction()
+        quiet.disablesAnimations = journeyFrom != nil
+        withTransaction(quiet) { showJourney = true }
     }
 
     /// The week's recap, once, a moment after Home shows and only if nothing else is up.
@@ -1336,6 +1357,13 @@ struct HomeView: View {
                 let step = filmStep % 4
                 filmStep += 1
                 if step == 0 { addTapped() } else { NotificationCenter.default.post(name: AddHabitView.filmTap, object: step) }
+            case "journey": openJourney()       // the next cues are the journey's own
+            case "journeytrip":                 // one tick from the next place: the tick, the way there, the gift
+                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
+                store.openGifts()
+                store.addPaws(max(0, store.pawsPerTrip - store.paws - 5))
+                UserDefaults.standard.set(Double(store.tripIndex) + 0.55, forKey: JourneyView.seenKey)
+                at(1) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { kick(card: h.id); tick(h) } }
             case "day":
                 at(0.5) { go(to: cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date()))!) }
                 at(2) { go(to: cal.startOfDay(for: Date())) }
@@ -1497,7 +1525,9 @@ struct HomeView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + (find == nil ? 4.0 : 5.2) + later) {
             guard cid == celebrationID else { return }
             withAnimation(.easeInOut) { cheer = nil }
-            if let big { moment = big }
+            if case .trip(let trips, _, _) = big, trips <= Souvenir.all.count, !reduceMotion, !UIAccessibility.isVoiceOverRunning {
+                openJourney(arriving: true)         // Mei is seen getting there, then the gift
+            } else if let big { moment = big }
         }
     }
 

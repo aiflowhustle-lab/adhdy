@@ -11,7 +11,7 @@ struct AnimationLabView: View {
     @AppStorage(MeiPlus.demoKey) private var plusDemo = false
 
     enum Item: String, Identifiable, CaseIterable {
-        case moodOfDay, firstTick, goodThing, garden, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
+        case moodOfDay, firstTick, goodThing, garden, journey, journeySea, dayDone, firstHabit, freshStart, streak3, streak7, streak30, streak100, streak365
         case trip, tripLast, hug, week
         case sliceCatch, questDone, questDoneGold, questsAllDone
         case keepsake, plusGift, paywall
@@ -23,6 +23,8 @@ struct AnimationLabView: View {
             case .firstTick: return "First tick (welcome)"
             case .goodThing: return "Good thing"
             case .garden: return "Mei's garden, 60 flowers"
+            case .journey: return "The journey, reaching a new place"
+            case .journeySea: return "The journey across the sea"
             case .dayDone: return "Day done"
             case .firstHabit: return "First goal"
             case .freshStart: return "Fresh start"
@@ -49,6 +51,8 @@ struct AnimationLabView: View {
             case .moodOfDay: return "The first open of the day"
             case .firstTick: return "After \"That's my Mei\""
             case .goodThing: return "Write one, then \"Keep it\""
+            case .journey: return "Then the gift, and flying to a place"
+            case .journeySea: return "Tap a place to fly there"
             case .garden: return "Swipe, tap, and \"Show me a good one\""
             case .dayDone: return "The day's three ticked"
             case .firstHabit: return "The very first tick"
@@ -151,6 +155,8 @@ struct AnimationLabView: View {
         switch item {
         case .goodThing: GoodThingView(demo: true)
         case .garden: GardenDemo(count: 60)
+        case .journey: JourneyView(demo: .init(trips: 5, cards: 4, paws: 0, found: 0))
+        case .journeySea: JourneyView(demo: .init(trips: 16, cards: 16, paws: 130, found: 2))
         case .moodOfDay:
             DailyMoodView(show: DailyMoodShow(start: .splash, demo: true), worn: store.worn,
                           nextIcon: store.currentBatch.first?.icon, save: { _ in }, onDone: { _ in close() })

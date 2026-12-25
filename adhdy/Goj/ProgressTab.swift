@@ -17,6 +17,7 @@ struct ProgressTab: View {
     @State private var showGood = false
     @State private var showHello = false
     @State private var showJourney = false
+    @State private var journeyTile = CGRect.zero
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
     @State private var switchTaps = 0
     @State private var lastSwitchTap = Date.distantPast
@@ -185,11 +186,14 @@ struct ProgressTab: View {
                         MeTile(icon: "glossy-spark", title: "Quests", value: facts.quests, move: .turn, beat: beats[0])
                     }
                     Button {
-                        Haptics.tap()
-                        showJourney = true
+                        Haptics.typeTick()
+                        var quiet = Transaction()
+                        quiet.disablesAnimations = !reduceMotion      // the tile itself grows into the map
+                        withTransaction(quiet) { showJourney = true }
                     } label: {
                         MeTile(icon: "glossy-paw", title: "Journey", value: "Map", move: .stamp, beat: beats[1])
                     }
+                    .readFrame { journeyTile = $0 }
                     Button {
                         Haptics.tap()
                         showMood = true
@@ -261,7 +265,9 @@ struct ProgressTab: View {
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
         .fullScreenCover(isPresented: $showHello) { FriendHelloView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
-        .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showJourney) {
+            JourneyView(from: reduceMotion ? nil : journeyTile).environmentObject(store).presentationBackground(.clear)
+        }
         .fullScreenCover(isPresented: $showGoals) { AllGoalsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showInsights) {
             InsightsView(openGoals: { showInsights = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showGoals = true } }).environmentObject(store)

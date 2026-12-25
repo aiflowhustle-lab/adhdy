@@ -690,10 +690,21 @@ struct GardenArt {
     }
 
     /// A long paper cloud, 300 across: a few wide bumps on a flat base.
+    /// One outline point by point: joining the bumps with `Path.union` gave a plain box on iOS 26.5.
     static let cloud: Path = {
-        var p = Path(roundedRect: CGRect(x: -135, y: -21, width: 270, height: 21), cornerRadius: 10.5)
-        for (x, r) in [(-90.0, 48.0), (-30, 72), (36, 60), (90, 39)] { p = p.union(Path(ellipseIn: CGRect(x: x - r, y: -21 - 0.9 * r, width: 2 * r, height: 1.4 * r))) }
-        return p.intersection(Path(CGRect(x: -300, y: -300, width: 600, height: 300)))
+        let bumps = [(-90.0, 48.0), (-30, 72), (36, 60), (90, 39)]
+        func top(_ x: Double) -> Double {
+            var y = abs(x) <= 135 ? -21.0 + (abs(x) > 124.5 ? 10.5 - sqrt(max(0, 110.25 - pow(abs(x) - 124.5, 2))) : 0) : -10.5
+            for (c, r) in bumps where abs(x - c) < r { y = min(y, -21 - 0.2 * r - 0.7 * r * sqrt(1 - pow((x - c) / r, 2))) }
+            return y
+        }
+        var p = Path()
+        p.move(to: P(-124.5, 0))
+        p.addQuadCurve(to: P(-138, -30.6), control: P(-137, -4))
+        for x in stride(from: -137.5, through: 135, by: 1.25) { p.addLine(to: P(x, top(x))) }
+        p.addQuadCurve(to: P(124.5, 0), control: P(135, 0))
+        p.closeSubpath()
+        return p
     }()
 
     private func clouds(_ g: GraphicsContext, _ cam: (d: Double, x: Double, y: Double), _ e: Double) {

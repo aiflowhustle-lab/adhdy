@@ -151,3 +151,107 @@ final class GoodThingGardenTests: XCTestCase {
         XCTAssertFalse(w.visiting)
     }
 }
+
+/// The journey's world (2026-12-25), walked frame by frame.
+final class JourneyWorldTests: XCTestCase {
+    private func state(_ trips: Int, _ paws: Int) -> JourneyWorld.State {
+        .init(trips: trips, cards: trips, paws: paws, found: Trip.dotsPassed(paws: paws, trip: trips))
+    }
+    /// Runs it at 60 frames a second; nothing may jump or stop being a number.
+    @discardableResult
+    private func run(_ w: JourneyWorld, _ seconds: Double, _ name: String) -> Double {
+        var last = w.project(w.pos.x, w.pos.y, w.high)?.at, most = 0.0
+        for _ in 0..<Int(seconds * 60) {
+            w.advance(1.0 / 60)
+            XCTAssertTrue(w.pos.x.isFinite && w.pos.y.isFinite && w.high.isFinite && w.cx.isFinite && w.cy.isFinite && w.zoom.isFinite, name)
+            XCTAssertGreaterThan(w.zoom, 0.05, name)
+            let now = w.project(w.pos.x, w.pos.y, w.high)?.at
+            if let a = last, let b = now { most = max(most, hypot(a.x - b.x, a.y - b.y)) }
+            last = now
+        }
+        return most
+    }
+
+    func testBothRoadsPassEveryPlace() {
+        for road in JourneyRoad.maps {
+            XCTAssertEqual(road.stops.count, 11)
+            XCTAssertEqual(road.dots.count, 10)
+            for (i, s) in road.stops.enumerated() {
+                let p = road.point(Double(i)).at
+                XCTAssertEqual(p.x, s.x, accuracy: 0.5); XCTAssertEqual(p.y, s.y, accuracy: 0.5)
+            }
+            for (t, four) in road.dots.enumerated() {
+                XCTAssertEqual(four.count, Trip.dots)
+                for (d, dot) in four.enumerated() {
+                    let p = road.point(Double(t) + Double(d + 1) / 5).at
+                    XCTAssertEqual(p.x, dot.x, accuracy: 0.5); XCTAssertEqual(p.y, dot.y, accuracy: 0.5)
+                }
+            }
+            for p in road.line { XCTAssertTrue((0...1206).contains(p.x) && (500...5800).contains(p.y)) }
+        }
+    }
+
+    func testMeiWalksToWhereThePawsAre() {
+        for trips in 0...21 {
+            for paws in [0, 5, Trip.cost(trips) - 5] {
+                let w = JourneyWorld(), to = state(trips, paws), name = "\(trips) trips, \(paws) paws"
+                w.begin(to, from: nil)
+                let step = run(w, 12, name)
+                XCTAssertLessThan(step, 60, name)
+                XCTAssertEqual(w.high, 0, name)
+                // At the end of the first map she waits there; the next visit starts on the second.
+                XCTAssertEqual(w.seen, w.page == 0 ? min(to.way, 10) : to.way, accuracy: 1e-6, name)
+                let again = JourneyWorld()
+                again.begin(to, from: w.seen)
+                run(again, 12, name)
+                XCTAssertEqual(again.seen, to.way, accuracy: 1e-6, name)
+                XCTAssertTrue(again.meiIsHere, name)
+            }
+        }
+    }
+
+    func testATakenBackTickOrAnOldVisitDoesNotBreakTheWalk() {
+        for seen in [0.0, 3.2, 3.9, 9.5, 25] {
+            let w = JourneyWorld()
+            w.begin(state(3, 40), from: seen)
+            run(w, 12, "seen \(seen)")
+            XCTAssertEqual(w.seen, state(3, 40).way, accuracy: 1e-6)
+        }
+    }
+
+    func testMeiFliesToEveryPlaceAndBack() {
+        for (trips, from) in [(10, 1), (20, 11)] {
+            let w = JourneyWorld()
+            w.begin(state(trips, 20), from: state(trips, 20).way, page: trips == 10 ? 0 : 1)
+            run(w, 3, "rest")
+            guard w.meiIsHere else { continue }
+            for place in from...trips {
+                w.fly(to: place)
+                XCTAssertLessThan(run(w, 3, "to \(place)"), 90)
+                let s = w.road.stops[place - w.before]
+                XCTAssertLessThan(hypot(w.pos.x - s.x, w.pos.y - s.y), 260)
+            }
+        }
+    }
+
+    func testSwipingStaysOnTheMap() {
+        let w = JourneyWorld()
+        w.begin(state(4, 30), from: state(4, 30).way)
+        for dy in [900.0, 900, 900, -4000, 700, -200] {
+            for n in 1...20 { w.drag(dy * Double(n) / 20); w.advance(1.0 / 60) }
+            w.drop(dy)
+            run(w, 2, "swipe")
+            XCTAssertTrue((500...5900).contains(w.cy))
+        }
+    }
+
+    func testStillModeIsSimplyThere() {
+        let w = JourneyWorld()
+        w.still = true
+        w.begin(state(6, 50), from: 5.1)
+        XCTAssertEqual(w.seen, state(6, 50).way, accuracy: 1e-6)
+        w.fly(to: 2)
+        run(w, 0.1, "still")
+        XCTAssertLessThan(abs(w.pos.y - w.road.stops[2].y), 100)
+    }
+}
