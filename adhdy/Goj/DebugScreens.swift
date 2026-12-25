@@ -14,6 +14,11 @@ enum FilmCue {
             DispatchQueue.main.async { FilmCue.scene?() }
         }, "goj.play" as CFString, nil, .deliverImmediately)
     }
+    /// The next cues go here instead.
+    static func then(_ run: @escaping () -> Void) {
+        wait(run)
+        scene = run
+    }
 }
 
 /// Debug builds only: `-debug.open closet` opens one screen by itself, to check it on a small phone
@@ -49,6 +54,7 @@ struct DebugScreen: View {
                 .frame(width: w > 0 ? w : nil, height: h > 0 ? h : nil)
                 .clipped()
         case "good": GoodThingView()
+        case "garden": GardenDemo()
         case "questdemo":   // -debug.questGold N: paws gold before the tap (2 plays All quests done)
             ChoreActionView(quest: WaitingQuest(chore: 8, prize: 5),
                             demo: UserDefaults.standard.object(forKey: "debug.questGold") == nil ? 1 : UserDefaults.standard.integer(forKey: "debug.questGold")) {}

@@ -65,4 +65,89 @@ final class GoodThingGardenTests: XCTestCase {
             XCTAssertEqual(m.sy, 1, accuracy: 0.03)
         }
     }
+
+    // MARK: The garden you can walk through
+
+    private func garden(_ count: Int, waiting: Bool = false) -> GardenWorld {
+        let world = GardenWorld()
+        world.plant(GardenWorld.sample(count, waiting: waiting), waiting: waiting, wear: [], coat: .white)
+        world.enter(from: true, first: true)
+        return world
+    }
+    private func check(_ w: GardenWorld, _ what: String) {
+        for v in [w.cam, w.camSpeed, w.depth, w.back, w.ridden, w.mei.x, w.mei.y, w.mei.depth, w.pose().rot, w.pose().sy] {
+            XCTAssertTrue(v.isFinite, what)
+        }
+        for n in w.near() { XCTAssertTrue(w.flowers[n].bend.isFinite && abs(w.flowers[n].bend) <= 52, what) }
+    }
+    private func run(_ w: GardenWorld, _ seconds: Double, _ what: String) {
+        for _ in 0..<Int(seconds * 60) { w.advance(1.0 / 60); check(w, what) }
+    }
+
+    /// None, one, a few, years of them: nothing breaks, and it always comes to rest beside a flower with Mei there.
+    func testTheGardenAlwaysComesToRestBesideAFlower() {
+        for count in [0, 1, 2, 3, 7, 40, 1100] {
+            for waiting in [true, false] where count > 0 || waiting {
+                let w = garden(count, waiting: waiting), what = "\(count) \(waiting)"
+                run(w, 4, what)
+                for flick in [900.0, -400, 6000, -20000] {
+                    for n in 1...12 { w.drag(Double(n) * (flick > 0 ? 24 : -24)); w.advance(1.0 / 60); check(w, what) }
+                    w.drop(flick)
+                    run(w, 5, what)
+                    let f = w.flowers[w.focus]
+                    XCTAssertEqual(w.cam, f.x + 71, accuracy: 1, what)
+                    XCTAssertEqual(w.mei.x, f.x + GardenWorld.beside, accuracy: 7, what)
+                    XCTAssertNotNil(w.line, "the words of the flower are up: " + what)
+                    XCTAssertTrue(f.bud || f.openedAt != nil, what)
+                }
+            }
+        }
+    }
+
+    /// Mei flies to any flower, near or years away, in under two seconds, and the hills never jump.
+    func testMeiFliesToAnyFlower() {
+        let w = garden(1100)
+        run(w, 4, "enter")
+        for to in [1098, 1090, 0, 1099, 500, 480, 3, 1] {
+            w.fly(to: to)
+            var was = w.ridden
+            for _ in 0..<150 {
+                w.advance(1.0 / 60); check(w, "to \(to)")
+                XCTAssertLessThan(abs(w.ridden - was), 260, "the hills jump on the way to \(to)")
+                was = w.ridden
+            }
+            XCTAssertEqual(w.focus, to)
+            run(w, 1.5, "landed")
+            XCTAssertNotNil(w.flowers[to].openedAt)
+            XCTAssertEqual(w.mei.x, w.flowers[to].x + GardenWorld.beside, accuracy: 7)
+            XCTAssertEqual(w.mei.y, 0, accuracy: 0.01)
+        }
+    }
+
+    func testAnyLineFitsTheSky() {
+        for text in ["Tea", String(repeating: "a", count: 80), "Finished the whole report early and then we walked to the sea and ate warm bread", String(repeating: "W", count: 80)] {
+            let words = GardenWorld.lay(text)
+            XCTAssertFalse(words.isEmpty, text)
+            for w in words {
+                XCTAssertGreaterThan(w.x, -172, text)
+                XCTAssertLessThan(w.x + FlowerWords.width(w.text, w.size), 172, text)
+                XCTAssertLessThan(abs(w.y), 80, text)
+            }
+        }
+    }
+
+    /// Leaving and coming back, and today's good thing being written while the garden is open.
+    func testTheBudBecomesTodaysFlower() {
+        let w = garden(5, waiting: true)
+        run(w, 4, "bud")
+        XCTAssertTrue(w.flowers[w.focus].bud)
+        w.plant(GardenWorld.sample(5, waiting: true) + [GoodThing(text: "The sun came out", date: Date())], waiting: false, wear: [], coat: .white)
+        run(w, 3, "written")
+        XCTAssertEqual(w.flowers[w.focus].text, "The sun came out")
+        XCTAssertNotNil(w.flowers[w.focus].openedAt)
+        w.leave(); run(w, 0.6, "leaving")
+        XCTAssertEqual(w.door, 0, accuracy: 0.001)
+        w.left()
+        XCTAssertFalse(w.visiting)
+    }
 }

@@ -403,7 +403,7 @@ final class GardenShow {
         "Hip": (P(150, 330), P(88, 398)), "Up": (P(160, 345), P(74, 297)), "Out": (P(165, 345), P(61, 339)),
         "Yawn": (P(165, 345), P(177, 305)), "Down": (P(150, 330), P(80, 393)),
     ]
-    fileprivate static func pivot(_ arm: String) -> CGPoint { arms[arm]?.pivot ?? .zero }
+    static func pivot(_ arm: String) -> CGPoint { arms[arm]?.pivot ?? .zero }
     /// The turn that puts another arm's paw where this one's is, so the pictures can be swapped unseen.
     private static func match(_ a: String, _ r: Double, _ b: String) -> Double {
         guard let from = arms[a], let to = arms[b] else { return 0 }
@@ -413,8 +413,8 @@ final class GardenShow {
         if d > 180 { d -= 360 } else if d < -180 { d += 360 }
         return d
     }
-    private static let upFromHip = match("Hip", 0, "Up"), outFromHip = match("Hip", 0, "Out"), asking = 14.0
-    private static let outFromUp = match("Up", asking, "Out")
+    static let upFromHip = match("Hip", 0, "Up"), outFromHip = match("Hip", 0, "Out"), asking = 14.0
+    static let outFromUp = match("Up", asking, "Out")
 
     private func core(_ t: Double) -> Pose {
         var m = Pose()
@@ -670,24 +670,27 @@ struct GardenArt {
         }
     }
 
-    private func glow(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ stops: [(Color, Double)], flat: Double = 1) {
+    private func glow(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ stops: [(Color, Double)], flat: Double = 1) { Self.glow(g, c, r, stops, flat: flat) }
+    static func glow(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ stops: [(Color, Double)], flat: Double = 1) {
         var g = g
         g.translateBy(x: c.x, y: c.y)
         g.scaleBy(x: 1, y: flat)
         g.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r)),
                with: .radialGradient(Gradient(stops: stops.map { .init(color: $0.0, location: $0.1) }), center: .zero, startRadius: 0, endRadius: r))
     }
-    private func warmth(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ a: Double) {
+    private func warmth(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ a: Double) { Self.warmth(g, c, r, a) }
+    static func warmth(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ a: Double) {
         guard a > 0.002 else { return }
         glow(g, c, r, [(Color(hex: 0xFFF1DC).opacity(0.62 * clamp(a)), 0), (Color(hex: 0xFFE9C9).opacity(0.26 * clamp(a)), 0.42), (Color(hex: 0xFFE9C9).opacity(0), 1)])
     }
-    private func pool(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ a: Double) {
+    private func pool(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ a: Double) { Self.pool(g, c, r, a) }
+    static func pool(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ a: Double) {
         guard a > 0.002 else { return }
         glow(g, c, r, [(Color(hex: 0xFFEBD0).opacity(0.55 * clamp(a)), 0), (Color(hex: 0xFFE9C9).opacity(0.18 * clamp(a)), 0.5), (Color(hex: 0xFFE9C9).opacity(0), 1)], flat: 0.22)
     }
 
     /// A long paper cloud, 300 across: a few wide bumps on a flat base.
-    private static let cloud: Path = {
+    static let cloud: Path = {
         var p = Path(roundedRect: CGRect(x: -135, y: -21, width: 270, height: 21), cornerRadius: 10.5)
         for (x, r) in [(-90.0, 48.0), (-30, 72), (36, 60), (90, 39)] { p = p.union(Path(ellipseIn: CGRect(x: x - r, y: -21 - 0.9 * r, width: 2 * r, height: 1.4 * r))) }
         return p.intersection(Path(CGRect(x: -300, y: -300, width: 600, height: 300)))
@@ -769,7 +772,7 @@ struct GardenArt {
     // MARK: Flowers
 
     /// Stem, leaves, calyx and grass. The head goes on top of it.
-    private static func green(_ g: GraphicsContext, _ p: GardenShow.Plant, _ base: CGPoint, bottom: CGPoint, roll: Double, size: Double) {
+    static func green(_ g: GraphicsContext, _ p: GardenShow.Plant, _ base: CGPoint, bottom: CGPoint, roll: Double, size: Double) {
         let top = p.top(base), l = hypot(top.x - base.x, top.y - base.y), a = p.roll * .pi / 180
         let c1 = P(base.x, base.y - 0.42 * l), c2 = P(top.x - 0.36 * l * sin(a), top.y + 0.36 * l * cos(a))
         func at(_ q: Double) -> (CGPoint, Double) {
@@ -805,7 +808,7 @@ struct GardenArt {
             c.draw(Image("FlowerCalyx"), in: CGRect(x: -25, y: -28, width: 50, height: 40))
         }
     }
-    private static func tufts(_ g: GraphicsContext, _ base: CGPoint, _ k: Double) {
+    static func tufts(_ g: GraphicsContext, _ base: CGPoint, _ k: Double) {
         guard k > 0.01 else { return }
         var c = g
         c.translateBy(x: base.x, y: base.y + 2)
@@ -901,7 +904,10 @@ struct GardenArt {
     // MARK: Mei
 
     private func mei(_ g0: GraphicsContext, _ m: GardenShow.Pose, light: CGPoint, cool: Double) {
-        let fur = show.coat.suffix, face = show.coat.lightFace ? "Light" : "", art = CGRect(x: 0, y: 0, width: 510, height: 540)
+        Self.mei(g0, m, coat: show.coat, wear: show.wear, light: light, cool: cool)
+    }
+    static func mei(_ g0: GraphicsContext, _ m: GardenShow.Pose, coat: GojCoat, wear: [String], light: CGPoint, cool: Double) {
+        let fur = coat.suffix, face = coat.lightFace ? "Light" : "", art = CGRect(x: 0, y: 0, width: 510, height: 540)
         func draw(_ g: GraphicsContext, _ name: String, _ r: Double = 0, _ pivot: CGPoint = .zero, _ a: Double = 1) {
             guard a > 0.001 else { return }
             var c = g
@@ -934,7 +940,7 @@ struct GardenArt {
                 for x in [132.0, 292] { glow(g, P(x, 268), 30, [(Color(hex: 0xFF8FB0).opacity(0.78 * clamp(m.blush)), 0), (Color(hex: 0xFF8FB0).opacity(0), 1)]) }
             }
             draw(g, "HomeRigArm" + fur, m.sun, P(340, 345))
-            for piece in show.wear { draw(g, piece) }
+            for piece in wear { draw(g, piece) }
             draw(g, "HomeRigArmL" + m.arm + fur, m.armRot, GardenShow.pivot(m.arm), (1 - m.paw) * (1 - m.down))
             draw(g, "HomeRigArmLYawn" + fur, m.pawRot, GardenShow.pivot("Yawn"), m.paw)
             draw(g, "HomeRigArmLDown" + fur, 0, .zero, m.down)

@@ -168,6 +168,9 @@ final class HabitStore: ObservableObject {
             if UserDefaults.standard.string(forKey: "debug.goodThings") == "kept" {
                 goodThings.append(GoodThing(text: "The sun came out", date: Date()))
             }
+        case let n?:
+            // A number: a garden that big. `-debug.goodWaiting YES`: today's is not written yet.
+            if let count = Int(n) { goodThings = GardenWorld.sample(count, waiting: UserDefaults.standard.bool(forKey: "debug.goodWaiting")) }
         default: break
         }
         #endif

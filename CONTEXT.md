@@ -57,10 +57,11 @@ The owner's iPhone is 375 pt wide. Look at the paywall at that size: `-debug.ope
 
 Every change: a note in `CLAUDE.md` (what, why, what was not checked) and its own commit. Any new celebration goes in `AnimationLabView.Item`.
 
-## Where the work stands (2026-12-24)
+## Where the work stands (2026-12-25)
 
 - Working branch: `claude/project-thread-no3vif`. It is ahead of `step-1-foundation`, the default branch.
-- **Newest work:** the paywall. One soft blue (`Theme.softBlue`), one bold title a page, short rows, two wide plan cards where only a white border shows the picked one, "Best deal" on the yearly plan. Before that: the paper flower garden on Good things, Mei taking the slice off the wheel, the mood of the day.
+- **Newest work:** Mei's garden (2026-12-25): the good things grow in a garden you walk through, opened from a living card on Me. Waiting for the owner's verdict.
+- **Before that:** the paywall. One soft blue (`Theme.softBlue`), one bold title a page, short rows, two wide plan cards where only a white border shows the picked one, "Best deal" on the yearly plan. Before that: the paper flower garden on Good things, Mei taking the slice off the wheel, the mood of the day.
 - "Say hello to a friend" is built but hidden (`FriendHello.isOn`).
 
 ### Before sending it to Apple

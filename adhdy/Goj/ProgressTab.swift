@@ -152,46 +152,30 @@ struct ProgressTab: View {
                 .padding(.top, 14)
                 .arrives(3, after: 0.02)
 
-                // One good thing a day (2026-12-18).
-                VStack(spacing: 4) {
+                // Good things: a living piece of Mei's garden, and the way into it (2026-12-25).
+                GardenCard(open: $showGood)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 14)
+                    .arrives(4, after: 0.02)
+                    .id("garden")
+
+                // A card from you and Mei (2026-12-22). Hidden for now (owner, 2026-12-23).
+                if FriendHello.isOn {
                     Button {
                         Haptics.tap()
-                        showGood = true
+                        showHello = true
                     } label: {
-                        MeRow(icon: "glossy-spark", title: "Good things", note: store.goodThingToday == nil ? "One line about today" : "Today's is kept") {
-                            HStack(spacing: 6) {
-                                if !store.goodThings.isEmpty {
-                                    Text("\(store.goodThings.count)")
-                                        .font(Theme.font(16, .heavy))
-                                        .foregroundStyle(Theme.muted)
-                                }
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 13, weight: .heavy))
-                                    .foregroundStyle(Theme.muted)
-                            }
-                        }
-                        .contentShape(Rectangle())
+                        MeRow(icon: "icon-chat", title: "Say hello to a friend", note: "Send a small card from you and \(MeiName.shown)") { MeArrow(colour: Theme.muted) }
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
-                    // A card from you and Mei (2026-12-22). Hidden for now (owner, 2026-12-23).
-                    if FriendHello.isOn {
-                        Button {
-                            Haptics.tap()
-                            showHello = true
-                        } label: {
-                            MeRow(icon: "icon-chat", title: "Say hello to a friend", note: "Send a small card from you and \(MeiName.shown)") { MeArrow(colour: Theme.muted) }
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(PressScale())
-                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 14)
+                    .meSoftCard()
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 14)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
-                .meSoftCard()
-                .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                .padding(.horizontal, 18)
-                .padding(.top, 14)
-                .arrives(4, after: 0.02)
 
                 HStack(spacing: 10) {
                     Button {
@@ -236,7 +220,10 @@ struct ProgressTab: View {
             .padding(.bottom, 28)
         }
         #if DEBUG
-        .onAppear { film(page) }
+        .onAppear {
+            film(page)
+            if FilmCue.name?.hasPrefix("gardencard") == true { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { page.scrollTo("garden", anchor: .center) } }
+        }
         #endif
         }
         .coordinateSpace(name: "me")
@@ -272,7 +259,6 @@ struct ProgressTab: View {
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
-        .fullScreenCover(isPresented: $showGood) { GoodThingView().environmentObject(store) }
         .fullScreenCover(isPresented: $showHello) { FriendHelloView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) { JourneyView().environmentObject(store) }

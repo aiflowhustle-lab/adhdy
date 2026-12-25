@@ -2,16 +2,18 @@ import SwiftUI
 
 /// One good thing a day (owner, 2026-12-18, after Finch's About page; our own take: one line,
 /// no journal, no list of questions). Home asks for it in a quiet row once the day's first three
-/// are ticked, or from 6 pm after any tick. Mei listens, keeps it, and the lines collect below as
-/// handwritten notes. Me opens the same screen any time. Nothing is scored and nothing is owed:
+/// are ticked, or from 6 pm after any tick. Mei listens and keeps it. Me opens the same screen any time. Nothing is scored and nothing is owed:
 /// a day without one is never mentioned.
 ///
 /// Keeping the day's first one plays the garden (`GoodThingGarden.swift`): its flower and up to three
 /// from before then stay beside Mei. With Reduce Motion or VoiceOver, and after "Change", it is kept
-/// calmly as before.
+/// calmly as before. The ones from before are not a list any more: they grow in Mei's garden
+/// (`MeiGarden.swift`, 2026-12-25), whose card stands here and on Me.
 struct GoodThingView: View {
     /// Test animations: nothing is saved.
     var demo = false
+    /// Opened from the garden: there is no card to it here then.
+    var inGarden = false
 
     @EnvironmentObject private var store: HabitStore
     @Environment(\.dismiss) private var dismiss
@@ -82,8 +84,9 @@ struct GoodThingView: View {
                         .opacity(shown.card ? 1 : 0)
                         .offset(y: shown.card ? 0 : 60)
                         .padding(.top, 16)
-                    if !past.isEmpty {
-                        history
+                    if !inGarden, !(demo ? past : store.goodThings).isEmpty {
+                        GardenCard(write: { if today == nil { typing = true } })
+                            .padding(.horizontal, -4)
                             .opacity(shown.list ? 1 : 0)
                             .offset(y: shown.list ? 0 : 90)
                             .padding(.top, 26)
@@ -226,31 +229,6 @@ struct GoodThingView: View {
         .padding(20)
         .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(.white))
         .transition(.opacity)
-    }
-
-    private var history: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Before")
-                .font(Theme.font(20, .heavy))
-                .foregroundStyle(Theme.onBlue)
-                .padding(.leading, 4)
-            ForEach(past.prefix(60)) { thing in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(thing.text + "\u{00A0}")
-                        .font(Theme.hand(25))
-                        .foregroundStyle(Theme.inkSlate)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(Self.day(thing.date))
-                        .font(Theme.font(13, .bold))
-                        .foregroundStyle(Theme.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white.opacity(0.94)))
-                .accessibilityElement(children: .combine)
-            }
-        }
     }
 
     static func day(_ date: Date) -> String {
