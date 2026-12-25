@@ -1,5 +1,14 @@
 import SwiftUI
 
+extension GardenThing {
+    /// The ones that were seen arriving, on this phone.
+    static let key = "goj.garden.things"
+    static var known: Set<Int> {
+        get { Set(UserDefaults.standard.array(forKey: key) as? [Int] ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: key) }
+    }
+}
+
 /// Mei's garden as a card on Me and on Good things: the newest flowers sway, Mei stands beside them,
 /// and a tap lets the card grow into the whole garden (the same world, so nothing is cut).
 struct GardenCard: View {
@@ -62,6 +71,7 @@ struct GardenCard: View {
 
     private func plant() {
         world.still = reduceMotion
+        world.known = GardenThing.known
         world.plant(store.goodThings, waiting: store.goodThingToday == nil, wear: store.worn.clothes)
     }
 
@@ -185,6 +195,16 @@ struct GardenView: View {
 
     // MARK: Buttons
 
+    /// One quiet line over the buttons: what just came, how to walk, or that the next flower brings something.
+    private var hint: String? {
+        if world.flying { return nil }
+        if let news = world.news { return news.line }
+        let more = all.count < GardenThing.allCases.count
+        if world.atBud { return more ? "This one brings a surprise." : nil }
+        if !walked, all.count > 1 { return "Swipe to walk" }
+        return more && !isWaiting && !world.here.later ? "The next one brings a surprise." : nil
+    }
+
     private var controls: some View {
         VStack(spacing: 0) {
             HStack {
@@ -212,11 +232,12 @@ struct GardenView: View {
             .offset(y: here ? 0 : -30)
             Spacer()
             VStack(spacing: 10) {
-                if !walked, all.count > 1, !world.atBud {
-                    Text("Swipe to walk")
+                if let hint {
+                    Text(hint)
                         .font(Theme.font(15, .heavy))
                         .onPill()
-                        .transition(.opacity)
+                        .id(hint)
+                        .transition(.scale(scale: 0.9).combined(with: .opacity))
                 }
                 HStack(spacing: 10) {
                     let some = all.count + (isWaiting ? 1 : 0) > 1
@@ -237,6 +258,7 @@ struct GardenView: View {
             }
             .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.72), value: world.atBud)
             .animation(.easeOut(duration: 0.2), value: world.flying)
+            .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.72), value: hint)
             .padding(.horizontal, 18)
             .padding(.bottom, Phone.small ? 12 : 6)
             .offset(y: here ? 0 : 60)
@@ -317,6 +339,7 @@ struct GardenView: View {
 
     private func plant() {
         world.still = reduceMotion
+        if things == nil { world.known = GardenThing.known; world.brought = { GardenThing.known.insert($0) } }
         world.plant(all, waiting: isWaiting, wear: store.worn.clothes)
     }
     private func enter() {
@@ -370,6 +393,14 @@ struct GardenView: View {
             guard here || cue > 0 else { return }
             if FilmCue.name == "gardencardleave" { return leave() }
             if FilmCue.name == "gardenwrite" { return tell() }
+            if FilmCue.name == "gardenthings" {
+                // Touch what stands here, then on to the one before.
+                cue += 1; walked = true
+                guard cue % 2 == 1, let t = GardenThing(rawValue: world.focus) else { return world.next(-1) }
+                let q = world.thingSpot(world.focus)
+                _ = world.tap(CGPoint(x: q.at.x + t.box.midX * q.size, y: q.at.y + (t.box.maxY - 14) * q.size))
+                return
+            }
             cue += 1
             walked = true
             switch cue {

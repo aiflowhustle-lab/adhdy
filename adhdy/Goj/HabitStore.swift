@@ -1657,6 +1657,7 @@ final class HabitStore: ObservableObject {
         defaults.removeObject(forKey: OutfitSet.seenKey)
         defaults.removeObject(forKey: Keepsake.shownKey)
         defaults.removeObject(forKey: JourneyView.seenKey)
+        defaults.removeObject(forKey: GardenThing.key)
         defaults.set(Date(), forKey: Self.startedOverKey)
         if live {
             UserDefaults(suiteName: GojWidgetSnapshot.group)?.removeObject(forKey: GojWidgetSnapshot.ticksKey)

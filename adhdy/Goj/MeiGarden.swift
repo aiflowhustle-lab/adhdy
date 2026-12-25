@@ -192,6 +192,42 @@ final class GardenWorld: ObservableObject {
     }
     private(set) var mei = Mei()
 
+    // What the first seven good things bring.
+    /// The ones that were seen arriving before; they are simply there.
+    var known: Set<Int> = []
+    var brought: (Int) -> Void = { _ in }
+    private(set) var came: [Double?] = Array(repeating: nil, count: GardenThing.allCases.count)
+    private(set) var touched = Array(repeating: -9.0, count: GardenThing.allCases.count), sproutAt = -9.0
+    private var newsAt = -9.0, newsFor = -1
+    @Published private(set) var news: GardenThing?
+    /// How many places for the flowers to come are shown.
+    static let sprouts = 3
+    static func row(_ n: Int) -> Double { rows[n % rows.count] }
+    func thing(_ n: Int) -> CGPoint {
+        let p = GardenThing(rawValue: n)?.place ?? .zero
+        return P(flowers[n].x + p.x, 650 + p.y)
+    }
+    private func things(_ dt: Double) {
+        if news != nil || newsFor >= 0, newsFor != focus || now - newsAt > 5 { newsFor = -1; tellNews(nil) }
+        guard visiting, doorTo == 1, came.indices.contains(focus), came[focus] == nil, !flowers[focus].bud, let l = line, now - l.at > (still ? 0 : 1.15) else { return }
+        let n = focus
+        came[n] = now; newsAt = now; newsFor = n
+        feel(.firm)
+        if !still {
+            mei.booped = now
+            let at = thing(n)
+            for k in 0..<12 {
+                let a = Double.pi * (0.08 + 0.84 * Double(k) / 11)
+                bits.append(Bit(kind: .spark, x: at.x, y: at.y - 20, depth: flowers[n].depth, vx: cos(a) * 190, vy: -sin(a) * 210, size: .random(in: 2.5...5), turn: 0, spin: 0, life: .random(in: 0.6...1.1)))
+            }
+            for k in 0..<6 { bits.append(Bit(kind: .dust, x: at.x + (k % 2 == 0 ? -26 : 26), y: at.y - 2, depth: flowers[n].depth, vx: (k % 2 == 0 ? -1 : 1) * .random(in: 40...130), vy: .random(in: -22 ... -4), size: .random(in: 7...14), turn: 0, spin: 0, life: 0.5)) }
+        }
+        later(0.3) { $0.feel(.purr) }
+        tellNews(GardenThing(rawValue: n))
+        brought(n)
+    }
+    private func tellNews(_ t: GardenThing?) { DispatchQueue.main.async { [weak self] in if let self, self.news != t { self.news = t } } }
+
     // MARK: Planting
 
     /// The good things, oldest first, and a bud at the end when today's is not written yet.
@@ -204,6 +240,7 @@ final class GardenWorld: ObservableObject {
         if waiting { new.append(Self.flower(new.count, key: "bud", text: "", date: nil)) }
         for n in new.indices { if let was = old[new[n].key] { new[n].openedAt = was.openedAt; new[n].bend = was.bend } }
         flowers = new
+        for n in came.indices { came[n] = n < things.count ? came[n] ?? (known.contains(n) ? now - 9 : nil) : nil }
         guard !new.isEmpty else { return }
         if first || !new.indices.contains(focus) || (!visiting && count != new.count) {
             stand(at: new.count - 1)
@@ -314,10 +351,19 @@ final class GardenWorld: ObservableObject {
         }
     }
 
-    enum Touch: Equatable { case mei, flower(Int), nothing }
+    enum Touch: Equatable { case mei, flower(Int), thing(Int), sprout, nothing }
     func touch(_ p: CGPoint) -> Touch {
         let m = Self.size(back, depth, mei.depth), at = spot(mei.x, 650 - mei.y, mei.depth)
         if CGRect(x: at.x - 80 * m, y: at.y - 200 * m, width: 160 * m, height: 215 * m).contains(p) { return .mei }
+        for n in came.indices where came[n] != nil && flowers.indices.contains(n) {
+            guard let t = GardenThing(rawValue: n) else { continue }
+            let at = thingSpot(n)
+            if at.size < 1.6, t.box.applying(CGAffineTransform(scaleX: at.size, y: at.size)).offsetBy(dx: at.at.x, dy: at.at.y).contains(p) { return .thing(n) }
+        }
+        for n in flowers.count..<(flowers.count + Self.sprouts) {
+            let s = Self.size(back, depth, Self.row(n)), q = spot(Double(n) * Self.gap, 650, Self.row(n))
+            if s < 2, abs(p.x - q.x) < max(34, 44 * s), p.y > q.y - 80 * s, p.y < q.y + 24 { return .sprout }
+        }
         for n in near().sorted(by: { flowers[$0].depth < flowers[$1].depth }) {
             let s = Self.size(back, depth, flowers[n].depth) * flowers[n].size, q = spot(flowers[n].x, 650, flowers[n].depth)
             if s < 2, abs(p.x - q.x) < max(34, 78 * s), p.y > q.y - 230 * s, p.y < q.y + 26 { return .flower(n) }
@@ -333,6 +379,12 @@ final class GardenWorld: ObservableObject {
             for n in 0..<4 { bits.append(Bit(kind: .heart, x: mei.x + Double(n - 1) * 34 - 20, y: 470, depth: mei.depth, vx: Double(n - 1) * 14 - 6, vy: -95 - 18 * Double(n % 2), size: 15 + 5 * Double(n % 3), turn: 0, spin: 0, life: 1.1)) }
         case .flower(let n):
             if n != focus { aim(n) } else if flowers[n].bud { shake(n, 14); feel(.firm); return true } else { twirl(n) }
+        case .thing(let n):
+            guard now - touched[n] > 0.5 else { break }
+            touched[n] = now; feel(.firm)
+            let at = thing(n)
+            if !still, n != GardenThing.balloon.rawValue { for k in 0..<5 { bits.append(Bit(kind: .spark, x: at.x, y: at.y - 40, depth: flowers[n].depth, vx: Double(k - 2) * 46, vy: -120, size: 3, turn: 0, spin: 0, life: 0.7)) } }
+        case .sprout: sproutAt = now; feel(.bloom)
         case .nothing:
             if line != nil, abs(p.y - 210) < 80 { if flowers[focus].bud { return true }; twirl(focus) }       // the words themselves
             else if p.y > 300, p.x < 134 { next(-1) } else if p.y > 300, p.x > 268 { next(1) }
@@ -458,6 +510,7 @@ final class GardenWorld: ObservableObject {
         windAndBlooms(dt)
         walk(dt)
         speak()
+        things(dt)
         for n in bits.indices {
             bits[n].age += dt
             let air = bits[n].kind == .petal ? 1.6 : bits[n].kind == .dust ? 5 : 1.2
@@ -648,6 +701,13 @@ final class GardenWorld: ObservableObject {
         return P(201 + (x - cam) * s, 290 + (y - Self.high) * s)
     }
 
+    /// The balloon hangs far away over the hills and drifts along with you; the rest stand in their row.
+    func thingSpot(_ n: Int) -> (at: CGPoint, size: Double) {
+        let q = thing(n), d = flowers[n].depth
+        guard n == GardenThing.balloon.rawValue else { return (spot(q.x, q.y, d), Self.size(back, depth, d)) }
+        return (P(201 + clamp((q.x - cam) * 0.24, -148, 134), 372 - 40 * back), 0.72)
+    }
+
     // MARK: Mei's pose
 
     func pose() -> GardenShow.Pose {
@@ -752,7 +812,9 @@ struct GardenScene {
         let cs = max(0.56, card.width / 402 * 0.60), look = P(158, 588)
         let middle = P(card.midX, card.midY + 42)        // below the card's words
         let s = exp(mix(log(cs), log(full.scale), k))
-        let to = P(full.x + look.x * full.scale, full.y + look.y * full.scale)
+        // Shorter phones: a little higher, so what lies at Mei's feet stays clear of the line over the buttons.
+        let lift = clamp((874 - size.height) * 0.16, 0, 26)
+        let to = P(full.x + look.x * full.scale, full.y + look.y * full.scale - lift)
         let at = P(mix(middle.x, to.x, k), mix(middle.y, to.y, k)), x = at.x - look.x * s, y = at.y - look.y * s
         let whole = CGRect(origin: .zero, size: size)
         let clip = CGRect(x: mix(card.minX, whole.minX, k), y: mix(card.minY, whole.minY, k), width: mix(card.width, whole.width, k), height: mix(card.height, whole.height, k))
@@ -785,16 +847,20 @@ struct GardenScene {
         sky(g, v.seen, l)
         clouds(g, v.seen, l)
         for d in [11, 7, 4.2] { hill(g, v.seen, l, d) }
+        if world.door > 0.5 { thing(g, l, GardenThing.balloon.rawValue) }
         let near = world.near(), m = world.pose(), mei = world.mei.depth
         var stood = false
         for d in [2.6, 1.9, 1.45, 1.22, 1.0] {
             // Mei stands on her row, in front of its flowers' stems; while she changes rows, in front of the one behind.
             if !stood, mei > d + 0.11 { cat(g, m, l); stood = true }
+            low(g, l, behind: d)
             hill(g, v.seen, l, d)
+            things(g, l, d)
             for n in near where world.flowers[n].depth == d { flower(g, v.seen, l, n) }
             bits(g, d)
         }
         if !stood { cat(g, m, l) }
+        low(g, l, behind: 0)
         for d in [0.62, 0.34, 0.08] { hill(g, v.seen, l, d) }
         air(g, v.seen, l)
         g.fill(Path(v.seen), with: .radialGradient(Gradient(stops: [.init(color: Color(rgb(0x1E2147), 0), location: 0.6), .init(color: Color(rgb(0x1E2147), 0.05 + 0.19 * l.dark), location: 1)]),
@@ -808,6 +874,34 @@ struct GardenScene {
         }
         if let w = world.gone { words(g, w) }
         if let w = world.line { words(g, w) }
+    }
+
+    // MARK: What the good things brought
+
+    /// The ones beside a flower, and the places for the flowers to come.
+    private func things(_ g: GraphicsContext, _ l: Light, _ d: Double) {
+        for n in world.came.indices where n < world.flowers.count && world.flowers[n].depth == d && GardenThing(rawValue: n)?.low == false && n != GardenThing.balloon.rawValue { thing(g, l, n) }
+        for n in world.flowers.count..<(world.flowers.count + GardenWorld.sprouts) where GardenWorld.row(n) == d {
+            let s = GardenWorld.size(world.back, world.depth, d), at = world.spot(Double(n) * GardenWorld.gap, 650, d)
+            guard s < 2.4, abs(at.x - 201) < 320 else { continue }
+            var c = g
+            c.translateBy(x: at.x, y: at.y); c.scaleBy(x: s, y: s)
+            GardenThing.sprout(c, now: world.now, phase: Double(n), touched: world.now - world.sproutAt, dark: l.dark, still: world.still)
+        }
+    }
+    /// The ones in front of Mei: drawn once she stands, before the next row.
+    private func low(_ g: GraphicsContext, _ l: Light, behind next: Double) {
+        let rows = [2.6, 1.9, 1.45, 1.22, 1.0, 0], k = rows.firstIndex(of: next) ?? 0
+        guard k > 0 else { return }
+        for n in world.came.indices where n < world.flowers.count && world.flowers[n].depth == rows[k - 1] && GardenThing(rawValue: n)?.low == true { thing(g, l, n) }
+    }
+    private func thing(_ g: GraphicsContext, _ l: Light, _ n: Int) {
+        guard n < world.flowers.count, let came = world.came[n], let t = GardenThing(rawValue: n) else { return }
+        let q = world.thingSpot(n)
+        guard q.size < 2.4, abs(q.at.x - 201) < 320 + 90 * q.size else { return }
+        var c = g
+        c.translateBy(x: q.at.x, y: q.at.y); c.scaleBy(x: q.size, y: q.size)
+        t.draw(c, now: world.now, age: world.now - came, touched: world.now - world.touched[n], dark: l.dark, still: world.still)
     }
 
     // MARK: Sky

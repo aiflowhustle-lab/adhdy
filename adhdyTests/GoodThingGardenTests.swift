@@ -126,6 +126,36 @@ final class GoodThingGardenTests: XCTestCase {
         XCTAssertEqual(w.cam, w.flowers[0].x + 71, accuracy: 1)
     }
 
+    /// Each of the first seven good things brings one thing, once, when Mei is there; a bud brings nothing yet.
+    func testTheFirstSevenBringSomething() {
+        for count in 0...9 {
+            for waiting in [true, false] where count > 0 || waiting {
+                let w = garden(count, waiting: waiting), what = "\(count) \(waiting)"
+                var brought: [Int] = []
+                w.brought = { brought.append($0) }
+                run(w, 6, what)
+                XCTAssertEqual(brought, !waiting && count <= 7 ? [count - 1] : [], what)
+                for _ in 0..<count + 1 { w.next(-1); run(w, 3, what) }
+                XCTAssertEqual(brought.sorted(), Array(0..<min(7, count)), what)
+                w.next(1); run(w, 3, what)
+                XCTAssertEqual(brought.count, min(7, count), "never twice: " + what)
+            }
+        }
+        // Seen before: simply there, also in the card.
+        let w = GardenWorld()
+        w.known = [0, 1]
+        w.plant(GardenWorld.sample(3), waiting: false, wear: [], coat: .white)
+        XCTAssertNotNil(w.came[0]); XCTAssertNotNil(w.came[1]); XCTAssertNil(w.came[2])
+        // Every one can be found by a finger, beside its own flower.
+        let all = garden(7)
+        run(all, 6, "all")
+        for n in stride(from: 6, through: 0, by: -1) {
+            while all.focus != n { all.next(-1); run(all, 3, "back") }
+            let at = all.thingSpot(n), box = GardenThing(rawValue: n)!.box
+            XCTAssertEqual(all.touch(CGPoint(x: at.at.x + box.midX * at.size, y: at.at.y + (box.maxY - 14) * at.size)), .thing(n), "\(n)")
+        }
+    }
+
     /// Neighbours never share a colour, and a good thing keeps its colour as new ones come.
     func testEveryFlowerHasItsOwnColour() {
         for n in 0..<30 { XCTAssertNotEqual(PaperFlower.Paper.of(n).paper, PaperFlower.Paper.of(n + 1).paper) }

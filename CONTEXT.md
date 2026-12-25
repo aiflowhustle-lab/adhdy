@@ -51,7 +51,7 @@ Version 1.0 (build 2) has not been submitted to the App Store yet.
 xcodebuild -project adhdy.xcodeproj -scheme adhdy -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' build
 ```
 
-For the tests use the same line with `test`. There are 161 (numbers of 2026-12-25). The purchase test (`MeiPlusTests`) works on iOS 27, not on 26.5, and often hangs the first time on a simulator that was just started: stop it and run it again. Use a simulator of your own; others may belong to another chat.
+For the tests use the same line with `test`. There are 162 (numbers of 2026-12-25). The purchase test (`MeiPlusTests`) works on iOS 27, not on 26.5, and often hangs the first time on a simulator that was just started: stop it and run it again. Use a simulator of your own; others may belong to another chat.
 
 The owner's iPhone is 375 pt wide. Look at the paywall at that size: `-debug.open paywall -goj.plus.demo YES -debug.paywallPage 3 -debug.width 375 -debug.height 734`. Look at an iPhone SE too.
 
@@ -60,7 +60,7 @@ Every change: a note in `CLAUDE.md` (what, why, what was not checked) and its ow
 ## Where the work stands (2026-12-25)
 
 - Working branch: `claude/project-thread-no3vif`. It is ahead of `step-1-foundation`, the default branch.
-- **Newest work (2026-12-25), waiting for the owner's verdict on a real iPhone:** the journey map as a world (Mei runs along the paws earned on real legs, runs to places, arrives, then the gift), and Mei's garden (the good things grow in a garden you walk through, opened from a living card on Me; since the evening in the map's colours, every flower its own, and easier to swipe). The same day Home was fixed: on iOS 27.2 it did not show a tick.
+- **Newest work (2026-12-25), waiting for the owner's verdict on a real iPhone:** the journey map as a world (Mei runs along the paws earned on real legs, runs to places, arrives, then the gift), and Mei's garden (the good things grow in a garden you walk through, opened from a living card on Me; since the evening in the map's colours, every flower its own, easier to swipe, and each of the first seven brings something that stays). The same day Home was fixed: on iOS 27.2 it did not show a tick.
 - **Before that:** the paywall. One soft blue (`Theme.softBlue`), one bold title a page, short rows, two wide plan cards where only a white border shows the picked one, "Best deal" on the yearly plan. Before that: the paper flower garden on Good things, Mei taking the slice off the wheel, the mood of the day.
 - "Say hello to a friend" is built but hidden (`FriendHello.isOn`).
 
