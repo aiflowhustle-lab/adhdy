@@ -39,7 +39,7 @@ struct SliceFX {
     var unit: Double
 
     /// 0 to 1 after a tap: everything goes to its end while the scene fades.
-    var skipped: Double { skipAt.map { QE.outCubic(QE.seg(t, $0, $0 + 0.26)) } ?? 0 }
+    var skipped: Double { skipAt.map { Ease.outCubic(Ease.seg(t, $0, $0 + 0.26)) } ?? 0 }
     var over: Bool { t >= (skipAt.map { max(Self.saved, $0 + 0.5) } ?? Self.length) }
     var canTap: Bool { t >= (skipAt.map { max(Self.saved, $0 + 0.2) } ?? Self.ready) }
     var sceneAlpha: Double { 1 - skipped }
@@ -52,58 +52,58 @@ struct SliceFX {
     // MARK: The screen around it
 
     /// The rest of the page steps back while the slice shines.
-    var dim: Double { 0.34 * QE.outCubic(QE.seg(t, 0.02, 0.30)) }
+    var dim: Double { 0.34 * Ease.outCubic(Ease.seg(t, 0.02, 0.30)) }
     /// The quest screen's sky, opening out of the gap.
-    var worldRadius: Double { max(980 * QE.inOutCubic(QE.seg(t, Self.grab - 0.02, Self.land + 0.02)), 980 * skipped) }
+    var worldRadius: Double { max(980 * Ease.inOutCubic(Ease.seg(t, Self.grab - 0.02, Self.land + 0.02)), 980 * skipped) }
     var worldFull: Bool { worldRadius >= 979 }
-    var topRow: Double { ends(QE.seg(t, 1.24, 1.52)) }
+    var topRow: Double { ends(Ease.seg(t, 1.24, 1.52)) }
     func title() -> (alpha: Double, y: Double, scale: Double) {
-        let p = QE.seg(t, Self.card - 0.10, Self.card + 0.28)
-        return (ends(QE.seg(p, 0, 0.5)), 16 * (1 - ends(QE.outBack(p))), 0.94 + 0.06 * ends(QE.outCubic(p)))
+        let p = Ease.seg(t, Self.card - 0.10, Self.card + 0.28)
+        return (ends(Ease.seg(p, 0, 0.5)), 16 * (1 - ends(Ease.outBack(p))), 0.94 + 0.06 * ends(Ease.outCubic(p)))
     }
     func button(_ n: Int) -> (alpha: Double, y: Double) {
-        let from = Self.sink + 0.10 + 0.08 * Double(n), p = QE.seg(t, from, from + 0.34)
-        return (ends(QE.seg(p, 0, 0.6)), 26 * (1 - ends(QE.outBack(p, 1.3))))
+        let from = Self.sink + 0.10 + 0.08 * Double(n), p = Ease.seg(t, from, from + 0.34)
+        return (ends(Ease.seg(p, 0, 0.6)), 26 * (1 - ends(Ease.outBack(p, 1.3))))
     }
     /// 160 is out of sight, 0 is up (`catPeek`). Never past it: the picture ends at the screen's edge.
-    var peekSink: Double { 160 * (1 - ends(QE.outCubic(QE.seg(t, 2.85, 3.20)))) }
+    var peekSink: Double { 160 * (1 - ends(Ease.outCubic(Ease.seg(t, 2.85, 3.20)))) }
 
     // MARK: The slice
 
-    private var lift: Double { 11 * QE.outBack(QE.seg(t, 0.02, 0.34), 2.2) }
+    private var lift: Double { 11 * Ease.outBack(Ease.seg(t, 0.02, 0.34), 2.2) }
     /// The middle of the slice's inner edge, where Mei's paw takes it.
     private var waiting: CGPoint { CGPoint(x: centre.x, y: centre.y - (Self.bite + lift) * unit) }
 
     /// Where the paw holds it, how big and how it leans. The turn is a turn over (0 to 360).
     func slice(_ mei: MeiAQ) -> (hold: CGPoint, scale: Double, rot: Double, turn: Double) {
-        let swell = unit * (1 + 0.10 * QE.outBack(QE.seg(t, 0.02, 0.34), 2.2))
+        let swell = unit * (1 + 0.10 * Ease.outBack(Ease.seg(t, 0.02, 0.34), 2.2))
         guard t >= Self.grab else {
             // Trembling a little by the time Mei comes for it.
-            return (waiting, swell, 2.6 * sin(t * 2 * .pi * 5) * QE.seg(t, 0.40, 0.80), 0)
+            return (waiting, swell, 2.6 * sin(t * 2 * .pi * 5) * Ease.seg(t, 0.40, 0.80), 0)
         }
-        let held = swell + (0.92 - swell) * QE.inOutSine(QE.seg(t, Self.grab, Self.land))
+        let held = swell + (0.92 - swell) * Ease.inOutSine(Ease.seg(t, Self.grab, Self.land))
         let lean = 13 * Self.damped(t, Self.grab, hz: 2.6, decay: 5) - 15 * Self.damped(t, Self.land, hz: 2.6, decay: 6)
-            - mei.armTurn * 0.6 * QE.seg(t, Self.land, Self.land + 0.1)
-            - 15 * QE.inOutSine(QE.seg(t, Self.grab, Self.land))          // off Mei's face
+            - mei.armTurn * 0.6 * Ease.seg(t, Self.land, Self.land + 0.1)
+            - 15 * Ease.inOutSine(Ease.seg(t, Self.grab, Self.land))          // off Mei's face
         return (mei.grip, held, lean, 0)
     }
 
     /// The toss, 0 to 1.
-    private var fly: Double { QE.seg(t, Self.toss, Self.card) }
-    var turn: Double { 360 * QE.outCubic(fly) }
+    private var fly: Double { Ease.seg(t, Self.toss, Self.card) }
+    var turn: Double { 360 * Ease.outCubic(fly) }
     var tossed: Bool { t >= Self.toss }
     /// The card takes over while it is edge-on.
     var isCard: Bool { turn >= 270 || skipped > 0 }
 
     /// The middle of what flies, from the paw to the card's place.
     func flight(from a: CGPoint, to b: CGPoint) -> CGPoint {
-        let x = QE.inOutSine(fly), y = QE.outBack(fly, 1.35)
+        let x = Ease.inOutSine(fly), y = Ease.outBack(fly, 1.35)
         return CGPoint(x: a.x + (b.x - a.x) * x, y: a.y + (b.y - a.y) * y)
     }
     func cardLook() -> (x: Double, y: Double, rot: Double, alpha: Double) {
         guard isCard else { return (1, 1, 0, 0) }
         if skipped > 0, t < Self.card { return (0.94 + 0.06 * skipped, 0.94 + 0.06 * skipped, 0, skipped) }
-        let p = QE.seg(turn, 270, 360), grow = 0.52 + 0.48 * QE.outCubic(p)
+        let p = Ease.seg(turn, 270, 360), grow = 0.52 + 0.48 * Ease.outCubic(p)
         let hit = 0.075 * Self.damped(t, Self.card, hz: 3, decay: 8)
         return (cos((turn - 360) * .pi / 180) * grow * (1 + hit), grow * (1 - hit), -7 * (1 - p), 1)
     }
@@ -121,15 +121,15 @@ struct SliceFX {
         var y = Self.floor, x = stand, stretch = 0.0
         switch t {
         case ..<Self.grab:
-            let p = QE.seg(t, Self.rise, Self.grab)
+            let p = Ease.seg(t, Self.rise, Self.grab)
             x = from.x; y = from.y + (1090 - from.y) * (1 - p) * (1 - p)
             stretch = 1 - p
             m.armTurn = -4 + 26 * (1 - p) * (1 - p)
         case ..<Self.fall:
-            x = from.x; y = from.y - 6 * sin(.pi * QE.seg(t, Self.grab, Self.fall))
+            x = from.x; y = from.y - 6 * sin(.pi * Ease.seg(t, Self.grab, Self.fall))
         case ..<Self.land:
-            let p = QE.seg(t, Self.fall, Self.land)
-            x = from.x + (stand - from.x) * QE.inOutSine(p)
+            let p = Ease.seg(t, Self.fall, Self.land)
+            x = from.x + (stand - from.x) * Ease.inOutSine(p)
             y = from.y + (Self.floor - from.y) * p * p
             stretch = 0.7 * p
         default: break
@@ -137,17 +137,17 @@ struct SliceFX {
         var squash = 1.5 * Self.damped(t, Self.land, hz: 2.6, decay: 7)
 
         // The wind-up and the throw.
-        let crouch = QE.inOutSine(QE.seg(t, 1.42, Self.toss - 0.03)) * (1 - QE.seg(t, Self.toss - 0.03, Self.toss + 0.05))
+        let crouch = Ease.inOutSine(Ease.seg(t, 1.42, Self.toss - 0.03)) * (1 - Ease.seg(t, Self.toss - 0.03, Self.toss + 0.05))
         squash += 1.5 * crouch
         m.armTurn += 24 * crouch - 12 * Self.damped(t, Self.toss, hz: 1.9, decay: 5)
         squash -= 0.8 * Self.damped(t, Self.toss, hz: 2.4, decay: 7)
 
         // A small hop when the card lands, then down and away.
-        let hop = QE.seg(t, Self.card + 0.02, Self.card + 0.26)
+        let hop = Ease.seg(t, Self.card + 0.02, Self.card + 0.26)
         y -= 20 * sin(.pi * hop)
         squash += 0.9 * Self.damped(t, Self.card + 0.26, hz: 2.8, decay: 8)
         if t > Self.sink {
-            let p = QE.seg(t, Self.sink, Self.sink + 0.34)
+            let p = Ease.seg(t, Self.sink, Self.sink + 0.34)
             y += -64 * p + 470 * p * p
             stretch = 0.5 * p
         }
@@ -156,11 +156,11 @@ struct SliceFX {
         m.lift = Self.floor - y
         m.sy = (1 + 0.07 * stretch) * (1 - 0.075 * squash)
         m.sx = (1 - 0.035 * stretch) * (1 + 0.05 * squash)
-        m.tilt = t < Self.land ? -5 * QE.seg(t, Self.grab, Self.fall + 0.1) * (1 - QE.seg(t, Self.land - 0.1, Self.land)) : 0
+        m.tilt = t < Self.land ? -5 * Ease.seg(t, Self.grab, Self.fall + 0.1) * (1 - Ease.seg(t, Self.land - 0.1, Self.land)) : 0
 
         // Ears and tail are late: down while going up, up while falling.
-        let up = QE.seg(t, Self.rise, Self.rise + 0.1) * (1 - QE.seg(t, Self.grab - 0.12, Self.grab))
-        let down = QE.seg(t, Self.fall, Self.fall + 0.14) * (1 - QE.seg(t, Self.land, Self.land + 0.08))
+        let up = Ease.seg(t, Self.rise, Self.rise + 0.1) * (1 - Ease.seg(t, Self.grab - 0.12, Self.grab))
+        let down = Ease.seg(t, Self.fall, Self.fall + 0.14) * (1 - Ease.seg(t, Self.land, Self.land + 0.08))
         m.ears = -9 * up + 9 * down + 8 * Self.damped(t, Self.land, hz: 3.1, decay: 5) + 6 * Self.damped(t, Self.card, hz: 3.1, decay: 5)
         m.tail = -11 * up + 12 * down - 10 * Self.damped(t, Self.land, hz: 1.9, decay: 3.6)
             + (t > Self.card ? 9 * sin((t - Self.card) * 2 * .pi / 0.42) : 0)
@@ -255,14 +255,14 @@ struct SliceCatchScene: View {
                 .frame(width: SliceTicket.size.width, height: SliceTicket.size.height)
                 .scaleEffect(fx.unit, anchor: .bottom)
                 .position(x: fx.centre.x, y: fx.centre.y - SliceFX.bite * fx.unit - SliceTicket.size.height / 2)
-                .opacity(QE.seg(fx.t, 0.02, 0.12) * (1 - QE.seg(fx.t, SliceFX.grab + 0.02, SliceFX.grab + 0.16)))
+                .opacity(Ease.seg(fx.t, 0.02, 0.12) * (1 - Ease.seg(fx.t, SliceFX.grab + 0.02, SliceFX.grab + 0.16)))
         }
     }
 
     private func ticket(_ s: (hold: CGPoint, scale: Double, rot: Double, turn: Double)) -> some View {
         SliceTicket(chore: chore)
-            .shadow(color: .white.opacity(0.9 * QE.seg(fx.t, 0.02, 0.2) * (1 - QE.seg(fx.t, SliceFX.grab, SliceFX.land))), radius: 14)
-            .shadow(color: Color(hex: 0x1E2F80).opacity(0.28 * QE.seg(fx.t, 0.02, 0.3)), radius: 7, y: 6)
+            .shadow(color: .white.opacity(0.9 * Ease.seg(fx.t, 0.02, 0.2) * (1 - Ease.seg(fx.t, SliceFX.grab, SliceFX.land))), radius: 14)
+            .shadow(color: Color(hex: 0x1E2F80).opacity(0.28 * Ease.seg(fx.t, 0.02, 0.3)), radius: 7, y: 6)
             .scaleEffect(s.scale, anchor: .bottom)
             .rotationEffect(.degrees(s.rot), anchor: .bottom)
             .position(x: s.hold.x, y: s.hold.y - SliceTicket.size.height / 2)
@@ -291,10 +291,10 @@ struct SliceCatchScene: View {
             s.fill(shine, with: .color(colour))
         }
         func burst(_ at: Double, _ c: CGPoint, wide: Double, high: Double, n: Int, size: Double) {
-            let p = QE.seg(fx.t, at, at + 0.55)
+            let p = Ease.seg(fx.t, at, at + 0.55)
             guard p > 0, p < 1 else { return }
             for i in 0..<n {
-                let a = Double(i) / Double(n) * 2 * .pi + 0.35, d = 0.45 + 0.55 * QE.outCubic(p), far = i % 2 == 0 ? 1.0 : 0.8
+                let a = Double(i) / Double(n) * 2 * .pi + 0.35, d = 0.45 + 0.55 * Ease.outCubic(p), far = i % 2 == 0 ? 1.0 : 0.8
                 let q = CGPoint(x: c.x + cos(a) * wide * d * far, y: c.y + sin(a) * high * d * far)
                 star(q, size * (i % 3 == 0 ? 1.3 : 0.9) * sin(.pi * min(1, p * 1.15 + 0.12)), i % 2 == 0 ? .white : Color(hex: 0xC9D6FF), 50 * p)
             }
@@ -304,11 +304,11 @@ struct SliceCatchScene: View {
         burst(SliceFX.grab, middle, wide: 84, high: 76, n: 8, size: 15)
         burst(SliceFX.card, card, wide: 196, high: 84, n: 12, size: 19)
 
-        let p = QE.seg(fx.t, SliceFX.land, SliceFX.land + 0.45)
+        let p = Ease.seg(fx.t, SliceFX.land, SliceFX.land + 0.45)
         if p > 0, p < 1 {
             for side in [-1.0, 1.0] {
                 for j in 0..<3 {
-                    let d = 34 + (30 + 12 * Double(j)) * QE.outCubic(p), r = (6 - 1.3 * Double(j)) * (1 - p)
+                    let d = 34 + (30 + 12 * Double(j)) * Ease.outCubic(p), r = (6 - 1.3 * Double(j)) * (1 - p)
                     let c = CGPoint(x: 226 + side * d, y: SliceFX.floor - 4 - 12 * Double(j % 2 + 1) * sin(.pi * p) * 0.7)
                     g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.9)))
                 }

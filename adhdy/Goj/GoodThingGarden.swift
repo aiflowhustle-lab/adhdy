@@ -11,28 +11,8 @@ import SwiftUI
 
 // MARK: - Numbers
 
-private func clamp(_ x: Double, _ a: Double = 0, _ b: Double = 1) -> Double { min(max(x, a), b) }
-private func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
-private func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-private func turn(_ x: Double) -> Double { sin(2 * .pi * x) }                       // one round for 1
-/// Soft in and out between two moments.
-private func soft(_ t: Double, _ a: Double, _ b: Double) -> Double { QE.inOutCubic(QE.seg(t, a, b)) }
-/// 0 to 1 with a swing past it.
-private func spring(_ d: Double, _ f: Double, _ z: Double) -> Double {
-    guard d > 0 else { return 0 }
-    let w = 2 * .pi * f
-    return 1 - exp(-z * d) * (cos(w * d) + z / w * sin(w * d))
-}
-private func wobble(_ d: Double, _ f: Double, _ z: Double, _ a: Double = 1) -> Double { d > 0 ? a * exp(-z * d) * sin(2 * .pi * f * d) : 0 }
-private func bump(_ t: Double, _ a: Double, _ b: Double) -> Double { t <= a || t >= b ? 0 : sin(.pi * (t - a) / (b - a)) }
-private func keys(_ t: Double, _ k: [(Double, Double)]) -> Double {
-    if t <= k[0].0 { return k[0].1 }
-    for n in 1..<k.count where t <= k[n].0 { return mix(k[n - 1].1, k[n].1, soft(t, k[n - 1].0, k[n].0)) }
-    return k[k.count - 1].1
-}
 
 typealias RGB = SIMD3<Double>
-private func rgb(_ h: UInt32) -> RGB { RGB(Double(h >> 16 & 255), Double(h >> 8 & 255), Double(h & 255)) / 255 }
 private func blend(_ a: RGB, _ b: RGB, _ k: Double) -> RGB { a + (b - a) * k }
 private extension Color {
     init(_ c: RGB, _ a: Double = 1) { self.init(.sRGB, red: c.x, green: c.y, blue: c.z, opacity: a) }
@@ -162,11 +142,11 @@ final class GardenShow {
         let w = wide
         if lam < 2.55 { return (1, 201, 290) }
         if lam < 3.55 {
-            let k = QE.inOutSine(QE.seg(lam, 2.55, 3.55))
+            let k = Ease.inOutSine(Ease.seg(lam, 2.55, 3.55))
             return (mix(1, w.d, k), mix(201, w.x, k), mix(290, w.y, k))
         }
         if lam < 4.55 {
-            let k = QE.inOutSine(QE.seg(lam, 3.55, 4.55))
+            let k = Ease.inOutSine(Ease.seg(lam, 3.55, 4.55))
             return (w.d - 0.12 * k, w.x, w.y + 6 * k)
         }
         let k = soft(lam, 4.55, 5.25)
@@ -181,7 +161,7 @@ final class GardenShow {
     fileprivate func evening(_ t: Double) -> Double {
         let lam = lam(t)
         if lam > 5.70 { return 0.58 * (1 - soft(lam, 5.80, 6.40)) }
-        if lam > 3.5 { return 1 - 0.42 * QE.inOutSine(QE.seg(lam, 3.5, 4.9)) }
+        if lam > 3.5 { return 1 - 0.42 * Ease.inOutSine(Ease.seg(lam, 3.5, 4.9)) }
         return soft(t, 0, 0.9)
     }
 
@@ -211,7 +191,7 @@ final class GardenShow {
         f.cool = 0.6 * e
         let middle = P(start.card.midX, start.card.midY)
         if t < 1.30 {
-            let lift = QE.outCubic(QE.seg(t, 0.06, 0.50))
+            let lift = Ease.outCubic(Ease.seg(t, 0.06, 0.50))
             f.scale = 1 + 0.05 * lift * (1 - soft(t, 0.80, 1.18)) - 0.035 * bump(t, 0.50, 0.80) + (PaperFlower.headScale - 1) * soft(t, 0.80, 1.18) + 0.04 * bump(t, 0.82, 1.22)
             let breath = soft(t, 0.50, 0.74)
             f.sheetH = mix(start.card.height, PaperFlower.sheetHeight, breath)
@@ -241,16 +221,16 @@ final class GardenShow {
 
         // The seed: out of the button, down into the ground.
         if t >= 0.42, t < 0.95 {
-            let lf = QE.outCubic(QE.seg(0.42, 0.06, 0.50))
+            let lf = Ease.outCubic(Ease.seg(0.42, 0.06, 0.50))
             let from = middle.y - 12 * lf + (start.button.midY - 4 - middle.y) * (1 + 0.05 * lf)
-            let q = QE.seg(t, 0.42, 0.78)
+            let q = Ease.seg(t, 0.42, 0.78)
             var y = mix(from, Self.base.y - 6, q * q) - 10.8 * sin(.pi * q)
-            if t >= 0.78 { y = Self.base.y - 6 + 9 * QE.outCubic(QE.seg(t, 0.80, 0.92)) }
-            p.seed = (mix(start.button.midX, Self.base.x, QE.inOutSine(q)), y, 1 - QE.seg(t, 0.86, 0.94))
+            if t >= 0.78 { y = Self.base.y - 6 + 9 * Ease.outCubic(Ease.seg(t, 0.80, 0.92)) }
+            p.seed = (mix(start.button.midX, Self.base.x, Ease.inOutSine(q)), y, 1 - Ease.seg(t, 0.86, 0.94))
         }
         p.mound = spring(t - 0.78, 2.6, 7)
         p.tufts = spring(t - 1.00, 2.4, 6.5)
-        p.grow = QE.outCubic(QE.seg(t, 0.92, 1.20))
+        p.grow = Ease.outCubic(Ease.seg(t, 0.92, 1.20))
         p.calyx = spring(t - 1.12, 3, 7)
         p.leafL = spring(t - 1.30, 2.4, 6)
         p.leafR = spring(t - 1.20, 2.4, 6)
@@ -268,7 +248,7 @@ final class GardenShow {
             let tapped = bloomAt.map { $0 - Self.ask }
             let round = ((tapped ?? tau) / 6).rounded(.down) * 6, at = tau - round
             if tapped.map({ $0 - round > 3.52 }) ?? true {
-                let w = wobble(at - 3.52, 1.6, 3.2) * (1 - QE.seg(lam, 0.6, 1.2))
+                let w = wobble(at - 3.52, 1.6, 3.2) * (1 - Ease.seg(lam, 0.6, 1.2))
                 p.flapR -= 18 * w; p.bend += 3 * w; f.spin += 6 * w
             }
         }
@@ -294,13 +274,13 @@ final class GardenShow {
             p.flapL += 16 * w; p.flapR -= 16 * w
             // It bows to Mei, and is blown back by the sneeze.
             let bow = soft(lam, 1.05, 1.42) - soft(lam, 1.93, 1.99), d = lam - 2.06
-            let sneeze = lam < 1.93 ? 0 : d < 0 ? -24 * QE.outCubic(QE.seg(lam, 1.95, 2.06)) : -24 * exp(-3.6 * d) * cos(2 * .pi * 1.35 * d)
+            let sneeze = lam < 1.93 ? 0 : d < 0 ? -24 * Ease.outCubic(Ease.seg(lam, 1.95, 2.06)) : -24 * exp(-3.6 * d) * cos(2 * .pi * 1.35 * d)
             p.bend += 3 * bow + sneeze
             p.extra += 10 * bow + 0.7 * sneeze
             f.spin -= 6 * bow
             if lam >= 1.95 {
                 let d = lam - 1.95
-                f.flutter = 20 * exp(-3 * d) * QE.seg(lam, 1.95, 1.99); f.flutterT = d
+                f.flutter = 20 * exp(-3 * d) * Ease.seg(lam, 1.95, 1.99); f.flutterT = d
                 p.flapL -= 22 * exp(-3.4 * d) * turn(2.4 * d)
                 p.flapR -= 26 * exp(-3.4 * d) * sin(2 * .pi * 2.4 * d + 0.4)
                 for n in 0..<5 { f.petals[n] += 0.10 * exp(-4 * d) * sin(2 * .pi * 3 * d + Double(n)) }
@@ -318,7 +298,7 @@ final class GardenShow {
     /// The words on their way from the card's lines to the bud's.
     private func words(_ t: Double) -> [FlowerWord] {
         zip(start.onCard, onBud).enumerated().map { n, q in
-            let s = 0.48 + 0.03 * Double(min(n, 6)), x = soft(t, 0.53, 0.82), y = QE.outCubic(QE.seg(t, s, s + 0.24))
+            let s = 0.48 + 0.03 * Double(min(n, 6)), x = soft(t, 0.53, 0.82), y = Ease.outCubic(Ease.seg(t, s, s + 0.24))
             return FlowerWord(text: q.0.text, x: mix(q.0.x, q.1.x, x), y: mix(q.0.y, q.1.y, y), size: mix(q.0.size, q.1.size, soft(t, s - 0.02, s + 0.22)))
         }
     }
@@ -451,8 +431,8 @@ final class GardenShow {
     private func arrive(_ t: Double, _ m: inout Pose) {
         let far = max(480, start.seen.maxX + 110)
         func hop(_ a: Double, _ b: Double, _ from: Double, _ to: Double, _ high: Double) -> Double {
-            let k = QE.seg(t, a, b), s = sin(.pi * k)
-            m.x = mix(from, to, QE.inOutSine(k)); m.y = Self.floor - high * s
+            let k = Ease.seg(t, a, b), s = sin(.pi * k)
+            m.x = mix(from, to, Ease.inOutSine(k)); m.y = Self.floor - high * s
             return s
         }
         if t < 1.18 { m.x = far } else if t < 1.40 {
@@ -521,7 +501,7 @@ final class GardenShow {
         } else {
             m.rot = keys(lam, [(0.14, -6), (0.22, 3), (0.30, 2.5), (0.50, 0)])
             m.x = 282 + keys(lam, [(0.14, 4), (0.22, -6), (0.30, -6), (0.55, 0)])
-            m.blush = 0.55 + 0.45 * QE.seg(lam, 0.6, 0.9)
+            m.blush = 0.55 + 0.45 * Ease.seg(lam, 0.6, 0.9)
             if lam < 0.46 {
                 m.arm = "Out"
                 m.armRot = keys(lam, [(0.14, Self.outFromUp + 30), (0.22, -36), (0.30, -34), (0.46, Self.outFromUp)])
@@ -545,7 +525,7 @@ final class GardenShow {
         }
         // A happy hop as it opens.
         if lam >= 0.74, lam < 0.96 {
-            let s = sin(.pi * QE.seg(lam, 0.74, 0.96))
+            let s = sin(.pi * Ease.seg(lam, 0.74, 0.96))
             m.y -= 13 * s; m.sy *= 1 + 0.05 * s; m.sx *= 1 - 0.025 * s
         } else if lam >= 0.96 { Self.land(&m, lam - 0.96, 0.10, 0.06, 3, 8) }
         // Smells it...
@@ -560,7 +540,7 @@ final class GardenShow {
             m.x = keys(lam, [(1.55, 277), (1.68, 279), (1.93, 280)])
             m.sy = keys(lam, [(1.55, 1), (1.68, 1.05), (1.76, 1.03), (1.93, 1.08)])
             m.sx = 2 - m.sy.squareRoot()
-            m.earL = -6 * QE.seg(lam, 1.6, 1.9); m.earR = -m.earL
+            m.earL = -6 * Ease.seg(lam, 1.6, 1.9); m.earR = -m.earL
         }
         // ...choo!
         if lam >= 1.93 {
@@ -568,23 +548,23 @@ final class GardenShow {
             m.x = keys(lam, [(1.93, 280), (1.99, 270), (2.30, 276), (2.62, 282)])
             m.sy = keys(lam, [(1.93, 1.08), (1.99, 0.84), (2.12, 0.96), (2.30, 1)])
             m.sx = keys(lam, [(1.93, 0.96), (1.99, 1.09), (2.12, 1.02), (2.30, 1)])
-            m.earL = -6 + 14 * QE.outCubic(QE.seg(lam, 1.93, 2.0)) - 8 * QE.seg(lam, 2.0, 2.3); m.earR = -m.earL
-            m.blush = mix(1, 0.8, QE.seg(lam, 2.6, 3.0))
+            m.earL = -6 + 14 * Ease.outCubic(Ease.seg(lam, 1.93, 2.0)) - 8 * Ease.seg(lam, 2.0, 2.3); m.earR = -m.earL
+            m.blush = mix(1, 0.8, Ease.seg(lam, 2.6, 3.0))
             m.armRot = lam < 2.66 ? 0 : 4 * wobble(lam - 2.66, 2.2, 6)
-            m.paw = QE.seg(lam, 1.95, 2.02) * (1 - QE.seg(lam, 2.58, 2.66))
-            m.pawRot = -6 * (1 - QE.outCubic(QE.seg(lam, 1.97, 2.12))) + 5 * turn(5 * (lam - 2.14)) * bump(lam, 2.14, 2.56)
+            m.paw = Ease.seg(lam, 1.95, 2.02) * (1 - Ease.seg(lam, 2.58, 2.66))
+            m.pawRot = -6 * (1 - Ease.outCubic(Ease.seg(lam, 1.97, 2.12))) + 5 * turn(5 * (lam - 2.14)) * bump(lam, 2.14, 2.56)
         }
-        m.light = 0.48 * soft(lam, 0.60, 1.00) * (1 - 0.30 * QE.seg(lam, 1.3, 2.0))
+        m.light = 0.48 * soft(lam, 0.60, 1.00) * (1 - 0.30 * Ease.seg(lam, 1.3, 2.0))
         // Up to Mei's place on the finished screen.
         if lam >= 5.75 {
-            let k = QE.seg(lam, 5.77, 6.25), ke = QE.inOutCubic(k), s = sin(.pi * k)
+            let k = Ease.seg(lam, 5.77, 6.25), ke = Ease.inOutCubic(k), s = sin(.pi * k)
             m.x = mix(282, start.meiEnd.x, ke); m.y = mix(Self.floor, start.meiEnd.y, ke) - 34 * s
             m.size = mix(0.40, start.meiEndSize, ke)
             m.sy = 1 + 0.05 * s; m.sx = 1 - 0.025 * s
             if lam >= 6.25 { Self.land(&m, lam - 6.25, 0.05, 0.03, 3, 9) }
             m.shadowY = lam >= 6.25 ? m.y : mix(Self.floor, start.meiEnd.y, ke)
             m.rot = 0; m.light *= 1 - ke; m.blush *= 1 - ke
-            m.down = QE.seg(lam, 6.25, 6.38)
+            m.down = Ease.seg(lam, 6.25, 6.38)
         }
     }
 
@@ -596,7 +576,7 @@ final class GardenShow {
         let up = clamp((core(t - 0.07).y - core(t - 0.07 - d).y) / d, -600, 600)
         let side = clamp((core(t - 0.12).x - core(t - 0.12 - d).x) / d, -900, 900)
         let e = 0.9 * (core(t - 0.09).rot - m.rot), ear = clamp(-0.022 * up, -12, 12), tau = t - Self.ask, idle = soft(t, 2.0, 2.4)
-        let calm = 1 - QE.seg(lam(t), 6.2, 6.4)        // the finished screen's Mei starts from rest
+        let calm = 1 - Ease.seg(lam(t), 6.2, 6.4)        // the finished screen's Mei starts from rest
         m.earL = (m.earL + ear + e + idle * 1.5 * turn(tau / 3)) * calm
         m.earR = (m.earR - ear + e + idle * 1.5 * sin(2 * .pi * tau / 3 + 1.3)) * calm
         m.tail = (clamp(0.012 * side, -12, 12) + 1.2 * (core(t - 0.15).rot - m.rot) + idle * 3.5 * turn(tau / 2)) * calm
@@ -742,7 +722,7 @@ struct GardenArt {
     }
 
     private func horizon(_ g: GraphicsContext, _ cam: (d: Double, x: Double, y: Double)) {
-        let a = hillAlpha(11) * QE.inOutSine(QE.seg(lam, 3.55, 4.75)) * (1 - soft(lam, 4.62, 5.10))
+        let a = hillAlpha(11) * Ease.inOutSine(Ease.seg(lam, 3.55, 4.75)) * (1 - soft(lam, 4.62, 5.10))
         guard a > 0.01 else { return }
         glow(g, P(201, 290 + (590 - cam.y) * GardenShow.size(cam.d, 11)), 330,
              [(Color(hex: 0xFFF1DF).opacity(0.30 * a), 0), (Color(hex: 0xF4ECFF).opacity(0.12 * a), 0.5), (Color(hex: 0xF4ECFF).opacity(0), 1)], flat: 0.30)
@@ -852,12 +832,12 @@ struct GardenArt {
         let a = lam < 5.75 ? e * (1 - 0.7 * hillAlpha(1)) : e
         if a > 0.01 { glow(g0, P(205, 656), 250, [(Ink.haze.opacity(0.5 * a), 0), (Ink.haze.opacity(0), 1)], flat: 0.16) }
         if t > 0.62, lam < 5.8 {
-            let k = soft(t, 0.9, 1.3) * (1 - 0.6 * p.glow) * (1 - QE.seg(lam, 5.7, 5.8))
+            let k = soft(t, 0.9, 1.3) * (1 - 0.6 * p.glow) * (1 - Ease.seg(lam, 5.7, 5.8))
             glow(g0, P(base.x, 653), 36, [(Ink.shade.opacity(0.30 * k), 0), (Ink.shade.opacity(0), 1)], flat: 0.18)
-            pool(g0, P(base.x + 30, 654), 150, 0.8 * p.glow * (1 - 0.4 * QE.seg(lam, 1.5, 2.5)) * (1 - QE.seg(lam, 5.6, 5.8)))
+            pool(g0, P(base.x + 30, 654), 150, 0.8 * p.glow * (1 - 0.4 * Ease.seg(lam, 1.5, 2.5)) * (1 - Ease.seg(lam, 5.6, 5.8)))
         }
         // The card's shadow while it lifts.
-        let lift = QE.outCubic(QE.seg(t, 0.06, 0.50)), under = (1 - soft(t, 0.62, 1.0)) * lift
+        let lift = Ease.outCubic(Ease.seg(t, 0.06, 0.50)), under = (1 - soft(t, 0.62, 1.0)) * lift
         if under > 0.002 {
             let w = f.sheetW * f.scale * (1 - 0.6 * f.curl), h = f.sheetH * f.scale
             var c = g0
@@ -868,10 +848,10 @@ struct GardenArt {
 
         var g = g0
         var zoom = zoom
-        let k = QE.seg(lam, 5.77, 6.25)
+        let k = Ease.seg(lam, 5.77, 6.25)
         if k > 0 {
             // Up with Mei to its place beside her.
-            let kk = QE.inOutCubic(k), end = KeptFlowers.places[0], m = show.start.meiEndSize / 0.3148
+            let kk = Ease.inOutCubic(k), end = KeptFlowers.places[0], m = show.start.meiEndSize / 0.3148
             let s = mix(1, end.size * m, kk)
             g.translateBy(x: mix(base.x, show.start.meiEnd.x + end.x * m, kk), y: mix(base.y, show.start.meiEnd.y + end.y * m, kk) - 30 * sin(.pi * k))
             g.scaleBy(x: s, y: s)
@@ -1014,7 +994,7 @@ struct GardenArt {
         b.scaleBy(x: 1 + 0.3 * press, y: 1 - press)
         let pill = Path(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), cornerRadius: h / 2)
         b.fill(pill, with: .color(Theme.action))
-        if k > 0.5 { b.stroke(pill, with: .color(Ink.navy.opacity(QE.seg(k, 0.5, 1))), lineWidth: 2) }
+        if k > 0.5 { b.stroke(pill, with: .color(Ink.navy.opacity(Ease.seg(k, 0.5, 1))), lineWidth: 2) }
         let out = soft(t, 0.10, 0.22)
         b.opacity *= 1 - out
         b.scaleBy(x: 1 - 0.3 * out, y: 1 - 0.3 * out)
@@ -1024,7 +1004,7 @@ struct GardenArt {
     /// The little heart that jumps from the paw into the bud.
     private func love(_ g: GraphicsContext, _ p: GardenShow.Plant) {
         guard lam >= 0.21, lam <= 0.40 else { return }
-        let k = soft(lam, 0.22, 0.38), s = QE.outBack(QE.seg(lam, 0.21, 0.27), 2.5) * (1 - 0.55 * k)
+        let k = soft(lam, 0.22, 0.38), s = Ease.outBack(Ease.seg(lam, 0.21, 0.27), 2.5) * (1 - 0.55 * k)
         var c = g
         c.opacity *= 1 - soft(lam, 0.33, 0.40)
         c.translateBy(x: mix(186, p.head.cx, k), y: mix(534, p.head.cy + 6, k) - 16 * sin(.pi * k))
@@ -1036,10 +1016,10 @@ struct GardenArt {
         guard t >= 2.30, lam < 0.3 else { return }
         var a = 1.0, s = 1.0, y = 0.0
         if lam >= 0 {
-            a = 1 - soft(lam, 0.05, 0.24); s = 1 - 0.07 * QE.outCubic(QE.seg(lam, 0, 0.08))
+            a = 1 - soft(lam, 0.05, 0.24); s = 1 - 0.07 * Ease.outCubic(Ease.seg(lam, 0, 0.08))
         } else if t < GardenShow.ask {
-            let k = QE.seg(t, 2.34, 2.62)
-            a = soft(t, 2.34, 2.50); s = 0.86 + 0.14 * QE.outBack(k, 2.2); y = 6 * (1 - QE.outCubic(k))
+            let k = Ease.seg(t, 2.34, 2.62)
+            a = soft(t, 2.34, 2.50); s = 0.86 + 0.14 * Ease.outBack(k, 2.2); y = 6 * (1 - Ease.outCubic(k))
         } else { s = 1 + 0.02 * turn((t - GardenShow.ask) / 2) }
         let words = g.resolve(Text("Tap to help it bloom").font(Theme.font(16, .heavy, scales: false)).foregroundColor(Theme.ink)), size = words.measure(in: CGSize(width: 380, height: 60))
         var c = g
@@ -1057,8 +1037,8 @@ struct GardenArt {
     private func line(_ g: GraphicsContext) {
         guard lam > 5.17, lam < 5.91 else { return }
         let words = g.resolve(Text("\u{00A0}That's a good one.\u{00A0}").font(.custom("Caveat-Bold", fixedSize: 38)).foregroundColor(.white)), size = words.measure(in: CGSize(width: 400, height: 90))
-        let left = 201 - size.width / 2, y = 382 - 6 * QE.outCubic(QE.seg(lam, 5.20, 5.85))
-        let edge = left - 10 + (size.width + 30) * QE.inOutSine(QE.seg(lam, 5.21, 5.75))
+        let left = 201 - size.width / 2, y = 382 - 6 * Ease.outCubic(Ease.seg(lam, 5.20, 5.85))
+        let edge = left - 10 + (size.width + 30) * Ease.inOutSine(Ease.seg(lam, 5.21, 5.75))
         var c = g
         c.opacity *= 1 - soft(lam, 5.71, 5.89)
         c.drawLayer { l in

@@ -341,7 +341,7 @@ struct GoodThingView: View {
 
     private func garden(_ run: Run, front: Bool) -> some View {
         TimelineView(Beat(fps: 60)) { beat in
-            let t = run.clock.time(at: beat.date), gone = run.skipAt.map { QE.inOutCubic(QE.seg(t, $0, $0 + 0.3)) } ?? 0
+            let t = run.clock.time(at: beat.date), gone = run.skipAt.map { Ease.inOutCubic(Ease.seg(t, $0, $0 + 0.3)) } ?? 0
             Canvas { g, size in
                 let stage = GardenStage(size)
                 let art = GardenArt(show: run.show, t: t, sharp: UIScreen.main.scale * stage.scale, leaving: gone)

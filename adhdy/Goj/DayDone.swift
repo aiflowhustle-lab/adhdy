@@ -578,31 +578,3 @@ private struct MeiBody: View {
         .allowsHitTesting(false)
     }
 }
-
-// MARK: - Timing helpers
-
-private enum Ease {
-    static func seg(_ t: Double, _ a: Double, _ b: Double) -> Double { max(0, min(1, (t - a) / (b - a))) }
-    static func outCubic(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
-    static func inCubic(_ x: Double) -> Double { x * x * x }
-    static func inOutCubic(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
-    static func inOutSine(_ x: Double) -> Double { -(cos(.pi * x) - 1) / 2 }
-    static func outBack(_ x: Double, _ c: Double = 1.70158) -> Double {
-        guard x > 0 else { return 0 }
-        return 1 + (c + 1) * pow(x - 1, 3) + c * pow(x - 1, 2)
-    }
-    static func ring(_ t: Double, _ at: Double, hz: Double, decay: Double) -> Double {
-        let u = t - at
-        guard u >= 0 else { return 0 }
-        return exp(-decay * u) * cos(2 * .pi * hz * u)
-    }
-    static func spring(_ t: Double, _ at: Double, hz: Double, decay: Double) -> Double {
-        let u = t - at
-        guard u >= 0 else { return 0 }
-        return 1 - exp(-decay * u) * cos(2 * .pi * hz * u)
-    }
-    static func envelope(_ t: Double, _ a: Double, _ b: Double) -> Double {
-        let p = seg(t, a, b)
-        return p <= 0 || p >= 1 ? 0 : sin(p * .pi)
-    }
-}

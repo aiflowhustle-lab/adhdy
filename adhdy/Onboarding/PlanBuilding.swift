@@ -140,29 +140,6 @@ struct PlanWarmUp: View {
 
 // MARK: - The maths
 
-private func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
-private func part(_ t: Double, _ a: Double, _ b: Double) -> Double { clamp((t - a) / (b - a)) }
-private func easeOut(_ x: Double) -> Double { 1 - pow(1 - clamp(x), 3) }
-private func easeInOut(_ x: Double) -> Double { let x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
-private func mix(_ a: Double, _ b: Double, _ p: Double) -> Double { a + (b - a) * p }
-private func spring(_ t: Double, _ speed: Double, _ damping: Double) -> Double { t <= 0 ? 0 : 1 - exp(-damping * t) * cos(speed * t) }
-private func wobble(_ t: Double, _ speed: Double, _ damping: Double) -> Double { t <= 0 ? 0 : exp(-damping * t) * sin(speed * t) }
-private func noise(_ i: Int, _ s: Int) -> Double { let v = sin(Double(i) * 127.1 + Double(s) * 311.7) * 43758.5453; return v - floor(v) }
-private func circle(_ c: CGPoint, _ r: Double) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
-private func star(_ c: CGPoint, _ r: Double, _ turn: Double = 0) -> Path {
-    var p = Path()
-    for i in 0..<4 {
-        let a = turn + Double(i) * .pi / 2, b = a + .pi / 4, n = a + .pi / 2
-        let waist = P(c.x + cos(b) * r * 0.16, c.y + sin(b) * r * 0.16)
-        if i == 0 { p.move(to: P(c.x + cos(a) * r, c.y + sin(a) * r)) }
-        p.addCurve(to: P(c.x + cos(n) * r, c.y + sin(n) * r),
-                   control1: P(waist.x + cos(a) * r * 0.1, waist.y + sin(a) * r * 0.1),
-                   control2: P(waist.x + cos(n) * r * 0.1, waist.y + sin(n) * r * 0.1))
-    }
-    p.closeSubpath()
-    return p
-}
 
 // MARK: - The scene
 
@@ -245,7 +222,7 @@ struct PlanScene {
     // MARK: The ring
 
     private func ring(_ g: GraphicsContext, _ t: Double, back: Bool) {
-        let open = spring(t - Self.peep, 10, 7)
+        let open = spring(t - Self.peep, speed: 10, damping: 7)
         guard open > 0.01 else { return }
         let f = t - stamp
         let gone = f > 0 ? easeOut(f / 0.7) : 0
@@ -360,12 +337,12 @@ struct PlanScene {
             var x = 201 - (wide.reduce(0, +) + gap * Double(row.count - 1)) / 2
             for n in row.indices {
                 let i = 2 * r + n, a = t - landAt[i]
-                let q = min(1.06, spring(a, 13, 10)), up = easeInOut(part(t, stamp - 0.12 + 0.03 * Double(i), stamp + 0.3 + 0.03 * Double(i)))
+                let q = min(1.06, spring(a, speed: 13, damping: 10)), up = easeInOut(part(t, stamp - 0.12 + 0.03 * Double(i), stamp + 0.3 + 0.03 * Double(i)))
                 let home = P(x + wide[n] / 2, 664 + Double(r) * (high + gap))
                 x += wide[n] + gap
                 guard a > 0, up < 1 else { continue }
                 var c = g
-                c.opacity = clamp(a / 0.12) * (1 - up)
+                c.opacity = clamp01(a / 0.12) * (1 - up)
                 c.translateBy(x: mix(home.x, Self.centre.x, up), y: mix(home.y, Self.centre.y, up) + 26 * (1 - q))
                 let z = (0.8 + 0.2 * q) * (1 - 0.6 * up)
                 c.scaleBy(x: z, y: z)
@@ -379,10 +356,10 @@ struct PlanScene {
     // MARK: Mei
 
     private func mei(_ g0: GraphicsContext, _ t: Double) {
-        let up = min(1.06, spring(t - Self.peep, 12, 9))
+        let up = min(1.06, spring(t - Self.peep, speed: 12, damping: 9))
         guard up > 0.01 else { return }
         var eyes = "RigEyesOpen", mouth = "RigMouthSmall", sx = 1.0, sy = 1.0, turn = 0.0, lift = 0.0, wag = 3.4
-        sy += 0.08 * wobble(t - Self.peep, 14, 7)
+        sy += 0.08 * wobble(t - Self.peep, speed: 14, damping: 7)
 
         // Thinking: eyes down, a sway, a blink now and then, a happy squint at every new line.
         if t > Self.peep + 0.4 { eyes = "RigEyesDown" }
@@ -431,7 +408,7 @@ struct PlanScene {
         var g = g0
         let bob = 2.5 * sin(t * 1.5)
         g.translateBy(x: 201, y: Self.feet + 60 * (1 - up) - lift + bob)
-        g.opacity = clamp(up * 1.5)
+        g.opacity = clamp01(up * 1.5)
         g.rotate(by: .degrees(turn))
         g.scaleBy(x: Self.k * sx, y: Self.k * sy)
         g.translateBy(x: -258, y: -667)
@@ -452,7 +429,7 @@ struct PlanScene {
         draw("RigBodyBare", in: g)
         if on < 1 || over > 0 {
             var c = g
-            c.opacity = on < 1 ? 1 : clamp(over * 2.5)
+            c.opacity = on < 1 ? 1 : clamp01(over * 2.5)
             if over > 0.5, p > 0.52, p < 0.86 {
                 var l = c, r = c
                 l.clip(to: Path(CGRect(x: 0, y: 0, width: 262, height: 700)))
@@ -466,7 +443,7 @@ struct PlanScene {
         draw(mouth, in: g)
         let dy = -112 * (1 - on) + (sh > 0 ? -16 * abs(sin(sh * 13)) * exp(-8 * sh) : 0) + 72 * over
         if t > shades - 0.6 {
-            draw("RigGlasses", in: g, dx: -3 * over, dy: dy, turn: 6 * wobble(sh, 22, 7) - 5 * over, at: P(260, 327))
+            draw("RigGlasses", in: g, dx: -3 * over, dy: dy, turn: 6 * wobble(sh, speed: 22, damping: 7) - 5 * over, at: P(260, 327))
         }
         let q = part(sh, 0.42, 0.97)
         if q > 0, q < 1 { g.fill(star(P(341, 309 + dy), 40 * sin(q * .pi), q * 1.2), with: .color(.white)) }

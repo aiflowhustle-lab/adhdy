@@ -159,41 +159,6 @@ private struct TapHint: View {
     }
 }
 
-// MARK: - Timing helpers
-
-private enum Ease {
-    static func seg(_ t: Double, _ a: Double, _ b: Double) -> Double { max(0, min(1, (t - a) / (b - a))) }
-    static func outCubic(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
-    static func inCubic(_ x: Double) -> Double { x * x * x }
-    static func inOutCubic(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
-    static func outQuart(_ x: Double) -> Double { 1 - pow(1 - x, 4) }
-    static func outQuad(_ x: Double) -> Double { 1 - (1 - x) * (1 - x) }
-    static func inQuad(_ x: Double) -> Double { x * x }
-    static func outBack(_ x: Double, _ c: Double = 1.70158) -> Double {
-        guard x > 0 else { return 0 }
-        return 1 + (c + 1) * pow(x - 1, 3) + c * pow(x - 1, 2)
-    }
-    /// A bump that rises and falls back over [a, b].
-    static func bump(_ t: Double, _ a: Double, _ b: Double) -> Double { sin(seg(t, a, b) * .pi) }
-    /// A spring settling from 1 to 0 after time `at`: frequency in Hz, decay per second.
-    static func ring(_ t: Double, _ at: Double, hz: Double, decay: Double) -> Double {
-        let u = t - at
-        guard u >= 0 else { return 0 }
-        return exp(-decay * u) * cos(2 * .pi * hz * u)
-    }
-    /// A spring rising from 0 to 1 after `at` with a little overshoot.
-    static func spring(_ t: Double, _ at: Double, hz: Double, decay: Double) -> Double {
-        let u = t - at
-        guard u >= 0 else { return 0 }
-        return 1 - exp(-decay * u) * cos(2 * .pi * hz * u)
-    }
-    /// A sine that eases in and out over [a, b].
-    static func envelope(_ t: Double, _ a: Double, _ b: Double) -> Double {
-        let p = seg(t, a, b)
-        return p <= 0 || p >= 1 ? 0 : sin(p * .pi)
-    }
-}
-
 // MARK: - Waiting for the tap
 
 /// What Mei does while the card waits (owner, 2026-12-22: "should not stay still, should blush or

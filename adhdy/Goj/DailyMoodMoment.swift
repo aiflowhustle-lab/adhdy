@@ -445,36 +445,22 @@ struct MoodLayout: Equatable {
 
 // MARK: - Curves
 
+private func mix(_ a: CGPoint, _ b: CGPoint, _ k: Double) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
+
 private enum E {
-    static func seg(_ t: Double, _ a: Double, _ b: Double) -> Double { max(0, min(1, (t - a) / (b - a))) }
-    static func outCubic(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
-    static func inCubic(_ x: Double) -> Double { x * x * x }
-    static func inOut(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
-    static func outQuart(_ x: Double) -> Double { 1 - pow(1 - x, 4) }
-    static func outBack(_ x: Double, _ c: Double = 1.70158) -> Double { x <= 0 ? 0 : 1 + (c + 1) * pow(x - 1, 3) + c * pow(x - 1, 2) }
-    static func bump(_ t: Double, _ a: Double, _ b: Double) -> Double { sin(seg(t, a, b) * .pi) }
-    /// Rings from 1 to 0 after `at`.
-    static func ring(_ t: Double, _ at: Double, _ hz: Double, _ decay: Double) -> Double {
-        t < at ? 0 : exp(-decay * (t - at)) * cos(2 * .pi * hz * (t - at))
-    }
-    /// Springs from 0 to 1 after `at`.
-    static func spring(_ t: Double, _ at: Double, _ hz: Double, _ decay: Double) -> Double {
-        t < at ? 0 : 1 - exp(-decay * (t - at)) * cos(2 * .pi * hz * (t - at))
-    }
     /// 1 between `a` and `b`, easing in and out.
     static func hold(_ t: Double, _ a: Double, _ b: Double, _ ease: Double = 0.3) -> Double {
-        inOut(seg(t, a, a + ease)) * (1 - inOut(seg(t, b - ease, b)))
+        Ease.inOutCubic(Ease.seg(t, a, a + ease)) * (1 - Ease.inOutCubic(Ease.seg(t, b - ease, b)))
     }
-    static func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
     /// A jump of `high` from `a` to `b`.
     static func jump(_ t: Double, _ a: Double, _ b: Double, _ high: Double) -> Double {
-        let p = seg(t, a, b)
+        let p = Ease.seg(t, a, b)
         return high * 4 * p * (1 - p)
     }
     /// A paw swinging up from hanging at `a` (a little too far, then back) and down again before `b`.
     static func swing(_ t: Double, _ a: Double, _ b: Double, from: Double) -> Double {
-        let up = Keyframes.value(seg(t, a, a + 0.3), [(0, 0), (0.6, 1.1), (0.82, 0.97), (1, 1)])
-        return from * (1 - up + pow(seg(t, b - 0.18, b), 2))
+        let up = Keyframes.value(Ease.seg(t, a, a + 0.3), [(0, 0), (0.6, 1.1), (0.82, 0.97), (1, 1)])
+        return from * (1 - up + pow(Ease.seg(t, b - 0.18, b), 2))
     }
     static func rand(_ i: Int) -> (Double, Double, Double) {
         func h(_ n: Int) -> Double { let x = sin(Double(n) * 12.9898) * 43758.5453; return x - floor(x) }
@@ -520,7 +506,7 @@ private struct MoodMei {
 
     // Out of the logo, or up from Home; then a yawn before eleven, a wave after.
     private mutating func arrive(_ t: Double, _ morning: Bool) {
-        let air = E.seg(t, 0.12, MoodClock.land)
+        let air = Ease.seg(t, 0.12, MoodClock.land)
         if t < MoodClock.land {
             let stretch = air < 0.45 ? 0.15 * sin(air / 0.45 * .pi / 2) : 0.09 * air
             sy *= 1 + stretch; sx *= 1 - stretch * 0.6
@@ -529,18 +515,18 @@ private struct MoodMei {
             if t > 0.2 { armL = "Up"; armLTurn = 8 * sin(t * 30) ; armR = "ArmHigh"; armRTurn = 6 * sin(t * 26) }
             return
         }
-        squash(0.20 * E.ring(t, MoodClock.land, 2.4, 7))
+        squash(0.20 * Ease.ring(t, MoodClock.land, hz: 2.4, decay: 7))
         if morning {
             armL = "Yawn"; over = true; mouth = "Yawn"
             armLTurn = E.swing(t, 0.80, MoodClock.ready + 0.1, from: 38)
             eyes = "Squint"
-            sy *= 1 + 0.045 * E.bump(t, 0.85, 1.45)
-            tilt = -2.5 * E.bump(t, 0.85, 1.45)
+            sy *= 1 + 0.045 * Ease.bump(t, 0.85, 1.45)
+            tilt = -2.5 * Ease.bump(t, 0.85, 1.45)
         } else {
             eyes = "Happy"; mouth = "Open"
             armL = "Up"
-            armLTurn = E.swing(t, 0.76, MoodClock.ready, from: -60) + 15 * E.bump(t, 0.95, 1.45) * sin((t - 0.95) * 2 * .pi * 2.6)
-            tilt = 4 * E.bump(t, 0.85, 1.5) * sin((t - 0.85) * 2 * .pi * 1.4)
+            armLTurn = E.swing(t, 0.76, MoodClock.ready, from: -60) + 15 * Ease.bump(t, 0.95, 1.45) * sin((t - 0.95) * 2 * .pi * 2.6)
+            tilt = 4 * Ease.bump(t, 0.85, 1.5) * sin((t - 0.85) * 2 * .pi * 1.4)
         }
     }
 
@@ -554,13 +540,13 @@ private struct MoodMei {
         squash(0.03 * shy)
         for (a, high) in [(8.05, 24.0), (8.53, 15.0)] {
             height += E.jump(u, a, a + 0.36, high)
-            squash(0.05 * E.bump(u, a - 0.14, a) + 0.07 * E.ring(u, a + 0.36, 2.8, 9))
+            squash(0.05 * Ease.bump(u, a - 0.14, a) + 0.07 * Ease.ring(u, a + 0.36, hz: 2.8, decay: 9))
         }
         blush = shy + 0.6 * keen
         tail += 6 * shy * sin(u * 2 * .pi * 1.1) + 9 * keen * sin(u * 2 * .pi * 2.2)
         earL = 6 * shy; earR = -6 * shy
         for (a, left) in [(2.2, true), (6.1, false), (6.28, false), (9.6, true)] {
-            let f = 11 * E.bump(u, a, a + 0.13)
+            let f = 11 * Ease.bump(u, a, a + 0.13)
             if left { earL += f } else { earR += f }
         }
         if u >= 3.2 && u < 5.2 { armL = "Yawn"; over = true; armLTurn = E.swing(u, 3.2, 5.2, from: -38) + 2 * sin(u * 2 * .pi * 1.7) }
@@ -583,14 +569,14 @@ private struct MoodMei {
     private mutating func petted(_ u: Double) {
         eyes = "Happy"; mouth = "W"; blush = E.hold(u, 0, 1.5, 0.2)
         height = E.jump(u, 0.05, 0.42, 20)
-        squash(0.09 * E.ring(u, 0.42, 2.8, 8))
+        squash(0.09 * Ease.ring(u, 0.42, hz: 2.8, decay: 8))
         tail += 9 * sin(u * 2 * .pi * 2.4)
         tilt = 3 * sin(u * 2 * .pi * 1.3)
     }
 
     /// Mei tries on the face under the finger. `u` seconds since it got there.
     private mutating func copy(_ m: Mood, _ u: Double, _ t: Double) {
-        squash(0.07 * E.ring(u, 0, 3, 9))
+        squash(0.07 * Ease.ring(u, 0, hz: 3, decay: 9))
         switch m {
         case .sparky:
             armL = "Up"; armLTurn = E.swing(u, 0, far, from: -60) + 12 * sin(u * 2 * .pi * 2.5)
@@ -604,8 +590,8 @@ private struct MoodMei {
             tilt = 3 * sin(u * 2 * .pi * 0.6)
         case .foggy:
             eyes = u < 0.12 ? "Half" : "Closed"; mouth = "W"
-            tilt = 6 * E.outCubic(E.seg(u, 0, 0.9)) + 2 * sin(u * 2 * .pi * 0.35)
-            squash(0.05 * E.outCubic(E.seg(u, 0, 0.6)) + 0.014 * sin(u * 2 * .pi * 0.4))
+            tilt = 6 * Ease.outCubic(Ease.seg(u, 0, 0.9)) + 2 * sin(u * 2 * .pi * 0.35)
+            squash(0.05 * Ease.outCubic(Ease.seg(u, 0, 0.6)) + 0.014 * sin(u * 2 * .pi * 0.4))
             earL = -7; earR = 7
         case .scattered:
             eyes = Int(u / 0.32) % 2 == 0 ? "LookR" : "LookL"; mouth = "O"
@@ -614,12 +600,12 @@ private struct MoodMei {
         case .stressed:
             eyes = "Squint"; mouth = "Sad"
             x = 1.4 * sin(u * 2 * .pi * 9)
-            squash(0.045 * E.outCubic(E.seg(u, 0, 0.3)))
+            squash(0.045 * Ease.outCubic(Ease.seg(u, 0, 0.3)))
             earL = -12; earR = 12
         case .sad:
             eyes = "Down"; mouth = "Sad"
-            tilt = -4 * E.outCubic(E.seg(u, 0, 0.6))
-            squash(0.04 * E.outCubic(E.seg(u, 0, 0.6)) + 0.01 * sin(u * 2 * .pi * 0.4))
+            tilt = -4 * Ease.outCubic(Ease.seg(u, 0, 0.6))
+            squash(0.04 * Ease.outCubic(Ease.seg(u, 0, 0.6)) + 0.01 * sin(u * 2 * .pi * 0.4))
             earL = -14; earR = 14; tail *= 0.3
         }
     }
@@ -630,19 +616,19 @@ private struct MoodMei {
         switch m {
         case .sparky:
             // Crouch, a leap with both paws up, a second hop, then a happy sway.
-            squash(0.16 * sin(E.seg(r, 0.04, 0.22) * .pi / 2) * (r < 0.36 ? 1 - E.seg(r, 0.28, 0.36) : 0))
+            squash(0.16 * sin(Ease.seg(r, 0.04, 0.22) * .pi / 2) * (r < 0.36 ? 1 - Ease.seg(r, 0.28, 0.36) : 0))
             height = E.jump(r, 0.34, 0.82, 128) + E.jump(r, 0.96, 1.22, 44)
-            if r > 0.34 && r < 0.82 { let k = 0.13 * abs(1 - 2 * E.seg(r, 0.34, 0.82)); sy *= 1 + k; sx *= 1 - k * 0.6 }
-            squash(0.22 * E.ring(r, 0.82, 2.4, 7) * (r < 0.96 ? 1 : 0.4) + 0.12 * E.ring(r, 1.22, 2.6, 8))
+            if r > 0.34 && r < 0.82 { let k = 0.13 * abs(1 - 2 * Ease.seg(r, 0.34, 0.82)); sy *= 1 + k; sx *= 1 - k * 0.6 }
+            squash(0.22 * Ease.ring(r, 0.82, hz: 2.4, decay: 7) * (r < 0.96 ? 1 : 0.4) + 0.12 * Ease.ring(r, 1.22, hz: 2.6, decay: 8))
             armL = "Up"; armLTurn = E.swing(up, 0, far, from: -60) + 13 * E.hold(r, 0.5, end, 0.2) * sin(r * 2 * .pi * 2.4)
             armR = "ArmHigh"; armRTurn = E.swing(up, 0, far, from: 34) + 11 * E.hold(r, 0.5, end, 0.2) * sin(r * 2 * .pi * 2.4 + 0.8)
-            tilt = 6 * E.hold(r, 1.25, end, 0.15) * sin((r - 1.25) * 2 * .pi * 1.5) - 5 * E.bump(r, 0.34, 0.82)
+            tilt = 6 * E.hold(r, 1.25, end, 0.15) * sin((r - 1.25) * 2 * .pi * 1.5) - 5 * Ease.bump(r, 0.34, 0.82)
             eyes = r < 0.8 ? "Sparkle" : "Happy"; mouth = "Open"; blush = 0.7
             tail += 11 * sin(r * 2 * .pi * 2.4)
         case .okay:
             // One small contented hop, a paw on the hip, two slow nods, a wink.
             height = E.jump(r, 0.28, 0.58, 24)
-            squash(0.09 * E.ring(r, 0.58, 2.6, 8) + 0.04 * E.bump(r, 0.9, 1.15) + 0.04 * E.bump(r, 1.2, 1.45))
+            squash(0.09 * Ease.ring(r, 0.58, hz: 2.6, decay: 8) + 0.04 * Ease.bump(r, 0.9, 1.15) + 0.04 * Ease.bump(r, 1.2, 1.45))
             armL = "Hip"; armLTurn = E.swing(up, 0, far, from: -22)
             tilt = 4 * E.hold(r, 0.6, end, 0.3) * sin((r - 0.6) * 2 * .pi * 0.75)
             eyes = r > 1.3 && r < 1.66 ? "Wink" : "Happy"; mouth = "W"; blush = 0.45
@@ -653,10 +639,10 @@ private struct MoodMei {
                 armL = "Yawn"; over = true; armLTurn = E.swing(r, 0.14, 1.12, from: 38)
                 mouth = r > 0.2 && r < 0.98 ? "Yawn" : "Small"
                 eyes = r < 0.2 ? "Half" : "Squint"
-                sy *= 1 + 0.06 * E.bump(r, 0.2, 1.05); tilt = -3 * E.bump(r, 0.2, 1.05)
+                sy *= 1 + 0.06 * Ease.bump(r, 0.2, 1.05); tilt = -3 * Ease.bump(r, 0.2, 1.05)
             } else {
                 mouth = "W"; eyes = r < 1.18 ? "Half" : "Closed"
-                let sink = E.inOut(E.seg(r, 1.12, 1.6)) * (1 - E.inOut(E.seg(r, end - 0.2, end)))
+                let sink = Ease.inOutCubic(Ease.seg(r, 1.12, 1.6)) * (1 - Ease.inOutCubic(Ease.seg(r, end - 0.2, end)))
                 tilt = -9 * sink + 1.5 * sin((r - 1.12) * 2 * .pi * 0.5)
                 squash(0.05 * sink + 0.014 * sin(r * 2 * .pi * 0.45))
                 earL = -6 * sink; earR = 5 * sink
@@ -666,34 +652,34 @@ private struct MoodMei {
             // Follows the things flying around, then catches the one that matters.
             if r < 1.16 {
                 eyes = ["LookR", "LookL", "LookR", "Wide"][min(3, Int(max(0, r - 0.1) / 0.27))]; mouth = "O"
-                tilt = 6 * sin(r * 2 * .pi * 1.5) * E.seg(r, 0.05, 0.3)
+                tilt = 6 * sin(r * 2 * .pi * 1.5) * Ease.seg(r, 0.05, 0.3)
                 earL = 8 * sin(r * 17); earR = 8 * sin(r * 14)
             } else { eyes = r < 1.45 ? "LookL" : "Happy"; mouth = "W" }
             if r > 1.0 { armL = "Up"; armLTurn = E.swing(r, 1.0, end, from: -60) }
-            squash(0.09 * E.ring(r, 1.34, 2.8, 8))
-            blush = 0.5 * E.seg(r, 1.4, 1.7)
+            squash(0.09 * Ease.ring(r, 1.34, hz: 2.8, decay: 8))
+            blush = 0.5 * Ease.seg(r, 1.4, 1.7)
         case .stressed:
             // Holds it all in, then one long breath out, and the shoulders come down.
-            let tight = 1 - E.inOut(E.seg(r, 0.75, 1.2))
-            x = 1.8 * tight * sin(r * 2 * .pi * 9) * E.seg(r, 0, 0.15)
-            sy *= 1 + 0.05 * E.bump(r, 0.6, 1.1) - 0.05 * E.bump(r, 1.0, 1.9)
-            sx *= 1 - 0.02 * E.bump(r, 0.6, 1.1) + 0.03 * E.bump(r, 1.0, 1.9)
+            let tight = 1 - Ease.inOutCubic(Ease.seg(r, 0.75, 1.2))
+            x = 1.8 * tight * sin(r * 2 * .pi * 9) * Ease.seg(r, 0, 0.15)
+            sy *= 1 + 0.05 * Ease.bump(r, 0.6, 1.1) - 0.05 * Ease.bump(r, 1.0, 1.9)
+            sx *= 1 - 0.02 * Ease.bump(r, 0.6, 1.1) + 0.03 * Ease.bump(r, 1.0, 1.9)
             earL = -12 * tight; earR = 12 * tight
             if r < 0.95 { eyes = "Squint"; mouth = "Sad" }
             else if r < 1.72 { eyes = "Closed"; mouth = r < 1.45 ? "O" : "Small" }
             else { eyes = r < 1.78 ? "Half" : "Open"; mouth = "W" }
-            tilt = 2 * E.seg(r, 1.6, 2) * sin((r - 1.6) * 2 * .pi * 0.5)
+            tilt = 2 * Ease.seg(r, 1.6, 2) * sin((r - 1.6) * 2 * .pi * 0.5)
         case .sad:
             // Looks up, comes close, opens the arms, and holds you there.
-            let near = E.inOut(E.seg(r, 0.35, 0.95)) * (1 - E.inOut(E.seg(r, end - 0.2, end)))
+            let near = Ease.inOutCubic(Ease.seg(r, 0.35, 0.95)) * (1 - Ease.inOutCubic(Ease.seg(r, end - 0.2, end)))
             grow = 1 + 0.13 * near; x = -9 * near
             if r > 0.45 {
-                let close = E.inOut(E.seg(r, 0.9, 1.25))
+                let close = Ease.inOutCubic(Ease.seg(r, 0.9, 1.25))
                 armL = "Out"; armLTurn = E.swing(r, 0.45, far, from: -55) + 9 * close * (1 + 0.6 * sin((r - 1.25) * 2 * .pi * 0.9))
                 armR = "ArmOut"; armRTurn = E.swing(r, 0.45, far, from: 40) - 7 * close * (1 + 0.6 * sin((r - 1.25) * 2 * .pi * 0.9))
                 squash(0.035 * close)
             }
-            tilt = -4 * (1 - E.seg(r, 0.3, 0.6)) + 3 * near * sin((r - 0.95) * 2 * .pi * 0.55) * E.seg(r, 0.95, 1.3)
+            tilt = -4 * (1 - Ease.seg(r, 0.3, 0.6)) + 3 * near * sin((r - 0.95) * 2 * .pi * 0.55) * Ease.seg(r, 0.95, 1.3)
             earL = -14 * (1 - near); earR = 14 * (1 - near)
             if r < 0.4 { eyes = "Down"; mouth = "Sad" }
             else if r < 0.95 { eyes = "Open"; mouth = "Small" }
@@ -705,20 +691,20 @@ private struct MoodMei {
 
     /// Back to the place on Home: a duck, a hop, a landing that is over before Home's own Mei takes over.
     private mutating func goHome(_ q: Double, waved: Bool) {
-        let rest = 1 - E.inOut(E.seg(q, 0, 0.3))
+        let rest = 1 - Ease.inOutCubic(Ease.seg(q, 0, 0.3))
         tilt *= rest; x *= rest; height *= rest; blush *= 1 - q; grow = 1 + (grow - 1) * rest
         earL *= rest; earR *= rest
         if waved {
-            armL = "Up"; armLTurn = E.swing(q, 0, 0.8, from: -60) + 16 * E.bump(q, 0.15, 0.75) * sin(q * 2 * .pi * 2.6)
+            armL = "Up"; armLTurn = E.swing(q, 0, 0.8, from: -60) + 16 * Ease.bump(q, 0.15, 0.75) * sin(q * 2 * .pi * 2.6)
             armR = "Arm"
         } else { armL = "Down"; armLTurn = 0; armR = "Arm" }
         over = false
-        let calm = 1 - E.seg(q, 0.7, 1)
-        armRTurn = 5 * E.bump(q, 0.1, 0.8); tail *= calm
+        let calm = 1 - Ease.seg(q, 0.7, 1)
+        armRTurn = 5 * Ease.bump(q, 0.1, 0.8); tail *= calm
         sy = 1 + (sy - 1) * rest; sx = 1 + (sx - 1) * rest
-        squash(0.10 * E.bump(q, 0, 0.2))
+        squash(0.10 * Ease.bump(q, 0, 0.2))
         height += E.jump(q, 0.14, 0.80, 46)
-        squash(0.11 * E.ring(q, 0.80, 3.2, 16) * calm)
+        squash(0.11 * Ease.ring(q, 0.80, hz: 3.2, decay: 16) * calm)
         eyes = q > 0.9 ? "Open" : "Happy"; mouth = q > 0.9 ? "Small" : "W"
         if q > 0.86 && q < 0.93 { eyes = "Half" }
     }
@@ -774,7 +760,7 @@ final class MoodSprings {
         if fresh != doing, let was = posed { for i in carry.indices { carry[i] = was[i] - mei.joints[i] } }
         doing = fresh
         posed = zip(mei.joints, carry).map(+)
-        if c.q > 0 { let end = 1 - E.seg(c.q, 0.75, 1); for i in carry.indices { carry[i] *= end } }
+        if c.q > 0 { let end = 1 - Ease.seg(c.q, 0.75, 1); for i in carry.indices { carry[i] *= end } }
         let h = mei.height
         let v = (h - lastH) / gone
         let push = max(-900, min(900, v - lastV))
@@ -820,7 +806,7 @@ struct MoodScene: View {
                 if c.pick == nil || c.r < 1.1 {
                     if c.pick == nil, c.t > MoodClock.ready { MoodWarmUp(icon: nextIcon) }
                     sky
-                    Specks(t: c.t, size: plan.size).opacity(E.seg(c.t, 0.2, 0.9))
+                    Specks(t: c.t, size: plan.size).opacity(Ease.seg(c.t, 0.2, 0.9))
                     glow
                 }
                 if let pick = c.pick {
@@ -839,7 +825,7 @@ struct MoodScene: View {
             figure(mei)
             if let pick = c.pick {
                 MoodStage(mood: pick, r: c.r, size: plan.size, feet: plan.answerFeet, mei: plan.answerWidth, still: c.still, icon: nextIcon, front: true)
-                    .opacity(1 - E.seg(c.q, 0, 0.22))
+                    .opacity(1 - Ease.seg(c.q, 0, 0.22))
                 answerLine(pick)
             }
             faces
@@ -862,7 +848,7 @@ struct MoodScene: View {
         ZStack {
             Theme.peri          // the launch screen's own colour, so the opening has no seam
             LinearGradient(colors: [Theme.periLight, Theme.peri, Color(hex: 0x5F7FEF)], startPoint: .top, endPoint: .bottom)
-                .opacity(E.seg(c.t, 0, 0.4))
+                .opacity(Ease.seg(c.t, 0, 0.4))
             ForEach(Array(Mood.allCases.enumerated()), id: \.offset) { i, m in
                 let k = max(0, min(1, springs.tint[i].x))
                 if k > 0.004 {
@@ -874,7 +860,7 @@ struct MoodScene: View {
     }
 
     private var glow: some View {
-        let on = E.seg(c.t, 0.5, 1.1) * (1 + 0.05 * sin(c.t * 2 * .pi * 0.4)) * (1 + 0.25 * springs.any.x)
+        let on = Ease.seg(c.t, 0.5, 1.1) * (1 + 0.05 * sin(c.t * 2 * .pi * 0.4)) * (1 + 0.25 * springs.any.x)
         return Circle()
             .fill(RadialGradient(colors: [.white.opacity(0.5), .white.opacity(0)], center: .center, startRadius: 0, endRadius: plan.meiWidth * 0.86))
             .frame(width: plan.meiWidth * 1.72, height: plan.meiWidth * 1.72)
@@ -884,12 +870,12 @@ struct MoodScene: View {
 
     /// The picked mood's world, opening out of its face.
     private func world(_ m: Mood) -> some View {
-        let open = c.still ? 1 : E.outQuart(E.seg(c.r, 0.12, m.isHard ? 0.95 : 0.72))
+        let open = c.still ? 1 : Ease.outQuart(Ease.seg(c.r, 0.12, m.isHard ? 0.95 : 0.72))
         let at = plan.spot(m)
         let r = hypot(max(at.x, w - at.x), at.y) * 1.04 * open + 1
         return ZStack {
             LinearGradient(colors: m.world, startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [.white.opacity(m == .foggy ? 0.35 : m == .sad ? 0.6 * E.seg(c.r, 0.5, 1.3) : 0.8), .white.opacity(0)],
+            RadialGradient(colors: [.white.opacity(m == .foggy ? 0.35 : m == .sad ? 0.6 * Ease.seg(c.r, 0.5, 1.3) : 0.8), .white.opacity(0)],
                            center: UnitPoint(x: 0.5, y: (plan.answerFeet.y - plan.answerWidth * 0.5) / h), startRadius: 0, endRadius: w * 0.72)
         }
         .mask { Circle().frame(width: r * 2, height: r * 2).position(at) }
@@ -905,14 +891,14 @@ struct MoodScene: View {
         let whole = hypot(w, h) * 1.05
         let button = homeFace
         if c.q > 0 {
-            let p = E.inOut(E.seg(c.q, 0.04, 0.90))
+            let p = Ease.inOutCubic(Ease.seg(c.q, 0.04, 0.90))
             let small = 15.0
-            let at = c.skipping ? mix(CGPoint(x: w / 2, y: h * 0.5), button, E.inOut(E.seg(c.q, 0, 0.7))) : badgePlace.at
+            let at = c.skipping ? mix(CGPoint(x: w / 2, y: h * 0.5), button, Ease.inOutCubic(Ease.seg(c.q, 0, 0.7))) : badgePlace.at
             let reach = max(hypot(at.x, at.y), hypot(w - at.x, at.y), hypot(at.x, h - at.y), hypot(w - at.x, h - at.y)) * 1.02
-            return (at, small + (reach - small) * pow(1 - p, 1.35), E.seg(p, 0.02, 0.2))
+            return (at, small + (reach - small) * pow(1 - p, 1.35), Ease.seg(p, 0.02, 0.2))
         }
         if show.start == .home, c.t < 0.62, !c.still {
-            let p = E.outCubic(E.seg(c.t, 0, 0.6))
+            let p = Ease.outCubic(Ease.seg(c.t, 0, 0.6))
             return (button, 17 + whole * p, 1 - p)
         }
         return (CGPoint(x: w / 2, y: h / 2), whole, 0)
@@ -920,12 +906,11 @@ struct MoodScene: View {
 
     /// The middle of the small face beside "Today" (its picture sits a point above the button's middle).
     private var homeFace: CGPoint { show.button.map { CGPoint(x: $0.midX, y: $0.midY - 1) } ?? CGPoint(x: w - 94, y: h * 0.62) }
-    private func mix(_ a: CGPoint, _ b: CGPoint, _ k: Double) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
 
     // MARK: Words
 
     @ViewBuilder private var title: some View {
-        let away = c.pick == nil ? E.seg(c.q, 0, 0.25) : E.seg(c.r, 0.02, 0.2)
+        let away = c.pick == nil ? Ease.seg(c.q, 0, 0.25) : Ease.seg(c.r, 0.02, 0.2)
         let slid = c.pick != nil && c.held > 0.08          // the face's own word was up there, not the question
         let asks = slid ? 0 : max(0, 1 - springs.any.x * 1.6) * (1 - away)
         VStack(spacing: 0) {
@@ -949,7 +934,7 @@ struct MoodScene: View {
             Text("Tap a face, or slide across them.")
                 .font(Theme.font(15 * min(plan.type, 1.3), .heavy, scales: false))
                 .foregroundStyle(.white)
-                .opacity(asks * E.seg(c.wait, 5, 5.6) * (plan.small ? 0 : 1))
+                .opacity(asks * Ease.seg(c.wait, 5, 5.6) * (plan.small ? 0 : 1))
                 .position(x: w / 2, y: h - plan.bottom - 8)
         }
     }
@@ -963,8 +948,8 @@ struct MoodScene: View {
             }
         }
         .fixedSize()
-        .opacity(1 - E.seg(c.q, 0, 0.2))
-        .offset(y: -14 * E.inCubic(E.seg(c.q, 0, 0.2)))
+        .opacity(1 - Ease.seg(c.q, 0, 0.2))
+        .offset(y: -14 * Ease.inCubic(Ease.seg(c.q, 0, 0.2)))
         .position(x: w / 2, y: plan.lineY(rows.count))
     }
 
@@ -976,26 +961,26 @@ struct MoodScene: View {
         let home = homeMei
         if c.pick == nil, c.t < MoodClock.land {
             if show.start == .home {
-                let p = E.inOut(E.seg(c.t, 0.04, 0.66))
+                let p = Ease.inOutCubic(Ease.seg(c.t, 0.04, 0.66))
                 feet = mix(home.feet, feet, p)
-                width = E.mix(home.width, width, p)
-                lift = 46 * sin(E.seg(c.t, 0.08, MoodClock.land) * .pi)
+                width = mix(home.width, width, p)
+                lift = 46 * sin(Ease.seg(c.t, 0.08, MoodClock.land) * .pi)
             } else {
                 // Out of the logo in the middle: up over the stage, then down onto it.
-                let air = E.seg(c.t, 0.12, MoodClock.land), from = plan.feet.y - h / 2 - 40, high = max(from + 60, 150)
-                width *= 0.2 + 0.8 * min(1.06, E.outBack(air, 1.4))
+                let air = Ease.seg(c.t, 0.12, MoodClock.land), from = plan.feet.y - h / 2 - 40, high = max(from + 60, 150)
+                width *= 0.2 + 0.8 * min(1.06, Ease.outBack(air, 1.4))
                 lift = air < 0.42 ? from + (high - from) * (1 - pow(1 - air / 0.42, 2)) : high * (1 - pow((air - 0.42) / 0.58, 2))
             }
         }
         if c.pick != nil {
-            let p = c.still ? 1 : E.inOut(E.seg(c.r, 0.10, 0.52))
+            let p = c.still ? 1 : Ease.inOutCubic(Ease.seg(c.r, 0.10, 0.52))
             feet = mix(feet, plan.answerFeet, p)
-            width = E.mix(width, plan.answerWidth, p)
+            width = mix(width, plan.answerWidth, p)
         }
         if c.q > 0 {
-            let p = E.inOut(E.seg(c.q, 0.12, 0.80))
+            let p = Ease.inOutCubic(Ease.seg(c.q, 0.12, 0.80))
             feet = mix(feet, home.feet, p)
-            width = E.mix(width, home.width, p)
+            width = mix(width, home.width, p)
         }
         return (feet, width, lift)
     }
@@ -1009,7 +994,7 @@ struct MoodScene: View {
     private func figure(_ m: MoodMei) -> some View {
         let p = place(), k = p.width / 510
         // Mei's middle is a little right of the feet's anchor in the pictures; on the stage the body is centred.
-        let centred = c.q > 0 ? 1 - E.inOut(E.seg(c.q, 0.12, 0.80)) : show.start == .home && c.pick == nil ? E.inOut(E.seg(c.t, 0.04, 0.66)) : 1
+        let centred = c.q > 0 ? 1 - Ease.inOutCubic(Ease.seg(c.q, 0.12, 0.80)) : show.start == .home && c.pick == nil ? Ease.inOutCubic(Ease.seg(c.t, 0.04, 0.66)) : 1
         let jelly = max(-0.07, min(0.07, springs.jelly.x))
         let feet = UnitPoint(x: 215.0 / 510, y: 515.0 / 540)
         let jump = m.height * p.width / 236
@@ -1028,7 +1013,7 @@ struct MoodScene: View {
         .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
         .overlay(alignment: .top) { if hearts > 0 { RisingHearts(trigger: hearts).offset(y: p.width * 0.16) } }
         .position(x: p.feet.x + (255 - 215) * k + m.x + 4 * centred, y: p.feet.y - p.lift - jump + (270 - 515) * k)
-        .opacity(show.start == .splash && c.t < 0.12 && !c.still ? 0 : show.demo ? 1 - E.seg(c.q, 0.75, 1) : 1)
+        .opacity(show.start == .splash && c.t < 0.12 && !c.still ? 0 : show.demo ? 1 - Ease.seg(c.q, 0.75, 1) : 1)
     }
 
     private func groundShadow(_ m: MoodMei) -> some View {
@@ -1037,20 +1022,20 @@ struct MoodScene: View {
         return Ellipse().fill(Color(hex: 0x2F45A8).opacity(0.20 * k))
             .frame(width: p.width * 0.62 * k * m.grow, height: p.width * 0.075 * k).blur(radius: 3)
             .position(x: p.feet.x + 2, y: p.feet.y + 1)
-            .opacity(min(E.seg(c.t, 0.3, 0.6), 1 - E.seg(c.q, 0.6, 1)))
+            .opacity(min(Ease.seg(c.t, 0.3, 0.6), 1 - Ease.seg(c.q, 0.6, 1)))
     }
 
     /// Puffs from Mei's feet on the landings.
     @ViewBuilder private var dust: some View {
         let stops: [(Double, Double, CGPoint)] = [(c.t, MoodClock.land, plan.feet)] + (c.pick == .sparky ? [(c.r, 0.82, plan.answerFeet)] : [])
         ForEach(stops.indices, id: \.self) { i in
-            let s = stops[i], p = E.seg(s.0, s.1, s.1 + 0.6)
+            let s = stops[i], p = Ease.seg(s.0, s.1, s.1 + 0.6)
             if p > 0 && p < 1 && !c.still {
                 ForEach([-1.0, -0.55, 0.55, 1.0], id: \.self) { side in
                     let big = abs(side)
                     Circle().fill(.white)
                         .frame(width: (14 + 16 * p) * big, height: (14 + 16 * p) * big).blur(radius: 2)
-                        .position(x: s.2.x + side * (plan.meiWidth * 0.24 + 64 * E.outCubic(p)), y: s.2.y - 5 - 16 * p * (1.4 - big))
+                        .position(x: s.2.x + side * (plan.meiWidth * 0.24 + 64 * Ease.outCubic(p)), y: s.2.y - 5 - 16 * p * (1.4 - big))
                         .opacity(0.85 * (1 - p))
                 }
             }
@@ -1060,7 +1045,7 @@ struct MoodScene: View {
     /// The opening's own logo, where it stood, ducking as Mei springs out of it.
     @ViewBuilder private var logo: some View {
         if show.start == .splash, c.t < 0.26, !c.still {
-            let duck = E.bump(c.t, 0, 0.24), gone = E.inCubic(E.seg(c.t, 0.12, 0.26))
+            let duck = Ease.bump(c.t, 0, 0.24), gone = Ease.inCubic(Ease.seg(c.t, 0.12, 0.26))
             Image("SplashCat").resizable().frame(width: 80, height: 80)
                 .scaleEffect(x: 1.12 * (1 + 0.16 * duck) * (1 - gone), y: 1.12 * (1 - 0.22 * duck) * (1 - gone), anchor: .bottom)
                 .position(x: w / 2, y: h / 2)
@@ -1069,7 +1054,7 @@ struct MoodScene: View {
 
     /// Home's own face, still waiting: the window opens from it, and after "Not now" it closes into it.
     @ViewBuilder private var quietFace: some View {
-        let on = c.skipping ? E.seg(c.q, 0.55, 0.85) : show.start == .home && !c.still ? 1 - E.seg(c.t, 0.02, 0.16) : 0
+        let on = c.skipping ? Ease.seg(c.q, 0.55, 0.85) : show.start == .home && !c.still ? 1 - Ease.seg(c.t, 0.02, 0.16) : 0
         if on > 0 {
             MoodFace(mood: .okay, size: 34).saturation(0.15).opacity(on).position(homeFace)
         }
@@ -1086,7 +1071,7 @@ struct MoodScene: View {
     private func waitingFace(_ m: Mood, _ i: Int) -> some View {
         let home = plan.spot(m), d = Double(plan.face)
         let at = MoodClock.faces + MoodClock.step * Double(i)
-        let up = c.still ? 1 : E.spring(c.t, at, 1.7, 8)
+        let up = c.still ? 1 : Ease.spring(c.t, at, hz: 1.7, decay: 8)
         let f = springs.focus[i].x
         let life = c.still ? Life() : Life(m, c.t)
         // Neighbours lean away from the face under the finger.
@@ -1100,9 +1085,9 @@ struct MoodScene: View {
         let gone: Double
         if let pick = c.pick {
             let p = plan.spot(pick), far = hypot(home.x - p.x, home.y - p.y)
-            gone = c.still ? 1 : E.seg(c.r, 0.08 + 0.10 * (1 - far / 300), 0.42)
-        } else { gone = c.skipping ? E.seg(c.q, 0.02 * Double(i), 0.34 + 0.02 * Double(i)) : 0 }
-        let drop = c.still ? 0 : E.inCubic(gone)            // Reduce Motion: they only fade
+            gone = c.still ? 1 : Ease.seg(c.r, 0.08 + 0.10 * (1 - far / 300), 0.42)
+        } else { gone = c.skipping ? Ease.seg(c.q, 0.02 * Double(i), 0.34 + 0.02 * Double(i)) : 0 }
+        let drop = c.still ? 0 : Ease.inCubic(gone)            // Reduce Motion: they only fade
         let others = max(0, min(1, springs.any.x)) * (1 - max(0, min(1, f)))
         return VStack(spacing: 5) {
             MoodFace(mood: m, size: d)
@@ -1117,12 +1102,12 @@ struct MoodScene: View {
                 .shadow(color: Color(hex: 0x2F45A8, opacity: 0.4), radius: 3, y: 1)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(width: plan.cell - 6)
-                .opacity(E.seg(c.t, at + 0.2, at + 0.4) * (1 - E.seg(gone, 0, 0.4)) * (1 - 0.7 * others))
+                .opacity(Ease.seg(c.t, at + 0.2, at + 0.4) * (1 - Ease.seg(gone, 0, 0.4)) * (1 - 0.7 * others))
         }
         .scaleEffect(max(0.01, min(1.2, 0.3 + 0.7 * up)) * (1 - 0.07 * others) * (1 - 0.5 * drop))
         .rotationEffect(.degrees((i % 2 == 0 ? -16 : 16) * (1 - up) + (i % 3 == 0 ? -20 : 20) * drop))
-        .opacity(min(E.seg(c.t, at, at + 0.10), 1 - E.seg(gone, 0.55, 1)))
-        .position(x: home.x + push.x, y: home.y + (plan.labelSize * 1.3 + 5) / 2 + push.y + 96 * (1 - up) - 16 * (c.still ? 0 : E.bump(gone, 0, 0.3)) + 170 * drop)
+        .opacity(min(Ease.seg(c.t, at, at + 0.10), 1 - Ease.seg(gone, 0.55, 1)))
+        .position(x: home.x + push.x, y: home.y + (plan.labelSize * 1.3 + 5) / 2 + push.y + 96 * (1 - up) - 16 * (c.still ? 0 : Ease.bump(gone, 0, 0.3)) + 170 * drop)
     }
 
     /// The picked face: pressed flat, springs back, glides under Mei's words, then flies home.
@@ -1130,19 +1115,19 @@ struct MoodScene: View {
         guard let pick = c.pick else { return (homeFace, 34 / plan.face) }
         let from = plan.spot(pick), rest = plan.badge(rows.count)
         if c.still { return (rest, 1) }
-        let glide = E.inOut(E.seg(c.r, 0.26, 0.72))
+        let glide = Ease.inOutCubic(Ease.seg(c.r, 0.26, 0.72))
         var at = mix(from, rest, glide)
         at.y -= 26 * sin(glide * .pi)
-        at.y += 3 * sin(c.r * 2 * .pi * 0.6) * E.seg(c.r, 0.8, 1.2) * (1 - E.seg(c.q, 0, 0.2))
+        at.y += 3 * sin(c.r * 2 * .pi * 0.6) * Ease.seg(c.r, 0.8, 1.2) * (1 - Ease.seg(c.q, 0, 0.2))
         var scale = 1.24 + (1.06 - 1.24) * glide
         if c.q > 0 {
             // A small duck, then up and over into its place.
-            let p = E.inOut(E.seg(c.q, 0.10, 0.97)), b = homeFace
+            let p = Ease.inOutCubic(Ease.seg(c.q, 0.10, 0.97)), b = homeFace
             let bend = CGPoint(x: at.x + (b.x - at.x) * 0.35, y: min(at.y, b.y) - 90)
             let s = at
             at = CGPoint(x: (1 - p) * (1 - p) * s.x + 2 * (1 - p) * p * bend.x + p * p * b.x,
-                         y: (1 - p) * (1 - p) * s.y + 2 * (1 - p) * p * bend.y + p * p * b.y + 9 * E.bump(c.q, 0, 0.18))
-            scale = E.mix(scale, 34 / plan.face, p)
+                         y: (1 - p) * (1 - p) * s.y + 2 * (1 - p) * p * bend.y + p * p * b.y + 9 * Ease.bump(c.q, 0, 0.18))
+            scale = mix(scale, 34 / plan.face, p)
         }
         return (at, scale)
     }
@@ -1150,15 +1135,15 @@ struct MoodScene: View {
     private func badge(_ m: Mood) -> some View {
         let p = badgePlace, d = Double(plan.face)
         let life = c.still ? Life() : Life(m, c.t)
-        let press = c.still ? 0 : E.outCubic(E.seg(c.r, 0, 0.09)) * (1 - E.seg(c.r, 0.12, 0.15))
-        let back = c.r > 0.12 && !c.still ? (m.isHard ? 0.10 : 0.26) * E.ring(c.r, 0.12, 2.6, 6.5) * -1 : 0
-        let calm = 1 - E.seg(c.q, 0, 0.3)
+        let press = c.still ? 0 : Ease.outCubic(Ease.seg(c.r, 0, 0.09)) * (1 - Ease.seg(c.r, 0.12, 0.15))
+        let back = c.r > 0.12 && !c.still ? (m.isHard ? 0.10 : 0.26) * Ease.ring(c.r, 0.12, hz: 2.6, decay: 6.5) * -1 : 0
+        let calm = 1 - Ease.seg(c.q, 0, 0.3)
         return MoodFace(mood: m, size: d)
             .scaleEffect(x: 1 + (life.sx - 1) * calm, y: 1 + (life.sy - 1) * calm, anchor: .bottom)
-            .rotationEffect(.degrees(life.turn * calm + (m.isHard ? 0 : 14 * E.bump(c.q, 0.1, 0.9))))
+            .rotationEffect(.degrees(life.turn * calm + (m.isHard ? 0 : 14 * Ease.bump(c.q, 0.1, 0.9))))
             .scaleEffect(x: 1 + 0.12 * press - back * 0.5, y: 1 - 0.24 * press - back * 0.9)
             .scaleEffect(p.scale)
-            .shadow(color: Color(hex: 0x2F45A8, opacity: 0.28 * (1 - 0.9 * E.seg(c.q, 0.7, 1))), radius: 12, y: 7)
+            .shadow(color: Color(hex: 0x2F45A8, opacity: 0.28 * (1 - 0.9 * Ease.seg(c.q, 0.7, 1))), radius: 12, y: 7)
             .position(p.at)
     }
 
@@ -1171,7 +1156,7 @@ struct MoodScene: View {
                 let life = 0.5 + 0.22 * r.2
                 guard u > 0, u < life else { continue }
                 let p = u / life, a = (Double(i) + 0.4 * r.0) / 22 * 2 * .pi
-                let far = plan.face * 0.5 + (46 + 66 * r.1) * E.outCubic(p)
+                let far = plan.face * 0.5 + (46 + 66 * r.1) * Ease.outCubic(p)
                 let s = (i % 3 == 0 ? 15 : 8) * (1 - p * p) * (m == .foggy ? 0.8 : 1)
                 let at = CGPoint(x: from.x + cos(a) * far, y: from.y + sin(a) * far + 24 * p * p)
                 let box = CGRect(x: at.x - s / 2, y: at.y - s / 2, width: s, height: s)
@@ -1201,9 +1186,9 @@ private struct Life {
             let nod = pow(max(0, s(0.22, 0)), 2)            // sinks slowly, catches itself
             turn = 7 * nod; sy = 1 - 0.035 * nod + 0.012 * s(0.4, 0)
         case .scattered:
-            let step = (t * 0.9).rounded(.down), k = E.inOut(min(1, (t * 0.9 - step) * 4))
+            let step = (t * 0.9).rounded(.down), k = Ease.inOutCubic(min(1, (t * 0.9 - step) * 4))
             let a = (E.rand(Int(step) &+ 7).0 - 0.5) * 2, b = (E.rand(Int(step) &+ 8).0 - 0.5) * 2
-            x = 4 * E.mix(a, b, k); turn = 6 * E.mix(a, b, k)
+            x = 4 * mix(a, b, k); turn = 6 * mix(a, b, k)
         case .stressed:
             let fit = pow(max(0, s(0.45, 0.2)), 0.5)
             x = 1.1 * fit * s(8, 0); sx = 1 + 0.02 * fit; sy = 1 - 0.02 * fit
@@ -1278,14 +1263,14 @@ private struct PopLetters: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(text.enumerated()), id: \.offset) { i, ch in
-                let u = t - Double(i) * step, rise = E.outCubic(E.seg(u, 0, 0.36))
+                let u = t - Double(i) * step, rise = Ease.outCubic(Ease.seg(u, 0, 0.36))
                 Text(String(ch))
                     .font(Theme.font(size, .black, scales: false))
                     .foregroundStyle(colour)
-                    .scaleEffect(max(0.01, E.spring(u, 0, 1.9, 8)))
+                    .scaleEffect(max(0.01, Ease.spring(u, 0, hz: 1.9, decay: 8)))
                     .offset(y: 34 * (1 - rise))
                     .rotationEffect(.degrees((i % 2 == 0 ? 13 : -13) * (1 - rise)))
-                    .opacity(E.seg(u, 0, 0.1))
+                    .opacity(Ease.seg(u, 0, 0.1))
             }
         }
         .fixedSize()
@@ -1303,13 +1288,13 @@ private struct PopWords: View {
     var body: some View {
         HStack(spacing: size * 0.25) {
             ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { i, word in
-                let u = t - Double(i) * (soft ? 0.085 : 0.06), rise = E.outCubic(E.seg(u, 0, soft ? 0.5 : 0.34))
+                let u = t - Double(i) * (soft ? 0.085 : 0.06), rise = Ease.outCubic(Ease.seg(u, 0, soft ? 0.5 : 0.34))
                 Text(String(word))
                     .font(Theme.font(size, .black, scales: false))
                     .foregroundStyle(colour)
-                    .scaleEffect(soft ? 0.94 + 0.06 * rise : max(0.01, E.spring(u, 0, 1.9, 8.5)))
+                    .scaleEffect(soft ? 0.94 + 0.06 * rise : max(0.01, Ease.spring(u, 0, hz: 1.9, decay: 8.5)))
                     .offset(y: (soft ? 10 : 24) * (1 - rise))
-                    .opacity(soft ? rise : E.seg(u, 0, 0.1))
+                    .opacity(soft ? rise : Ease.seg(u, 0, 0.1))
             }
         }
         .fixedSize()
@@ -1398,7 +1383,7 @@ private struct MoodStage: View {
         Canvas { g, s in
             for i in 0..<16 {
                 let k = E.rand(i + 300), u = r - 0.15 - 0.6 * k.0
-                let grow = still ? 1 : E.outBack(E.seg(u, 0, 0.4))
+                let grow = still ? 1 : Ease.outBack(Ease.seg(u, 0, 0.4))
                 guard grow > 0 else { continue }
                 let rad = (9 + 22 * k.2) * grow
                 let x = k.1 * s.width + 9 * sin(r * 1.6 + k.0 * 8), y = s.height * (0.12 + 0.86 * k.0) - (still ? 0 : max(0, u)) * (34 + 30 * k.2)
@@ -1412,11 +1397,11 @@ private struct MoodStage: View {
 
     // Tired: dusk, a moon that rises, slow stars. The pillow lands and the z's float.
     private var dusk: some View {
-        let up = still ? 1 : E.outCubic(E.seg(r, 0.25, 1.15))
+        let up = still ? 1 : Ease.outCubic(Ease.seg(r, 0.25, 1.15))
         return ZStack {
             Canvas { g, s in
                 for i in 0..<26 {
-                    let k = E.rand(i + 500), on = E.seg(r, 0.3 + 0.7 * k.0, 0.7 + 0.7 * k.0) * (0.65 + 0.35 * sin(r * 2 + k.1 * 9))
+                    let k = E.rand(i + 500), on = Ease.seg(r, 0.3 + 0.7 * k.0, 0.7 + 0.7 * k.0) * (0.65 + 0.35 * sin(r * 2 + k.1 * 9))
                     let z = 1.5 + 2.6 * k.2
                     g.fill(Sparkle().path(in: CGRect(x: k.0 * s.width - z * 1.6, y: k.1 * s.height * 0.62 - z * 1.6, width: z * 3.2, height: z * 3.2)), with: .color(.white.opacity(0.9 * on)))
                 }
@@ -1430,8 +1415,8 @@ private struct MoodStage: View {
     }
 
     private var sleepFront: some View {
-        let fall = still ? 1 : E.inCubic(E.seg(r, 0.55, 0.86)), k = mei / 510
-        let sink = 0.24 * E.ring(r, 0.86, 2.4, 7) * (still ? 0 : 1)
+        let fall = still ? 1 : Ease.inCubic(Ease.seg(r, 0.55, 0.86)), k = mei / 510
+        let sink = 0.24 * Ease.ring(r, 0.86, hz: 2.4, decay: 7) * (still ? 0 : 1)
         return ZStack {
             // The pillow is a small thing in the corner of its picture; it is drawn bigger here.
             Image("MoodPillow").resizable().scaledToFit().frame(width: mei * 1.7)
@@ -1447,7 +1432,7 @@ private struct MoodStage: View {
                         .scaleEffect(0.5 + 0.6 * u)
                         .rotationEffect(.degrees(10 * sin(u * 6)))
                         .position(x: feet.x + mei * 0.20 + (still ? Double(i) * 22 : 0) + 44 * u + 6 * sin(u * 7), y: head.y + 26 - (still ? Double(i) * 24 : 0) - 74 * u)
-                        .opacity(still ? 1 : min(1, u / 0.2) * (1 - E.seg(u, 0.7, 1)))
+                        .opacity(still ? 1 : min(1, u / 0.2) * (1 - Ease.seg(u, 0.7, 1)))
                 }
             }
         }
@@ -1462,8 +1447,8 @@ private struct MoodStage: View {
             ForEach(Array(Self.loose.enumerated()), id: \.offset) { i, name in
                 let k = E.rand(i + 700), turn = r * (0.62 + 0.18 * k.0) + Double(i) / 7
                 let a = turn * 2 * .pi, before = sin(a) > 0
-                let out = E.outBack(E.seg(r, 0.12 + 0.03 * Double(i), 0.5 + 0.03 * Double(i)), 1.2)
-                let off = E.inCubic(E.seg(r, 0.86 + 0.035 * Double(i), 1.2 + 0.035 * Double(i)))      // blown away, one by one
+                let out = Ease.outBack(Ease.seg(r, 0.12 + 0.03 * Double(i), 0.5 + 0.03 * Double(i)), 1.2)
+                let off = Ease.inCubic(Ease.seg(r, 0.86 + 0.035 * Double(i), 1.2 + 0.035 * Double(i)))      // blown away, one by one
                 if before == front && off < 1 && out > 0 && !still {
                     let far = out * (1 + 1.5 * off)
                     Image(name).resizable().scaledToFit().frame(width: 56, height: 56)
@@ -1475,8 +1460,8 @@ private struct MoodStage: View {
                 }
             }
             if front {
-                let come = still ? 1 : E.inOut(E.seg(r, 0.95, 1.34))
-                let land = still ? 0 : 0.2 * E.ring(r, 1.34, 2.8, 7)
+                let come = still ? 1 : Ease.inOutCubic(Ease.seg(r, 0.95, 1.34))
+                let land = still ? 0 : 0.2 * Ease.ring(r, 1.34, hz: 2.8, decay: 7)
                 let from = CGPoint(x: size.width * 0.86, y: head.y - 60)
                 if come > 0 {
                     ZStack {
@@ -1486,7 +1471,7 @@ private struct MoodStage: View {
                     .scaleEffect(x: 1 + land * 0.6, y: 1 - land)
                     .scaleEffect(0.5 + 0.5 * come)
                     .position(x: from.x + (paw.x - from.x) * come, y: from.y + (paw.y - from.y) * come - 70 * sin(come * .pi) + 2 * sin(r * 4))
-                    .opacity(E.seg(come, 0, 0.2))
+                    .opacity(Ease.seg(come, 0, 0.2))
                 }
             }
         }
@@ -1498,21 +1483,21 @@ private struct MoodStage: View {
         let knot = CGPoint(x: size.width / 2, y: head.y - 46)
         return Canvas { g, _ in
             var path = Path()
-            let n = 130, grown = still ? 1 : E.outCubic(E.seg(r, 0.12, 0.5))
+            let n = 130, grown = still ? 1 : Ease.outCubic(Ease.seg(r, 0.12, 0.5))
             for i in 0...Int(Double(n) * grown) {
                 let s = Double(i) / Double(n)
                 // It loosens from one end to the other.
-                let p = still ? 1 : E.inOut(E.seg(undo, 0.45 * s, 0.45 * s + 0.5))
+                let p = still ? 1 : Ease.inOutCubic(Ease.seg(undo, 0.45 * s, 0.45 * s + 0.5))
                 let a = s * 2 * .pi, shake = (1 - p) * 1.4
                 let kx = 46 * sin(3 * a + 0.4) + 22 * cos(5 * a) + shake * sin(r * 61 + s * 40)
                 let ky = 26 * sin(4 * a) + 13 * cos(7 * a + 1) + shake * cos(r * 57 + s * 33)
                 let lx = (s - 0.5) * wide, ly = 7 * sin(s * 2 * .pi * 1.5 - r * 2.2)
-                let q = CGPoint(x: knot.x + E.mix(kx, lx, p), y: knot.y + E.mix(ky, ly, p) - 26 * E.seg(undo, 0.8, 1.5))
+                let q = CGPoint(x: knot.x + mix(kx, lx, p), y: knot.y + mix(ky, ly, p) - 26 * Ease.seg(undo, 0.8, 1.5))
                 if i == 0 { path.move(to: q) } else { path.addLine(to: q) }
             }
-            let calm = E.seg(undo, 0.2, 0.9)
+            let calm = Ease.seg(undo, 0.2, 0.9)
             let style = StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
-            g.opacity = 1 - (still ? 0 : E.seg(undo, 1.0, 1.45))
+            g.opacity = 1 - (still ? 0 : Ease.seg(undo, 1.0, 1.45))
             g.stroke(path, with: .color(Color(hex: 0xE0705F).opacity(1 - calm)), style: style)
             g.stroke(path, with: .color(Color(hex: 0x8E9BE8).opacity(calm)), style: style)
         }
@@ -1525,7 +1510,7 @@ private struct MoodStage: View {
             for i in 0..<46 {
                 let k = E.rand(i + 900)
                 // Each drop is one of many that stop falling, one after another.
-                let on = E.seg(r, 0.1 + 0.2 * k.2, 0.35 + 0.2 * k.2) * (1 - E.seg(r, 0.75 + 0.9 * k.0, 1.1 + 0.9 * k.0))
+                let on = Ease.seg(r, 0.1 + 0.2 * k.2, 0.35 + 0.2 * k.2) * (1 - Ease.seg(r, 0.75 + 0.9 * k.0, 1.1 + 0.9 * k.0))
                 guard on > 0 else { continue }
                 let speed = 330 + 190 * k.2, span = s.height + 80
                 let y = (k.1 * span + r * speed).truncatingRemainder(dividingBy: span) - 40, x = k.0 * s.width * 1.05 - 8
@@ -1543,10 +1528,10 @@ private struct MoodStage: View {
                 if u > 0 && u < 1 {
                     let x = [0.0, -0.17, 0.19][i] * mei, z = [46.0, 31, 35][i]
                     GojHeart().frame(width: z, height: z * 50 / 64)
-                        .scaleEffect(E.outBack(min(1, u / 0.22)))
+                        .scaleEffect(Ease.outBack(min(1, u / 0.22)))
                         .rotationEffect(.degrees(8 * sin(u * 5 + Double(i))))
-                        .position(x: feet.x + x + 7 * sin(u * 5 + Double(i) * 2), y: head.y - 20 - 86 * E.outCubic(u) + (i == 0 ? 0 : 14))
-                        .opacity(still ? 1 : 1 - E.seg(u, 0.65, 1))
+                        .position(x: feet.x + x + 7 * sin(u * 5 + Double(i) * 2), y: head.y - 20 - 86 * Ease.outCubic(u) + (i == 0 ? 0 : 14))
+                        .opacity(still ? 1 : 1 - Ease.seg(u, 0.65, 1))
                 }
             }
         }

@@ -26,35 +26,35 @@ struct QuestFX {
     var haptics: [Double] { fun ? [0.10, 0.58] : [0.10, 0.76] }
 
     // The tick.
-    var tickFill: Double { QE.outCubic(QE.seg(t, 0, 0.12)) }
-    var tickCheck: Double { QE.inOutCubic(QE.seg(t, 0.06, 0.20)) }
-    var tickPop: Double { 1 + 0.16 * sin(.pi * QE.seg(t, 0, 0.24)) }
+    var tickFill: Double { Ease.outCubic(Ease.seg(t, 0, 0.12)) }
+    var tickCheck: Double { Ease.inOutCubic(Ease.seg(t, 0.06, 0.20)) }
+    var tickPop: Double { 1 + 0.16 * sin(.pi * Ease.seg(t, 0, 0.24)) }
 
     // The card shrinks, rises and turns edge-on; it is gone from 0.32.
     var cardShown: Bool { t < 0.32 }
-    var cardScale: Double { 1 - 0.58 * QE.inCubic(QE.seg(t, 0.14, 0.32)) }
-    var cardFlip: Double { cos(.pi / 2 * QE.inCubic(QE.seg(t, 0.18, 0.32))) }
-    var rise: Double { -14 * QE.inOutSine(QE.seg(t, 0.14, 0.46)) }
+    var cardScale: Double { 1 - 0.58 * Ease.inCubic(Ease.seg(t, 0.14, 0.32)) }
+    var cardFlip: Double { cos(.pi / 2 * Ease.inCubic(Ease.seg(t, 0.18, 0.32))) }
+    var rise: Double { -14 * Ease.inOutSine(Ease.seg(t, 0.14, 0.46)) }
 
     // The stamp.
     var stampShown: Bool { t >= 0.32 && t < (fun ? 0.80 : Self.land) }
-    var stampFlip: Double { sin(.pi / 2 * QE.outCubic(QE.seg(t, 0.32, 0.46))) }
+    var stampFlip: Double { sin(.pi / 2 * Ease.outCubic(Ease.seg(t, 0.32, 0.46))) }
     /// Progress along the flight.
-    var fly: Double { QE.inOutCubic(QE.seg(t, 0.46, 0.76)) }
+    var fly: Double { Ease.inOutCubic(Ease.seg(t, 0.46, 0.76)) }
 
     /// Where the stamp is, its size (stage points), turn (ccw) and stretch, its opacity.
     func stamp(from: CGPoint, to: CGPoint, k: Double, pawSize: Double) -> (p: CGPoint, size: Double, rot: Double, sx: Double, sy: Double, alpha: Double) {
-        let swell = 1 + 0.06 * sin(.pi * QE.seg(t, 0.32, 0.46))
+        let swell = 1 + 0.06 * sin(.pi * Ease.seg(t, 0.32, 0.46))
         let start = CGPoint(x: from.x, y: from.y + rise * k)
         if fun {
             var size = 72 * k * swell, rot = -10.0, alpha = 1.0, y = start.y
             if t >= 0.46 {
-                let a = QE.outCubic(QE.seg(t, 0.46, 0.58))
+                let a = Ease.outCubic(Ease.seg(t, 0.46, 0.58))
                 size = 72 * k * (1 + 0.12 * a)
                 rot = -10 + 6 * a
             }
             if t >= 0.58 {
-                let b = QE.inOutCubic(QE.seg(t, 0.58, 0.76))
+                let b = Ease.inOutCubic(Ease.seg(t, 0.58, 0.76))
                 size = 72 * k * (1.12 + (0.69 - 1.12) * b)
                 alpha = 1 - b
                 y = start.y - 10 * k * b
@@ -66,7 +66,7 @@ struct QuestFX {
         let c = CGPoint(x: start.x + 125 * k, y: start.y - 65.9 * k)
         let a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, d = u * u
         let p = CGPoint(x: a * start.x + b * c.x + d * to.x, y: a * start.y + b * c.y + d * to.y)
-        let stretch = sin(.pi * QE.seg(t, 0.46, 0.76))
+        let stretch = sin(.pi * Ease.seg(t, 0.46, 0.76))
         return (p, 72 * k + (pawSize - 72 * k) * u, -10 * (1 - u), 1 - 0.06 * stretch, 1 + 0.08 * stretch, 1)
     }
 
@@ -106,15 +106,15 @@ struct AllDoneFX {
     /// The time the moving pieces are drawn at (held where the tap stopped them).
     var shownT: Double { min(t, skipAt ?? t) }
     /// The title, buttons and sparkles.
-    var chrome: Double { 1 - QE.inOutCubic(QE.seg(shownT, 0.06, 0.40)) }
+    var chrome: Double { 1 - Ease.inOutCubic(Ease.seg(shownT, 0.06, 0.40)) }
     /// How far the peeking Mei has sunk (stage points).
-    var peek: Double { 160 * QE.inCubic(QE.seg(shownT, 0, 0.32)) }
+    var peek: Double { 160 * Ease.inCubic(Ease.seg(shownT, 0, 0.32)) }
 
     static func t0(_ i: Int) -> Double { 0.08 + 0.07 * Double(i) }
 
     /// The empty slot left in the pill where paw i was.
     func slot(_ i: Int) -> Double {
-        0.42 * QE.inOutCubic(QE.seg(shownT, Self.t0(i) + 0.06, Self.t0(i) + 0.22))
+        0.42 * Ease.inOutCubic(Ease.seg(shownT, Self.t0(i) + 0.06, Self.t0(i) + 0.22))
     }
     /// The gold paw in the pill: gone once it floats.
     func pillPaw(_ i: Int) -> (scale: Double, alpha: Double) { (1, shownT < Self.t0(i) ? 1 : 0) }
@@ -128,11 +128,11 @@ struct AllDoneFX {
         let lifted = CGPoint(x: from.x, y: from.y - 10)
         var p = from, size = s0, rot = 0.0
         if u < t0 + 0.12 {
-            let k = QE.outCubic(QE.seg(u, t0, t0 + 0.14))
+            let k = Ease.outCubic(Ease.seg(u, t0, t0 + 0.14))
             p = CGPoint(x: from.x, y: from.y - 10 * k)
             size = s0 + (17.6 - s0) * k
         } else if u < t0 + 0.62 {
-            let k0 = QE.seg(u, t0 + 0.12, t0 + 0.62), k = QE.inOutSine(k0)
+            let k0 = Ease.seg(u, t0 + 0.12, t0 + 0.62), k = Ease.inOutSine(k0)
             p = CGPoint(x: lifted.x + (row.x - lifted.x) * k, y: lifted.y + (row.y - lifted.y) * k)
             p.x += (16 + 10 * Double(i)) * sin(.pi * k0) * [-1.0, -0.4, 0.8][i]
             size = 17.6 + (34 - 17.6) * k
@@ -141,11 +141,11 @@ struct AllDoneFX {
             p = CGPoint(x: row.x, y: row.y + 2 * sin(2 * .pi * 1.1 * (u - t0 - 0.62)))
             size = 34
         } else {
-            let k0 = QE.seg(u, 0.80, 1.06), k = QE.inOutCubic(k0)
+            let k0 = Ease.seg(u, 0.80, 1.06), k = Ease.inOutCubic(k0)
             p = CGPoint(x: row.x + (201 - row.x) * k, y: row.y - (i == 1 ? 14 : 20) * sin(.pi * k0))
             size = 34 + (26.5 - 34) * k
         }
-        let alpha = 1 - QE.seg(u, 1.04, 1.10)
+        let alpha = 1 - Ease.seg(u, 1.04, 1.10)
         return (p, size, rot, alpha)
     }
 
@@ -157,11 +157,11 @@ struct AllDoneFX {
         let d = u - 1.04, w = 2 * .pi * 2.6
         let pop = 0.62 + 0.38 * (1 - exp(-8 * d) * (cos(w * d) + 8 / w * sin(w * d)))
         if u < 1.22 {
-            let y = 372 - 6 * QE.inOutSine(QE.seg(u, 1.06, 1.22))
-            return (CGPoint(x: 201, y: y), pop, 0, QE.seg(u, 1.04, 1.08), false)
+            let y = 372 - 6 * Ease.inOutSine(Ease.seg(u, 1.06, 1.22))
+            return (CGPoint(x: 201, y: y), pop, 0, Ease.seg(u, 1.04, 1.08), false)
         }
         if u < 1.48 {
-            let k0 = QE.seg(u, 1.22, 1.48), k = QE.inOutCubic(k0)
+            let k0 = Ease.seg(u, 1.22, 1.48), k = Ease.inOutCubic(k0)
             let to = MeiAQ(t: 1.48).grip
             let p = CGPoint(x: 201 + (to.x - 201) * k, y: 366 + (to.y - 366) * k - 34 * sin(.pi * k0))
             return (p, pop + (0.72 - pop) * k, -16 * k, 1, false)
@@ -170,8 +170,8 @@ struct AllDoneFX {
     }
 
     /// The big words in the title's place.
-    var lineAlpha: Double { QE.inOutCubic(QE.seg(shownT, 0.34, 0.60)) }
-    var lineY: Double { 14 * (1 - QE.outCubic(QE.seg(shownT, 0.34, 0.68))) }
+    var lineAlpha: Double { Ease.inOutCubic(Ease.seg(shownT, 0.34, 0.60)) }
+    var lineY: Double { 14 * (1 - Ease.outCubic(Ease.seg(shownT, 0.34, 0.68))) }
 }
 
 /// Mei's pose in All quests done, on the stage.
@@ -196,18 +196,18 @@ struct MeiAQ {
         switch t {
         case ..<0.02: return (-110, 0, 0, 21.3)
         case ..<0.32:
-            let k = QE.seg(t, 0.02, 0.32)
-            return (-110 + 178.3 * QE.inOutSine(k), 21.3 * sin(.pi * k), sin(.pi * k), 21.3)
+            let k = Ease.seg(t, 0.02, 0.32)
+            return (-110 + 178.3 * Ease.inOutSine(k), 21.3 * sin(.pi * k), sin(.pi * k), 21.3)
         case ..<0.34: return (68.3, 0, 0, 15.3)
         case ..<landed:
-            let k = QE.seg(t, 0.34, landed)
-            return (68.3 + 121.7 * QE.inOutCubic(k), 15.3 * sin(.pi * k), sin(.pi * k), 15.3)
+            let k = Ease.seg(t, 0.34, landed)
+            return (68.3 + 121.7 * Ease.inOutCubic(k), 15.3 * sin(.pi * k), sin(.pi * k), 15.3)
         default: return (190, 0, 0, 15.3)
         }
     }
     private static func wiggle(_ t: Double) -> Double {
         guard t > 1.58, t < 2.22 else { return 0 }
-        return 4 * sin(2 * .pi * 2.5 * (t - 1.58)) * sin(.pi * QE.seg(t, 1.58, 2.22))
+        return 4 * sin(2 * .pi * 2.5 * (t - 1.58)) * sin(.pi * Ease.seg(t, 1.58, 2.22))
     }
     private static func damped(_ t: Double, _ at: Double, hz: Double, decay: Double) -> Double {
         let d = t - at
@@ -225,7 +225,7 @@ struct MeiAQ {
         let w1 = t < 0.34 ? 1.6 * Self.damped(t, 0.32, hz: 2.8, decay: 8) : 0
         let w2 = 1.6 * Self.damped(t, Self.landed, hz: 2.8, decay: 8)
         let wc = Self.damped(t, 1.48, hz: 3.0, decay: 8)
-        let breath = t > 1.90 ? sin(2 * .pi * 0.62 * (t - 1.90)) * QE.seg(t, 1.90, 2.30) : 0
+        let breath = t > 1.90 ? sin(2 * .pi * 0.62 * (t - 1.90)) * Ease.seg(t, 1.90, 2.30) : 0
         sy = (1 + 0.05 * h.stretch) * (1 - 0.07 * w1) * (1 - 0.06 * w2) * (1 - 0.035 * wc) * (1 + 0.01 * breath)
         sx = (1 - 0.025 * h.stretch) * (1 + 0.042 * w1) * (1 + 0.036 * w2) * (1 + 0.021 * wc) * (1 - 0.005 * breath)
         tilt = Self.wiggle(t)
@@ -235,11 +235,11 @@ struct MeiAQ {
             arm = "Hip"; armTurn = 6 * Self.damped(t, Self.landed, hz: 2.4, decay: 6)
         } else {
             arm = "Up"
-            armTurn = t < 1.44 ? 67.5 + (-6 - 67.5) * QE.inOutCubic(QE.seg(t, 1.12, 1.44)) : -6
-            armTurn += -8 * QE.inOutCubic(QE.seg(t, 1.56, 1.86))
+            armTurn = t < 1.44 ? 67.5 + (-6 - 67.5) * Ease.inOutCubic(Ease.seg(t, 1.12, 1.44)) : -6
+            armTurn += -8 * Ease.inOutCubic(Ease.seg(t, 1.56, 1.86))
             armTurn += 12 * Self.damped(t, 1.48, hz: 3.0, decay: 8)
             if t > 1.58, t < 2.22 {
-                armTurn += 3 * sin(2 * .pi * 2.5 * (t - 1.58) + 0.9) * sin(.pi * QE.seg(t, 1.58, 2.22))
+                armTurn += 3 * sin(2 * .pi * 2.5 * (t - 1.58) + 0.9) * sin(.pi * Ease.seg(t, 1.58, 2.22))
             }
         }
         sunTurn = -3 * Self.damped(t, Self.landed, hz: 2.2, decay: 6)
@@ -260,7 +260,7 @@ struct MeiAQ {
 
         // Ears and tail follow the body late; idle sway once it settles.
         func vy(_ u: Double) -> Double { (Self.hop(u + 0.005).lift - Self.hop(u - 0.005).lift) / 0.01 }
-        let idle = t > 1.9 ? QE.seg(t, 1.9, 2.3) : 0
+        let idle = t > 1.9 ? Ease.seg(t, 1.9, 2.3) : 0
         ears = max(-10, min(10, -0.045 * vy(t - 0.07))) + 0.9 * (Self.wiggle(t) - Self.wiggle(t - 0.09))
             + 1.5 * idle * sin(2 * .pi * 0.5 * (t - 1.9))
         tail = max(-12, min(12, 0.054 * vy(t - 0.12))) + 1.2 * (Self.wiggle(t) - Self.wiggle(t - 0.15))
@@ -406,19 +406,5 @@ struct QuestPill: View {
         .scaleEffect(fx?.pillBump ?? 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(gold) of 3 quests that give paws done today")
-    }
-}
-
-// MARK: - Timing helpers
-
-enum QE {
-    static func seg(_ t: Double, _ a: Double, _ b: Double) -> Double { max(0, min(1, (t - a) / (b - a))) }
-    static func outCubic(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
-    static func inCubic(_ x: Double) -> Double { x * x * x }
-    static func inOutCubic(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
-    static func inOutSine(_ x: Double) -> Double { -(cos(.pi * x) - 1) / 2 }
-    static func outBack(_ x: Double, _ c: Double = 1.70158) -> Double {
-        guard x > 0 else { return 0 }
-        return 1 + (c + 1) * pow(x - 1, 3) + c * pow(x - 1, 2)
     }
 }

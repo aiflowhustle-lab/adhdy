@@ -6,10 +6,6 @@ import SwiftUI
 // the other one with a very low hop and a small step. While she is down nothing slides. Never draw legs again.
 // Everything is in the pixels of Home's parts (510 x 540, the ground at 512, her middle at 209).
 
-private func clamp(_ x: Double, _ a: Double = 0, _ b: Double = 1) -> Double { min(max(x, a), b) }
-private func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
-private func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-private func soft(_ t: Double, _ a: Double, _ b: Double) -> Double { QE.inOutCubic(QE.seg(t, a, b)) }
 
 /// How she waddles. All a function of `phase` (one whole turn is two steps, one on each foot), so it can be tested.
 struct MeiGait {

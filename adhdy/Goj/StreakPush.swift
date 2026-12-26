@@ -138,33 +138,6 @@ struct StreakPushView: View {
 
 // MARK: - The maths
 
-private func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
-/// 0 at a, 1 at b.
-private func part(_ t: Double, _ a: Double, _ b: Double) -> Double { clamp((t - a) / (b - a)) }
-private func easeOut(_ x: Double) -> Double { 1 - pow(1 - clamp(x), 3) }
-private func easeInOut(_ x: Double) -> Double { let x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
-private func mix(_ a: Double, _ b: Double, _ p: Double) -> Double { a + (b - a) * p }
-/// 0 to 1 with a little overshoot; t in seconds.
-private func spring(_ t: Double, _ speed: Double, _ damping: Double) -> Double { t <= 0 ? 0 : 1 - exp(-damping * t) * cos(speed * t) }
-/// A wobble around 0 that dies out.
-private func wobble(_ t: Double, _ speed: Double, _ damping: Double) -> Double { t <= 0 ? 0 : exp(-damping * t) * sin(speed * t) }
-/// A fixed "random" number from 0 to 1.
-private func noise(_ i: Int, _ s: Int) -> Double { let v = sin(Double(i) * 127.1 + Double(s) * 311.7) * 43758.5453; return v - floor(v) }
-private func circle(_ c: CGPoint, _ r: Double) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
-private func star(_ c: CGPoint, _ r: Double, _ turn: Double = 0) -> Path {
-    var p = Path()
-    for i in 0..<4 {
-        let a = turn + Double(i) * .pi / 2, b = a + .pi / 4, n = a + .pi / 2
-        let waist = P(c.x + cos(b) * r * 0.16, c.y + sin(b) * r * 0.16)
-        if i == 0 { p.move(to: P(c.x + cos(a) * r, c.y + sin(a) * r)) }
-        p.addCurve(to: P(c.x + cos(n) * r, c.y + sin(n) * r),
-                   control1: P(waist.x + cos(a) * r * 0.1, waist.y + sin(a) * r * 0.1),
-                   control2: P(waist.x + cos(n) * r * 0.1, waist.y + sin(n) * r * 0.1))
-    }
-    p.closeSubpath()
-    return p
-}
 
 // MARK: - The scene
 
@@ -212,7 +185,7 @@ struct StreakScene {
         g.scaleBy(x: s, y: s)
         page(g, w, h, t)
         // On a shorter screen everything stands a little higher.
-        g.translateBy(x: w / 2 - 201, y: (h - 874) * 0.56 + 5 * wobble(t - Self.land, 55, 12))
+        g.translateBy(x: w / 2 - 201, y: (h - 874) * 0.56 + 5 * wobble(t - Self.land, speed: 55, damping: 12))
         sky(g, w, h, t)
         var c = g
         c.translateBy(x: pan(t), y: dip(t))
@@ -253,7 +226,7 @@ struct StreakScene {
         return -62 * easeInOut(part(t, Self.shove - 0.25, Self.tip + 0.06)) * (1 - easeInOut(part(t, Self.back - 0.12, Self.back + 0.38)))
     }
     private func dip(_ t: Double) -> Double {
-        13 * wobble(t - Self.land, 15, 6) + 2 * sin(t * 1.5) - (fresh ? 0 : 5 * wobble(t - Self.tip - 0.15, 14, 7))
+        13 * wobble(t - Self.land, speed: 15, damping: 6) + 2 * sin(t * 1.5) - (fresh ? 0 : 5 * wobble(t - Self.tip - 0.15, speed: 14, damping: 7))
     }
 
     // MARK: The page: a pale sky, then our blue spreads from where the number lands
@@ -357,7 +330,7 @@ struct StreakScene {
         let a = t - Self.tip, x = oldX(t), foot = Self.ledge + 4
         var c = g
         if a <= 0 {                                     // it stands, and rocks a little with each nudge
-            let rock = -5 * wobble(t - Self.n1, 20, 8) - 6 * wobble(t - Self.n2, 20, 8) - 3 * sin(part(t, Self.shove, Self.tip) * .pi)
+            let rock = -5 * wobble(t - Self.n1, speed: 20, damping: 8) - 6 * wobble(t - Self.n2, speed: 20, damping: 8) - 3 * sin(part(t, Self.shove, Self.tip) * .pi)
             shadow(g, x, oldHalf + 7.5, 1 - part(x, 285, 335))
             c.translateBy(x: x - oldHalf + 8, y: foot)
             c.rotate(by: .degrees(max(-5, min(0, rock))))
@@ -379,7 +352,7 @@ struct StreakScene {
         guard a < 1.3 else { return }
         let x = oldX(t)
         if a <= 0 {
-            let rock = -6 * wobble(t - Self.n1, 20, 8)
+            let rock = -6 * wobble(t - Self.n1, speed: 20, damping: 8)
             shadow(g, x, oldHalf + 7.5, 1)
             var c = g
             c.translateBy(x: x - oldHalf + 8, y: foot)
@@ -421,7 +394,7 @@ struct StreakScene {
     private func today(_ g: GraphicsContext, _ t: Double) {
         let l = t - Self.land
         guard l > -0.30 else { return }
-        let drop = part(t, Self.land - 0.30, Self.land), up = spring(l - 0.09, 9.5, 5.5)
+        let drop = part(t, Self.land - 0.30, Self.land), up = spring(l - 0.09, speed: 9.5, damping: 5.5)
         let y = l < 0 ? Self.ears0 - 440 * (1 - drop * drop)
             : mix(Self.ears0 + 38 * sin(part(l, 0, 0.16) * .pi), Self.hover, up) + 3.5 * sin((l - 1) * 1.9) * part(l, 0.8, 1.6)
         let w = l > 0 ? exp(-7 * l) * cos(21 * l) : 0, glow = easeOut(part(l, 0.25, 0.7))
@@ -431,7 +404,7 @@ struct StreakScene {
         }
         var c = g
         c.translateBy(x: 201, y: y)
-        c.rotate(by: .degrees(7 * wobble(l, 9, 3.2)))
+        c.rotate(by: .degrees(7 * wobble(l, speed: 9, damping: 3.2)))
         c.scaleBy(x: 1 + 0.18 * w - (l < 0 ? 0.05 : 0), y: 1 - 0.24 * w + (l < 0 ? 0.10 : 0))
         // Blue on the pale page, white on the blue one.
         let white = part(l, 0.10, 0.16)
@@ -454,7 +427,7 @@ struct StreakScene {
         }
         // "days in a row", letter by letter.
         for (n, letter) in (fresh ? Self.freshLabel : Self.label).enumerated() {
-            let a = l - 0.50 - Double(n) * 0.025, s = spring(a, 13, 8)
+            let a = l - 0.50 - Double(n) * 0.025, s = spring(a, speed: 13, damping: 8)
             guard a > 0 else { break }
             var c = g
             c.opacity = min(1, a * 9)
@@ -503,7 +476,7 @@ struct StreakScene {
 
     private func mei(_ g0: GraphicsContext, _ t: Double, front: Bool, paws: Bool) {
         let l = t - Self.land, sh = t - Self.shades
-        let up = min(1.06, 0.69 * spring(t - Self.ears, 12, 9) + 0.31 * spring(t - Self.look, 12, 9))
+        let up = min(1.06, 0.69 * spring(t - Self.ears, speed: 12, damping: 9) + 0.31 * spring(t - Self.look, speed: 12, damping: 9))
         guard up > 0.01 else { return }
         var eyes = "RigEyesOpen", mouth = "RigMouthSmall", sx = 1.0, sy = 1.0, turn = 0.0, lift = 0.0, wag = 3.4
 
@@ -511,7 +484,7 @@ struct StreakScene {
         if t > Self.look + 0.12, t < Self.look + 0.42 { eyes = "RigEyesDown" }
         let blink = t - Self.look - 0.56
         if blink > 0, blink < 0.16 { eyes = blink > 0.05 && blink < 0.11 ? "RigEyesClosed" : "RigEyesHalf" }
-        sy += 0.07 * wobble(t - Self.ears, 14, 7) + 0.06 * wobble(t - Self.look, 14, 7)
+        sy += 0.07 * wobble(t - Self.ears, speed: 14, damping: 7) + 0.06 * wobble(t - Self.look, speed: 14, damping: 7)
 
         // To the side in small steps, and back.
         for (q, lean) in [(part(t, Self.side, Self.side + 0.4), -5.0), (part(t, Self.back, Self.back + 0.36), -4.0)] where q > 0 && q < 1 {
@@ -613,7 +586,7 @@ struct StreakScene {
             draw("RigBodyBare", in: g)
             if on < 1 || over > 0 {
                 var c = g
-                c.opacity = on < 1 ? 1 : clamp(over * 2.5)
+                c.opacity = on < 1 ? 1 : clamp01(over * 2.5)
                 if over > 0.5, p > 0.52, p < 0.86 {                 // a wink: one eye of each pair
                     var l = c, r = c
                     l.clip(to: Path(CGRect(x: 0, y: 0, width: 262, height: 700)))
@@ -626,7 +599,7 @@ struct StreakScene {
             }
             draw(mouth, in: g)
             let dy = -112 * (1 - on) + (sh > 0 ? -16 * abs(sin(sh * 13)) * exp(-8 * sh) : 0) + 72 * over
-            draw("RigGlasses", in: g, dx: -3 * over, dy: dy, turn: 6 * wobble(sh, 22, 7) - 5 * over, at: P(260, 327))
+            draw("RigGlasses", in: g, dx: -3 * over, dy: dy, turn: 6 * wobble(sh, speed: 22, damping: 7) - 5 * over, at: P(260, 327))
             glint(g, -3 * over, dy, part(sh, 0.2, 0.6))
             glint(g, -3 * over, dy, part(p, 1.2, 1.6))
             let q = part(sh, 0.42, 0.97)

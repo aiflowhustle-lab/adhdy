@@ -9,29 +9,6 @@ import SwiftUI
 // Swiping is the wind: flowers bend with it and swing back, buds open as you pass, and where you stop
 // the flower's words fly up into the sky. Flowers, hills and Mei are the ones of `GoodThingGarden.swift`.
 
-private func clamp(_ x: Double, _ a: Double = 0, _ b: Double = 1) -> Double { min(max(x, a), b) }
-private func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
-private func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-private func turn(_ x: Double) -> Double { sin(2 * .pi * x) }
-private func soft(_ t: Double, _ a: Double, _ b: Double) -> Double { QE.inOutCubic(QE.seg(t, a, b)) }
-private func wobble(_ d: Double, _ f: Double, _ z: Double, _ a: Double = 1) -> Double { d > 0 ? a * exp(-z * d) * sin(2 * .pi * f * d) : 0 }
-private func bump(_ t: Double, _ a: Double, _ b: Double) -> Double { t <= a || t >= b ? 0 : sin(.pi * (t - a) / (b - a)) }
-private func spring(_ d: Double, _ f: Double, _ z: Double) -> Double {
-    guard d > 0 else { return 0 }
-    let w = 2 * .pi * f
-    return 1 - exp(-z * d) * (cos(w * d) + z / w * sin(w * d))
-}
-private func keys(_ t: Double, _ k: [(Double, Double)]) -> Double {
-    if t <= k[0].0 { return k[0].1 }
-    for n in 1..<k.count where t <= k[n].0 { return mix(k[n - 1].1, k[n].1, soft(t, k[n - 1].0, k[n].0)) }
-    return k[k.count - 1].1
-}
-/// The same number for the same place, every time: 0 to 1.
-private func dice(_ n: Int, _ salt: Double) -> Double {
-    let x = sin(Double(n) * 12.9898 + salt * 78.233) * 43758.5453
-    return x - x.rounded(.down)
-}
-private func rgb(_ h: UInt32) -> RGB { RGB(Double(h >> 16 & 255), Double(h >> 8 & 255), Double(h & 255)) / 255 }
 private func blend(_ a: RGB, _ b: RGB, _ k: Double) -> RGB { a + (b - a) * k }
 private extension Color {
     init(_ c: RGB, _ a: Double = 1) { self.init(.sRGB, red: c.x, green: c.y, blue: c.z, opacity: a) }
@@ -431,7 +408,7 @@ final class GardenWorld: ObservableObject {
         let q = clamp((now - f.start) / f.seconds), way = f.to - f.from, dir = way < 0 ? -1.0 : 1, far = min(abs(way), Self.longest)
         // It winds up a little the wrong way, rushes, and comes in softly.
         let quick = f.seconds < 0.8, wind = quick ? 0 : 34 * sin(.pi * clamp(q / 0.22)) * (q < 0.22 ? 1 : 0)
-        let k = quick ? QE.inOutCubic(q) : { let u = clamp((q - 0.12) / 0.88); return u < 0.42 ? 0.5 * pow(u / 0.42, 2.6) : 1 - 0.5 * pow(max(0, 1 - (u - 0.42) / 0.58), 2.9) }()
+        let k = quick ? Ease.inOutCubic(q) : { let u = clamp((q - 0.12) / 0.88); return u < 0.42 ? 0.5 * pow(u / 0.42, 2.6) : 1 - 0.5 * pow(max(0, 1 - (u - 0.42) / 0.58), 2.9) }()
         let gone = k * far - wind
         let x = k > 0.5 ? f.to - dir * (far - gone) : f.from + dir * gone, step = dir * gone - f.ridden
         f.ridden += step; ridden += step
@@ -442,7 +419,7 @@ final class GardenWorld: ObservableObject {
         flight = f
         if f.carries, !still {
             let end = flowers[f.target].x + Self.beside - f.to
-            mei.x = cam + mix(f.meiFrom, end, QE.inOutSine(q)) + (quick ? 0 : 24 * turn(1.4 * q) * bump(q, 0.1, 0.95))
+            mei.x = cam + mix(f.meiFrom, end, Ease.inOutSine(q)) + (quick ? 0 : 24 * turn(1.4 * q) * bump(q, 0.1, 0.95))
             mei.depth = depth
             mei.y = quick ? 60 * sin(.pi * q) : 190 * pow(sin(.pi * clamp((q - 0.10) / 0.90)), 0.8)
             mei.way = camSpeed
@@ -478,7 +455,7 @@ final class GardenWorld: ObservableObject {
 
         if door != doorTo {
             let d = now - doorAt
-            door = doorTo == 1 ? mix(doorFrom, 1, still ? 1 : QE.outCubic(clamp(d / 0.62))) : mix(doorFrom, 0, still ? 1 : QE.inOutCubic(clamp(d / 0.46)))
+            door = doorTo == 1 ? mix(doorFrom, 1, still ? 1 : Ease.outCubic(clamp(d / 0.62))) : mix(doorFrom, 0, still ? 1 : Ease.inOutCubic(clamp(d / 0.46)))
             if d > 0.62 { door = doorTo }
         }
         // The camera. The long look goes back over the older flowers, so the field is full.
@@ -748,7 +725,7 @@ final class GardenWorld: ObservableObject {
             m.eyes = b < 0.22 ? "Squint" : b < 0.40 ? "Wide" : "Happy"; m.mouth = b < 0.22 ? "W" : b < 0.40 ? "O" : "W"
             m.blush = 0.6
         } else if b >= 0.62, b < 1.7, mei.hop == nil {
-            m.eyes = b < 1.15 ? "Sparkle" : "Happy"; m.mouth = b < 1.15 ? "Open" : "W"; m.blush = 1 - 0.5 * QE.seg(b, 1.2, 1.7)
+            m.eyes = b < 1.15 ? "Sparkle" : "Happy"; m.mouth = b < 1.15 ? "Open" : "W"; m.blush = 1 - 0.5 * Ease.seg(b, 1.2, 1.7)
         }
         let p = now - mei.patted
         if p < 1.4 {
@@ -1113,9 +1090,9 @@ struct GardenScene {
     private static func twirl(_ t: Double, _ n: Int) -> PaperFlower {
         var f = GardenHeads.shape(9)
         f.dye = .of(n)
-        let k = QE.outCubic(clamp(t / 1.05))
+        let k = Ease.outCubic(clamp(t / 1.05))
         f.spin = 360 * k
-        f.flutter = 13 * exp(-2.6 * t) * QE.seg(t, 0, 0.08); f.flutterT = t
+        f.flutter = 13 * exp(-2.6 * t) * Ease.seg(t, 0, 0.08); f.flutterT = t
         for n in 0..<5 { f.petals[n] += 0.16 * exp(-3 * t) * sin(14 * t + Double(n)) }
         f.shimmer = 0.9 * bump(t, 0, 0.8)
         f.cx = 0; f.cy = 0
@@ -1150,7 +1127,7 @@ struct GardenScene {
             c.translateBy(x: at.x, y: at.y)
             switch b.kind {
             case .petal:
-                c.opacity *= clamp(b.age * 9) * (1 - QE.seg(k, 0.75, 1))
+                c.opacity *= clamp(b.age * 9) * (1 - Ease.seg(k, 0.75, 1))
                 c.rotate(by: .radians(b.turn))
                 c.scaleBy(x: b.size * s * (0.25 + 0.75 * abs(cos(b.age * 3.1 + b.size))), y: b.size * 1.35 * s)
                 c.fill(Self.petal, with: .linearGradient(Gradient(colors: [Color(hex: PaperFlower.Paper.of(Int(b.size * 10)).tip), Color(hex: PaperFlower.Paper.of(Int(b.size * 10)).paper)]), startPoint: P(0, -1), endPoint: P(0, 0.6)))
@@ -1160,13 +1137,13 @@ struct GardenScene {
                 GardenArt.glow(c, .zero, r * 3, [(Color(hex: 0xFFF1DC).opacity(0.7), 0), (Color(hex: 0xFFF1DC).opacity(0), 1)])
                 c.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.95)))
             case .heart:
-                let q = QE.outBack(clamp(b.age / 0.22), 2) * s
-                c.opacity *= 1 - QE.seg(k, 0.55, 1)
+                let q = Ease.outBack(clamp(b.age / 0.22), 2) * s
+                c.opacity *= 1 - Ease.seg(k, 0.55, 1)
                 c.scaleBy(x: q, y: q)
                 c.rotate(by: .degrees(8 * sin(b.age * 5 + b.size)))
                 c.draw(Image("FlowerLove"), in: CGRect(x: -b.size, y: -b.size, width: 2 * b.size, height: 2 * b.size))
             case .dust:
-                let r = b.size * s * (0.6 + 0.8 * QE.outCubic(k))
+                let r = b.size * s * (0.6 + 0.8 * Ease.outCubic(k))
                 c.fill(Path(ellipseIn: CGRect(x: -r, y: -r * 0.8, width: 2 * r, height: 1.6 * r)), with: .color(.white.opacity(0.34 * (1 - k))))
             }
         }
@@ -1219,11 +1196,11 @@ struct GardenScene {
     private func words(_ g: GraphicsContext, _ l: GardenWorld.Line) {
         let t = world.now - l.at, away = l.goneAt.map { world.now - $0 } ?? 0
         guard away < 0.4 else { return }
-        let count = l.words.count, fade = 1 - QE.seg(away, 0.02, 0.34)
+        let count = l.words.count, fade = 1 - Ease.seg(away, 0.02, 0.34)
         for (n, w) in l.words.enumerated() {
             let wait = min(0.055, 0.6 / Double(count)) * Double(n), d = t - wait
             guard d > 0 || world.still else { continue }
-            let k = world.still ? 1 : QE.outCubic(clamp(d / 0.55)), wide = FlowerWords.width(w.text, w.size)
+            let k = world.still ? 1 : Ease.outCubic(clamp(d / 0.55)), wide = FlowerWords.width(w.text, w.size)
             let to = P(Self.wordsAt.x + w.x + wide / 2, Self.wordsAt.y + w.y), s = mix(0.25, 1, world.still ? 1 : spring(d, 1.35, 6.2))
             var c = g
             c.opacity *= clamp(d / 0.14 + (world.still ? 1 : 0)) * fade
@@ -1245,7 +1222,7 @@ struct GardenScene {
         var c = g
         c.opacity *= clamp(d / 0.16) * fade
         c.translateBy(x: Self.wordsAt.x, y: Self.wordsAt.y + low)
-        let s = QE.outBack(clamp(d / 0.34), 2.2) * 0.2 + 0.8
+        let s = Ease.outBack(clamp(d / 0.34), 2.2) * 0.2 + 0.8
         c.scaleBy(x: s, y: s)
         c.fill(Path(roundedRect: CGRect(x: -size.width / 2 - 13, y: -14, width: size.width + 26, height: 28), cornerRadius: 14), with: .color(Theme.pill))
         c.draw(label, at: .zero)

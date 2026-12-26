@@ -682,7 +682,7 @@ struct PaywallReveal<Card: View>: View {
     private func sparkles(_ d: Double, w: Double, h: Double) -> some View {
         ZStack {
             ForEach(0..<4, id: \.self) { n in
-                let q = clamp((d - 0.5 - Double(n) * 0.07) / 0.6)
+                let q = clamp01((d - 0.5 - Double(n) * 0.07) / 0.6)
                 let at = [CGPoint(x: 0.92, y: 0.06), CGPoint(x: 0.06, y: 0.22), CGPoint(x: 0.96, y: 0.6), CGPoint(x: 0.12, y: 0.9)][n]
                 Image(systemName: "sparkle")
                     .font(.system(size: n % 2 == 0 ? 22 : 15, weight: .bold))
@@ -710,25 +710,25 @@ struct PaywallReveal<Card: View>: View {
     static var swapEvery: Double { 4.5 }
 
     @ViewBuilder private func change(_ t: Double, w: Double, h: Double, slot: Double) -> some View {
-        let enter = spring(t - 0.1, 9, 6.5)
-        let p = ease(clamp((t - PaywallTiming.sweep) / 0.7))                  // the first sweep, on one card
-        let split = spring(t - PaywallTiming.split, 6.0, 5.1)          // a little slower, smooth (owner)
-        let float = 3 * sin(t * 1.3) * clamp((t - PaywallTiming.split - 1.15) / 0.8)
-        let zoomT = 1.12 - 0.12 * clamp(t / 2.4) + 0.015 * sin(t * 0.7)
+        let enter = spring(t - 0.1, speed: 9, damping: 6.5)
+        let p = ease(clamp01((t - PaywallTiming.sweep) / 0.7))                  // the first sweep, on one card
+        let split = spring(t - PaywallTiming.split, speed: 6.0, damping: 5.1)          // a little slower, smooth (owner)
+        let float = 3 * sin(t * 1.3) * clamp01((t - PaywallTiming.split - 1.15) / 0.8)
+        let zoomT = 1.12 - 0.12 * clamp01(t / 2.4) + 0.015 * sin(t * 0.7)
         let pairs = Self.pairs, n = pairs.count
         let k = t < Self.firstSwap ? 0 : Int((t - Self.firstSwap) / Self.swapEvery) + 1
         let tk = Self.firstSwap + Double(max(0, k - 1)) * Self.swapEvery
         let was = pairs[max(0, k - 1) % n], now = pairs[k % n]
-        let pl = k == 0 ? 0 : ease(clamp((t - tk) / 0.9))
-        let pr = k == 0 ? p : ease(clamp((t - tk - 0.35) / 0.9))
-        let bump = k == 0 ? 0.025 * wobble(t - PaywallTiming.sweep - 0.7, 14, 6) : 0.02 * wobble(t - tk - 1.25, 14, 6)
+        let pl = k == 0 ? 0 : ease(clamp01((t - tk) / 0.9))
+        let pr = k == 0 ? p : ease(clamp01((t - tk - 0.35) / 0.9))
+        let bump = k == 0 ? 0.025 * wobble(t - PaywallTiming.sweep - 0.7, speed: 14, damping: 6) : 0.02 * wobble(t - tk - 1.25, speed: 14, damping: 6)
         swept(was.tired, true, now.tired, true, pl, zoomT, w: w, h: h)
             .overlay(Color(hex: 0x6E7590).opacity(0.12 * split).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
-            .scaleEffect(mix(0.9, 1, split) + (k == 0 ? 0 : 0.015 * wobble(t - tk - 0.9, 14, 6)))
+            .scaleEffect(mix(0.9, 1, split) + (k == 0 ? 0 : 0.015 * wobble(t - tk - 0.9, speed: 14, damping: 6)))
             .rotation3DEffect(.degrees(-4 * split + 1.2 * sin(t * 0.9) * split), axis: (x: 0.35, y: 1, z: 0), perspective: 0.6)
             .rotationEffect(.degrees(-1.5 * split))
-            .offset(x: -slot * split, y: 3 * sin(t * 1.3 + 2.2) * clamp((t - PaywallTiming.split - 1.15) / 0.8))
-            .opacity(split > 0 ? clamp(split * 2) : 0)
+            .offset(x: -slot * split, y: 3 * sin(t * 1.3 + 2.2) * clamp01((t - PaywallTiming.split - 1.15) / 0.8))
+            .opacity(split > 0 ? clamp01(split * 2) : 0)
             .zIndex(0)
         Group {
             if k == 0 { swept(pairs[0].tired, true, pairs[0].calm, false, pr, zoomT, w: w, h: h) }
@@ -739,7 +739,7 @@ struct PaywallReveal<Card: View>: View {
         .rotation3DEffect(.degrees(16 * (1 - enter) + 6 * split * (1 - split) * 2), axis: (x: 0.35, y: 1, z: 0), perspective: 0.6)
         .rotationEffect(.degrees(2 * (1 - enter)))
         .offset(x: slot * split, y: 40 * (1 - enter) + float)
-        .opacity(clamp((t - 0.1) / 0.3))
+        .opacity(clamp01((t - 0.1) / 0.3))
         .zIndex(1)
     }
 
@@ -764,10 +764,6 @@ struct PaywallReveal<Card: View>: View {
     }
 
     private func ease(_ x: Double) -> Double { x * x * (3 - 2 * x) }
-    private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
-    private func mix(_ a: Double, _ b: Double, _ p: Double) -> Double { a + (b - a) * p }
-    private func spring(_ t: Double, _ speed: Double, _ damping: Double) -> Double { t <= 0 ? 0 : 1 - exp(-damping * t) * cos(speed * t) }
-    private func wobble(_ t: Double, _ speed: Double, _ damping: Double) -> Double { t <= 0 ? 0 : exp(-damping * t) * sin(speed * t) }
 }
 
 enum PaywallTiming {

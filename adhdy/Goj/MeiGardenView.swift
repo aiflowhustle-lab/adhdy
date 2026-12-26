@@ -418,7 +418,7 @@ struct GardenView: View {
         let steps = Int(seconds * 60)
         for n in 1...steps {
             DispatchQueue.main.asyncAfter(deadline: .now() + Double(n) / 60) {
-                world.drag(dx * QE.inOutSine(Double(n) / Double(steps)))
+                world.drag(dx * Ease.inOutSine(Double(n) / Double(steps)))
                 if n == steps { world.drop(flick) }
             }
         }

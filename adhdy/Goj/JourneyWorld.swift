@@ -7,28 +7,6 @@ import SwiftUI
 // the tests can walk it), `JourneyScene` draws one instant, `JourneyPaper` is the map to lay down.
 // No new pictures: the map, the stickers and Home's Mei in parts.
 
-private func clamp(_ x: Double, _ a: Double = 0, _ b: Double = 1) -> Double { min(max(x, a), b) }
-private func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
-private func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-private func turn(_ x: Double) -> Double { sin(2 * .pi * x) }
-private func soft(_ t: Double, _ a: Double, _ b: Double) -> Double { QE.inOutCubic(QE.seg(t, a, b)) }
-private func bump(_ t: Double, _ a: Double, _ b: Double) -> Double { t <= a || t >= b ? 0 : sin(.pi * (t - a) / (b - a)) }
-private func wobble(_ d: Double, _ f: Double, _ z: Double, _ a: Double = 1) -> Double { d > 0 ? a * exp(-z * d) * sin(2 * .pi * f * d) : 0 }
-private func spring(_ d: Double, _ f: Double, _ z: Double) -> Double {
-    guard d > 0 else { return 0 }
-    let w = 2 * .pi * f
-    return 1 - exp(-z * d) * (cos(w * d) + z / w * sin(w * d))
-}
-private func keys(_ t: Double, _ k: [(Double, Double)]) -> Double {
-    if t <= k[0].0 { return k[0].1 }
-    for n in 1..<k.count where t <= k[n].0 { return mix(k[n - 1].1, k[n].1, soft(t, k[n - 1].0, k[n].0)) }
-    return k[k.count - 1].1
-}
-/// The same number for the same place, every time: 0 to 1.
-private func dice(_ n: Int, _ salt: Double) -> Double {
-    let x = sin(Double(n) * 12.9898 + salt * 78.233) * 43758.5453
-    return x - x.rounded(.down)
-}
 private func frac(_ x: Double) -> Double { x - x.rounded(.down) }
 
 // MARK: - The two maps
@@ -384,7 +362,7 @@ final class JourneyWorld: ObservableObject {
         now += dt
         if door != doorTo {
             let d = now - doorAt
-            door = still ? doorTo : doorTo == 1 ? mix(doorFrom, 1, QE.outCubic(clamp(d / 0.55))) : mix(doorFrom, 0, QE.inOutCubic(clamp(d / 0.42)))
+            door = still ? doorTo : doorTo == 1 ? mix(doorFrom, 1, Ease.outCubic(clamp(d / 0.55))) : mix(doorFrom, 0, Ease.inOutCubic(clamp(d / 0.42)))
             if d > 0.55 { door = doorTo }
         }
         veil = max(0, veil - dt / 0.45)
@@ -839,7 +817,7 @@ struct JourneyScene {
         if l.dark > 0.3 { fireflies(g, l) }
         nextName(g)
         label(g)
-        if world.veil > 0 { g.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .color(Color(hex: 0xE8EDFE).opacity(QE.inOutSine(world.veil)))) }
+        if world.veil > 0 { g.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .color(Color(hex: 0xE8EDFE).opacity(Ease.inOutSine(world.veil)))) }
     }
 
     /// One print for each goal: gold, and the ones just earned glow as they are stamped.
@@ -916,7 +894,7 @@ struct JourneyScene {
         // The cloud that was over it, bursting.
         if let pop, pop < 0.7 {
             for n in 0..<9 {
-                let a = 2 * Double.pi * Double(n) / 9, k = QE.outCubic(clamp((pop + 0.1) / 0.75)), r = S * (0.20 - 0.12 * k)
+                let a = 2 * Double.pi * Double(n) / 9, k = Ease.outCubic(clamp((pop + 0.1) / 0.75)), r = S * (0.20 - 0.12 * k)
                 g.fill(Path(ellipseIn: CGRect(x: p.at.x + cos(a) * S * 0.62 * k - r, y: p.at.y - S * 0.3 + sin(a) * S * 0.42 * k - r, width: 2 * r, height: 2 * r)), with: .color(Color(hex: 0xE7E0FF).opacity(1 - k)))
             }
         }
@@ -1025,14 +1003,14 @@ struct JourneyScene {
                 GardenArt.glow(c, .zero, q * 3, [(Color(hex: 0xFFE2A6).opacity(0.7), 0), (Color(hex: 0xFFE2A6).opacity(0), 1)])
                 c.fill(Path(ellipseIn: CGRect(x: -q, y: -q, width: 2 * q, height: 2 * q)), with: .color(b.colour == 0 ? Theme.paw : .white))
             case .heart:
-                let q = QE.outBack(clamp(b.age / 0.22), 2) * r
-                c.opacity *= 1 - QE.seg(k, 0.55, 1)
+                let q = Ease.outBack(clamp(b.age / 0.22), 2) * r
+                c.opacity *= 1 - Ease.seg(k, 0.55, 1)
                 c.draw(Image("FlowerLove"), in: CGRect(x: -q, y: -q, width: 2 * q, height: 2 * q))
             case .dust:
-                let q = r * (0.6 + 0.8 * QE.outCubic(k))
+                let q = r * (0.6 + 0.8 * Ease.outCubic(k))
                 c.fill(Path(ellipseIn: CGRect(x: -q, y: -q * 0.8, width: 2 * q, height: 1.6 * q)), with: .color(.white.opacity(0.5 * (1 - k))))
             case .paper:
-                c.opacity *= 1 - QE.seg(k, 0.75, 1)
+                c.opacity *= 1 - Ease.seg(k, 0.75, 1)
                 c.rotate(by: .radians(b.turn + b.age * 3))
                 c.scaleBy(x: 1, y: 0.25 + 0.75 * abs(cos(b.age * 6 + b.turn)))
                 c.fill(Path(roundedRect: CGRect(x: -r * 0.8, y: -r * 0.5, width: 1.6 * r, height: r), cornerRadius: r * 0.25), with: .color(Color(hex: Self.petals[b.colour])))
@@ -1210,7 +1188,7 @@ enum PlaceLife {
             guard k < 1 else { continue }
             let c = P(0.18 + 0.64 * dice(seed, 67), 0.08 + 0.20 * dice(seed, 68)), colour: UInt32 = [0xFFE39A, 0xFFC4DA, 0xD5DEFF][n]
             for i in 0..<10 {
-                let a = 2 * Double.pi * Double(i) / 10, r = 0.15 * QE.outCubic(k), s = 0.013 * (1 - k)
+                let a = 2 * Double.pi * Double(i) / 10, r = 0.15 * Ease.outCubic(k), s = 0.013 * (1 - k)
                 g.fill(Path(ellipseIn: CGRect(x: c.x + cos(a) * r - s, y: c.y + sin(a) * r + 0.05 * k * k - s, width: 2 * s, height: 2 * s)), with: .color(Color(hex: colour)))
             }
         }

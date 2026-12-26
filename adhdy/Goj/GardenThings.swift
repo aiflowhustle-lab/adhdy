@@ -4,8 +4,6 @@ import SwiftUI
 // Each of the first seven good things brings one thing that stays beside its flower. Flat and soft, in
 // the journey map's colours, drawn in code around the point where it stands.
 
-private func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-private func clamp(_ x: Double, _ a: Double = 0, _ b: Double = 1) -> Double { min(max(x, a), b) }
 
 enum GardenThing: Int, CaseIterable {
     case mushrooms, lantern, pond, picnic, birdhouse, bench, balloon

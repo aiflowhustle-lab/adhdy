@@ -122,18 +122,13 @@ private enum Story {
     /// Each landing, the bell, its second ring, the last day.
     static let taps = [0.95, 2.04, 2.54, lands, lands + 0.16, arrives]
 
-    static func seg(_ t: Double, _ a: Double, _ b: Double) -> Double { max(0, min(1, (t - a) / (b - a))) }
     static func smooth(_ x: Double) -> Double { x * x * (3 - 2 * x) }
-    static func out(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
     static func back(_ x: Double, _ c: Double = 1.9) -> Double {
-        x <= 0 ? 0 : 1 + (c + 1) * pow(x - 1, 3) + c * pow(x - 1, 2)
-    }
-    static func ring(_ t: Double, _ at: Double, hz: Double, decay: Double) -> Double {
-        t < at ? 0 : exp(-decay * (t - at)) * cos(2 * .pi * hz * (t - at))
+        Ease.outBack(x, c)
     }
     /// In over `edge` seconds, held, and out again.
     static func hold(_ t: Double, _ a: Double, _ b: Double, _ edge: Double = 0.22) -> Double {
-        smooth(seg(t, a, a + edge)) * (1 - smooth(seg(t, b - edge, b)))
+        smooth(Ease.seg(t, a, a + edge)) * (1 - smooth(Ease.seg(t, b - edge, b)))
     }
 
     /// Seconds into the current round once the story is over, or nil.
@@ -142,7 +137,7 @@ private enum Story {
     static func place(_ t: Double) -> (x: Double, up: Double, stretch: Double) {
         var x = hops[0].x0
         for h in hops where t >= h.from {
-            let p = seg(t, h.from, h.to)
+            let p = Ease.seg(t, h.from, h.to)
             x = h.x0 + (h.x1 - h.x0) * p
             if p < 1 { return (x, h.up * 4 * p * (1 - p), 0.10 * abs(1 - 2 * p)) }
         }
@@ -153,8 +148,8 @@ private enum Story {
     static func squash(_ t: Double) -> Double {
         var s = 0.0
         for (i, h) in hops.enumerated() {
-            if i > 0, t > h.from - 0.16, t < h.from { s += 0.13 * sin(seg(t, h.from - 0.16, h.from) * .pi / 2) }
-            if t >= h.to, i == hops.count - 1 || t < hops[i + 1].from { s += (i == 1 ? 0.08 : 0.13) * ring(t, h.to, hz: 2.6, decay: 7.5) }
+            if i > 0, t > h.from - 0.16, t < h.from { s += 0.13 * sin(Ease.seg(t, h.from - 0.16, h.from) * .pi / 2) }
+            if t >= h.to, i == hops.count - 1 || t < hops[i + 1].from { s += (i == 1 ? 0.08 : 0.13) * Ease.ring(t, h.to, hz: 2.6, decay: 7.5) }
         }
         return s
     }
@@ -218,7 +213,7 @@ private struct TimelineScene: View {
     /// With no message to come the middle stop is a heart, and it beats where the bell would ring.
     private var beat: Double {
         guard !bell else { return 0 }
-        return 0.3 * (Story.ring(t, Story.lands, hz: 2.4, decay: 5) + (Story.idle(t).map { Story.ring($0, 5.2, hz: 2.4, decay: 5) } ?? 0))
+        return 0.3 * (Ease.ring(t, Story.lands, hz: 2.4, decay: 5) + (Story.idle(t).map { Ease.ring($0, 5.2, hz: 2.4, decay: 5) } ?? 0))
     }
 
     var body: some View {
@@ -238,7 +233,7 @@ private struct TimelineScene: View {
 
     private func track(_ g: GraphicsContext) {
         let y = Story.line, a = Story.stop[0], b = Story.stop[2]
-        let drawn = a + (b - a) * Story.smooth(Story.seg(t, 0, 0.6))
+        let drawn = a + (b - a) * Story.smooth(Ease.seg(t, 0, 0.6))
         func bar(_ from: Double, _ to: Double) -> Path {
             Path(roundedRect: CGRect(x: from, y: y - 4, width: max(0, to - from), height: 8), cornerRadius: 4)
         }
@@ -247,7 +242,7 @@ private struct TimelineScene: View {
         let x = Story.filled(t)
         if x > a + 1 { g.fill(bar(a, x), with: .color(.white)) }
         // The rest of the way is only a little lighter: those days have not come, and need not.
-        let run = Story.smooth(Story.seg(t, Story.run, Story.arrives))
+        let run = Story.smooth(Ease.seg(t, Story.run, Story.arrives))
         if run > 0 { g.fill(bar(Story.stop[1], Story.stop[1] + (Story.stop[2] - Story.stop[1]) * run), with: .color(.white.opacity(0.2))) }
 
         // The light that runs on, once in the story and once a round.
@@ -259,15 +254,15 @@ private struct TimelineScene: View {
                        with: .color(Color.white.opacity(o * min(1, k * 2))))
             }
         }
-        light(Story.seg(t, Story.run, Story.arrives))
-        if let u = Story.idle(t) { light(Story.seg(u, 5.9, 6.6)) }
+        light(Ease.seg(t, Story.run, Story.arrives))
+        if let u = Story.idle(t) { light(Ease.seg(u, 5.9, 6.6)) }
 
         // Dust where Mei lands.
         for h in Story.hops where t > h.to && t < h.to + 0.45 {
-            let p = Story.seg(t, h.to, h.to + 0.45)
+            let p = Ease.seg(t, h.to, h.to + 0.45)
             for side in [-1.0, 1.0] {
                 for j in 0..<3 {
-                    let d = (26 + 11 * Double(j)) * Story.out(p) + 10, r = (4.6 - Double(j)) * (1 - p)
+                    let d = (26 + 11 * Double(j)) * Ease.outCubic(p) + 10, r = (4.6 - Double(j)) * (1 - p)
                     let c = CGPoint(x: h.x1 + side * d, y: Story.feet - 3 - 9 * Double(j % 2 + 1) * sin(p * .pi) * 0.7)
                     g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.45)))
                 }
@@ -275,11 +270,11 @@ private struct TimelineScene: View {
         }
         // A ring and small sparks from a stop as it lights up.
         for (i, at) in lit.enumerated() where t > at && t < at + 0.6 {
-            let p = Story.seg(t, at, at + 0.6), c = CGPoint(x: Story.stop[i], y: y), r = 18 + 22 * Story.out(p)
+            let p = Ease.seg(t, at, at + 0.6), c = CGPoint(x: Story.stop[i], y: y), r = 18 + 22 * Ease.outCubic(p)
             g.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
                      with: .color(.white.opacity(0.6 * (1 - p))), lineWidth: 3 * (1 - p) + 0.5)
             for j in 0..<8 {
-                let turn = Double(j) / 8 * 2 * .pi + 0.4, d = 20 + 24 * Story.out(p), s = 2.8 * (1 - p)
+                let turn = Double(j) / 8 * 2 * .pi + 0.4, d = 20 + 24 * Ease.outCubic(p), s = 2.8 * (1 - p)
                 let q = CGPoint(x: c.x + cos(turn) * d, y: c.y + sin(turn) * d)
                 g.fill(Path(ellipseIn: CGRect(x: q.x - s, y: q.y - s, width: 2 * s, height: 2 * s)),
                        with: .color(.white.opacity(j % 2 == 0 ? 1 : 0.6)))
@@ -288,11 +283,11 @@ private struct TimelineScene: View {
         // The bell's sound, two small arcs on each side.
         guard bell else { return }
         for from in [Story.lands, Story.lands + 0.4] {
-            let p = Story.seg(t, from, from + 0.5)
+            let p = Ease.seg(t, from, from + 0.5)
             guard p > 0, p < 1 else { continue }
             for side in [0.0, 180.0] {
                 var arc = Path()
-                arc.addArc(center: CGPoint(x: Story.stop[1], y: y), radius: 23 + 12 * Story.out(p),
+                arc.addArc(center: CGPoint(x: Story.stop[1], y: y), radius: 23 + 12 * Ease.outCubic(p),
                            startAngle: .degrees(side - 30), endAngle: .degrees(side + 30), clockwise: false)
                 g.stroke(arc, with: .color(.white.opacity(0.85 * (1 - p))), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             }
@@ -305,9 +300,9 @@ private struct TimelineScene: View {
     private var lit: [Double] { [Story.hops[0].to, Story.hops[2].to, Story.arrives] }
 
     private func badge(_ i: Int) -> some View {
-        let born = Story.back(Story.seg(t, 0.08 + 0.2 * Double(i), 0.42 + 0.2 * Double(i)))
-        let on = Story.smooth(Story.seg(t, lit[i], lit[i] + 0.12))
-        let thump = 0.24 * Story.ring(t, lit[i], hz: 2.8, decay: 7)
+        let born = Story.back(Ease.seg(t, 0.08 + 0.2 * Double(i), 0.42 + 0.2 * Double(i)))
+        let on = Story.smooth(Ease.seg(t, lit[i], lit[i] + 0.12))
+        let thump = 0.24 * Ease.ring(t, lit[i], hz: 2.8, decay: 7)
         return ZStack {
             Circle().fill(Theme.action)              // solid, so the line does not show through
             if i < 2 {
@@ -333,7 +328,7 @@ private struct TimelineScene: View {
     }
 
     private func label(_ i: Int) -> some View {
-        let p = Story.seg(t, lit[i] + 0.06, lit[i] + 0.42)
+        let p = Ease.seg(t, lit[i] + 0.06, lit[i] + 0.42)
         return VStack(spacing: 1) {
             Text(stops[i].day)
                 .font(Theme.font(16 * min(grow, 1.08), .black, scales: false))
@@ -363,7 +358,7 @@ private struct TrialPose {
         let at = Story.place(t), spring = TrialSprings.shared.at(t)
         x = at.x; up = at.up
         var squash = Story.squash(t)
-        tilt = at.up > 0 ? 5 * sin(Story.seg(at.up, 0, 40) * .pi / 2) : 0
+        tilt = at.up > 0 ? 5 * sin(Ease.seg(at.up, 0, 40) * .pi / 2) : 0
         ears = spring.ear
         tail = spring.tail + 3.5 * sin(t * 2 * .pi / 2.6)
         sun = 3 * sin(t * 2 * .pi / 3.3) + 0.2 * spring.tail
@@ -371,7 +366,7 @@ private struct TrialPose {
 
         func raise(_ a: Double, _ b: Double, _ now: Double, _ name: String = "Up", from: Double = -60) -> Bool {
             guard now > a, now < b else { return false }
-            let k = Story.back(Story.seg(now, a, a + 0.26), 1.4) * (1 - Story.smooth(Story.seg(now, b - 0.2, b)))
+            let k = Story.back(Ease.seg(now, a, a + 0.26), 1.4) * (1 - Story.smooth(Ease.seg(now, b - 0.2, b)))
             arm = name; armTurn = from * (1 - k)
             return true
         }
@@ -386,8 +381,8 @@ private struct TrialPose {
         else if t >= Story.lands + 0.22 && t < Story.run { eyes = "Happy"; mouth = "Open"; blush = Story.hold(t, Story.lands + 0.22, Story.run, 0.2) }
         else if t >= Story.run && t < Story.arrives + 0.2 { eyes = "LookR" }         // follows the light
         else if t >= Story.arrives + 0.3 && t < Story.settled - 0.1 { eyes = "Wink"; mouth = "Open"; blush = Story.hold(t, Story.arrives + 0.3, Story.settled - 0.1) }
-        squash += 0.09 * Story.ring(t, Story.lands, hz: 2.8, decay: 7)
-        ears += 12 * Story.ring(t, Story.lands, hz: 3.1, decay: 5)
+        squash += 0.09 * Ease.ring(t, Story.lands, hz: 2.8, decay: 7)
+        ears += 12 * Ease.ring(t, Story.lands, hz: 3.1, decay: 5)
         _ = raise(Story.lands + 0.1, Story.run, t)
         if t > Story.lands + 0.1 && t < Story.run { armTurn += 8 * sin((t - Story.lands) * 2 * .pi * 2.6) * Story.hold(t, Story.lands + 0.3, Story.run) }
         _ = raise(Story.arrives + 0.25, Story.settled - 0.05, t)
@@ -402,7 +397,7 @@ private struct TrialPose {
                 arm = "Yawn"; armTurn = -24 * (1 - k)
             }
             if bell && u > 5.2 && u < 5.55 { eyes = "Wide"; mouth = "O" }
-            if u > 5.2 { squash += 0.06 * Story.ring(u, 5.2, hz: 2.8, decay: 7); ears += 10 * Story.ring(u, 5.2, hz: 3.1, decay: 5) }
+            if u > 5.2 { squash += 0.06 * Ease.ring(u, 5.2, hz: 2.8, decay: 7); ears += 10 * Ease.ring(u, 5.2, hz: 3.1, decay: 5) }
             if u > 5.9 && u < 6.6 { eyes = "LookR" }
             if raise(6.9, 8.5, u) {
                 let k = Story.hold(u, 7.0, 8.4)
@@ -411,7 +406,7 @@ private struct TrialPose {
                 eyes = u > 7.5 && u < 8.0 ? "Wink" : "Open"; mouth = "Open"
             }
             for (from, side) in [(0.4, 1.0), (2.3, -1.0), (4.9, 1.0)] where u > from && u < from + 0.14 {
-                flick = side * 11 * sin(Story.seg(u, from, from + 0.14) * .pi)
+                flick = side * 11 * sin(Ease.seg(u, from, from + 0.14) * .pi)
             }
         }
         // Blinks, never over a happy or startled face.
@@ -424,9 +419,9 @@ private struct TrialPose {
         if pet >= 0 && pet < 1.4 {
             eyes = "Happy"; mouth = "Open"; arm = "Down"; armTurn = 0
             blush = Story.hold(pet, 0, 1.4)
-            let p = Story.seg(pet, 0.08, 0.40)
+            let p = Ease.seg(pet, 0.08, 0.40)
             up += 24 * 4 * p * (1 - p)
-            squash += pet < 0.08 ? 0.1 * pet / 0.08 : 0.13 * Story.ring(pet, 0.40, hz: 2.6, decay: 7.5)
+            squash += pet < 0.08 ? 0.1 * pet / 0.08 : 0.13 * Ease.ring(pet, 0.40, hz: 2.6, decay: 7.5)
         }
         sy = (1 + at.stretch) * (1 - squash)
         sx = (1 - at.stretch * 0.55) * (1 + squash * 0.85)
