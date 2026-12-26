@@ -1,59 +1,6 @@
 import Combine
 import SwiftUI
 
-// MARK: - Models
-
-enum TimeOfDay: String, CaseIterable, Identifiable, Codable {
-    case morning = "Morning", afternoon = "Afternoon", evening = "Evening", anytime = "Anytime"
-    var id: String { rawValue }
-
-    /// Icon asset shown next to the section title.
-    var icon: String {
-        switch self {
-        case .morning: return "icon-sun"
-        case .afternoon: return "icon-cloudsun"
-        case .evening: return "icon-moon"
-        case .anytime: return "icon-star"
-        }
-    }
-}
-
-enum RepeatRule: String, CaseIterable, Identifiable, Codable {
-    case once = "Once", daily = "Every day", weekdays = "Weekdays"
-    case days = "Pick days", perWeek = "Times a week"      // 2026-12-21, see HabitDays.swift
-    var id: String { rawValue }
-}
-
-struct Habit: Identifiable, Codable, Equatable {
-    var id = UUID()
-    var title: String
-    var duration: String = ""            // e.g. "2 min"
-    var icon: String = "icon-star"       // asset name
-    var tileHex: UInt32 = 0xDDF2FD       // pastel tile behind the icon
-    var time: TimeOfDay = .anytime
-    var repeatRule: RepeatRule = .daily
-    var steps: [String] = []
-    var doneOn: Date? = nil
-    var remindAt: Int? = nil             // minutes after midnight; nil = no reminder (added 2026-12-09)
-    var stepsTaken: Int? = nil           // tiny steps done, in order, and the day they were (2026-12-21)
-    var stepsOn: Date? = nil
-    var weekdays: [Int]? = nil           // for "Pick days": 1 = Sunday (2026-12-21)
-    var timesAWeek: Int? = nil           // for "Times a week"
-    var addedOn: Date? = nil             // the day it was added; days before it never list it (2026-12-21)
-
-    var tile: Color { Color(hex: tileHex) }
-
-    var isDoneToday: Bool {
-        guard let d = doneOn else { return false }
-        return Calendar.current.isDateInToday(d)
-    }
-}
-
-struct Completion: Codable {
-    var habitID: UUID
-    var date: Date
-}
-
 // MARK: - Store
 
 final class HabitStore: ObservableObject {
@@ -1469,49 +1416,6 @@ final class HabitStore: ObservableObject {
 
     // MARK: Saving
 
-    struct Snapshot: Codable {
-        var habits: [Habit]
-        var completions: [Completion]
-        var paws: Int
-        var tripIndex: Int
-        var giftsReady: Int
-        // Added later. Optional so saves from the first version still load.
-        var startDate: Date?
-        var stars: Int?
-        var focusSession: FocusSession?
-        var focusLogs: [FocusLog]?
-        var parkedThoughts: [String]?
-        var moods: [MoodEntry]?
-        var brainDump: [ListItem]?
-        var funMenu: [ListItem]?
-        var windDown: [ListItem]?
-        var questClaims: [String: [QuestKind]]?
-        var joinedEvents: [String]?
-        var eventDays: [String: [String]]?
-        var eventsWon: [String]?
-        var ownedOutfits: [OutfitID]?
-        var wearing: OutfitID?         // the one piece, before slots; still written for older builds
-        var worn: [OutfitID]?
-        var questDay: QuestDay?        // the half-hour spins and cards of older saves are not read any more
-        var choreLogs: [ChoreLog]?
-        var waitingQuests: [WaitingQuest]?
-        var lastWheelChore: Int?
-        var scratchCard: ScratchCard?
-        var ownedDecor: [String]?
-        var placedDecor: [String]?
-        var setsDone: [String]?
-        // Longer trips (2026-12-16). A save without `pawsEver` is from when every trip was 25 paws.
-        var pawsEver: Int?
-        var dotsFound: Int?
-        var streakShown: Int?
-        var streakShownOn: Date?
-        var giftStars: Int?
-        var weekendsOff: [DaySpan]?
-        var goodThings: [GoodThing]?
-        var breaks: [DaySpan]?
-        var lowDay: LowDay?
-    }
-
     /// `replacing` is "Start over": the only fresh save allowed on top of real progress in iCloud.
     private func save(replacing: Bool = false) {
         guard !loading else { return }
@@ -1538,7 +1442,7 @@ final class HabitStore: ObservableObject {
             guard let cloudData = try? JSONEncoder().encode(snap.forCloud) else { return }
             // In a phone's first days, an older life in iCloud is waiting to be taken in, not replaced.
             if young, !replacing, let old = CloudBackup.saved.flatMap({ Snapshot.read($0)?.save }),
-               old.hasProgress, fresh || Self.belongs(old, ahead: total, since: start, defaults: defaults) { return }
+               old.hasProgress, fresh || old.isOlderLife(ahead: total, since: start, defaults: defaults) { return }
             CloudBackup.push(cloudData)
         }
         guard live else { return write() }
@@ -1588,14 +1492,6 @@ final class HabitStore: ObservableObject {
     /// This phone's progress is at most a week old.
     private var isYoung: Bool { Date().timeIntervalSince(startDate) < 7 * 86_400 }
 
-    /// Whether a copy is the same person's longer life: it began at least a day earlier, has more paws,
-    /// and is not from before "Start over".
-    private static func belongs(_ s: Snapshot, ahead total: Int, since start: Date, defaults: UserDefaults) -> Bool {
-        guard let first = s.firstDay else { return false }
-        if let erased = defaults.object(forKey: startedOverKey) as? Date, first < erased { return false }
-        return s.totalPaws > total && first < start.addingTimeInterval(-86_400)
-    }
-
     /// Loads a copy if it holds real progress that this phone does not have. Ticks and paws from this
     /// phone's first days are added to it, so nobody loses the day they just had.
     @discardableResult
@@ -1603,7 +1499,7 @@ final class HabitStore: ObservableObject {
         guard let s = Snapshot.read(data)?.save, s.hasProgress else { return false }
         let fresh = isFresh
         if let erased = defaults.object(forKey: Self.startedOverKey) as? Date, let first = s.firstDay, first < erased { return false }
-        guard fresh || (isYoung && Self.belongs(s, ahead: pawsEver, since: startDate, defaults: defaults)) else { return false }
+        guard fresh || (isYoung && s.isOlderLife(ahead: pawsEver, since: startDate, defaults: defaults)) else { return false }
         let ownTicks = completions, ownPaws = pawsEver, ownHabits = habits
         let ownOutfits = ownedOutfits, ownDecor = ownedDecor, ownMoods = moods, ownLow = lowDay
         let ownCheckIns = questClaims.filter { $0.value.contains(.moodCheckIn) }.map(\.key)
@@ -1699,16 +1595,6 @@ final class HabitStore: ObservableObject {
 
     // MARK: Starter content (first launch only)
 
-    static let starterFunMenu: [ListItem] = [
-        "Dance to one song", "Doodle for 5 minutes", "Make a fancy drink",
-        "Step outside and look at the sky", "Build something tiny", "Text a friend a meme",
-    ].map { ListItem(text: $0) }
-
-    static let starterWindDown: [ListItem] = [
-        "Dim the lights", "Put my phone on the charger", "Write tomorrow's one thing",
-        "Wash my face", "Stretch like a cat",
-    ].map { ListItem(text: $0) }
-
     static let firstDayLineKey = "goj.firstDayLine"
 
     /// First run only: Home starts with the plan from the welcome's answers instead of the
@@ -1763,15 +1649,7 @@ final class HabitStore: ObservableObject {
 
     private func seedStarterContent(replacing: Bool = false) {
         startDate = Date()
-        habits = [
-            Habit(title: "Drink a glass of water", duration: "1 min", icon: "icon-water", tileHex: 0xDDF2FD, time: .morning),
-            Habit(title: "Stretch like a cat", duration: "2 min", icon: "icon-stretch", tileHex: 0xEEE8FC, time: .morning),
-            Habit(title: "Open the curtains", duration: "10 sec", icon: "icon-curtains", tileHex: 0xFFF2D2, time: .morning),
-            Habit(title: "Take my meds", duration: "10 sec", icon: "icon-pills", tileHex: 0xE0F7EE, time: .morning),
-            Habit(title: "Walk to the mailbox", duration: "5 min", icon: "icon-sneaker", tileHex: 0xFFE7E1, time: .afternoon),
-            Habit(title: "Reply to one text", duration: "1 min", icon: "icon-phone", tileHex: 0xE3E6FB, time: .afternoon),
-            Habit(title: "Brain dump for 2 min", duration: "2 min", icon: "icon-notebook", tileHex: 0xEEE8FC, time: .evening),
-        ]
+        habits = Self.starterHabits
         funMenu = Self.starterFunMenu
         windDown = Self.starterWindDown
         paws = 0
@@ -1806,17 +1684,5 @@ extension HabitStore {
 
     func goodThings(from start: Date, to end: Date) -> [GoodThing] {
         goodThings.filter { $0.date >= start && $0.date < end }
-    }
-}
-
-extension HabitStore.Snapshot {
-    /// The save as it goes to iCloud: without anything about how someone feels. Apple's rule 5.1.3 keeps health
-    /// information out of iCloud, so moods, low energy days and the mark of a mood check-in stay on this phone.
-    var forCloud: Self {
-        var s = self
-        s.moods = nil
-        s.lowDay = nil
-        s.questClaims = questClaims?.compactMapValues { let rest = $0.filter { $0 != .moodCheckIn }; return rest.isEmpty ? nil : rest }
-        return s
     }
 }
