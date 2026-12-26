@@ -202,7 +202,6 @@ private struct TimelineScene: View {
     var stops: [TrialTimeline.Stop]
     var bell: Bool
     var grow: CGFloat = 1
-    private let tone = Theme.action, under = Color.white
 
     /// The bell's swing in degrees: in the story, and once in every round.
     private var swing: Double {
@@ -239,12 +238,12 @@ private struct TimelineScene: View {
             Path(roundedRect: CGRect(x: from, y: y - 4, width: max(0, to - from), height: 8), cornerRadius: 4)
         }
         guard drawn > a + 1 else { return }
-        g.fill(bar(a, drawn), with: .color(tone.opacity(0.26)))
+        g.fill(bar(a, drawn), with: .color(.white.opacity(0.26)))
         let x = Story.filled(t)
-        if x > a + 1 { g.fill(bar(a, x), with: .color(tone)) }
+        if x > a + 1 { g.fill(bar(a, x), with: .color(.white)) }
         // The rest of the way is only a little lighter: those days have not come, and need not.
         let run = Story.smooth(Ease.seg(t, Story.run, Story.arrives))
-        if run > 0 { g.fill(bar(Story.stop[1], Story.stop[1] + (Story.stop[2] - Story.stop[1]) * run), with: .color(tone.opacity(0.2))) }
+        if run > 0 { g.fill(bar(Story.stop[1], Story.stop[1] + (Story.stop[2] - Story.stop[1]) * run), with: .color(.white.opacity(0.2))) }
 
         // The light that runs on, once in the story and once a round.
         func light(_ p: Double) {
@@ -252,7 +251,7 @@ private struct TimelineScene: View {
             let at = Story.stop[1] + (Story.stop[2] - Story.stop[1]) * Story.smooth(p), k = sin(p * .pi)
             for (r, o) in [(13.0, 0.16), (8.5, 0.3), (4.5, 1.0)] {
                 g.fill(Path(ellipseIn: CGRect(x: at - r, y: y - r, width: 2 * r, height: 2 * r)),
-                       with: .color(tone.opacity(o * min(1, k * 2))))
+                       with: .color(Color.white.opacity(o * min(1, k * 2))))
             }
         }
         light(Ease.seg(t, Story.run, Story.arrives))
@@ -265,7 +264,7 @@ private struct TimelineScene: View {
                 for j in 0..<3 {
                     let d = (26 + 11 * Double(j)) * Ease.outCubic(p) + 10, r = (4.6 - Double(j)) * (1 - p)
                     let c = CGPoint(x: h.x1 + side * d, y: Story.feet - 3 - 9 * Double(j % 2 + 1) * sin(p * .pi) * 0.7)
-                    g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(tone.opacity(0.45)))
+                    g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.45)))
                 }
             }
         }
@@ -273,12 +272,12 @@ private struct TimelineScene: View {
         for (i, at) in lit.enumerated() where t > at && t < at + 0.6 {
             let p = Ease.seg(t, at, at + 0.6), c = CGPoint(x: Story.stop[i], y: y), r = 18 + 22 * Ease.outCubic(p)
             g.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
-                     with: .color(tone.opacity(0.6 * (1 - p))), lineWidth: 3 * (1 - p) + 0.5)
+                     with: .color(.white.opacity(0.6 * (1 - p))), lineWidth: 3 * (1 - p) + 0.5)
             for j in 0..<8 {
                 let turn = Double(j) / 8 * 2 * .pi + 0.4, d = 20 + 24 * Ease.outCubic(p), s = 2.8 * (1 - p)
                 let q = CGPoint(x: c.x + cos(turn) * d, y: c.y + sin(turn) * d)
                 g.fill(Path(ellipseIn: CGRect(x: q.x - s, y: q.y - s, width: 2 * s, height: 2 * s)),
-                       with: .color(tone.opacity(j % 2 == 0 ? 1 : 0.6)))
+                       with: .color(.white.opacity(j % 2 == 0 ? 1 : 0.6)))
             }
         }
         // The bell's sound, two small arcs on each side.
@@ -290,7 +289,7 @@ private struct TimelineScene: View {
                 var arc = Path()
                 arc.addArc(center: CGPoint(x: Story.stop[1], y: y), radius: 23 + 12 * Ease.outCubic(p),
                            startAngle: .degrees(side - 30), endAngle: .degrees(side + 30), clockwise: false)
-                g.stroke(arc, with: .color(tone.opacity(0.85 * (1 - p))), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                g.stroke(arc, with: .color(.white.opacity(0.85 * (1 - p))), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             }
         }
     }
@@ -305,11 +304,11 @@ private struct TimelineScene: View {
         let on = Story.smooth(Ease.seg(t, lit[i], lit[i] + 0.12))
         let thump = 0.24 * Ease.ring(t, lit[i], hz: 2.8, decay: 7)
         return ZStack {
-            Circle().fill(under)              // solid, so the line does not show through
+            Circle().fill(Theme.action)              // solid, so the line does not show through
             if i < 2 {
-                Circle().fill(tone).scaleEffect(on)
+                Circle().fill(.white).scaleEffect(on)
             } else {
-                Circle().strokeBorder(tone, lineWidth: 3).opacity(on)            // open: nothing is paid yet
+                Circle().strokeBorder(.white, lineWidth: 3).opacity(on)            // open: nothing is paid yet
             }
             Group {
                 switch i {
@@ -320,9 +319,9 @@ private struct TimelineScene: View {
                 default: Image(systemName: "creditcard.fill").font(.system(size: 13, weight: .black))
                 }
             }
-            .foregroundStyle(i < 2 ? under : tone)
+            .foregroundStyle(i < 2 ? Theme.action : .white)
             .opacity(on)
-            Circle().fill(tone.opacity(0.7)).frame(width: 9, height: 9).opacity(1 - on)
+            Circle().fill(.white.opacity(0.7)).frame(width: 9, height: 9).opacity(1 - on)
         }
         .frame(width: 36, height: 36)
         .scaleEffect(max(0, born) * (1 + thump * 0.6))
@@ -333,10 +332,10 @@ private struct TimelineScene: View {
         return VStack(spacing: 1) {
             Text(stops[i].day)
                 .font(Theme.font(16 * min(grow, 1.08), .black, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(.white)
             Text(stops[i].note)
                 .font(Theme.font(13 * min(grow, 1.16), .heavy, scales: false))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(.white)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)

@@ -17,6 +17,10 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var store: HabitStore
+    /// Home's blue, a little lighter (owner, 2026-12-26: "just need to lighten the color a little bit"). It is
+    /// deepest at the bottom, where the small white words are.
+    static let ground = LinearGradient(colors: [Color(hex: 0x7E9BF8), Color(hex: 0x6C8CF5)], startPoint: .top, endPoint: .bottom)
+
     @ObservedObject private var plus = MeiPlus.shared
     @State private var page = Page.pictures
     @State private var pick = MeiPlus.yearlyID
@@ -128,7 +132,7 @@ struct PaywallView: View {
         }
         .frame(maxWidth: Self.widest, maxHeight: Self.tallest)
         .frame(maxWidth: .infinity)
-        .background(PlusSky())
+        .background(PaywallView.ground.ignoresSafeArea())
         .statusBarHidden()
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
@@ -151,9 +155,9 @@ struct PaywallView: View {
             Button { Haptics.tap(); close() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(Theme.action)
+                    .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(.white.opacity(0.75)))
+                    .background(Circle().fill(.white.opacity(0.2)))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -169,7 +173,7 @@ struct PaywallView: View {
     private func title(_ text: String, read: String? = nil) -> some View {
         Text(text)
             .font(big(Phone.small ? 27 : 30, .black, most: 1.12))
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .fixedSize(horizontal: false, vertical: true)      // a full page made this one smaller than the others
@@ -182,7 +186,7 @@ struct PaywallView: View {
     private func line(_ text: String) -> some View {
         Text(text)
             .font(big(16, .bold))
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(.white)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 24)
@@ -192,13 +196,13 @@ struct PaywallView: View {
         Button(action: action) {
             ZStack {
                 Text(label).opacity(busy ? 0 : 1).transaction { $0.animation = nil }
-                if busy { ProgressView().tint(.white) }
+                if busy { ProgressView().tint(Theme.action) }
             }
             .font(big(18, .black))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.action)
             .frame(maxWidth: .infinity)
             .frame(height: Phone.small ? 52 : 58)
-            .background(Capsule().fill(Theme.action))
+            .background(Capsule().fill(.white))
         }
         .buttonStyle(PressScale())
         .disabled(busy)
@@ -255,7 +259,7 @@ struct PaywallView: View {
                     Spacer()
                     Text("Free")
                         .font(big(16, .bold, most: 1.25))
-                        .foregroundStyle(Theme.muted)
+                        .foregroundStyle(.white)
                         .fixedSize()
                         .frame(width: free)
                     Text("Plus")
@@ -272,14 +276,14 @@ struct PaywallView: View {
                     HStack(spacing: 0) {
                         Text(row.name)
                             .font(big(Phone.small ? 17 : 19, .bold, most: 1.2))
-                            .foregroundStyle(Theme.ink)
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         Spacer(minLength: 4)
                         if n == 0 {
                             Text("\(MeiPlus.freeGoals)")
                                 .font(big(20, .heavy))
-                                .foregroundStyle(Theme.ink)
+                                .foregroundStyle(.white)
                                 .frame(width: free)
                         } else {
                             Color.clear.frame(width: free, height: 1)      // empty says it, no dash
@@ -287,14 +291,14 @@ struct PaywallView: View {
                         PlusTick(turn: n, symbol: n == 0 ? "infinity" : "checkmark").frame(width: side)
                     }
                     .frame(height: tall)
-                    .overlay(alignment: .top) { Rectangle().fill(Theme.action.opacity(0.13)).frame(height: 1) }
+                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) }
                     .arrives(n)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(row.read)
                 }
             }
             .background(alignment: .trailing) {
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.periSoft)
+                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white.opacity(0.24))
                     .overlay { PlusGlints() }
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .frame(width: side)
@@ -339,7 +343,7 @@ struct PaywallView: View {
             // What the money buys, on the page where it is asked for (3.1.2).
             Text(Self.gets)
                 .font(big(13, .heavy, most: 1.15))
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -350,7 +354,7 @@ struct PaywallView: View {
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? (grow > 1.1 ? plan?.terms.replacingOccurrences(of: ", until", with: ",\nuntil") : plan?.terms) ?? " ")
                 .font(big(14, .heavy))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(note == nil && grow == 1 ? 1 : 2)
                 .minimumScaleFactor(0.75)
@@ -376,7 +380,7 @@ struct PaywallView: View {
             }
             .font(big(13, .heavy, most: 1.15))
             .buttonStyle(.plain)
-            .foregroundStyle(Theme.muted)
+            .foregroundStyle(.white)
             .lineLimit(1)
             .frame(height: Self.foot)
         }
@@ -407,7 +411,7 @@ struct PaywallView: View {
     private var noPrices: some View {
         VStack(spacing: 6) {
             if plus.loading {
-                ProgressView().tint(Theme.action)
+                ProgressView().tint(.white)
             } else {
                 line("The App Store isn't answering right now.")
                 Button {
@@ -447,8 +451,8 @@ struct PaywallView: View {
     }
 
     /// Two wide cards, one under the other (owner, 2026-12-24, after two tall ones side by side): how long and
-    /// the free days at the left, what is billed at the right. Both are
-    /// pale blue; only a blue border shows the picked one (owner, 2026-12-24: "just the border").
+    /// the free days at the left, what is billed at the right. Both are the same
+    /// blue; only a white border shows the picked one (owner, 2026-12-24: "just the border").
     private func planCard(_ p: PlusPlan) -> some View {
         let on = pick == p.id
         return Button { choose(p.id) } label: {
@@ -461,10 +465,10 @@ struct PaywallView: View {
                         if p.save != nil {
                             Text("Best deal")
                                 .font(big(12, .black, most: 1))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.action)
                                 .padding(.horizontal, 9)
                                 .frame(height: 22)
-                                .background(Capsule().fill(Theme.action))
+                                .background(Capsule().fill(.white))
                         }
                     }
                     if let extra = extra(p) { Text(extra).font(big(14, .heavy, most: 1.12)) }
@@ -478,14 +482,14 @@ struct PaywallView: View {
                 }
                 .layoutPriority(1)
             }
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
             .frame(height: Self.card)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.periWash))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.action.opacity(on ? 1 : 0), lineWidth: 3.5))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.action))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0), lineWidth: 3.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
@@ -567,6 +571,7 @@ struct PaywallView: View {
     }
 }
 
+/// After buying or restoring: Mei in the first Plus set, a dance, and one button.
 /// The paywall's words at the phone's text size. Nothing changes at the normal size or below.
 enum PaywallText {
     static func grow(_ size: DynamicTypeSize) -> CGFloat {
@@ -580,20 +585,6 @@ enum PaywallText {
     }
 }
 
-/// White and sky blue (owner, 2026-12-26: "our theme is with white and blue sky"): a soft blue at the top
-/// that fades into white, nothing else. Clouds, picture frames and shadows were tried and turned down.
-struct PlusSky: View {
-    var body: some View {
-        LinearGradient(stops: [.init(color: Color(hex: 0xB4C8FF), location: 0),
-                               .init(color: Color(hex: 0xE3EBFF), location: 0.32),
-                               .init(color: .white, location: 0.62)],
-                       startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-    }
-}
-
-/// After buying or restoring: Mei in the first Plus set, a dance, and one button.
 private struct PlusThanks: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private func big(_ size: CGFloat, _ weight: Font.Weight) -> Font { Theme.font(size * min(PaywallText.grow(typeSize), 1.2), weight, scales: false) }
@@ -606,7 +597,7 @@ private struct PlusThanks: View {
 
     var body: some View {
         ZStack {
-            PlusSky()
+            PaywallView.ground.ignoresSafeArea()
             VStack(spacing: 0) {
                 Spacer()
                 GojDressed(wearing: [.strawberryBonnet, .ginghamKerchief, .strawberryPicnic], act: act,
@@ -617,12 +608,12 @@ private struct PlusThanks: View {
                     .opacity(up ? 1 : 0)
                 Text("Thank you!")
                     .font(big(34, .black))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(.white)
                     .padding(.top, 26)
                     .accessibilityAddTraits(.isHeader)
                 Text("Mei Plus is yours.\nThe new outfits are in the closet.")
                     .font(big(17, .heavy))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .padding(.top, 6)
                 Spacer()
@@ -632,10 +623,10 @@ private struct PlusThanks: View {
                 } label: {
                     Text("Let's go")
                         .font(big(18, .black))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.action)
                         .frame(maxWidth: .infinity)
                         .frame(height: 58)
-                        .background(Capsule().fill(Theme.action))
+                        .background(Capsule().fill(.white))
                 }
                 .buttonStyle(PressScale())
                 .padding(.horizontal, 24)
