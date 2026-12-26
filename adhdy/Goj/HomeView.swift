@@ -502,21 +502,13 @@ struct HomeView: View {
         awayDays = away
         guard !isNight, away >= 1 else { return }
 
-        var steps: [(GojPet.Face, Double)]
         if away >= 7 {
             // A week or more away: the hug gets its own screen.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { if isToday, moment == nil, !coverUp { moment = .hug } }
             return
-        } else if away >= 2 {
-            steps = [(.miss, 2.6)]
-        } else if morning {
-            steps = [(.yawn, 1.1), (.stretch, 1.2), (.wave, 1.3)]
-        } else {
-            steps = [(.wave, 1.6)]
-            // Asking for the first tick: with the pose that goes with it.
-            if line == MeiMood.of().ask { steps = [(.wave, 1.0), (MeiMood.of().face, 1.8)] }
         }
-        if store.giftsReady > 0 { steps.append((.surprised, 1.2)) }
+        let steps = HomeHello.steps(away: away, morning: morning, asks: line == MeiMood.of().ask ? MeiMood.of().face : nil,
+                                    giftWaits: store.giftsReady > 0)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {      // after the opening screen has gone
             guard isToday, !cheering, dailyMood == nil else { return }     // the mood check-in is a hello of its own
             play(steps)
@@ -645,13 +637,8 @@ struct HomeView: View {
     private var line: String {
         if isToday { return store.idleLine(asleep: isNight && !meiAwake) }
         let list = store.habits(on: day)
-        if isPast {
-            if canFix, !list.isEmpty, store.wins(on: day) == 0 { return "Did you do one yesterday? Tap it. It still counts." }
-            if store.status(of: day) == .rest { return "Rest day. That still counts." }
-            if list.contains(where: { store.isDone($0, on: day) }) { return "Look at that day. You showed up." }
-            return "That day's done. No need to fix it."
-        }
-        return list.isEmpty ? "Nothing planned. Nice and open." : "Here's what's planned. No rush."
+        return HomeHello.line(past: isPast, planned: !list.isEmpty, canFix: canFix, wins: store.wins(on: day),
+                              rest: store.status(of: day) == .rest, didOne: list.contains { store.isDone($0, on: day) })
     }
 
     // MARK: The day's board
@@ -1125,18 +1112,8 @@ struct HomeView: View {
         if wasDone { return stopParty() }       // un-ticked: no party, and one that was on its way is off
         // After the cheer: a dance and a proud pose for the whole set, the coin on a big streak day, or
         // Mei's mood of the day, taken care of by the first tick.
-        var after: [(GojPet.Face, Double)] = []
-        if finishesSet {
-            if store.owedDayDone == nil {       // under "Day done" the dance would happen unseen
-                if !reduceMotion { for _ in 0..<3 { after += [(.dance1, 0.3), (.dance2, 0.3)] } }
-                after.append((.proud, 1.6))
-            }
-        } else if store.owedStreak() != nil {
-            after = [(.streak, 2.0)]
-        } else if store.tickHelpsMei {
-            // On her spot: she walked to the bowl for a day, and the owner had it taken off Home.
-            after = [(MeiMood.of().thanksFace, 1.8)]
-        }
+        let after = TickParty.faces(finishesSet: finishesSet, dayDoneNext: store.owedDayDone != nil, bigStreak: store.owedStreak() != nil,
+                                    helpsMei: store.tickHelpsMei, thanks: MeiMood.of().thanksFace, still: reduceMotion)
         // What this tick really earned: 5 for the habit, more when it also finished a daily bonus.
         let earned = store.pawsEver - totalBefore
         celebrate(habit, pawsBefore: before, tripBefore: tripBefore, earned: max(earned, store.pawsPerHabit),
@@ -1190,9 +1167,7 @@ struct HomeView: View {
         let cid = celebrationID
         let flight = reduceMotion ? 0.0 : 0.8
         // Worked out now, said when the paws land. A daily bonus is named, so the extra paws are felt.
-        let bonus = earned - store.pawsPerHabit
-        let said = bigger ? "Trip done! A gift is waiting."
-            : words ?? (bonus > 0 ? "Nice run. \(bonus) bonus paws." : store.cheerLine())
+        let said = TickParty.words(tripDone: bigger, own: words, bonus: earned - store.pawsPerHabit, cheer: store.cheerLine())
 
         Haptics.typeTick()
         offerUndo(habit)
@@ -1320,19 +1295,8 @@ struct HomeView: View {
                   UIApplication.shared.applicationState == .active else { return }
             guard owesBig || extraDue else { return }
             guard !cheering, cheer == nil, store.freshFind == nil else { return showNext(after: 0.8) }
-            if store.owedDayDone != nil {
-                postDay()
-            } else if store.owesArrival {
-                if store.tripIndex <= Souvenir.all.count, !reduceMotion, !UIAccessibility.isVoiceOverRunning {
-                    store.arrivalWasShown()
-                    openJourney(arriving: true)         // Mei is seen getting there, then the gift
-                } else { moment = tripMoment() }
-            } else if let days = store.owedStreak() {
-                moment = .streak(days)
-            } else if store.owesFreshStart() {
-                moment = .freshStart
-            } else if store.owesFirstTick {
-                moment = .firstHabit
+            if let next = HomeDebt.next(store) {
+                pay(next)
             } else if !extraWaited {
                 extraWaited = true                      // a breath after everything else
                 showNext(after: 1.6)
@@ -1340,9 +1304,21 @@ struct HomeView: View {
         }
     }
 
-    private var owesBig: Bool {
-        store.owedDayDone != nil || store.owesArrival || store.owedStreak() != nil || store.owesFreshStart() || store.owesFirstTick
+    private func pay(_ debt: HomeDebt) {
+        switch debt {
+        case .dayDone: postDay()
+        case .arrival:
+            if store.tripIndex <= Souvenir.all.count, !reduceMotion, !UIAccessibility.isVoiceOverRunning {
+                store.arrivalWasShown()
+                openJourney(arriving: true)         // Mei is seen getting there, then the gift
+            } else { moment = tripMoment() }
+        case .streak(let days): moment = .streak(days)
+        case .freshStart: moment = .freshStart
+        case .firstTick: moment = .firstHabit
+        }
     }
+
+    private var owesBig: Bool { HomeDebt.next(store) != nil }
 
     private func postDay() {
         guard let first = store.owedDayDone else { return }
@@ -1354,20 +1330,18 @@ struct HomeView: View {
 
     /// The week, the month's keepsake and Mei's gift of two days: one of them for each opening, and never
     /// before the day's first goal is done.
-    private var extraDue: Bool {
-        !hadExtra && store.doneTodayCount > 0 && store.giftsReady == 0 && store.focusSession == nil
-            && (store.recapDue != nil || store.owedKeepsake() != nil || PlusTaste.isDue(store: store))
-    }
+    private var extraDue: Bool { !hadExtra && HomeExtra.next(store) != nil }
 
     private func showExtra() {
-        guard extraDue else { return }
+        guard !hadExtra, let extra = HomeExtra.next(store) else { return }
         hadExtra = true
-        if let due = store.recapDue {
+        switch extra {
+        case .week(let due):
             store.markRecapSeen(due)
             recap = due
-        } else if let month = store.owedKeepsake() {
-            keepsake = KeepsakeGift(id: month)
-        } else { showTaste = true }
+        case .keepsake(let month): keepsake = KeepsakeGift(id: month)
+        case .taste: showTaste = true
+        }
     }
 
     /// Mei Plus shows itself at most twice, ever, after a streak celebration (`PlusOffer`). If anything
