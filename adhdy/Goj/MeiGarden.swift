@@ -246,7 +246,8 @@ final class GardenWorld: ObservableObject {
             stand(at: new.count - 1)
         } else if wasBud, !waiting {
             // Today's was just written: it opens as soon as Mei sees it.
-            focus = new.count - 1; mei.greeted = -1; line = nil; holding = focus
+            focus = new.count - 1
+            if visiting { mei.greeted = -1; line = nil; holding = focus } else { flowers[focus].openedAt = now + 0.6 }     // in the card it simply opens
         }
         tell()
         heads?.warmUp(all: visiting)
@@ -743,7 +744,7 @@ final class GardenWorld: ObservableObject {
             m.rot = keys(b, [(0, m.rot), (0.14, -6), (0.22, 5), (0.30, 4), (0.55, 0)])
             m.x += keys(b, [(0, 0), (0.14, 5), (0.22, -8), (0.30, -8), (0.58, 0)])
             m.arm = "Out"
-            m.armRot = keys(b, [(0, GardenShow.outFromHip), (0.14, GardenShow.outFromUp + 30), (0.22, -36), (0.30, -34), (0.58, GardenShow.outFromHip)])
+            m.armRot = keys(b, [(0, GardenShow.outFromRest), (0.14, GardenShow.outFromUp + 30), (0.22, -36), (0.30, -34), (0.58, GardenShow.outFromRest)])
             m.eyes = b < 0.22 ? "Squint" : b < 0.40 ? "Wide" : "Happy"; m.mouth = b < 0.22 ? "W" : b < 0.40 ? "O" : "W"
             m.blush = 0.6
         } else if b >= 0.62, b < 1.7, mei.hop == nil {

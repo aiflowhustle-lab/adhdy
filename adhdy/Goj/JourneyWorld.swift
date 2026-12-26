@@ -624,8 +624,8 @@ final class JourneyWorld: ObservableObject {
             m.armRot = 6 * w; m.earL += 7 * w; m.earR -= 7 * w; m.tail += 6 * w
             let c = now - cheered
             if c > 0, c < 2.2 {
-                m.arm = "Up"; m.armRot = mix(GardenShow.upFromHip, 12 * turn(c * 2.2), soft(c, 0, 0.18))
-                if c > 1.9 { m.armRot = mix(m.armRot, GardenShow.upFromHip, soft(c, 1.9, 2.2)) }
+                m.arm = "Up"; m.armRot = mix(GardenShow.upFromRest, 12 * turn(c * 2.2), soft(c, 0, 0.18))
+                if c > 1.9 { m.armRot = mix(m.armRot, GardenShow.upFromRest, soft(c, 1.9, 2.2)) }
                 m.eyes = c < 0.5 ? "Wide" : c < 1.3 ? "Sparkle" : "Happy"; m.mouth = "Open"; m.blush = 1
                 let j = abs(sin(.pi * c / 0.42)) * (c < 0.84 ? 1 : 0)
                 m.sy *= 1 + 0.05 * j

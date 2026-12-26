@@ -156,6 +156,18 @@ final class GoodThingGardenTests: XCTestCase {
         }
     }
 
+    /// No raised arm is longer than the one at rest, and today's flower opens in the small card too.
+    func testArmsStayShortAndTheCardsFlowerOpens() {
+        func length(_ n: String) -> Double { let a = GardenShow.arms[n]!; return hypot(a.paw.x - a.pivot.x, a.paw.y - a.pivot.y) }
+        XCTAssertEqual(GardenShow.Pose().arm, "Down")
+        for n in ["Up", "Out", "Yawn"] { XCTAssertLessThanOrEqual(length(n), length("Down"), n) }
+        let w = GardenWorld(), things = GardenWorld.sample(3)
+        w.plant(Array(things.prefix(2)), waiting: true, wear: [], coat: .white)
+        run(w, 1, "card")
+        w.plant(things, waiting: false, wear: [], coat: .white)
+        XCTAssertNotNil(w.flowers[2].openedAt)
+    }
+
     /// Neighbours never share a colour, and a good thing keeps its colour as new ones come.
     func testEveryFlowerHasItsOwnColour() {
         for n in 0..<30 { XCTAssertNotEqual(PaperFlower.Paper.of(n).paper, PaperFlower.Paper.of(n + 1).paper) }

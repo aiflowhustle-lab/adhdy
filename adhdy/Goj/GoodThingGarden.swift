@@ -400,17 +400,28 @@ final class GardenShow {
     struct Pose {
         var x = 282.0, y = 650.0, size = 0.40, sx = 1.0, sy = 1.0, rot = 0.0     // rot: counter-clockwise, as in the spec
         var earL = 0.0, earR = 0.0, tail = 0.0, sun = 0.0
-        var arm = "Hip", armRot = 0.0
+        var arm = "Down", armRot = 0.0                                          // at rest: Home's small arm, never the longer one on her hip
         var paw = 0.0, pawRot = 0.0                                              // the paw at her mouth, fading in
         var eyes = "Open", mouth = "Small"
         var blush = 0.0, light = 0.0, shadow = 1.0, shadowY = 650.0
         var down = 0.0                                                          // the finished screen's hanging arm, fading in
     }
+    /// Where each arm turns and where its paw is. The raised ones are drawn a little closer to the body
+    /// (`tuck`), so no arm looks longer than the one at rest (owner, 2026-12-25).
     static let arms: [String: (pivot: CGPoint, paw: CGPoint)] = [
-        "Hip": (P(150, 330), P(88, 398)), "Up": (P(160, 345), P(74, 297)), "Out": (P(165, 345), P(61, 339)),
+        "Up": (P(160, 345), tucked(P(160, 345), P(74, 297))), "Out": (P(165, 345), tucked(P(165, 345), P(61, 339))),
         "Yawn": (P(165, 345), P(177, 305)), "Down": (P(150, 330), P(80, 393)),
     ]
     static func pivot(_ arm: String) -> CGPoint { arms[arm]?.pivot ?? .zero }
+    static let armLength = 86.0
+    private static func tucked(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
+        let k = armLength / hypot(b.x - a.x, b.y - a.y)
+        return P(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k)
+    }
+    /// How far the picture of a raised arm moves in.
+    static let tuck: [String: CGPoint] = [
+        "Up": P(arms["Up"]!.paw.x - 74, arms["Up"]!.paw.y - 297), "Out": P(arms["Out"]!.paw.x - 61, arms["Out"]!.paw.y - 339),
+    ]
     /// The turn that puts another arm's paw where this one's is, so the pictures can be swapped unseen.
     private static func match(_ a: String, _ r: Double, _ b: String) -> Double {
         guard let from = arms[a], let to = arms[b] else { return 0 }
@@ -420,7 +431,7 @@ final class GardenShow {
         if d > 180 { d -= 360 } else if d < -180 { d += 360 }
         return d
     }
-    static let upFromHip = match("Hip", 0, "Up"), outFromHip = match("Hip", 0, "Out"), asking = 14.0
+    static let upFromRest = match("Down", 0, "Up"), outFromRest = match("Down", 0, "Out"), asking = 14.0
     static let outFromUp = match("Up", asking, "Out")
 
     private func core(_ t: Double) -> Pose {
@@ -470,20 +481,20 @@ final class GardenShow {
         m.blush = keys(t, [(2.0, 0), (2.2, 1), (2.35, 1), (2.6, 0.55)])
         if t >= 2.26 {
             m.arm = "Up"
-            m.armRot = mix(Self.upFromHip, Self.asking, soft(t, 2.26, 2.52)) + 4 * wobble(t - 2.52, 2.4, 6)
+            m.armRot = mix(Self.upFromRest, Self.asking, soft(t, 2.26, 2.52)) + 4 * wobble(t - 2.52, 2.4, 6)
         }
     }
 
     private func wait(_ u: Double, _ m: inout Pose) {
         m.blush = 0.55 + 0.45 * bump(u, 2.10, 3.10)
         switch u {
-        case ..<0.45: m.arm = "Up"; m.armRot = mix(Self.asking, Self.upFromHip, soft(u, 0, 0.45))
+        case ..<0.45: m.arm = "Up"; m.armRot = mix(Self.asking, Self.upFromRest, soft(u, 0, 0.45))
         case ..<3.22: m.armRot = 4 * wobble(u - 0.45, 2.2, 6)
         case ..<3.86:
             m.arm = "Out"
-            m.armRot = keys(u, [(3.22, Self.outFromHip), (3.42, -5), (3.52, 1), (3.62, -3), (3.86, Self.outFromHip)])
+            m.armRot = keys(u, [(3.22, Self.outFromRest), (3.42, -5), (3.52, 1), (3.62, -3), (3.86, Self.outFromRest)])
         case ..<5.30: m.armRot = 3 * wobble(u - 3.86, 2.2, 6)
-        default: m.arm = "Up"; m.armRot = mix(Self.upFromHip, Self.asking, soft(u, 5.30, 5.90))
+        default: m.arm = "Up"; m.armRot = mix(Self.upFromRest, Self.asking, soft(u, 5.30, 5.90))
         }
         m.rot = keys(u, [(0, 2), (0.30, 2), (0.80, 4), (1.30, 4), (1.60, 0), (3.20, 0), (3.45, 8), (3.62, 8), (3.95, 0), (5.30, 0), (5.90, 2)])
             + 3.5 * turn((u - 2.15) / 0.95) * bump(u, 2.15, 3.05)
@@ -515,7 +526,7 @@ final class GardenShow {
                 m.arm = "Out"
                 m.armRot = keys(lam, [(0.14, Self.outFromUp + 30), (0.22, -36), (0.30, -34), (0.46, Self.outFromUp)])
             } else if lam < 0.64 {
-                m.arm = "Up"; m.armRot = mix(Self.asking, Self.upFromHip, soft(lam, 0.46, 0.64))
+                m.arm = "Up"; m.armRot = mix(Self.asking, Self.upFromRest, soft(lam, 0.46, 0.64))
             } else { m.armRot = 4 * wobble(lam - 0.64, 2.2, 6) }
         }
         switch lam {
@@ -928,7 +939,7 @@ struct GardenArt {
     }
     static func mei(_ g0: GraphicsContext, _ m: GardenShow.Pose, coat: GojCoat, wear: [String], light: CGPoint, cool: Double) {
         let fur = coat.suffix, face = coat.lightFace ? "Light" : "", art = CGRect(x: 0, y: 0, width: 510, height: 540)
-        func draw(_ g: GraphicsContext, _ name: String, _ r: Double = 0, _ pivot: CGPoint = .zero, _ a: Double = 1) {
+        func draw(_ g: GraphicsContext, _ name: String, _ r: Double = 0, _ pivot: CGPoint = .zero, _ a: Double = 1, moved: CGPoint = .zero) {
             guard a > 0.001 else { return }
             var c = g
             c.opacity *= a
@@ -937,7 +948,7 @@ struct GardenArt {
                 c.rotate(by: .degrees(-r))
                 c.translateBy(x: -pivot.x, y: -pivot.y)
             }
-            c.draw(Image(name), in: art)
+            c.draw(Image(name), in: art.offsetBy(dx: moved.x, dy: moved.y))
         }
         var s = g0
         s.translateBy(x: m.x, y: m.shadowY)
@@ -961,9 +972,14 @@ struct GardenArt {
             }
             draw(g, "HomeRigArm" + fur, m.sun, P(340, 345))
             for piece in wear { draw(g, piece) }
-            draw(g, "HomeRigArmL" + m.arm + fur, m.armRot, GardenShow.pivot(m.arm), (1 - m.paw) * (1 - m.down))
+            let rest = m.arm == "Down"
+            // A raised arm's fur stops before the sunglasses.
+            var side = g
+            if !rest { side.clip(to: Path(CGRect(x: -200, y: -200, width: 372, height: 940))) }
+            draw(side, "HomeRigArmL" + m.arm + fur, m.armRot * (rest ? 1 - m.down : 1), GardenShow.pivot(m.arm), (1 - m.paw) * (rest ? 1 : 1 - m.down),
+                 moved: GardenShow.tuck[m.arm] ?? .zero)
             draw(g, "HomeRigArmLYawn" + fur, m.pawRot, GardenShow.pivot("Yawn"), m.paw)
-            draw(g, "HomeRigArmLDown" + fur, 0, .zero, m.down)
+            if !rest { draw(g, "HomeRigArmLDown" + fur, 0, .zero, m.down) }
             // The evening's shade on the fur, then the flower's light. Only where Mei is.
             l.blendMode = .sourceAtop
             let around = Path(CGRect(x: m.x - 180, y: m.y - 260, width: 360, height: 290))
@@ -1138,7 +1154,7 @@ struct KeptFlowers: View {
 struct GardenWarmUp: View {
     static func names(_ coat: GojCoat) -> [String] {
         let fur = coat.suffix, face = coat.lightFace ? "Light" : ""
-        return ["Tail", "EarL", "EarR", "BodyNoArm", "Arm", "ArmLHip", "ArmLUp", "ArmLOut", "ArmLYawn", "ArmLDown"].map { "HomeRig" + $0 + fur }
+        return ["Tail", "EarL", "EarR", "BodyNoArm", "Arm", "ArmLUp", "ArmLOut", "ArmLYawn", "ArmLDown"].map { "HomeRig" + $0 + fur }
             + ["EyesOpen", "EyesClosed", "EyesLookL", "EyesHappy", "EyesSparkle", "EyesWide", "EyesSquint", "EyesHalf", "EyesWink",
                "MouthSmall", "MouthW", "MouthO", "MouthOpen", "MouthYawn"].map { "HomeRig" + $0 + face }
             + ["HomeRigShadow", "FlowerGrain", "FlowerCalyx", "FlowerLeafL", "FlowerLeafR", "FlowerSeed", "FlowerMound", "FlowerTufts", "FlowerLove"]

@@ -51,7 +51,7 @@ Version 1.0 (build 2) has not been submitted to the App Store yet.
 xcodebuild -project adhdy.xcodeproj -scheme adhdy -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' build
 ```
 
-For the tests use the same line with `test`. There are 162 (numbers of 2026-12-25). The purchase test (`MeiPlusTests`) works on iOS 27, not on 26.5, and often hangs the first time on a simulator that was just started: stop it and run it again. Use a simulator of your own; others may belong to another chat.
+For the tests use the same line with `test`. There are 163 (numbers of 2026-12-25). The purchase test (`MeiPlusTests`) works on iOS 27, not on 26.5, and often hangs the first time on a simulator that was just started: stop it and run it again. Use a simulator of your own; others may belong to another chat.
 
 The owner's iPhone is 375 pt wide. Look at the paywall at that size: `-debug.open paywall -goj.plus.demo YES -debug.paywallPage 3 -debug.width 375 -debug.height 734`. Look at an iPhone SE too.
 
