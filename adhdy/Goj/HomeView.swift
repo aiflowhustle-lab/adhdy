@@ -5,105 +5,109 @@ import SwiftUI
 /// periwinkle page, then the day's title and the tiny things as calm, straight white cards grouped by
 /// time of day, each with a chunky check that turns green and "+5 paws". "Add a goal" ends the list.
 struct HomeView: View {
-    @EnvironmentObject private var store: HabitStore
+    @EnvironmentObject var store: HabitStore
     @ObservedObject private var plus = MeiPlus.shared      // redraws the "Plus" tag when it changes
     @EnvironmentObject private var nav: GojNav
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-    @State private var day = Calendar.current.startOfDay(for: Date())
+    @State var day = Calendar.current.startOfDay(for: Date())
     @State private var showAdd = false
     @State private var landing: UUID?                // a new goal whose card is still on its way here
-    @State private var spots = FrameBox()
+    @State var spots = FrameBox()
     @State private var pillBeat: [String: Int] = [:]
     @State private var editingHabit: Habit?
     @State private var showStreak = false
-    @State private var showJourney = false
+    @State var showJourney = false
     @State private var showMore = false
     @State private var showAllGoals = false
     @State private var showCloset = false
     @State private var showSettings = false
-    @State private var showPlus = false
-    @State private var showTaste = false            // Mei's gift of two days of Plus
+    @State var showPlus = false
+    @State var showTaste = false            // Mei's gift of two days of Plus
     @State private var closetOnSets = false
-    @State private var keepsake: KeepsakeGift?      // Mei brings the month's keepsake
+    @State var keepsake: KeepsakeGift?      // Mei brings the month's keepsake
     @State private var shelfOnKeepsakes = false
-    @State private var hadExtra = false             // the week, a keepsake or a gift: one a visit
-    @State private var extraWaited = false
-    @State private var nextTurn = 0
-    @State private var onHome = false
-    @State private var undoFor: Habit?              // the goal just ticked, while "Undo" shows
-    @State private var undoTurn = 0
-    @State private var peek: UUID?                  // Mei looks over this card
-    @State private var crouch = false
+    @State var hadExtra = false             // the week, a keepsake or a gift: one a visit
+    @State var extraWaited = false
+    @State var nextTurn = 0
+    @State var onHome = false
+    @State var undoFor: Habit?              // the goal just ticked, while "Undo" shows
+    @State var undoTurn = 0
+    @State var peek: UUID?                  // Mei looks over this card
+    @State var crouch = false
     @AppStorage(OutfitSet.seenKey) private var seenSet = ""
     @State private var wantsGoal = false        // the paywall was opened by "Add a goal"
     @State private var showJar = false
     // The day's first mood check-in (`DailyMood.swift` has the rule).
-    @ObservedObject private var daily = DailyMood.shared
-    @State private var dailyMood: DailyMoodShow?
-    @State private var moodLanded = 0           // the picked face reached its place beside "Today"
-    @State private var moodPaws = 0             // what that check-in earned, flown when Home is back
-    @State private var awayDays = 0
+    @ObservedObject var daily = DailyMood.shared
+    @State var dailyMood: DailyMoodShow?
+    @State var moodLanded = 0           // the picked face reached its place beside "Today"
+    @State var moodPaws = 0             // what that check-in earned, flown when Home is back
+    @State var awayDays = 0
     @State private var meiAwake = false     // woken up at night
-    @State private var toTop = 0
-    @State private var calmWait: Task<Void, Never>?
+    @State var toTop = 0
+    @State var calmWait: Task<Void, Never>?
     @State private var showGood = false
     @State private var showMood = false
-    @State private var showFocus = false
+    @State var showFocus = false
     @State private var focusHabit: Habit?
     @State private var focusMinutes = 10
-    @State private var openSteps: UUID?          // the habit showing its tiny steps
-    @Environment(\.requestReview) private var requestReview
+    @State var openSteps: UUID?          // the habit showing its tiny steps
+    @Environment(\.requestReview) var requestReview
     /// Asked once, after the 7-day streak moment closes: a good day, never in the middle of a task.
-    @AppStorage("goj.rating.asked") private var ratingAsked = false
-    @State private var shortcut: HomeShortcut?
+    @AppStorage("goj.rating.asked") var ratingAsked = false
+    @State var shortcut: HomeShortcut?
 
     /// Another screen is over Home, or the page is scrolled past the scene: everything that moves
     /// there stops until it can be seen again.
     @State private var scenePassed = false
-    private var coverUp: Bool {
+    var coverUp: Bool {
         showAdd || showAllGoals || editingHabit != nil || showStreak || showJourney || showCloset || showSettings
             || showJar || showGood || showMood || showFocus || recap != nil || moment != nil || dayDone != nil || dailyMood != nil || showPlus || showTaste || keepsake != nil
     }
 
     // Goj and the celebration
-    @State private var cheering = false
-    @State private var bounce = false
-    @State private var cheer: String?
-    @State private var confetti = 0
-    @State private var shownPaws: Int?           // holds the old number until the "+5" lands
-    @State private var shownTrip: Int?           // and the old trip, when that tick finished it
-    @State private var flyers: [PawFlyer] = []
-    @State private var pawLanded = 0                  // each "+5" that reaches the level bar
-    @State private var journeyFrom: CGRect?
-    @State private var journeyArrives = false             // opened by the tick that finished a trip
-    @State private var celebrationID = 0
-    @State private var moment: GojMoment?
-    @State private var dayDone: DayDoneShow?             // "Day done": the day's three, posted
-    @State private var recap: WeekRecap?
-    @State private var cheerFace: GojPet.Face = .cheer
-    @State private var playID = 0
-    @State private var playSteps: [(GojPet.Face, Double)] = []
-    @State private var greetedDay = 0.0          // start of the day Goj last said hello in this run
-    @AppStorage("goj.lastOpenDay") private var lastOpenDay = 0.0
+    @State var cheering = false
+    @State var bounce = false
+    @State var cheer: String?
+    @State var confetti = 0
+    @State var shownPaws: Int?           // holds the old number until the "+5" lands
+    @State var shownTrip: Int?           // and the old trip, when that tick finished it
+    @State var flyers: [PawFlyer] = []
+    @State var pawLanded = 0                  // each "+5" that reaches the level bar
+    @State var journeyFrom: CGRect?
+    @State var journeyArrives = false             // opened by the tick that finished a trip
+    @State var celebrationID = 0
+    @State var moment: GojMoment?
+    @State var dayDone: DayDoneShow?             // "Day done": the day's three, posted
+    @State var recap: WeekRecap?
+    @State var cheerFace: GojPet.Face = .cheer
+    @State var playID = 0
+    @State var playSteps: [(GojPet.Face, Double)] = []
+    @State var greetedDay = 0.0          // start of the day Goj last said hello in this run
+    @AppStorage("goj.lastOpenDay") var lastOpenDay = 0.0
 
     // Swing and jiggle: one start time per card / chain, so a new tap restarts instead of queueing.
     @State private var cardKicks: [UUID: Kick] = [:]
     @State private var chainKicks: [UUID: Kick] = [:]     // keyed by the card above the chain
     @State private var kickCounts: [String: Int] = [:]    // flips the direction on each trigger
 
+    #if DEBUG
+    @State var filmStep = 0
+    #endif
+
     static let space = "home"
 
     @State private var dayPart = DayPart.now
-    @State private var showSouvenirs = false
+    @State var showSouvenirs = false
     /// Goj's place on Home (owner's eight pictures, 2026-12-09): the cloud room or the cloud island.
     @AppStorage(HomePlace.key) private var placeName = HomePlace.room.rawValue
-    private var place: HomePlace { HomePlace(rawValue: placeName) ?? .room }
+    var place: HomePlace { HomePlace(rawValue: placeName) ?? .room }
     @State private var scrolledHome = false
     @State private var pillFade = 1.0            // the streak pill and the menu, gone before they reach the clock
 
-    private var cal: Calendar { Calendar.current }
-    private var isToday: Bool { cal.isDateInToday(day) }
+    var cal: Calendar { Calendar.current }
+    var isToday: Bool { cal.isDateInToday(day) }
     private var isPast: Bool { day < cal.startOfDay(for: Date()) }
     /// Yesterday can still be ticked (2026-12-21).
     private var canFix: Bool { store.canFix(day) }
@@ -440,7 +444,7 @@ struct HomeView: View {
 
     // MARK: Goj notices the day
 
-    private var isNight: Bool {
+    var isNight: Bool {
         #if DEBUG
         if UserDefaults.standard.string(forKey: "debug.gojGreet") == "night" { return true }
         if let part = UserDefaults.standard.string(forKey: "debug.dayPart") { return part == "night" }
@@ -449,192 +453,9 @@ struct HomeView: View {
         return h >= 22 || h < 5
     }
 
-    private func play(_ steps: [(GojPet.Face, Double)]) {
-        playSteps = steps
-        playID += 1
-    }
-
-    /// Once a day, a moment after Home shows: a yawn and stretch in the morning, a wave later,
-    /// open arms after two or more days away. At night he is asleep instead. Never guilt.
-    /// Goj coming back from the trip that just finished (or whose gift is still waiting).
-    private func tripMoment() -> GojMoment {
-        .trip(trips: store.tripIndex, stars: store.giftStars,
-              souvenir: (1...Souvenir.all.count).contains(store.tripIndex) ? Souvenir.all[store.tripIndex - 1] : nil)
-    }
-
-    /// The journey grows out of the paws bar; with the bar scrolled away it slides up like any page.
-    private func openJourney(arriving: Bool = false) {
-        let barFrame = spots["bar"] ?? .zero
-        let seen = barFrame.minY > 40 && barFrame.maxY < UIScreen.main.bounds.height - 60
-        journeyFrom = seen && !reduceMotion ? barFrame : nil
-        journeyArrives = arriving
-        var quiet = Transaction()
-        quiet.disablesAnimations = journeyFrom != nil
-        withTransaction(quiet) { showJourney = true }
-    }
-
-    /// The app was closed while Sit with Mei was running: back to the timer, or nobody could find it.
-    private func reopenFocus() {
-        guard store.focusSession != nil, !coverUp else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {      // after the opening screen has gone
-            if store.focusSession != nil, !coverUp, shortcut == nil { showFocus = true }
-        }
-    }
-
-    private func greet() {
-        awayDays = 0
-        let today = cal.startOfDay(for: Date())
-        guard greetedDay != today.timeIntervalSinceReferenceDate else { return }
-        greetedDay = today.timeIntervalSinceReferenceDate
-        let last = lastOpenDay > 0 ? Date(timeIntervalSinceReferenceDate: lastOpenDay) : nil
-        lastOpenDay = today.timeIntervalSinceReferenceDate
-        var away = last.map { cal.dateComponents([.day], from: $0, to: today).day ?? 0 } ?? 1
-        var morning = MeiLines.Part.now == .morning
-        #if DEBUG
-        switch UserDefaults.standard.string(forKey: "debug.gojGreet") {
-        case "back": away = 3
-        case "week": away = 8
-        case "morning": away = 1; morning = true
-        case "hello": away = 1; morning = false
-        default: break
-        }
-        #endif
-        awayDays = away
-        guard !isNight, away >= 1 else { return }
-
-        if away >= 7 {
-            // A week or more away: the hug gets its own screen.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { if isToday, moment == nil, !coverUp { moment = .hug } }
-            return
-        }
-        let steps = HomeHello.steps(away: away, morning: morning, asks: line == MeiMood.of().ask ? MeiMood.of().face : nil,
-                                    giftWaits: store.giftsReady > 0)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {      // after the opening screen has gone
-            guard isToday, !cheering, dailyMood == nil else { return }     // the mood check-in is a hello of its own
-            play(steps)
-            celebrationID += 1
-            let cid = celebrationID
-            cheer = line            // the visit's own line: nothing changes when the hello is over
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
-                guard cid == celebrationID else { return }
-                withAnimation(.easeInOut) { cheer = nil }
-            }
-        }
-    }
-
-    // MARK: The day's first mood check-in
-
-    /// One full screen for each opening: either the mood, or what else is due. `DailyMood.door` decides.
-    private func askMood(after wait: Double) {
-        #if DEBUG
-        if let film = FilmCue.name, !film.hasPrefix("mood") { return }
-        // `-debug.play moodday`: each cue is the next tap: close the big screen, the small card, the pick.
-        if FilmCue.name == "moodday" {
-            FilmCue.wait {
-                filmStep += 1
-                if moment != nil { moment = nil }
-                else if dailyMood != nil { NotificationCenter.default.post(name: DailyMoodView.filmTap, object: nil) }
-                else if daily.hasCard() { openMood(.home) }
-            }
-        }
-        #endif
-        let away = awayDays
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            var facts = DailyMood.Facts()
-            facts.shownOn = daily.shownOn
-            facts.checkedIn = store.moodToday != nil
-            facts.firstDay = cal.isDateInToday(store.startDate)
-            facts.bigOneDue = bigOneDue || away >= 7
-            facts.cameToDo = daily.cameToDo()
-            facts.busy = coverUp || cheering || cheer != nil || shortcut != nil || showSouvenirs || !isToday || !daily.isFresh()
-            facts.onBreak = store.breakUntil != nil
-            facts.active = UIApplication.shared.applicationState != .background
-            #if DEBUG
-            if UserDefaults.standard.string(forKey: "debug.gojMoment") != nil { facts.bigOneDue = true }
-            #endif
-            switch DailyMood.door(facts) {
-            case .full: openMood(SplashView.isUp ? .splash : .home)
-            case .card: inviteWhenCalm()
-            case .later, .none: break
-            }
-        }
-    }
-
-    /// Something with its own screen is waiting to be shown on this opening.
-    private var bigOneDue: Bool {
-        owesBig || extraDue || store.focusSession != nil
-    }
-
-    private func openMood(_ start: DailyMoodShow.Start) {
-        guard !coverUp else { return }
-        daily.markShown()
-        toTop += 1                  // Home's face and Mei have to be where the ending flies to
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            guard !coverUp else { return }
-            var quiet = Transaction()
-            quiet.disablesAnimations = true
-            withTransaction(quiet) { dailyMood = DailyMoodShow(start: start, button: spots["mood"], mei: spots["mei"]) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { daily.dropCard() }
-        }
-    }
-
-    /// The small card, once nothing has been open, playing or on its way for a moment. What was due
-    /// goes first; if it never comes (it can wait for a better time), the card stops waiting for it.
-    private func inviteWhenCalm() {
-        calmWait?.cancel()
-        calmWait = Task { @MainActor in
-            var calm = 0, waited = 0
-            while calm < 3 {
-                try? await Task.sleep(nanoseconds: 500_000_000)
-                guard !Task.isCancelled, store.moodToday == nil, daily.shownOn != HabitStore.dayKey(Date()) else { return }
-                waited += 1
-                let free = isToday && !coverUp && shortcut == nil && !showSouvenirs && !cheering && cheer == nil
-                    && UIApplication.shared.applicationState == .active
-                calm = free && (!bigOneDue || waited > 30) ? calm + 1 : 0
-            }
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { daily.showCard() }
-        }
-    }
-
-    /// At the pick: saved at once. Home already says Mei's line behind the moment; the paws wait.
-    private func savedMood(_ mood: Mood) {
-        shownPaws = store.paws
-        shownTrip = store.tripIndex
-        moodPaws = store.checkIn(mood)
-        celebrationID += 1
-        cheer = mood.line
-    }
-
-    /// The picked face has landed beside "Today" and Mei is back in place.
-    private func moodDone(_ mood: Mood?) {
-        var quiet = Transaction()
-        quiet.disablesAnimations = true
-        withTransaction(quiet) { dailyMood = nil }
-        hadExtra = true             // nothing else big right behind it
-        guard let mood else { return }
-        moodLanded += 1
-        say(mood.line, face: mood.homeFace, for: 3, spoken: false)
-        let cid = celebrationID
-        if moodPaws > 0, !mood.isHard, !reduceMotion { flyMoodPaws(cid) } else {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
-        }
-        if !mood.isHard { DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { tellWaitingFind() } }
-    }
-
-    /// "+5" from the face up to the level bar, as from a tick.
-    private func flyMoodPaws(_ cid: Int) {
-        fly(from: spots["mood"], amount: moodPaws, for: 0.8)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
-            guard cid == celebrationID else { return }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
-            pawLanded += 1
-            Haptics.tap()
-        }
-    }
-
     // MARK: Goj's line
 
-    private var line: String {
+    var line: String {
         if isToday { return store.idleLine(asleep: isNight && !meiAwake) }
         let list = store.habits(on: day)
         return HomeHello.line(past: isPast, planned: !list.isEmpty, canFix: canFix, wins: store.wins(on: day),
@@ -716,13 +537,13 @@ struct HomeView: View {
         .allowsHitTesting(!cheering)
     }
 
-    private func endLow() {
+    func endLow() {
         Haptics.tap()
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.endLowDay() }
     }
 
     /// Mei says a few words with a face, then goes back to the usual line.
-    private func say(_ words: String, face: GojPet.Face, for seconds: Double = 2.6, spoken: Bool = true) {
+    func say(_ words: String, face: GojPet.Face, for seconds: Double = 2.6, spoken: Bool = true) {
         celebrationID += 1
         let cid = celebrationID
         play([(face, min(seconds, 2.4))])
@@ -864,7 +685,7 @@ struct HomeView: View {
         }
     }
 
-    private func place(for habit: Habit) -> (at: CGPoint, spot: GoalSpot)? {
+    func place(for habit: Habit) -> (at: CGPoint, spot: GoalSpot)? {
         let spot = spot(of: habit.id)
         return spots[spot == .card ? habit.id.uuidString : spot.key].map { (CGPoint(x: $0.midX, y: $0.midY), spot) }
     }
@@ -883,7 +704,7 @@ struct HomeView: View {
         if !cheering { say(spot.words, face: .happy) }
     }
 
-    private func go(to d: Date) { withAnimation(.easeInOut(duration: 0.25)) { day = d } }
+    func go(to d: Date) { withAnimation(.easeInOut(duration: 0.25)) { day = d } }
 
     /// A quiet frosted pill on its own row, like "N more later".
     private func quietPill(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -986,7 +807,7 @@ struct HomeView: View {
         say(left == 1 ? "Nice. One step left." : "Nice. \(left) steps left.", face: .happy)
     }
 
-    private func kick(card id: UUID) {
+    func kick(card id: UUID) {
         guard !reduceMotion else { return }
         let k = nextKick("card-\(id)")
         cardKicks[id] = k
@@ -995,7 +816,7 @@ struct HomeView: View {
         }
     }
 
-    private func kick(chain id: UUID) {
+    func kick(chain id: UUID) {
         guard !reduceMotion else { return }
         let k = nextKick("chain-\(id)")
         chainKicks[id] = k
@@ -1020,7 +841,7 @@ struct HomeView: View {
     }
 
     /// With the free goals all in use this opens Mei Plus instead (the row says so with its tag).
-    private func addTapped() {
+    func addTapped() {
         if store.goalsFull { wantsGoal = true; showPlus = true } else { showAdd = true }
     }
 
@@ -1028,343 +849,6 @@ struct HomeView: View {
 
     private var emptyState: some View { EmptyDay(past: isPast, noGoals: store.habits.isEmpty, add: addTapped) }
 
-    // MARK: Ticking + celebration
-
-    #if DEBUG
-    /// `-debug.play tick|steps|low|day|goal`: does the taps by itself when `FilmCue` says so, to film the
-    /// motion (`tabs` is in `GojRootView`).
-    @State private var filmStep = 0
-    private func playForCamera() {
-        guard let name = FilmCue.name, !name.hasPrefix("mood"), name != "tabs", name != "me", name != "taste", name != "keepsake" else { return }
-        FilmCue.wait {
-            func at(_ t: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: run) }
-            switch name {
-            case "tick":
-                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
-                at(1) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { kick(card: h.id); tick(h) } }
-            case "steps":
-                if var h = store.currentBatch.first {
-                    if h.isDoneToday { store.toggle(h) }
-                    h = store.habits.first { $0.id == h.id } ?? h
-                    h.steps = ["Find the glass", "Fill it up", "Drink it"]
-                    store.update(h)
-                    for _ in 0..<2 { store.undoStep(h) }
-                    at(0.5) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { openSteps = h.id } }
-                }
-                for i in 0..<3 { at(1.5 + Double(i) * 1.3) { NotificationCenter.default.post(name: StepBox.filmTap, object: nil) } }
-            case "low":
-                for h in store.habits where h.isDoneToday { store.toggle(h) }
-                at(0.5) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.startLowDay() } }
-                at(2) { endLow() }
-            case "goal":        // each cue is a step: open, another area, an idea, "Add"
-                let step = filmStep % 4
-                filmStep += 1
-                if step == 0 { addTapped() } else { NotificationCenter.default.post(name: AddHabitView.filmTap, object: step) }
-            case "two":                         // two goals one second apart, the first one finishing a trip
-                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
-                store.openGifts()
-                store.addPaws(max(0, store.pawsPerTrip - store.paws - 5))
-                for i in 0..<2 { at(1 + Double(i)) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { kick(card: h.id); tick(h) } } }
-            case "undo":                        // a tick that finishes a trip, taken back two seconds later
-                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
-                store.openGifts()
-                store.addPaws(max(0, store.pawsPerTrip - store.paws - 5))
-                at(1) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { tick(h) } }
-                at(3) { undo() }
-            case "set":                         // all three, one after the other, then three more
-                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
-                for i in 0..<3 { at(1 + 1.4 * Double(i)) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { kick(card: h.id); tick(h) } } }
-                at(17) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.showNextSet() } }
-            case "journey": openJourney()       // the next cues are the journey's own
-            case "journeytrip":                 // one tick from the next place: the tick, the way there, the gift
-                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
-                store.openGifts()
-                store.addPaws(max(0, store.pawsPerTrip - store.paws - 5))
-                UserDefaults.standard.set(Double(store.tripIndex) + 0.55, forKey: JourneyView.seenKey)
-                at(1) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { kick(card: h.id); tick(h) } }
-            case "day":
-                at(0.5) { go(to: cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date()))!) }
-                at(2) { go(to: cal.startOfDay(for: Date())) }
-            default: break
-            }
-        }
-    }
-    #endif
-
-    private func tick(_ habit: Habit) {
-        let wasDone = habit.isDoneToday
-        let before = store.paws
-        let tripBefore = store.tripIndex
-        let totalBefore = store.pawsEver
-        let left = store.currentBatch.filter { !$0.isDoneToday }
-        let finishesSet = left.count == 1 && left[0].id == habit.id
-        var finishedTrip = false
-        if !wasDone {
-            // The bar and Mei's words hold still until the celebration changes them; without this the
-            // new trip's numbers and the next idle line flash for a frame.
-            shownPaws = before
-            shownTrip = tripBefore
-            if cheer == nil { cheer = line }
-        }
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
-            finishedTrip = store.toggle(habit)
-        }
-        if wasDone { return stopParty() }       // un-ticked: no party, and one that was on its way is off
-        // After the cheer: a dance and a proud pose for the whole set, the coin on a big streak day, or
-        // Mei's mood of the day, taken care of by the first tick.
-        let after = TickParty.faces(finishesSet: finishesSet, dayDoneNext: store.owedDayDone != nil, bigStreak: store.owedStreak() != nil,
-                                    helpsMei: store.tickHelpsMei, thanks: MeiMood.of().thanksFace, still: reduceMotion)
-        // What this tick really earned: 5 for the habit, more when it also finished a daily bonus.
-        let earned = store.pawsEver - totalBefore
-        celebrate(habit, pawsBefore: before, tripBefore: tripBefore, earned: max(earned, store.pawsPerHabit),
-                  bigger: finishedTrip, then: after,
-                  words: store.lowHabit?.id == habit.id ? "That's enough for today. It counts as a full day." : nil)
-    }
-
-    /// Everything a tick started stops: a wrong tap was taken back, or she is asked to sit down with you.
-    private func stopParty() {
-        Haptics.tap()
-        celebrationID += 1
-        undoFor = nil
-        peek = nil
-        flyers = []
-        withAnimation(.easeOut(duration: 0.2)) {
-            cheering = false
-            crouch = false
-            shownPaws = nil
-            shownTrip = nil
-            cheer = nil
-        }
-        play([(.lookDown, 0.8)])
-        if owesBig { showNext(after: 2) }
-    }
-
-    /// A habit done yesterday and ticked now: the usual cheer, and the streak it saved.
-    private func tickYesterday(_ habit: Habit) {
-        let wasDone = store.isDone(habit, on: day)
-        let first = store.wins(on: day) == 0
-        let before = store.paws, tripBefore = store.tripIndex, totalBefore = store.pawsEver
-        if !wasDone {
-            shownPaws = before
-            shownTrip = tripBefore
-            if cheer == nil { cheer = line }
-        }
-        var finishedTrip = false
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { finishedTrip = store.toggleYesterday(habit) }
-        if wasDone { return stopParty() }
-        let days = store.streak
-        celebrate(habit, pawsBefore: before, tripBefore: tripBefore,
-                  earned: max(store.pawsEver - totalBefore, store.pawsPerHabit), bigger: finishedTrip,
-                  words: first && days > 1 ? "Got it. Your streak is \(days) days." : "Got it. That counts.")
-    }
-
-    /// One chain, so the eye has one place to go at a time (2026-12-26; before, the card, the jump, the
-    /// confetti and the bowl all began at once): the card is ticked, the paws fly, Mei looks down and
-    /// crouches, they land, and then she jumps.
-    private func celebrate(_ habit: Habit, pawsBefore: Int, tripBefore: Int, earned: Int, bigger: Bool,
-                           then after: [(GojPet.Face, Double)] = [], words: String? = nil) {
-        celebrationID += 1
-        let cid = celebrationID
-        let flight = reduceMotion ? 0.0 : 0.8
-        // Worked out now, said when the paws land. A daily bonus is named, so the extra paws are felt.
-        let said = TickParty.words(tripDone: bigger, own: words, bonus: earned - store.pawsPerHabit, cheer: store.cheerLine())
-
-        Haptics.typeTick()
-        offerUndo(habit)
-        if !reduceMotion, !cheering {
-            play([(.lookDown, flight + 0.3)])
-            withAnimation(.easeOut(duration: 0.22).delay(flight - 0.3)) { crouch = true }
-        }
-
-        // "+5" floats from the check button up to the level bar, then the number changes.
-        shownPaws = pawsBefore
-        shownTrip = tripBefore
-        fly(from: spots["check-\(habit.id)"], amount: earned, for: flight)
-        DispatchQueue.main.asyncAfter(deadline: .now() + flight + 0.03) {
-            guard cid == celebrationID else { return }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
-            withAnimation(.easeInOut(duration: 0.25)) { cheer = said }
-            Haptics.success()
-            Chime.shared.play()
-            confetti += 1
-            cheerFace = [.cheer, .cheer2, .cheer3].filter { $0 != cheerFace }.randomElement() ?? .cheer
-            cheering = true
-            guard !reduceMotion else { return }
-            pawLanded += 1
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.45)) { bounce = true; crouch = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.5)) { bounce = false }
-            }
-            peekOver(habit)
-        }
-        // The day's three are posted right after her jump.
-        DispatchQueue.main.asyncAfter(deadline: .now() + flight + 0.65) {
-            if cid == celebrationID, isToday, !coverUp, store.owedDayDone != nil { postDay() }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + flight + 2.2) {
-            guard cid == celebrationID else { return }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { cheering = false }
-            guard !coverUp else { return }      // a find waits until Home is back (`tellWaitingFind`)
-            // A dot on the road was reached: Mei tells what was there, once the cheer is over.
-            let find = store.takeFind()
-            if let find { tell(find) }
-            let acts = (find == nil ? [] : [(GojPet.Face.surprised, 0.9)]) + after
-            if !acts.isEmpty { play(acts) }
-            // A find gets time to be read before the line goes back or a big moment opens.
-            DispatchQueue.main.asyncAfter(deadline: .now() + (find == nil ? 1.8 : 3.0)) {
-                guard cid == celebrationID else { return }
-                withAnimation(.easeInOut) { cheer = nil }
-                showNext(after: 0.1)
-            }
-        }
-    }
-
-    /// A pill of paws from a place on the screen to the bar's paw.
-    private func fly(from: CGRect?, amount: Int, for seconds: Double) {
-        guard let from, let to = spots["paw"] else { return }
-        let page = spots["page"]?.origin ?? .zero
-        let f = PawFlyer(from: CGPoint(x: from.midX - page.x, y: from.midY - page.y),
-                      to: CGPoint(x: to.midX - page.x, y: to.midY - page.y), amount: amount)
-        flyers.append(f)
-        DispatchQueue.main.async {
-            withAnimation(.linear(duration: max(seconds, 0.01))) {      // its curves are in `PawFlight`
-                if let i = flyers.firstIndex(where: { $0.id == f.id }) { flyers[i].landed = true }
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 0.05) { flyers.removeAll { $0.id == f.id } }
-    }
-
-    /// "Undo" stays for six seconds after a tick.
-    private func offerUndo(_ habit: Habit) {
-        undoTurn += 1
-        let turn = undoTurn
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { undoFor = habit }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
-            if turn == undoTurn { withAnimation(.easeOut(duration: 0.25)) { undoFor = nil } }
-        }
-    }
-
-    private func undo() {
-        guard let habit = undoFor.flatMap({ h in store.habits.first { $0.id == h.id } }), store.isDone(habit, on: day) else { return undoFor = nil }
-        kick(card: habit.id)
-        if isToday { tick(habit) } else { tickYesterday(habit) }
-    }
-
-    /// Scrolled down, her jump can't be seen: she looks over the card that was ticked.
-    private func peekOver(_ habit: Habit) {
-        guard let mei = spots["mei"], mei.midY < Phone.top + 40 else { return }
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.66)) { peek = habit.id }
-        let cid = celebrationID
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.7) {
-            if cid == celebrationID { withAnimation(.easeIn(duration: 0.22)) { peek = nil } }
-        }
-    }
-
-    private func tell(_ find: RoadFind) {
-        Haptics.tap()
-        withAnimation(.easeInOut(duration: 0.25)) { cheer = find.line }
-        UIAccessibility.post(notification: .announcement, argument: find.line)
-    }
-
-    /// A find reached away from Home (a mood check-in, a focus round, a Lucky Paw card, the widget)
-    /// is told a moment after Home can be seen again.
-    private func tellWaitingFind() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            guard store.freshFind != nil, !coverUp, !cheering, cheer == nil, isToday,
-                  let find = store.takeFind() else { return }
-            celebrationID += 1
-            let cid = celebrationID
-            tell(find)
-            play([(.surprised, 1.2)])
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
-                guard cid == celebrationID else { return }
-                withAnimation(.easeInOut) { cheer = nil }
-            }
-        }
-    }
-
-    /// What Home still owes, one after the other, once nothing is open, playing or on its way: the day's three
-    /// posted, a trip's arrival, a big streak day, a fresh start, the first goal. The store works out what is
-    /// owed (2026-12-26), so a second quick tick, another screen or a closed app never loses one, a goal done
-    /// in Sit with Mei or on the widget gets its moment too, and un-ticking takes it back.
-    private func showNext(after wait: Double = 1.2) {
-        nextTurn += 1
-        let turn = nextTurn
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            guard turn == nextTurn, onHome, isToday, !coverUp, shortcut == nil, !showSouvenirs,
-                  UIApplication.shared.applicationState == .active else { return }
-            guard owesBig || extraDue else { return }
-            guard !cheering, cheer == nil, store.freshFind == nil else { return showNext(after: 0.8) }
-            if let next = HomeDebt.next(store) {
-                pay(next)
-            } else if !extraWaited {
-                extraWaited = true                      // a breath after everything else
-                showNext(after: 1.6)
-            } else { showExtra() }
-        }
-    }
-
-    private func pay(_ debt: HomeDebt) {
-        switch debt {
-        case .dayDone: postDay()
-        case .arrival:
-            if store.tripIndex <= Souvenir.all.count, !reduceMotion, !UIAccessibility.isVoiceOverRunning {
-                store.arrivalWasShown()
-                openJourney(arriving: true)         // Mei is seen getting there, then the gift
-            } else { moment = tripMoment() }
-        case .streak(let days): moment = .streak(days)
-        case .freshStart: moment = .freshStart
-        case .firstTick: moment = .firstHabit
-        }
-    }
-
-    private var owesBig: Bool { HomeDebt.next(store) != nil }
-
-    private func postDay() {
-        guard let first = store.owedDayDone else { return }
-        store.dayDoneWasShown()
-        var quiet = Transaction()
-        quiet.disablesAnimations = true
-        withTransaction(quiet) { dayDone = DayDoneShow(habits: first) }
-    }
-
-    /// The week, the month's keepsake and Mei's gift of two days: one of them for each opening, and never
-    /// before the day's first goal is done.
-    private var extraDue: Bool { !hadExtra && HomeExtra.next(store) != nil }
-
-    private func showExtra() {
-        guard !hadExtra, let extra = HomeExtra.next(store) else { return }
-        hadExtra = true
-        switch extra {
-        case .week(let due):
-            store.markRecapSeen(due)
-            recap = due
-        case .keepsake(let month): keepsake = KeepsakeGift(id: month)
-        case .taste: showTaste = true
-        }
-    }
-
-    /// Mei Plus shows itself at most twice, ever, after a streak celebration (`PlusOffer`). If anything
-    /// else has come up by then, it waits for another streak day.
-    private func offerPlus(streak: Int) {
-        guard PlusOffer.isDue(streak: streak, store: store) else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-            guard isToday, !coverUp, shortcut == nil, !showSouvenirs, store.owedStreak() == nil,
-                  UIApplication.shared.applicationState == .active else { return }
-            PlusOffer.countOffer()
-            showPlus = true
-        }
-    }
-
-}
-
-extension HomeView {
-    /// Apple's own rating card (iOS shows it at most three times a year and may skip it).
-    func askForRating() {
-        guard !ratingAsked else { return }
-        ratingAsked = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { requestReview() }
-    }
 }
 
 // MARK: - Shortcuts
