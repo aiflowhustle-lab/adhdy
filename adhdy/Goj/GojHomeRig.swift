@@ -29,6 +29,14 @@ struct GojHomeRig: View {
         case yawn, stretch, sleep, rest, surprised, point, miss
         /// A paw at the mouth and a small rock (the welcome, 2026-12-22); goes with `blush`.
         case shy
+        /// The small arm is up; the sunglasses are up.
+        var up: Bool {
+            switch self {
+            case .cheer, .dance, .streak, .wave, .stretch: return true
+            default: return false
+            }
+        }
+        var high: Bool { self == .cheer(1) || self == .dance }
         var glad: Bool {
             switch self {
             case .cheer, .dance, .streak, .wave, .miss: return true
@@ -50,6 +58,8 @@ struct GojHomeRig: View {
     var coat: GojCoat? = nil
     /// Draws no arms (and so no sunglasses): Sit with Mei puts its own typing paws on top (pack 24).
     var noArms = false
+    /// In bed the tail is under the blanket.
+    var noTail = false
     /// Home's slow breathing (2% taller every 4.8 s), drawn with the same frames as the rest of Mei.
     var breathes = false
     /// A small frown in place of the act's own mouth (the Stressed and Sad moods).
@@ -68,14 +78,18 @@ struct GojHomeRig: View {
     @State private var happyAt: Date?       // when the happy wag began
     @State private var calmAt: Date?        // when it ended
     @State private var actAt: Date?         // when the act began
+    @State private var before: Act = .stand // what it was before
     @State private var blushAt: Date?       // when the blush came or went
+
+    private static let lower = 0.15
 
     private var live: Bool { moving && !reduceMotion && !covered }
     private var glad: Bool { happy || act.glad }
 
     var body: some View {
         TimelineView(Beat(fps: 30, paused: !live)) { timeline in
-            figure(at: timeline.date)
+            // The parts change at once: inside an animation two pairs of sunglasses showed, one fading in.
+            figure(at: timeline.date).transaction { $0.animation = nil }
         }
         // The sway always starts from the resting picture, so coming back from another pose is smooth.
         .onChange(of: moving) { _, on in if on { start = Date() } }
@@ -84,7 +98,7 @@ struct GojHomeRig: View {
         .onChange(of: glad) { _, on in
             if on { happyAt = Date(); calmAt = nil } else { calmAt = Date() }
         }
-        .onChange(of: act) { _, _ in actAt = Date() }
+        .onChange(of: act) { old, _ in before = old; actAt = Date() }
         .onChange(of: blush) { _, _ in blushAt = Date() }
         .onAppear { start = Date(); if glad { happyAt = Date() } }
     }
@@ -115,7 +129,12 @@ struct GojHomeRig: View {
 
         // The act: seconds into it (`u`), how far the arms have swung up (`rise`, with a little
         // overshoot), and `k`, which switches every back-and-forth off when he must hold still.
-        let u = live ? (actAt.map { now.timeIntervalSince($0) } ?? 10) : 10
+        var u = live ? (actAt.map { now.timeIntervalSince($0) } ?? 10) : 10
+        // Raised arms come down before the next pose's pictures take over (2026-12-26).
+        var act = self.act, fall = 0.0
+        if live, before.high && !act.high || before.up && !act.up {
+            if u < Self.lower { act = before; fall = u / Self.lower; u = 1 } else { u -= Self.lower }
+        }
         let k = live ? 1.0 : 0.0
         let rise = Keyframes.value(min(1, u / 0.3), [(0, 0), (0.6, 1.1), (0.82, 0.97), (1, 1)])
         var left = "Down", right = "Arm"           // which arm pictures
@@ -198,6 +217,10 @@ struct GojHomeRig: View {
             rightTurn = (1 - rise) * -55 - k * 6 * wave(u, 0.5)
             hop = k * 8 * abs(wave(u, 0.5)) * max(0, 1 - u / 1.5)
         }
+        if fall > 0 {
+            if act.up { leftTurn += (-60 - leftTurn) * fall * fall }
+            if act.high { rightTurn += (70 - rightTurn) * fall * fall }
+        }
         if breathes { tall *= 1 + 0.01 * (1 - cos(t / 4.8 * 2 * .pi)) }
         let tailTurn = tail * calm
         let blushed = live ? min(1, (blushAt.map { now.timeIntervalSince($0) } ?? 10) / 0.35) : 1
@@ -211,13 +234,13 @@ struct GojHomeRig: View {
         return ZStack {
             if shadow { part("HomeRigShadow").scaleEffect(1 - hop / 120, anchor: at(215, 520)) }
             ZStack {
-                part("HomeRigTail" + fur).rotationEffect(.degrees(tailTurn), anchor: at(345, 440))
+                if !noTail { part("HomeRigTail" + fur).rotationEffect(.degrees(tailTurn), anchor: at(345, 440)) }
                 if let coin {
                     // Above his raised paw and behind it, so the paw holds its lower edge.
                     part("HomeRigCoin")
                         .scaleEffect(x: coin.scale * coin.flip, y: coin.scale, anchor: at(39, 268))
                         .rotationEffect(.degrees(leftTurn), anchor: at(88, 338))
-                        .modifier(Lift(px: 34 + coin.bob))      // the chubby raised arm ends by his cheek (pack 22)
+                        .modifier(Lift(px: 74 + coin.bob, dx: -26))      // clear of the head, over the paw
                 }
                 part("HomeRigBodyNoArm" + fur)
                 if ownMoon, let moon { part("HomeRigMoon").rotationEffect(.degrees(moon), anchor: at(63, 80)) }
@@ -251,8 +274,9 @@ struct GojHomeRig: View {
     /// Moves a part up by pixels of the 510 x 540 canvas, whatever size it is drawn at.
     private struct Lift: ViewModifier {
         var px: Double
+        var dx = 0.0
         func body(content: Content) -> some View {
-            content.visualEffect { view, proxy in view.offset(y: -px * proxy.size.height / 540) }
+            content.visualEffect { view, proxy in view.offset(x: dx * proxy.size.height / 540, y: -px * proxy.size.height / 540) }
         }
     }
 

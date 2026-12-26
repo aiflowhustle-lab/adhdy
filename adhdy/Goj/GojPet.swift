@@ -159,9 +159,11 @@ struct GojPet: View {
         ZStack {
             ForEach(worn.filter { $0.slot == .floor }) { Image($0.layer).resizable().scaledToFit() }
             // On the rig his clothes are part of the figure, so they tilt and hop with him.
+            if shown == .sleep { MeiInBed(moving: active) } else {
             GojHomeRig(eyes: rigEyes, act: rigAct, wear: worn.filter { $0.slot != .floor }.map(\.layer),
                        happy: shown == .happy || shown == .wink, earTwitch: earFlicks,
                        moving: active, breathes: true)
+            }
         }
         .compositingGroup()       // one figure: Home's shadow falls behind him, not from part to part
     }

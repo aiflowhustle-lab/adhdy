@@ -27,7 +27,16 @@ struct HomeView: View {
     @State private var closetOnSets = false
     @State private var keepsake: KeepsakeGift?      // Mei brings the month's keepsake
     @State private var shelfOnKeepsakes = false
-    @State private var gaveGift = false             // one gift a visit
+    @State private var hadExtra = false             // the week, a keepsake or a gift: one a visit
+    @State private var extraWaited = false
+    @State private var nextTurn = 0
+    @State private var onHome = false
+    @State private var undoFor: Habit?              // the goal just ticked, while "Undo" shows
+    @State private var undoTurn = 0
+    @State private var peek: UUID?                  // Mei looks over this card
+    @State private var stroll: MeiStroll?
+    @State private var playsUntil = Date.distantPast
+    @State private var crouch = false
     @AppStorage(OutfitSet.seenKey) private var seenSet = ""
     @State private var wantsGoal = false        // the paywall was opened by "Add a goal"
     @State private var showJar = false
@@ -68,17 +77,12 @@ struct HomeView: View {
     @State private var shownTrip: Int?           // and the old trip, when that tick finished it
     @State private var flyers: [Flyer] = []
     @State private var pawLanded = 0                  // each "+5" that reaches the level bar
-    @State private var buttonFrames: [UUID: CGRect] = [:]
-    @State private var counterFrame: CGRect = .zero
-    @State private var barFrame: CGRect = .zero           // the paws bar on the screen: the journey opens out of it
     @State private var journeyFrom: CGRect?
     @State private var journeyArrives = false             // opened by the tick that finished a trip
     @State private var celebrationID = 0
     @State private var moment: GojMoment?
     @State private var dayDone: DayDoneShow?             // "Day done": the day's three, posted
-    @AppStorage("goj.dayDone.day") private var dayDoneDay = ""
     @State private var recap: WeekRecap?
-    @AppStorage("goj.moment.firstHabit") private var sawFirstHabit = false
     @State private var cheerFace: GojPet.Face = .cheer
     @State private var playID = 0
     @State private var playSteps: [(GojPet.Face, Double)] = []
@@ -121,7 +125,7 @@ struct HomeView: View {
                             .transition(reduceMotion ? .opacity : .scale(scale: 0.86, anchor: .top).combined(with: .opacity))
                     }
                     board
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, 24)
                 }
                 .frame(maxWidth: 560)                    // big phones and iPad keep a calm column
                 .frame(maxWidth: .infinity)
@@ -158,8 +162,8 @@ struct HomeView: View {
                 .animation(.easeOut(duration: 0.15), value: scrolledHome)
         }
         .overlay { flyerLayer }
-        .onPreferenceChange(PawButtonFrames.self) { buttonFrames = $0 }
-        .onPreferenceChange(CounterFrame.self) { counterFrame = $0 }
+        .task { await strollLoop() }
+        .onDisappear { onHome = false }
         .fullScreenCover(isPresented: $showAdd) {
             // "Can't pick?" closes the sheet and opens Quests (the wheel or the Lucky Paw card).
             AddHabitView(onSpin: { nav.go(.wheel) }, home: .init(add: addGoal, place: place, landed: goalLanded)).environmentObject(store)
@@ -230,16 +234,22 @@ struct HomeView: View {
                     if days >= 7, !ratingAsked { askForRating() } else { offerPlus(streak: days) }
                 }
             })
-            .onAppear { if case .streak(let days) = m { store.streakWasShown(days) } }
+            .onAppear {
+                switch m {
+                case .streak(let days): store.streakWasShown(days)
+                case .trip: store.arrivalWasShown()
+                case .freshStart: store.freshStartWasShown()
+                case .firstHabit: store.firstTickWasShown()
+                default: break
+                }
+            }
         }
         .onAppear {
             greet()
             askMood(after: 0.7)         // while the opening logo is still there: Mei comes out of it
-            offerRecap()
             tellWaitingFind()
-            showWaitingStreak()
-            giveKeepsake()
-            giveTaste()
+            onHome = true
+            showNext(after: 3)
             reopenFocus()
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.recap") { recap = store.weekSoFar }
@@ -258,11 +268,10 @@ struct HomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             greet()
             askMood(after: 0.4)         // a tap on a reminder or the widget arrives before this
-            offerRecap()
             tellWaitingFind()
-            showWaitingStreak()
-            giveKeepsake()
-            giveTaste()
+            hadExtra = false
+            extraWaited = false
+            showNext(after: 3)
             withAnimation(.easeInOut(duration: 0.6)) { dayPart = .now }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
@@ -270,8 +279,11 @@ struct HomeView: View {
         }
         .onChange(of: store.currentBatch.map(\.id)) { showMore = false }
         .onChange(of: day) { openSteps = nil }
-        .onChange(of: plus.onSale) { giveTaste() }      // the prices can arrive after Home did
-        .onChange(of: coverUp) { if !coverUp { tellWaitingFind(); showWaitingStreak(); giveKeepsake(after: 2); giveTaste(after: 2.5) } }
+        .onChange(of: day) { undoFor = nil }
+        .onChange(of: plus.onSale) { showNext(after: 6) }      // the prices can arrive after Home did
+        .onChange(of: coverUp) {
+            if coverUp { stroll = nil } else { tellWaitingFind(); showNext() }
+        }
     }
 
     // MARK: Top: status card, scene
@@ -294,7 +306,7 @@ struct HomeView: View {
             .accessibilityHint("Opens your streak calendar")
             .accessibilityAddTraits(.isButton)
             // Beside the menu, not at the left: with the shorter wall the pieces over the window hang there.
-            .padding(.trailing, 62)
+            .padding(.trailing, 64)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.top, 6)                  // the streak stays at the top (owner, 2026-12-09)
             // The owner's menu icon at the top right opens Settings (2026-12-11).
@@ -303,16 +315,15 @@ struct HomeView: View {
                     Haptics.tap()
                     showSettings = true
                 } label: {
-                    Image("icon-menu")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 33, height: 33)   // bare on the wall; 28 first, then "a little bit" more (owner, 2026-12-11)
+                    // Bare on the wall, as the owner wanted; three plain bars since 2026-12-26, because the
+                    // icon's pale lines could hardly be seen in the morning and at sunset.
+                    MenuBars()
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
                 .accessibilityLabel("Settings")
-                .padding(.trailing, 14)
+                .padding(.trailing, 15)
                 .padding(.top, 6)
             }
             // Gone before it reaches the clock, so no slice of the menu icon stays there (2026-12-23).
@@ -322,27 +333,25 @@ struct HomeView: View {
             .zIndex(1)
             scene
                 .frame(height: Self.sceneHeight)
-                .padding(.top, Self.roomAir)   // upper wall or high sky, so Goj stands near the middle
+                .padding(.top, Self.roomAir(typeSize))   // upper wall or high sky, so Goj stands near the middle
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            levelBar
-                .padding(.top, 4)                // on the plain floor, clear of the rug
-                .padding(.bottom, 4)
             meiWords(cheer ?? line)
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                // The floor behind it changes with the hour: neither white nor navy reads on all of them.
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.pill))
-                .padding(.horizontal, 14)
+                .padding(.top, UpBubble.tail)
+                // Her words, not another bar (2026-12-26): a white bubble pointing up at her.
+                .background(UpBubble().fill(Color.white))
+                .padding(.horizontal, 24)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .id(cheer ?? line)
                 // The old words are gone before the new ones show, so two lines never mix.
                 .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
                                         removal: .opacity.animation(.easeOut(duration: 0.1))))
                 .accessibilityLabel("\(MeiName.shown) says: \(cheer ?? line)")
-        }
-        .overlay {
-            ConfettiBurst(trigger: confetti)
-                .allowsHitTesting(false)
+            levelBar
+                .padding(.top, 10)
+                .padding(.bottom, 4)
         }
     }
 
@@ -362,15 +371,16 @@ struct HomeView: View {
         HStack(spacing: 6) {
             SoftPaw().fill(Theme.action).frame(width: 16, height: 16)
             Text(store.streakWords)
-                .font(Theme.font(14, .heavy, scales: false))
+                .font(Theme.font(14, .heavy))
                 .foregroundStyle(Theme.ink)
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .heavy))
                 .foregroundStyle(Theme.ink)
         }
         .padding(.horizontal, 12)
-        .frame(height: 32)
-        .background(Capsule().fill(Theme.pill))
+        .frame(minHeight: 32)
+        .background(Capsule().fill(Theme.periWash))         // solid: the lantern's cord showed through it
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(store.streakWords)
         .accessibilityAddTraits(.isHeader)
@@ -383,6 +393,9 @@ struct HomeView: View {
         let cost = Trip.cost(trip)
         let value = shownPaws ?? store.paws
         let fraction = min(1, CGFloat(value) / CGFloat(cost))
+        // What the paws are for, in words (2026-12-26): how many are left, and where they lead.
+        let left = max(0, cost - value)
+        let next = Souvenir.all.indices.contains(trip) ? Souvenir.all[trip].place : "a gift"
         return HStack(spacing: 8) {
           // The bar opens Goj's journey: the same paws, as a walk on the map.
           Button {
@@ -411,12 +424,11 @@ struct HomeView: View {
                 }
                 .frame(height: 14)
                 HStack(spacing: 3) {
-                    Text("\(value) of \(cost) paws")
-                        .font(Theme.font(14, .heavy, scales: false))
+                    Text("\(left)")
+                        .font(Theme.font(14, .heavy))
                         .foregroundStyle(Theme.ink)
-                        .fixedSize()
                         .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(value)))
+                        .contentTransition(.numericText(value: Double(left)))
                     Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
                         .foregroundStyle(Theme.paw)
                         .frame(width: 15, height: 15)
@@ -426,10 +438,13 @@ struct HomeView: View {
                             SpringKeyframe(1.7, duration: 0.14, spring: .snappy)
                             SpringKeyframe(1.0, duration: 0.4, spring: .bouncy)
                         }
-                        .background(GeometryReader { p in
-                            Color.clear.preference(key: CounterFrame.self, value: p.frame(in: .named(Self.space)))
-                        })
+                        .remembers("paw", in: spots)
+                    Text("to \(next)")
+                        .font(Theme.font(14, .heavy))
+                        .foregroundStyle(Theme.ink)
                 }
+                .fixedSize()
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
             .padding(.horizontal, 14)
             .frame(height: 40)                   // medium: was 32 tall in a 270 pt row (owner, 2026-12-11)
@@ -443,9 +458,9 @@ struct HomeView: View {
             .padding(.vertical, -2)
           }
           .buttonStyle(PressScale())
-          .readFrame { barFrame = $0 }
+          .remembers("bar", in: spots)
           .accessibilityElement(children: .ignore)
-          .accessibilityLabel("\(store.paws) of \(store.pawsPerTrip) paws to \(store.nextPlace ?? "the next trip")")
+          .accessibilityLabel("\(store.pawsPerTrip - store.paws) paws to \(store.nextPlace ?? "the next gift")")
           .accessibilityHint("Opens \(MeiName.shown)'s journey")
 
             Button {
@@ -476,7 +491,7 @@ struct HomeView: View {
             .buttonStyle(PressScale())
             .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: \(MeiName.shown)'s closet\(newSet.map { ". New outfit: \($0.name)" } ?? "")")
         }
-        .frame(width: 330)
+        .padding(.horizontal, 24)            // the same edges as the cards under it
     }
 
     /// This month's outfit, until its tab in the closet was looked at once.
@@ -489,7 +504,10 @@ struct HomeView: View {
     static let sceneHeight: CGFloat = 172
     /// The wall or sky between the streak pill and the scene. Goals come first (2026-12-23): only as much
     /// as leaves three of them whole above the tab bar (two on a small phone); it was 146 and 98.
-    static let roomAir: CGFloat = Phone.small ? 60 : min(110, max(58, UIScreen.main.bounds.height - 802))
+    static let roomAir: CGFloat = Phone.small ? 38 : min(104, max(40, UIScreen.main.bounds.height - 808))
+    /// With the largest text sizes the words need the room more.
+    static func roomAir(_ size: DynamicTypeSize) -> CGFloat { size.isAccessibilitySize ? 6 : roomAir }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var scene: some View {
         GeometryReader { geo in
@@ -528,12 +546,19 @@ struct HomeView: View {
                     .accessibilityLabel("Souvenir shelf")
                 }
 
+                // Behind her, so no piece crosses her face.
+                ConfettiBurst(trigger: confetti)
+                    .frame(width: w, height: 330)
+                    .position(x: w / 2, y: 70)
+                    .allowsHitTesting(false)
+
                 // Mei's mood of the day: its props beside Mei (pack 25), today only, not at night.
                 if isToday && !isNight && !store.today.isEmpty {
-                    MoodProps(mood: MeiMood.of(), met: store.doneTodayCount > 0)
+                    // The bowl fills, the yarn rolls: when the paws are there, not at the tap.
+                    MoodProps(mood: MeiMood.of(), met: moodMet, hidden: stroll?.kind == .yarn)
                         .frame(width: Self.gojSize.width, height: Self.gojSize.height)
                         .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
-                        .animation(.spring(response: 0.45, dampingFraction: 0.7), value: store.doneTodayCount > 0)
+                        .animation(.spring(response: 0.45, dampingFraction: 0.7), value: moodMet)
                 }
                 GojPet(cheering: cheering, cheerFace: cheerFace, playID: playID, playSteps: playSteps,
                        sleepy: isToday && isNight,
@@ -542,14 +567,27 @@ struct HomeView: View {
                        onWake: { meiAwake = $0 },
                        wearing: store.worn)
                     .shadow(color: Theme.periShadow, radius: 10, x: 0, y: 8)
+                    .scaleEffect(x: crouch ? 1.03 : 1, y: crouch ? 0.93 : 1, anchor: .bottom)
                     .offset(y: bounce ? -18 : 0)
                     .frame(width: Self.gojSize.width, height: Self.gojSize.height)
                     .remembers("mei", in: spots)
-                    .opacity(dailyMood == nil ? 1 : 0)      // Mei is up there, asking
+                    .opacity(dailyMood == nil && stroll == nil ? 1 : 0)      // Mei is up there, asking, or away on a walk
+                    .transformEnvironment(\.stageCovered) { if stroll != nil { $0 = true } }
                     .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
+                if let stroll {
+                    MeiStrollView(stroll: stroll, wear: store.worn.clothes,
+                                  floor: store.worn.filter { $0.slot == .floor }.map(\.layer),
+                                  yarn: stroll.kind != .yarn ? nil : moodMet ? "MoodYarnRolled" : "MoodYarn",
+                                  size: Self.gojSize,
+                                  middle: CGPoint(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2))
+                        .transition(.identity)
+                }
             }
         }
     }
+
+    /// The day's first goal took care of Mei's mood, and its paws have arrived.
+    private var moodMet: Bool { store.doneTodayCount > (shownPaws != nil && store.doneTodayCount == 1 ? 1 : 0) }
 
     // MARK: Goj notices the day
 
@@ -565,6 +603,7 @@ struct HomeView: View {
     private func play(_ steps: [(GojPet.Face, Double)]) {
         playSteps = steps
         playID += 1
+        playsUntil = Date().addingTimeInterval(steps.reduce(0.5) { $0 + $1.1 })
     }
 
     /// Once a day, a moment after Home shows: a yawn and stretch in the morning, a wave later,
@@ -577,23 +616,13 @@ struct HomeView: View {
 
     /// The journey grows out of the paws bar; with the bar scrolled away it slides up like any page.
     private func openJourney(arriving: Bool = false) {
+        let barFrame = spots["bar"] ?? .zero
         let seen = barFrame.minY > 40 && barFrame.maxY < UIScreen.main.bounds.height - 60
         journeyFrom = seen && !reduceMotion ? barFrame : nil
         journeyArrives = arriving
         var quiet = Transaction()
         quiet.disablesAnimations = journeyFrom != nil
         withTransaction(quiet) { showJourney = true }
-    }
-
-    /// The week's recap, once, a moment after Home shows and only if nothing else is up.
-    private func offerRecap() {
-        guard store.recapDue != nil else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            guard isToday, !coverUp, shortcut == nil, !cheering,
-                  let due = store.recapDue else { return }
-            store.markRecapSeen(due)
-            recap = due
-        }
     }
 
     /// The app was closed while Sit with Mei was running: back to the timer, or nobody could find it.
@@ -693,8 +722,7 @@ struct HomeView: View {
 
     /// Something with its own screen is waiting to be shown on this opening.
     private var bigOneDue: Bool {
-        store.owedStreak() != nil || store.recapDue != nil || store.owedKeepsake() != nil
-            || store.focusSession != nil || PlusTaste.isDue(store: store)
+        owesBig || extraDue || store.focusSession != nil
     }
 
     private func openMood(_ start: DailyMoodShow.Start) {
@@ -742,7 +770,7 @@ struct HomeView: View {
         var quiet = Transaction()
         quiet.disablesAnimations = true
         withTransaction(quiet) { dailyMood = nil }
-        gaveGift = true             // nothing else big right behind it
+        hadExtra = true             // nothing else big right behind it
         guard let mood else { return }
         moodLanded += 1
         say(mood.line, face: mood.homeFace, for: 3, spoken: false)
@@ -755,18 +783,7 @@ struct HomeView: View {
 
     /// "+5" from the face up to the level bar, as from a tick.
     private func flyMoodPaws(_ cid: Int) {
-        let page = spots["page"]?.origin ?? .zero
-        if let from = spots["mood"], counterFrame != .zero {
-            let f = Flyer(from: CGPoint(x: from.midX - page.x, y: from.midY - page.y),
-                          to: CGPoint(x: counterFrame.midX, y: counterFrame.midY), amount: moodPaws)
-            flyers.append(f)
-            DispatchQueue.main.async {
-                withAnimation(.linear(duration: 0.8)) {
-                    if let i = flyers.firstIndex(where: { $0.id == f.id }) { flyers[i].landed = true }
-                }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { flyers.removeAll { $0.id == f.id } }
-        }
+        fly(from: spots["mood"], amount: moodPaws, for: 0.8)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
             guard cid == celebrationID else { return }
             withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
@@ -826,7 +843,9 @@ struct HomeView: View {
 
             Spacer(minLength: 8)
 
-            if isToday && (store.canGoLow || store.lowHabit != nil) { lowButton }
+            if undoFor != nil {
+                undoPill
+            } else if isToday && (store.canGoLow || store.lowHabit != nil) { lowButton }
 
             // The mood check-in: Mei's face for today, or a quiet one with a dot until you pick.
             if isToday {
@@ -834,14 +853,17 @@ struct HomeView: View {
                     Haptics.tap()
                     showMood = true
                 } label: {
-                    MoodFace(mood: store.moodToday ?? .okay, size: 34)
-                        .saturation(store.moodToday == nil ? 0.15 : 1)
-                        .offset(y: -1)
-                        .overlay(alignment: .topTrailing) {
-                            if store.moodToday == nil {
-                                Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: 1, y: 3)
-                            }
+                    Group {
+                        if let mood = store.moodToday {
+                            MoodFace(mood: mood, size: 34).offset(y: -1)
+                        } else {            // like the jar beside it: her head on a white circle, no dot that calls
+                            Image("Coat" + (GojCoat.current.suffix.isEmpty ? "White" : GojCoat.current.suffix))
+                                .resizable().scaledToFit()
+                                .frame(width: 27, height: 27)
+                                .frame(width: 36, height: 36)
+                                .background(Circle().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
                         }
+                    }
                         .keyframeAnimator(initialValue: 1.0, trigger: moodLanded) { face, size in
                             face.scaleEffect(size)
                         } keyframes: { _ in
@@ -885,7 +907,8 @@ struct HomeView: View {
                                 : "\(MeiName.shown)'s jar, \(store.brainDump.count) notes")
 
         }
-        .padding(.horizontal, 24)
+        .padding(.leading, 24)
+        .padding(.trailing, 20)              // the circles are 36 pt in 44: their edge is the cards' edge
         .padding(.top, 2)
         .padding(.bottom, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -904,17 +927,33 @@ struct HomeView: View {
                 say("That's okay. Just this one. It counts as a full day.", face: .rest, for: 4)
             }
         } label: {
-            Image("icon-battery").resizable().scaledToFit()
-                .frame(width: 24, height: 24)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
-                .overlay { if on { Circle().strokeBorder(Theme.action, lineWidth: 3) } }
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            // In words (2026-12-26): the battery alone looked like the phone's.
+            ViewThatFits(in: .horizontal) {
+                lowWords("Just one today", on: on)
+                lowWords("Just one", on: on)
+                lowWords(nil, on: on)
+            }
         }
         .buttonStyle(PressScale())
         .allowsHitTesting(!cheering)
         .accessibilityLabel(on ? "Low energy day is on. Show all of today" : "Low energy day. Show just one tiny goal")
+    }
+
+    private func lowWords(_ words: String?, on: Bool) -> some View {
+        HStack(spacing: 5) {
+            Image("icon-battery").resizable().scaledToFit().frame(width: 24, height: 24)
+            if let words {
+                Text(words).font(Theme.font(14, .heavy)).foregroundStyle(Theme.ink).lineLimit(1).fixedSize()
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.leading, words == nil ? 6 : 8)
+        .padding(.trailing, words == nil ? 6 : 12)
+        .frame(height: 36)
+        .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
+        .overlay { if on { Capsule().strokeBorder(Theme.action, lineWidth: 3) } }
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
     }
 
     private func endLow() {
@@ -947,6 +986,18 @@ struct HomeView: View {
                 chainList(rows)
             }
 
+            // The three are done and stay: more only when asked for, and the day's good thing right here.
+            let more = isToday ? store.nextSetSize : 0
+            if more > 0 {
+                quietPill(more == 1 ? "1 more, if you want" : "\(more) more, if you want", icon: "chevron.down") {
+                    showMore = false
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.showNextSet() }
+                }
+                .padding(.top, 4)
+                .allowsHitTesting(!cheering)
+                goodRow
+            }
+
             if !isPast && !rows.isEmpty {
                 if let low {
                     // Nothing to add or look through on a low energy day.
@@ -965,10 +1016,7 @@ struct HomeView: View {
                     addGoalRow.padding(.top, 6)
                 }
                 if isToday && rows.contains(where: { !$0.isDoneToday }) { sitRow }
-                if isToday && store.asksForGoodThing && !cheering {
-                    GoodThingRow { showGood = true }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
+                if more == 0 { goodRow }
             }
 
             if isToday, plus.onSale, PlusTaste.isJustOver(end: MeiPlus.tasteEnd, active: plus.active) {
@@ -989,7 +1037,7 @@ struct HomeView: View {
             // frosted pill, not a white one between the cards and "Add a goal".
             if low == nil && !store.habits.isEmpty {
               HStack(spacing: 10) {
-               if later > 0 {
+               if later > 0, more == 0 {
                 Button {
                     Haptics.tap()
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showMore.toggle() }
@@ -1044,6 +1092,36 @@ struct HomeView: View {
 
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.85), value: rows.map(\.id))
+    }
+
+    @ViewBuilder private var goodRow: some View {
+        if isToday && store.asksForGoodThing && !cheering {
+            GoodThingRow { showGood = true }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+
+    /// Six seconds after a tick, beside the day's title: over the page it covered a goal.
+    @ViewBuilder private var undoPill: some View {
+        if let habit = undoFor {
+            Button(action: undo) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.uturn.backward").font(.system(size: 13, weight: .heavy)).accessibilityHidden(true)
+                    Text("Undo").font(Theme.font(15, .heavy))
+                }
+                .foregroundStyle(Theme.action)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressScale())
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .accessibilityLabel("Undo: \(habit.title)")
+            .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+        }
     }
 
     // MARK: A new goal comes home (`GoalFlight.swift`)
@@ -1137,13 +1215,21 @@ struct HomeView: View {
                           onHold: { editingHabit = habit },
                           onStart: isToday ? { startWithMei(habit) } : nil,
                           steps: stepsControl(habit),
-                          note: isToday || canFix ? store.weekLine(habit, on: day) : nil) {
+                          note: isToday || canFix ? store.weekLine(habit, on: day) : nil, spots: spots) {
                     kick(card: habit.id)
                     if i > 0 { kick(chain: list[i - 1].id) }
                     if i < list.count - 1 { kick(chain: habit.id) }
                     if isToday { tick(habit) } else if canFix { tickYesterday(habit) } else { Haptics.tap() }
                 }
                 .accessibilityAction(named: "Edit") { editingHabit = habit }
+                .background(alignment: .top) {
+                    if peek == habit.id {
+                        CoatImage("GojPeekCheer").scaledToFit().frame(width: 96)
+                            .offset(x: -44, y: -50)         // clear of "Undo"
+                            .transition(reduceMotion ? .opacity : .offset(y: 60))
+                            .accessibilityHidden(true)
+                    }
+                }
                 .zIndex(2)
                 .opacity(landing == habit.id ? 0 : 1)
                 .remembers(habit.id.uuidString, in: spots)
@@ -1164,14 +1250,13 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(.horizontal, 4)
         .padding(.top, 6)
     }
 
     /// The play button on a card: Sit with Mei for that goal, two minutes picked. Starting is the hard part.
     private func startWithMei(_ habit: Habit) {
-        guard !cheering else { return }
-        Haptics.tap()
+        // Right after a tick too: the cheer ends here, and what it still owes waits for Home.
+        if cheering || undoFor != nil { stopParty() } else { Haptics.tap() }
         focusHabit = habit
         focusMinutes = 2
         showFocus = true
@@ -1288,7 +1373,12 @@ struct HomeView: View {
                     .font(Theme.font(17, .heavy))
                     .foregroundStyle(.white)
                 Spacer(minLength: 0)
-                if store.goalsFull { PlusTag(onBlue: true).padding(.trailing, 4) }
+                if store.goalsFull {
+                    // Why the tag is there, once every free place is taken.
+                    Text("\(MeiPlus.freeGoals) free goals in use").font(Theme.font(13, .bold)).foregroundStyle(.white)
+                        .multilineTextAlignment(.trailing)
+                    PlusTag(onBlue: true).padding(.trailing, 4)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
@@ -1357,6 +1447,25 @@ struct HomeView: View {
                 let step = filmStep % 4
                 filmStep += 1
                 if step == 0 { addTapped() } else { NotificationCenter.default.post(name: AddHabitView.filmTap, object: step) }
+            case "walk":                        // each cue: the window, the bowl, the yarn, the souvenir
+                let kinds = MeiStroll.Kind.allCases
+                cheer = nil; stroll = nil
+                stroll(to: kinds[filmStep % kinds.count]); filmStep += 1
+            case "two":                         // two goals one second apart, the first one finishing a trip
+                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
+                store.openGifts()
+                store.addPaws(max(0, store.pawsPerTrip - store.paws - 5))
+                for i in 0..<2 { at(1 + Double(i)) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { kick(card: h.id); tick(h) } } }
+            case "undo":                        // a tick that finishes a trip, taken back two seconds later
+                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
+                store.openGifts()
+                store.addPaws(max(0, store.pawsPerTrip - store.paws - 5))
+                at(1) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { tick(h) } }
+                at(3) { undo() }
+            case "set":                         // all three, one after the other, then three more
+                for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
+                for i in 0..<3 { at(1 + 1.4 * Double(i)) { if let h = store.currentBatch.first(where: { !$0.isDoneToday }) { kick(card: h.id); tick(h) } } }
+                at(17) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.showNextSet() } }
             case "journey": openJourney()       // the next cues are the journey's own
             case "journeytrip":                 // one tick from the next place: the tick, the way there, the gift
                 for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
@@ -1378,10 +1487,8 @@ struct HomeView: View {
         let before = store.paws
         let tripBefore = store.tripIndex
         let totalBefore = store.pawsEver
-        let streakBefore = store.streak
         let left = store.currentBatch.filter { !$0.isDoneToday }
         let finishesSet = left.count == 1 && left[0].id == habit.id
-        let set = store.currentBatch
         var finishedTrip = false
         if !wasDone {
             // The bar and Mei's words hold still until the celebration changes them; without this the
@@ -1393,53 +1500,50 @@ struct HomeView: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
             finishedTrip = store.toggle(habit)
         }
-        if wasDone {
-            Haptics.tap()        // un-ticked: no party
-            return
-        }
-        giveKeepsake(after: 6.5)
-        // After the cheer: a dance and a proud pose for the whole set, or the badge when the streak grew.
+        if wasDone { return stopParty() }       // un-ticked: no party, and one that was on its way is off
+        // After the cheer: a dance and a proud pose for the whole set, the coin on a big streak day, or
+        // Mei's mood of the day, taken care of by the first tick.
         var after: [(GojPet.Face, Double)] = []
-        // "Day done" once a day, for the first three of the day: it opens over Home a moment after the
-        // tick, and Mei is proud on Home when it closes (the dance would happen unseen under it).
-        let today = HabitStore.dayKey(Date())
-        let postsDay = finishesSet && isToday && dayDoneDay != today
-        if postsDay {
-            dayDoneDay = today
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-                var quiet = Transaction()
-                quiet.disablesAnimations = true
-                withTransaction(quiet) { dayDone = DayDoneShow(habits: set) }
+        var walk: MeiStroll.Kind?
+        if finishesSet {
+            if store.owedDayDone == nil {       // under "Day done" the dance would happen unseen
+                if !reduceMotion { for _ in 0..<3 { after += [(.dance1, 0.3), (.dance2, 0.3)] } }
+                after.append((.proud, 1.6))
             }
-        } else if finishesSet {
-            if !reduceMotion {
-                for _ in 0..<3 { after += [(.dance1, 0.3), (.dance2, 0.3)] }
-            }
-            after.append((.proud, 1.6))
-        } else if store.streak > streakBefore {
+        } else if store.owedStreak() != nil {
             after = [(.streak, 2.0)]
         } else if store.tickHelpsMei {
-            after = [(MeiMood.of().thanksFace, 1.6)]     // the mood of the day, taken care of
+            switch MeiMood.of() {
+            case .hungry: walk = .bowl
+            case .playful: walk = .yarn
+            case .sleepy: after = [(.rest, 2.2)]
+            case .cuddly: after = [(.miss, 2.0)]
+            }
+            if reduceMotion, walk != nil { walk = nil; after = [(MeiMood.of().thanksFace, 1.6)] }
         }
-        // A big moment gets its own screen once the cheer is over: a finished trip first, then a
-        // streak milestone, then the very first habit.
-        var big: GojMoment?
-        if finishedTrip {
-            big = tripMoment()
-        } else if let days = store.owedStreak() {       // with a trip on the same tick it comes after the trip
-            big = .streak(days)
-        } else if store.owesFreshStart() {              // the first tick after a lost streak
-            store.freshStartWasShown()
-            big = .freshStart
-        } else if !sawFirstHabit, store.tripIndex == 0, store.completions.count == 1 {
-            big = .firstHabit
-        }
-        if big == .firstHabit || store.completions.count > 1 { sawFirstHabit = true }
         // What this tick really earned: 5 for the habit, more when it also finished a daily bonus.
         let earned = store.pawsEver - totalBefore
-        celebrate(from: habit.id, pawsBefore: before, tripBefore: tripBefore, earned: max(earned, store.pawsPerHabit),
-                  bigger: finishedTrip, then: after, big: big, late: postsDay,
+        celebrate(habit, pawsBefore: before, tripBefore: tripBefore, earned: max(earned, store.pawsPerHabit),
+                  bigger: finishedTrip, then: after, walk: walk,
                   words: store.lowHabit?.id == habit.id ? "That's enough for today. It counts as a full day." : nil)
+    }
+
+    /// Everything a tick started stops: a wrong tap was taken back, or she is asked to sit down with you.
+    private func stopParty() {
+        Haptics.tap()
+        celebrationID += 1
+        undoFor = nil
+        peek = nil
+        flyers = []
+        withAnimation(.easeOut(duration: 0.2)) {
+            cheering = false
+            crouch = false
+            shownPaws = nil
+            shownTrip = nil
+            cheer = nil
+        }
+        if stroll == nil { play([(.lookDown, 0.8)]) }
+        if owesBig { showNext(after: 2) }
     }
 
     /// A habit done yesterday and ticked now: the usual cheer, and the streak it saved.
@@ -1454,81 +1558,166 @@ struct HomeView: View {
         }
         var finishedTrip = false
         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { finishedTrip = store.toggleYesterday(habit) }
-        if wasDone { Haptics.tap(); return }
+        if wasDone { return stopParty() }
         let days = store.streak
-        celebrate(from: habit.id, pawsBefore: before, tripBefore: tripBefore,
+        celebrate(habit, pawsBefore: before, tripBefore: tripBefore,
                   earned: max(store.pawsEver - totalBefore, store.pawsPerHabit), bigger: finishedTrip,
-                  big: finishedTrip ? tripMoment() : store.owedStreak().map { .streak($0) },
                   words: first && days > 1 ? "Got it. Your streak is \(days) days." : "Got it. That counts.")
     }
 
-    private func celebrate(from id: UUID, pawsBefore: Int, tripBefore: Int, earned: Int, bigger: Bool,
-                           then after: [(GojPet.Face, Double)] = [], big: GojMoment? = nil, late: Bool = false,
-                           words: String? = nil) {
-        // With "Day done" over Home, what follows the cheer waits until it has closed.
-        let later = late ? 4.6 : 0.0
+    /// One chain, so the eye has one place to go at a time (2026-12-26; before, the card, the jump, the
+    /// confetti and the bowl all began at once): the card is ticked, the paws fly, Mei looks down and
+    /// crouches, they land, and then she jumps.
+    private func celebrate(_ habit: Habit, pawsBefore: Int, tripBefore: Int, earned: Int, bigger: Bool,
+                           then after: [(GojPet.Face, Double)] = [], walk: MeiStroll.Kind? = nil, words: String? = nil) {
         celebrationID += 1
         let cid = celebrationID
-        let find = store.takeFind()
+        let flight = reduceMotion ? 0.0 : 0.8
+        // Worked out now, said when the paws land. A daily bonus is named, so the extra paws are felt.
+        let bonus = earned - store.pawsPerHabit
+        let said = bigger ? "Trip done! A gift is waiting."
+            : words ?? (bonus > 0 ? "Nice run. \(bonus) bonus paws." : store.cheerLine())
 
-        Haptics.success()
-        Chime.shared.play()
-        confetti += 1
-        withAnimation(.easeInOut(duration: 0.25)) {
-            // A daily bonus is named, so the extra paws are felt and not a mystery.
-            let bonus = earned - store.pawsPerHabit
-            cheer = bigger ? "Trip done! A gift is waiting."
-                : words ?? (bonus > 0 ? "Nice run. \(bonus) bonus paws." : store.cheerLine())
+        Haptics.typeTick()
+        offerUndo(habit)
+        hurryHome()
+        if !reduceMotion, !cheering {
+            play([(.lookDown, flight + 0.3)])
+            withAnimation(.easeOut(duration: 0.22).delay(flight - 0.3)) { crouch = true }
         }
-        cheerFace = [.cheer, .cheer2, .cheer3].filter { $0 != cheerFace }.randomElement() ?? .cheer
-        cheering = true
-        if !reduceMotion {
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.45)) { bounce = true }
+
+        // "+5" floats from the check button up to the level bar, then the number changes.
+        shownPaws = pawsBefore
+        shownTrip = tripBefore
+        fly(from: spots["check-\(habit.id)"], amount: earned, for: flight)
+        DispatchQueue.main.asyncAfter(deadline: .now() + flight + 0.03) {
+            guard cid == celebrationID else { return }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
+            withAnimation(.easeInOut(duration: 0.25)) { cheer = said }
+            Haptics.success()
+            Chime.shared.play()
+            confetti += 1
+            cheerFace = [.cheer, .cheer2, .cheer3].filter { $0 != cheerFace }.randomElement() ?? .cheer
+            cheering = true
+            guard !reduceMotion else { return }
+            pawLanded += 1
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.45)) { bounce = true; crouch = false }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.5)) { bounce = false }
             }
+            peekOver(habit)
         }
-
-        // "+5" floats from the check button up to the level bar, then the number counts up.
-        let flight = reduceMotion ? 0.0 : 0.8
-        shownPaws = pawsBefore
-        shownTrip = tripBefore
-        if let from = buttonFrames[id], counterFrame != .zero {
-            let f = Flyer(from: CGPoint(x: from.midX, y: from.midY),
-                          to: CGPoint(x: counterFrame.midX, y: counterFrame.midY), amount: earned)
-            flyers.append(f)
-            DispatchQueue.main.async {
-                withAnimation(.linear(duration: max(flight, 0.01))) {      // its curves are in `PawFlight`
-                    if let i = flyers.firstIndex(where: { $0.id == f.id }) { flyers[i].landed = true }
-                }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + flight + 0.05) {
-                flyers.removeAll { $0.id == f.id }
-            }
+        // The day's three are posted right after her jump.
+        DispatchQueue.main.asyncAfter(deadline: .now() + flight + 0.65) {
+            if cid == celebrationID, isToday, !coverUp, store.owedDayDone != nil { postDay() }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + flight + 0.05) {
-            guard cid == celebrationID else { return }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { shownPaws = nil; shownTrip = nil }
-            guard !reduceMotion else { return }
-            pawLanded += 1
-            Haptics.tap()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2 + later) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + flight + 2.2) {
             guard cid == celebrationID else { return }
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { cheering = false }
+            guard !coverUp else { return }      // a find waits until Home is back (`tellWaitingFind`)
             // A dot on the road was reached: Mei tells what was there, once the cheer is over.
+            let find = store.takeFind()
             if let find { tell(find) }
             let acts = (find == nil ? [] : [(GojPet.Face.surprised, 0.9)]) + after
-            if !acts.isEmpty { play(acts) }
+            if !acts.isEmpty { play(acts) } else if find == nil, let walk { stroll(to: walk) }
+            // A find gets time to be read before the line goes back or a big moment opens.
+            DispatchQueue.main.asyncAfter(deadline: .now() + (find == nil ? 1.8 : 3.0)) {
+                guard cid == celebrationID else { return }
+                withAnimation(.easeInOut) { cheer = nil }
+                showNext(after: 0.1)
+            }
         }
-        // A find gets time to be read before the line goes back or a big moment opens.
-        DispatchQueue.main.asyncAfter(deadline: .now() + (find == nil ? 4.0 : 5.2) + later) {
-            guard cid == celebrationID else { return }
-            withAnimation(.easeInOut) { cheer = nil }
-            if case .trip(let trips, _, _) = big, trips <= Souvenir.all.count, !reduceMotion, !UIAccessibility.isVoiceOverRunning {
-                openJourney(arriving: true)         // Mei is seen getting there, then the gift
-            } else if let big { moment = big }
+    }
+
+    /// A pill of paws from a place on the screen to the bar's paw.
+    private func fly(from: CGRect?, amount: Int, for seconds: Double) {
+        guard let from, let to = spots["paw"] else { return }
+        let page = spots["page"]?.origin ?? .zero
+        let f = Flyer(from: CGPoint(x: from.midX - page.x, y: from.midY - page.y),
+                      to: CGPoint(x: to.midX - page.x, y: to.midY - page.y), amount: amount)
+        flyers.append(f)
+        DispatchQueue.main.async {
+            withAnimation(.linear(duration: max(seconds, 0.01))) {      // its curves are in `PawFlight`
+                if let i = flyers.firstIndex(where: { $0.id == f.id }) { flyers[i].landed = true }
+            }
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 0.05) { flyers.removeAll { $0.id == f.id } }
+    }
+
+    /// "Undo" stays for six seconds after a tick.
+    private func offerUndo(_ habit: Habit) {
+        undoTurn += 1
+        let turn = undoTurn
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { undoFor = habit }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+            if turn == undoTurn { withAnimation(.easeOut(duration: 0.25)) { undoFor = nil } }
+        }
+    }
+
+    private func undo() {
+        guard let habit = undoFor.flatMap({ h in store.habits.first { $0.id == h.id } }), store.isDone(habit, on: day) else { return undoFor = nil }
+        kick(card: habit.id)
+        if isToday { tick(habit) } else { tickYesterday(habit) }
+    }
+
+    /// Scrolled down, her jump can't be seen: she looks over the card that was ticked.
+    private func peekOver(_ habit: Habit) {
+        guard let mei = spots["mei"], mei.midY < Phone.top + 40 else { return }
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.66)) { peek = habit.id }
+        let cid = celebrationID
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.7) {
+            if cid == celebrationID { withAnimation(.easeIn(duration: 0.22)) { peek = nil } }
+        }
+    }
+
+    // MARK: Mei walks (`HomeStroll.swift`)
+
+    private func stroll(to kind: MeiStroll.Kind) {
+        guard !reduceMotion, stroll == nil, !coverUp, !scenePassed else { return }
+        let s = MeiStroll(kind: kind)
+        stroll = s
+        endStroll()
+    }
+
+    /// She is back in her place: `GojPet` takes over in the same pose.
+    private func endStroll() {
+        guard let s = stroll else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0.02, s.ends.timeIntervalSinceNow)) {
+            if stroll == s { stroll = nil }
+        }
+    }
+
+    private func hurryHome() {
+        guard var s = stroll, s.hurry == nil else { return }
+        s.hurry = .init(from: s.frame(at: Date()).x, at: Date())
+        stroll = s
+        endStroll()
+    }
+
+    /// Once a visit after a quiet while, then now and again.
+    private func strollLoop() async {
+        var wait = 13.0, last: MeiStroll.Kind?
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            guard strollFree else { wait = 4; continue }
+            var places: [MeiStroll.Kind] = place == .room ? [.window] : []
+            if !store.souvenirs.isEmpty { places.append(.souvenir) }
+            if !store.today.isEmpty {
+                if MeiMood.of() == .playful { places.append(.yarn) }
+                if MeiMood.of() == .hungry, store.doneTodayCount > 0 { places.append(.bowl) }
+            }
+            if let next = places.filter({ $0 != last }).randomElement() ?? places.first {
+                last = next
+                stroll(to: next)
+            }
+            wait = Double.random(in: 38...60)
+        }
+    }
+
+    private var strollFree: Bool {
+        isToday && !coverUp && !scenePassed && !cheering && cheer == nil && stroll == nil && landing == nil
+            && (!isNight || meiAwake) && shortcut == nil && !showSouvenirs && Date() > playsUntil
     }
 
     private func tell(_ find: RoadFind) {
@@ -1554,41 +1743,66 @@ struct HomeView: View {
         }
     }
 
-    /// A big streak day reached away from Home (the widget, Sit with Mei) or on the same tick as a
-    /// trip gets its screen once Home is free: after the find, the greeting and any other screen.
-    private func showWaitingStreak(after wait: Double = 1.2) {
+    /// What Home still owes, one after the other, once nothing is open, playing or on its way: the day's three
+    /// posted, a trip's arrival, a big streak day, a fresh start, the first goal. The store works out what is
+    /// owed (2026-12-26), so a second quick tick, another screen or a closed app never loses one, a goal done
+    /// in Sit with Mei or on the widget gets its moment too, and un-ticking takes it back.
+    private func showNext(after wait: Double = 1.2) {
+        nextTurn += 1
+        let turn = nextTurn
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            guard let days = store.owedStreak(), isToday, !coverUp, shortcut == nil else { return }
-            guard !cheering, cheer == nil, store.freshFind == nil else { return showWaitingStreak(after: 1.5) }
-            moment = .streak(days)
+            guard turn == nextTurn, onHome, isToday, !coverUp, shortcut == nil, !showSouvenirs,
+                  UIApplication.shared.applicationState == .active else { return }
+            guard owesBig || extraDue else { return }
+            guard !cheering, cheer == nil, stroll == nil, store.freshFind == nil else { return showNext(after: 0.8) }
+            if store.owedDayDone != nil {
+                postDay()
+            } else if store.owesArrival {
+                if store.tripIndex <= Souvenir.all.count, !reduceMotion, !UIAccessibility.isVoiceOverRunning {
+                    store.arrivalWasShown()
+                    openJourney(arriving: true)         // Mei is seen getting there, then the gift
+                } else { moment = tripMoment() }
+            } else if let days = store.owedStreak() {
+                moment = .streak(days)
+            } else if store.owesFreshStart() {
+                moment = .freshStart
+            } else if store.owesFirstTick {
+                moment = .firstHabit
+            } else if !extraWaited {
+                extraWaited = true                      // a breath after everything else
+                showNext(after: 1.6)
+            } else { showExtra() }
         }
     }
 
-    /// Mei's gift comes when nothing else is on its way: after the greeting, a find, a trip, a streak or
-    /// the week. If something is, it waits for the next quiet moment (`coverUp`) or the next opening.
-    private func giveTaste(after wait: Double = 6) {
-        guard PlusTaste.isDue(store: store) else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            guard PlusTaste.isDue(store: store), quietNow, !gaveGift, store.owedKeepsake() == nil else { return }
-            showTaste = true
-        }
+    private var owesBig: Bool {
+        store.owedDayDone != nil || store.owesArrival || store.owedStreak() != nil || store.owesFreshStart() || store.owesFirstTick
     }
 
-    /// The month's keepsake, on its tenth day with a tick: after the cheer and everything bigger.
-    private func giveKeepsake(after wait: Double = 5) {
-        guard store.owedKeepsake() != nil else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            guard let month = store.owedKeepsake(), quietNow else { return }
-            gaveGift = true
+    private func postDay() {
+        guard let first = store.owedDayDone else { return }
+        store.dayDoneWasShown()
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) { dayDone = DayDoneShow(habits: first) }
+    }
+
+    /// The week, the month's keepsake and Mei's gift of two days: one of them for each opening, and never
+    /// before the day's first goal is done.
+    private var extraDue: Bool {
+        !hadExtra && store.doneTodayCount > 0 && store.giftsReady == 0 && store.focusSession == nil
+            && (store.recapDue != nil || store.owedKeepsake() != nil || PlusTaste.isDue(store: store))
+    }
+
+    private func showExtra() {
+        guard extraDue else { return }
+        hadExtra = true
+        if let due = store.recapDue {
+            store.markRecapSeen(due)
+            recap = due
+        } else if let month = store.owedKeepsake() {
             keepsake = KeepsakeGift(id: month)
-        }
-    }
-
-    /// Nothing is open, playing or on its way.
-    private var quietNow: Bool {
-        isToday && !coverUp && shortcut == nil && !showSouvenirs && !cheering && cheer == nil
-            && store.freshFind == nil && store.owedStreak() == nil && store.giftsReady == 0 && store.recapDue == nil
-            && store.focusSession == nil && UIApplication.shared.applicationState == .active
+        } else { showTaste = true }
     }
 
     /// Mei Plus shows itself at most twice, ever, after a streak celebration (`PlusOffer`). If anything
@@ -1703,7 +1917,17 @@ struct ChainCard: View {
     var steps: Steps? = nil
     /// "1 of 3 this week", for a habit done some times a week.
     var note: String? = nil
+    /// Where the check is, for the "+5" that leaves it.
+    var spots: FrameBox? = nil
     let onTap: () -> Void
+
+    private struct CheckSpot: ViewModifier {
+        var id: UUID
+        var spots: FrameBox?
+        func body(content: Content) -> some View {
+            if let spots { content.remembers("check-\(id)", in: spots) } else { content }
+        }
+    }
 
     struct Steps {
         var open: Bool
@@ -1754,7 +1978,7 @@ struct ChainCard: View {
                         Button(action: onStart) { Color.clear.contentShape(Rectangle()) }
                             .buttonStyle(.plain)
                             .frame(width: 52, height: 52)
-                            .position(x: at.midX, y: at.midY)
+                            .position(x: at.midX + 9, y: at.midY + 2)      // over the blue mark, not the drawing
                             .accessibilityLabel("Start \(habit.title) with \(MeiName.shown)")
                     }
                 }
@@ -1785,10 +2009,9 @@ struct ChainCard: View {
         .padding(.top, 10)               // about 20% lower than the first 80 pt cards (owner, 2026-12-09)
         .padding(.bottom, steps?.open == true ? 14 : 10)
         .frame(minHeight: 44)
-        // A split card's shadow comes from the white shape alone, or the step box inside gets one too.
+        // The shadow comes from the white shape alone, or the icon and the tick cast grey ones on it.
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white)
-            .shadow(color: steps == nil ? .clear : Theme.periShadow, radius: 12, x: 0, y: 6))
-        .shadow(color: steps == nil ? Theme.periShadow : .clear, radius: 12, x: 0, y: 6)
+            .shadow(color: Theme.periShadow, radius: 12, x: 0, y: 6))
         .rotationEffect(.degrees(tilt))
         .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
@@ -1799,7 +2022,8 @@ struct ChainCard: View {
                 Image(habit.icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 25, height: 25)
+                    .frame(width: 28, height: 28)
+                    .offset(x: onStart != nil && !done ? -2 : 0, y: onStart != nil && !done ? -2 : 0)     // clear of the play mark
                     .frame(width: 42, height: 42)
                     .background(Circle().fill(habit.tile))
                     .opacity(done ? 0.6 : 1)
@@ -1894,10 +2118,7 @@ struct ChainCard: View {
             // Straight time: the curves are inside. Un-ticking is quick and quiet.
             .animation(reduceMotion ? .easeOut(duration: 0.15) : .linear(duration: done ? TickMark.duration : 0.16), value: done)
             .frame(width: 44, height: 44)
-            .background(GeometryReader { g in
-                Color.clear.preference(key: PawButtonFrames.self,
-                                       value: [habit.id: g.frame(in: .named(HomeView.space))])
-            })
+            .modifier(CheckSpot(id: habit.id, spots: spots))
     }
 }
 
@@ -1933,10 +2154,11 @@ struct TickMark: View, Animatable {
         let fill = Keyframes.value(p / 0.55, [(0, 0), (0.55, 1.16), (0.8, 0.96), (1, 1)])
         ZStack {
             Circle().fill(Theme.checkWell.shadow(.inner(color: Color(hex: 0x2F45A8, opacity: 0.35), radius: 3, x: 0, y: 3)))
+                .overlay(Circle().strokeBorder(Theme.tabIcon, lineWidth: 1.6))      // a line that can be seen: 3.4 to 1
                 .opacity(p < 1 ? 1 : 0)
             // A faint tick, so the well reads as the button to press.
             SVGShape(d: Self.tick, viewBox: Self.box)
-                .stroke(Color(hex: 0x6E82C9, opacity: 0.55), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .stroke(Color(hex: 0x6E82C9, opacity: 0.8), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 .frame(width: 18, height: 18)
                 .opacity(1 - part(0, 0.15))
             if done, p < 1, !reduceMotion { sparks }
@@ -2024,6 +2246,7 @@ private struct ChainLinks: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, -Self.tuck)
+        .accessibilityHidden(true)          // only for fun: VoiceOver goes from goal to goal
         .accessibilityLabel(label)
     }
 
@@ -2173,12 +2396,20 @@ enum HomePlace: String, CaseIterable, Identifiable {
 private struct HomePlaceArt: View {
     var place: HomePlace
     var part: DayPart
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var air: CGFloat { HomeView.roomAir(typeSize) }
+    private static func top(_ air: CGFloat, _ scale: CGFloat) -> CGFloat { 197 + air - (256 + 360) * scale }
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width
             let scale = w / 402
             ZStack(alignment: .top) {
+                // Under the picture the page is one blue, so no line shows where the picture ends (2026-12-26).
+                Theme.peri
+                    .frame(width: w, height: g.size.height + 900)
+                    .offset(y: w * 2400 / 1206 - 2)
+                    .allowsHitTesting(false)
                 ForEach(DayPart.allCases, id: \.self) { p in
                     if p == part {
                         // The picture, and above it its own top edge stretched far up (the wall or sky,
@@ -2192,6 +2423,13 @@ private struct HomePlaceArt: View {
                             }
                         }
                             .frame(width: w, height: w * 2400 / 1206)
+                            .overlay(alignment: .bottom) {
+                                LinearGradient(stops: [.init(color: Theme.peri.opacity(0), location: 0),
+                                                       .init(color: Theme.peri.opacity(0.35), location: 0.4),
+                                                       .init(color: Theme.peri, location: 1)], startPoint: .top, endPoint: .bottom)
+                                    .frame(height: 130 * scale)
+                                    .allowsHitTesting(false)
+                            }
                             .overlay(alignment: .top) {
                                 Image(place.asset(p) + "Top")
                                     .resizable()
@@ -2208,7 +2446,7 @@ private struct HomePlaceArt: View {
             }
             // The tall pictures (owner, 2026-12-09) are 2400 px: the first 1080 px (360 pt) are the
             // ceiling or high sky that only shows when the page is pulled down.
-            .offset(y: 197 + HomeView.roomAir - (256 + 360) * scale)
+            .offset(y: Self.top(air, scale))
         }
         .frame(width: UIScreen.main.bounds.width)
     }
@@ -2316,6 +2554,7 @@ private struct RoomLayers: View {
         }
         .buttonStyle(.plain)
         .offset(x: x * k - 28, y: y * k - 28)
+        .accessibilityHidden(true)          // only for fun: the jar has its own button beside "Today"
         .accessibilityLabel(label)
     }
 }
@@ -2428,23 +2667,6 @@ struct Sparkle: Shape {
         path.addCurve(to: p(12, 0), control1: p(8, 11), control2: p(11, 8))
         path.closeSubpath()
         return path
-    }
-}
-
-// MARK: - Frames for the "+5" flight
-
-private struct PawButtonFrames: PreferenceKey {
-    static var defaultValue: [UUID: CGRect] = [:]
-    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
-private struct CounterFrame: PreferenceKey {
-    static var defaultValue: CGRect = .zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
-        let n = nextValue()
-        if n != .zero { value = n }
     }
 }
 

@@ -135,7 +135,7 @@ struct MoodCheckInView: View {
     @State private var showJar = false
     @State private var showSit = false
 
-    private var next: Habit? { store.currentBatch.first { !$0.isDoneToday } }
+    private var next: Habit? { store.nextGoal }
 
     var body: some View {
         ZStack {

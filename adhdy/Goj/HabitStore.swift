@@ -70,6 +70,9 @@ final class HabitStore: ObservableObject {
     @Published private(set) var dotsFound = 0
     /// The newest find Home has not told yet.
     @Published private(set) var freshFind: RoadFind?
+    struct MoreSets: Codable { var day: String, count: Int }
+    @Published private var moreSets: MoreSets?
+    private var tickUndos: [TickUndo] = []
 
     // Added for Focus, Brain tools, Quests and Progress
     @Published private(set) var startDate = Date() { didSet { history = nil } }   // first launch, so days before it aren't "missed"
@@ -152,6 +155,9 @@ final class HabitStore: ObservableObject {
             if live, restoreFromCloud() {} else { seedStarterContent() }
         }
         loading = false
+        moreSets = defaults.data(forKey: Self.setsKey).flatMap { try? JSONDecoder().decode(MoreSets.self, from: $0) }
+        // Trips from before this was remembered: their gift is on Home's button, no late arrival.
+        if defaults.object(forKey: Self.tripShownKey) == nil { arrivalWasShown() }
         guard live else { return }
         HabitStore.live = self
         #if DEBUG
@@ -233,16 +239,38 @@ final class HabitStore: ObservableObject {
     }
 
     /// The batch of up to 3 on screen. Ticked ones stay; the next 3 come once all 3 are done.
+    /// Since 2026-12-26 a finished set stays, green, until more is asked for (`showNextSet`): the next three
+    /// coming by themselves looked like starting over.
     var currentBatch: [Habit] {
         let list = today
-        var start = 0
-        while start < list.count {
-            let chunk = Array(list[start..<min(start + batchSize, list.count)])
-            if chunk.contains(where: { !$0.isDoneToday }) { return chunk }
-            start += batchSize
-        }
-        return Array(list.suffix(min(batchSize, list.count)))   // everything done: show the last batch
+        guard !list.isEmpty else { return [] }
+        let start = min(openSet, setsOpened) * batchSize
+        return Array(list[start..<min(start + batchSize, list.count)])
     }
+
+    /// The first set of three with something left to do, or the last one.
+    private var openSet: Int {
+        let list = today
+        return (list.firstIndex { !$0.isDoneToday } ?? list.count - 1) / batchSize
+    }
+
+    /// How many more sets were asked for today.
+    private var setsOpened: Int { moreSets.map { $0.day == Self.dayKey(Date()) ? $0.count : 0 } ?? 0 }
+    static let setsKey = "goj.sets.opened"
+
+    func showNextSet() {
+        moreSets = MoreSets(day: Self.dayKey(Date()), count: openSet)
+        defaults.set(try? JSONEncoder().encode(moreSets), forKey: Self.setsKey)
+    }
+
+    /// The set on screen is done and something is left: how many the next one has.
+    var nextSetSize: Int {
+        guard lowHabit == nil, !currentBatch.isEmpty, currentBatch.allSatisfy(\.isDoneToday) else { return 0 }
+        return min(batchSize, unfinishedToday.count)
+    }
+
+    /// The next thing to do, on screen or after it.
+    var nextGoal: Habit? { currentBatch.first { !$0.isDoneToday } ?? unfinishedToday.first }
 
     /// Not-done habits that aren't in the current batch.
     var waitingForLater: [Habit] {
@@ -280,13 +308,23 @@ final class HabitStore: ObservableObject {
         var finishedTrip = false
         if habits[i].isDoneToday {
             habits[i].doneOn = nil
+            // Taken back before anything else was earned or spent: all of it goes, a finished trip too.
+            let undo = tickUndos.last.flatMap { $0.id == habit.id && $0.after == wallet ? $0 : nil }
             if let j = completions.lastIndex(where: { $0.habitID == habit.id && Calendar.current.isDateInToday($0.date) }) {
                 completions.remove(at: j)
             }
-            let back = min(paws, pawsPerHabit)
-            paws -= back
-            pawsEver -= back
+            if let undo {
+                tickUndos.removeLast()
+                wallet = undo.before
+                freshFind = nil
+            } else {
+                let back = min(paws, pawsPerHabit)
+                paws -= back
+                pawsEver -= back
+            }
         } else {
+            let before = wallet
+            defer { tickUndos = tickUndos.suffix(9) + [TickUndo(id: habit.id, before: before, after: wallet)] }
             habits[i].doneOn = Date()
             completions.append(Completion(habitID: habit.id, date: Date()))
             finishedTrip = addPaws(pawsPerHabit)
@@ -295,6 +333,47 @@ final class HabitStore: ObservableObject {
         save()
         return finishedTrip
     }
+
+    /// Everything a tick can change besides the tick itself.
+    private struct Wallet: Equatable {
+        var paws: Int, pawsEver: Int, trip: Int, dots: Int, gifts: Int, giftStars: Int, stars: Int
+        var claims: [String: [QuestKind]]
+    }
+    private struct TickUndo { var id: UUID, before: Wallet, after: Wallet }
+    private var wallet: Wallet {
+        get {
+            Wallet(paws: paws, pawsEver: pawsEver, trip: tripIndex, dots: dotsFound, gifts: giftsReady, giftStars: giftStars,
+                   stars: stars, claims: questClaims)
+        }
+        set {
+            paws = newValue.paws; pawsEver = newValue.pawsEver; tripIndex = newValue.trip; dotsFound = newValue.dots
+            giftsReady = newValue.gifts; giftStars = newValue.giftStars; stars = newValue.stars; questClaims = newValue.claims
+        }
+    }
+
+    // MARK: What Home still owes
+
+    /// A finished trip whose arrival was not seen yet, however it was finished (a tick, Sit with Mei, the widget).
+    static let tripShownKey = "goj.trip.shown"
+    var owesArrival: Bool { giftsReady > 0 && defaults.integer(forKey: Self.tripShownKey) < tripIndex }
+    func arrivalWasShown() { defaults.set(tripIndex, forKey: Self.tripShownKey) }
+
+    /// "Day done": the day's first three are done and were not posted yet.
+    static let dayDoneKey = "goj.dayDone.day"
+    var owedDayDone: [Habit]? {
+        let first = Array(today.prefix(batchSize))
+        guard !first.isEmpty, first.allSatisfy(\.isDoneToday), defaults.string(forKey: Self.dayDoneKey) != Self.dayKey(Date()) else { return nil }
+        return first
+    }
+    func dayDoneWasShown() { defaults.set(Self.dayKey(Date()), forKey: Self.dayDoneKey) }
+
+    /// The very first goal, on the first day of ticking and before the first trip is over.
+    static let firstTickKey = "goj.moment.firstHabit"
+    var owesFirstTick: Bool {
+        !defaults.bool(forKey: Self.firstTickKey) && tripIndex == 0 && !completions.isEmpty
+            && completions.allSatisfy { Calendar.current.isDateInToday($0.date) }
+    }
+    func firstTickWasShown() { defaults.set(true, forKey: Self.firstTickKey) }
 
     /// Ticks that happened outside the app (the widget), each at its own time: today's are ticked as
     /// usual, an earlier day's is written into that day. Returns true if a trip finished.
@@ -1657,6 +1736,10 @@ final class HabitStore: ObservableObject {
         defaults.removeObject(forKey: OutfitSet.seenKey)
         defaults.removeObject(forKey: Keepsake.shownKey)
         defaults.removeObject(forKey: JourneyView.seenKey)
+        defaults.removeObject(forKey: Self.tripShownKey)
+        defaults.removeObject(forKey: Self.setsKey)
+        moreSets = nil
+        tickUndos = []
         defaults.removeObject(forKey: GardenThing.key)
         defaults.set(Date(), forKey: Self.startedOverKey)
         if live {

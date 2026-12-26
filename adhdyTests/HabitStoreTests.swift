@@ -38,6 +38,108 @@ final class HabitStoreTests: XCTestCase {
         return HabitStore(defaults: defaults, live: false)
     }
 
+    // MARK: What Home owes, sets of three, taking a tick back (2026-12-26)
+
+    /// Six goals for every day, nothing ticked, `paws` on the first road.
+    private func sixGoals(paws: Int = 0) -> (HabitStore, UserDefaults) {
+        let defaults = scratch()
+        let habits = (1...6).map { Habit(title: "Goal \($0)", icon: "icon-star", tileHex: 0xE8EDFE, time: .anytime) }
+        let snap = HabitStore.Snapshot(habits: habits, completions: [], paws: paws, tripIndex: 0, giftsReady: 0, startDate: Date())
+        defaults.set(try! JSONEncoder().encode(snap), forKey: HabitStore.saveKey)
+        return (HabitStore(defaults: defaults, live: false), defaults)
+    }
+
+    func testTheFinishedThreeStayUntilMoreIsAskedFor() {
+        let (s, defaults) = sixGoals()
+        let first = s.currentBatch.map(\.id)
+        XCTAssertEqual(s.nextSetSize, 0)
+        for h in s.currentBatch { s.toggle(h) }
+        XCTAssertEqual(s.currentBatch.map(\.id), first, "the three green ones stay")
+        XCTAssertTrue(s.currentBatch.allSatisfy(\.isDoneToday))
+        XCTAssertEqual(s.nextSetSize, 3)
+        XCTAssertNotNil(s.nextGoal)
+        s.showNextSet()
+        XCTAssertTrue(Set(s.currentBatch.map(\.id)).isDisjoint(with: first))
+        XCTAssertEqual(s.nextSetSize, 0)
+        XCTAssertEqual(HabitStore(defaults: defaults, live: false).currentBatch.map(\.id), s.currentBatch.map(\.id), "still open after a restart")
+        for h in s.currentBatch { s.toggle(h) }
+        XCTAssertEqual(s.nextSetSize, 0, "nothing is left")
+        XCTAssertTrue(s.allDoneToday)
+    }
+
+    func testAQuickSecondTickLosesNoCelebration() {
+        let (s, defaults) = sixGoals(paws: 20)
+        XCTAssertFalse(s.owesArrival)
+        XCTAssertTrue(s.toggle(s.today[0]), "a trip is over")
+        s.toggle(s.today[1])
+        XCTAssertTrue(s.owesArrival, "still owed after the next tick")
+        XCTAssertTrue(HabitStore(defaults: defaults, live: false).owesArrival, "and after the app was closed")
+        s.arrivalWasShown()
+        XCTAssertFalse(s.owesArrival)
+
+        // Day done, once a day; the first goal, once ever.
+        let (d, _) = sixGoals()
+        XCTAssertFalse(d.owesFirstTick)
+        d.toggle(d.today[0])
+        XCTAssertTrue(d.owesFirstTick)
+        d.toggle(d.today[1])
+        XCTAssertTrue(d.owesFirstTick, "two quick ones do not lose it")
+        XCTAssertNil(d.owedDayDone)
+        d.firstTickWasShown()
+        XCTAssertFalse(d.owesFirstTick)
+        d.applyTicks([(d.today[2].id, Date())])            // from Sit with Mei or the widget
+        XCTAssertEqual(d.owedDayDone?.count, 3)
+        d.dayDoneWasShown()
+        XCTAssertNil(d.owedDayDone)
+    }
+
+    func testTakingATickBackTakesBackAllItGave() {
+        let (s, _) = sixGoals(paws: 20)
+        let stars = s.stars
+        s.toggle(s.today[0])
+        XCTAssertEqual(s.tripIndex, 1)
+        s.toggle(s.today[0])
+        XCTAssertEqual([s.tripIndex, s.paws, s.giftsReady, s.stars], [0, 20, 0, stars], "the trip too")
+        XCTAssertFalse(s.owesArrival)
+        // The third one's bonus comes and goes with it, and can't be earned twice.
+        let (d, _) = sixGoals()
+        for h in d.currentBatch { d.toggle(h) }
+        let full = d.pawsEver
+        for _ in 0..<3 { d.toggle(d.today[2]); d.toggle(d.today[2]) }
+        XCTAssertEqual(d.pawsEver, full)
+        for i in [2, 1, 0] { d.toggle(d.today[i]) }
+        XCTAssertEqual(d.pawsEver, 0)
+        // Something spent in between: only the paws of the tick itself, as before.
+        let (e, _) = sixGoals()
+        e.toggle(e.today[0]); e.addPaws(3); e.toggle(e.today[0])
+        XCTAssertEqual(e.pawsEver, 3)
+    }
+
+    /// Mei's walks on Home: she ends where she began, never jumps, and a foot on the ground does not slide.
+    func testMeisWalksOnHomeHoldTogether() {
+        for kind in MeiStroll.Kind.allCases {
+            let end = MeiStroll.seconds(kind), step = 1.0 / 60
+            var last = MeiStroll.frame(kind, 0), t = 0.0
+            XCTAssertEqual(last.x, 0, accuracy: 0.01)
+            while t < end + 0.1 {
+                t += step
+                let f = MeiStroll.frame(kind, t)
+                XCTAssertLessThan(abs(f.x - last.x), 12, "\(kind) at \(t)")
+                XCTAssertLessThan(abs(f.heading - last.heading), 0.25, "\(kind) turns at \(t)")
+                XCTAssertFalse(f.x.isNaN || f.phase.isNaN)
+                last = f
+            }
+            XCTAssertEqual(last.x, 0, accuracy: 0.01)
+            XCTAssertEqual(last.heading, 0, accuracy: 0.01)
+            XCTAssertTrue(last.over)
+            XCTAssertLessThan(end, 8, "short enough to stay calm")
+            // Called back at the far end she is home within a second.
+            let far = MeiStroll.way(kind)
+            XCTAssertLessThan(MeiStroll.dash(far), 0.85)
+            XCTAssertEqual(MeiStroll.frame(hurry: far, 2).x, 0)
+        }
+    }
+
     // MARK: Monthly keepsakes
 
     func testTheTenthDayBringsTheMonthsKeepsakeOnce() {

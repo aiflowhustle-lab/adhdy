@@ -76,6 +76,7 @@ import SwiftUI
 struct MoodProps: View {
     var mood: MeiMood
     var met: Bool
+    var hidden = false              // Mei plays with it: her walk draws it
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.stageCovered) private var covered
 
@@ -95,7 +96,7 @@ struct MoodProps: View {
     var body: some View {
         GeometryReader { g in
             ZStack {
-                ForEach(layers, id: \.name) { l in
+                if !hidden { ForEach(layers, id: \.name) { l in
                     Group {
                         if l.floats {
                             TimelineView(Beat(fps: 15, paused: reduceMotion || covered)) { line in
@@ -109,7 +110,7 @@ struct MoodProps: View {
                     }
                         .offset(x: l.dx * g.size.width)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
-                }
+                } }
             }
         }
         .allowsHitTesting(false)
