@@ -309,7 +309,7 @@ private struct TimelineScene: View {
         let on = Story.smooth(Story.seg(t, lit[i], lit[i] + 0.12))
         let thump = 0.24 * Story.ring(t, lit[i], hz: 2.8, decay: 7)
         return ZStack {
-            Circle().fill(Theme.peri)              // solid, so the line does not show through
+            Circle().fill(Theme.action)              // solid, so the line does not show through
             if i < 2 {
                 Circle().fill(.white).scaleEffect(on)
             } else {

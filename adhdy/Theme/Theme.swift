@@ -52,10 +52,8 @@ enum Theme {
     static let peri       = Color(hex: 0x6C8CF5)    // page background (Home, Chore Wheel)
     static let periLight  = Color(hex: 0x86A2F8)    // top of the page gradient
     /// The page behind a full screen with white titles: no pale top, so white reads from the first line.
+    /// The paywall too (owner, 2026-12-26). White on it is 3.1 to 3.5:1, so small words there are Heavy.
     static let bluePage   = LinearGradient(colors: [peri, Color(hex: 0x6480F2)], startPoint: .top, endPoint: .bottom)
-    /// The paywall's page: between Home's `peri` and `action` (owner, 2026-12-24: `action` was too strong over a whole page).
-    /// White on it is 3.7:1, so small words there are Heavy.
-    static let softBlue   = Color(hex: 0x607DE6)
     static let periWash   = Color(hex: 0xE8EDFE)    // pale tiles on white (avatar, gift, tab)
     static let periShadow = Color(hex: 0x2F45A8, opacity: 0.22)  // card shadow on periwinkle
     static let periInset  = Color(hex: 0x3F5BD0, opacity: 0.66)  // pressed-in rows on periwinkle: white words on it are 4.5:1

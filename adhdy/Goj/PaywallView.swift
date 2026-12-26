@@ -128,7 +128,7 @@ struct PaywallView: View {
         }
         .frame(maxWidth: Self.widest, maxHeight: Self.tallest)
         .frame(maxWidth: .infinity)
-        .background(Theme.softBlue.ignoresSafeArea())
+        .background(Theme.bluePage.ignoresSafeArea())
         .statusBarHidden()
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
@@ -270,7 +270,7 @@ struct PaywallView: View {
                 ForEach(Array(Self.rows.enumerated()), id: \.offset) { n, row in
                     HStack(spacing: 0) {
                         Text(row.name)
-                            .font(big(Phone.small ? 17 : 19, .semibold, most: 1.2))
+                            .font(big(Phone.small ? 17 : 19, .bold, most: 1.2))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -592,7 +592,7 @@ private struct PlusThanks: View {
 
     var body: some View {
         ZStack {
-            Theme.softBlue.ignoresSafeArea()
+            Theme.bluePage.ignoresSafeArea()
             VStack(spacing: 0) {
                 Spacer()
                 GojDressed(wearing: [.strawberryBonnet, .ginghamKerchief, .strawberryPicnic], act: act,

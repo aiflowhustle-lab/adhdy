@@ -901,3 +901,6 @@ Her painted little feet are the design. This replaces "Mei runs on the map" and 
 - **Start over** also forgets the goals typed in the welcome (`adhdy.starterOwn`) and deletes the pictures made for sharing (`SharedPictures`). A new picture to share has to be a PNG in the temporary folder.
 - 168 tests. Checked on simulators, an iPhone 17 Pro (also at the owner's size) and an iPhone SE, at rest: the paywall's pages 2 and 3, with and without free days, without prices, Settings. Not checked: coming back to the front with real prices, a real iCloud copy, tapping Start over by hand, a real phone.
 - **Still to do before sending:** new store screenshots, then the testing tools out, as the very last step.
+
+## The paywall is Home's blue (owner, 2026-12-26: "too dark for our theme")
+All three pages and the thank-you page use `Theme.bluePage`, the same blue as Home. `Theme.softBlue` (`#607DE6`) is gone; this replaces "the page is `Theme.softBlue`" and "one solid blue" above. The plan cards stay `Theme.action`, so the prices are the strongest thing on the page. White on this blue is 3.1 to 3.5:1, so the rows on Free and Plus are bold now (were semibold) and small words stay Heavy. Timeline circles not reached yet are `Theme.action` (they were `peri`, which would vanish). Picture: `design/paywall/Mei-Plus-home-blue.png` (not in git).
