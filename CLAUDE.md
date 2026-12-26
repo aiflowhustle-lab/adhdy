@@ -921,3 +921,12 @@ This replaces "A shorter welcome" for the steps and "13 to 16 screens". **Never 
 - **The plan screen** has only "Add my own" under the goals; the name and hello rows are gone from it.
 - **Kept from the shorter version:** closing halfway loses nothing (the draft's key ends in `.2` now, because the numbers moved), solid page changes, the plan moment starting at 0%, the lower rows on small phones.
 - 180 tests pass, with the test purchase and four whole walks through the welcome. Looked at on an iPhone 17 Pro and an iPhone SE simulator, at rest: name, sleep, "Who's got your back?", "Nice to meet you" with a long name, a picture card, "Mei's got you" with no card, the hello time, the plan with three and four goals. Not checked: a real phone, the phone's own notification question, VoiceOver by ear, other coats.
+
+## The paywall is white and sky blue (owner, 2026-12-26: "our theme is with white and blue sky", then "i liked A")
+Replaces the blue paywall pages in all older bullets (`bluePage`, white words, the see-through Plus column, blue plan cards, the white border). Lilac and pink page colours were tried the same day and turned down: never offer them again. Words, prices, order and sizes are unchanged.
+- **`PlusSky`** is the page, and the thank-you page's too: a pale blue sky at the top with three small white clouds that drift slowly (`Beat`, 10 fps, still with Reduce Motion), into near white. It stays while the pages change over it. Clouds stay above the title, never behind words.
+- **Words** `Theme.ink`, small ones `Theme.muted`; buttons `Theme.action` with white words; the Plus column `Theme.periSoft` with white ticks; plan cards white with a soft shadow, and still **only the border** (blue now) shows the picked one; the timeline is blue on the pale page.
+- **Pictures** have a white frame and a soft shadow, or the calm one melts into the sky.
+- **Titles** are `fixedSize` in height: on a normal phone "More Mei with Plus" was drawn smaller than the other two because that page was full. Its rows are 4 pt lower.
+- Clouds are plain shapes in a `compositingGroup`, not `Path.union` (white boxes on iOS 26.5).
+- Picture: `design/paywall/Mei-Plus-sky.png` (not in git). Looked at on an iPhone 17 Pro and an iPhone SE simulator (iOS 27.2): all pages, both plans picked, with and without free days, large text, a sample purchase to the thank-you page. All 180 tests pass, with the test purchase (second try, as before). Not checked: a real phone, iOS 26.5, no prices, Reduce Motion, VoiceOver.
