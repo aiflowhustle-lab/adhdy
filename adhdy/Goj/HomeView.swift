@@ -73,7 +73,7 @@ struct HomeView: View {
     @State private var confetti = 0
     @State private var shownPaws: Int?           // holds the old number until the "+5" lands
     @State private var shownTrip: Int?           // and the old trip, when that tick finished it
-    @State private var flyers: [Flyer] = []
+    @State private var flyers: [PawFlyer] = []
     @State private var pawLanded = 0                  // each "+5" that reaches the level bar
     @State private var journeyFrom: CGRect?
     @State private var journeyArrives = false             // opened by the tick that finished a trip
@@ -159,7 +159,7 @@ struct HomeView: View {
                 .opacity(scrolledHome ? 1 : 0)
                 .animation(.easeOut(duration: 0.15), value: scrolledHome)
         }
-        .overlay { flyerLayer }
+        .overlay { PawFlyers(flyers: flyers) }
         .onDisappear { onHome = false }
         .fullScreenCover(isPresented: $showAdd) {
             // "Can't pick?" closes the sheet and opens Quests (the wheel or the Lucky Paw card).
@@ -293,7 +293,7 @@ struct HomeView: View {
             } label: {
                 // The week strip left Home on 2026-12-09 so Goj is the first thing on the page
                 // (`WeekStrip` is kept in its file); the streak screen has the calendar.
-                streakLabel
+                StreakPill(words: store.streakWords)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -332,7 +332,7 @@ struct HomeView: View {
                 .frame(height: Self.sceneHeight)
                 .padding(.top, Self.roomAir(typeSize))   // upper wall or high sky, so Goj stands near the middle
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            meiWords(cheer ?? line)
+            MeiWords(words: cheer ?? line)
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
@@ -346,153 +346,14 @@ struct HomeView: View {
                 .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
                                         removal: .opacity.animation(.easeOut(duration: 0.1))))
                 .accessibilityLabel("\(MeiName.shown) says: \(cheer ?? line)")
-            levelBar
+            PawsBar(trip: shownTrip ?? store.tripIndex, paws: shownPaws ?? store.paws, left: store.pawsPerTrip - store.paws,
+                    nextPlace: store.nextPlace, giftWaits: store.giftsReady > 0,
+                    newOutfit: OutfitSet.ofMonth().flatMap { $0.id == seenSet ? nil : $0.name }, landed: pawLanded, name: MeiName.shown, spots: spots,
+                    openJourney: { openJourney() }, openGift: { moment = tripMoment() }, openCloset: { showCloset = true })
                 .padding(.top, 10)
                 .padding(.bottom, 4)
         }
     }
-
-    /// One line whenever it fits, a touch smaller if that is what it takes, so the goals start higher.
-    private func meiWords(_ words: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            Text(words).font(Theme.font(16, .heavy)).lineLimit(1)
-            Text(words).font(Theme.font(14, .heavy)).lineLimit(1)
-            Text(words).font(Theme.font(16, .heavy))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// "N day streak" at the top; words instead of a zero.
-    private var streakLabel: some View {
-        HStack(spacing: 6) {
-            SoftPaw().fill(Theme.action).frame(width: 16, height: 16)
-            Text(store.streakWords)
-                .font(Theme.font(14, .heavy))
-                .foregroundStyle(Theme.ink)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .heavy))
-                .foregroundStyle(Theme.ink)
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 32)
-        .background(Capsule().fill(Theme.periWash))         // solid: the lantern's cord showed through it
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(store.streakWords)
-        .accessibilityAddTraits(.isHeader)
-    }
-
-    /// The paws toward the next place, under Goj's feet, and the gift button at the bar's end.
-    /// It said "Lv.N" too until 2026-12-23: only paws and stars are counted now.
-    private var levelBar: some View {
-        let trip = shownTrip ?? store.tripIndex
-        let cost = Trip.cost(trip)
-        let value = shownPaws ?? store.paws
-        let fraction = min(1, CGFloat(value) / CGFloat(cost))
-        // What the paws are for, in words (2026-12-26): how many are left, and where they lead.
-        let left = max(0, cost - value)
-        let next = Souvenir.all.indices.contains(trip) ? Souvenir.all[trip].place : "a gift"
-        return HStack(spacing: 8) {
-          // The bar opens Goj's journey: the same paws, as a walk on the map.
-          Button {
-            Haptics.typeTick()
-            openJourney()
-          } label: {
-            HStack(spacing: 8) {
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.peri.opacity(0.28))
-                        // Paws are the page's one warm colour: the bar fills in gold.
-                        Capsule().fill(LinearGradient(colors: [Color(hex: 0xFFD27A), Theme.paw],
-                                                      startPoint: .leading, endPoint: .trailing))
-                            .overlay {          // a flash of light as the paws land in it
-                                Capsule().fill(Color.white)
-                                    .keyframeAnimator(initialValue: 0.0, trigger: pawLanded) { light, glow in
-                                        light.opacity(glow)
-                                    } keyframes: { _ in
-                                        LinearKeyframe(0.75, duration: 0.08)
-                                        CubicKeyframe(0, duration: 0.5)
-                                    }
-                            }
-                            .frame(width: max(10, g.size.width * fraction))
-                            .opacity(fraction > 0 ? 1 : 0)
-                    }
-                }
-                .frame(height: 14)
-                HStack(spacing: 3) {
-                    Text("\(left)")
-                        .font(Theme.font(14, .heavy))
-                        .foregroundStyle(Theme.ink)
-                        .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(left)))
-                    Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(Theme.paw)
-                        .frame(width: 15, height: 15)
-                        .keyframeAnimator(initialValue: 1.0, trigger: pawLanded) { paw, size in
-                            paw.scaleEffect(size)
-                        } keyframes: { _ in
-                            SpringKeyframe(1.7, duration: 0.14, spring: .snappy)
-                            SpringKeyframe(1.0, duration: 0.4, spring: .bouncy)
-                        }
-                        .remembers("paw", in: spots)
-                    Text("to \(next)")
-                        .font(Theme.font(14, .heavy))
-                        .foregroundStyle(Theme.ink)
-                }
-                .fixedSize()
-                .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 40)                   // medium: was 32 tall in a 270 pt row (owner, 2026-12-11)
-            .background(
-                Capsule().fill(Theme.pill)
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
-            )
-            .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
-            .frame(minHeight: 44)                // touch target
-            .contentShape(Rectangle())
-            .padding(.vertical, -2)
-          }
-          .buttonStyle(PressScale())
-          .remembers("bar", in: spots)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel("\(store.pawsPerTrip - store.paws) paws to \(store.nextPlace ?? "the next gift")")
-          .accessibilityHint("Opens \(MeiName.shown)'s journey")
-
-            Button {
-                Haptics.tap()
-                if store.giftsReady > 0 {
-                    moment = tripMoment()
-                } else {
-                    showCloset = true
-                }
-            } label: {
-                // The owner's shopping bag (2026-12-11) when the button opens the closet; the gift
-                // only while one waits to be opened.
-                Image(store.giftsReady > 0 ? "icon-gift" : "icon-shop")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: store.giftsReady > 0 ? 21 : 26, height: store.giftsReady > 0 ? 21 : 26)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Color.white.opacity(0.92)))
-                    .overlay(alignment: .topTrailing) {
-                        if store.giftsReady > 0 || newSet != nil {
-                            Circle().fill(Theme.badge).frame(width: 8, height: 8).offset(x: 1, y: -1)
-                        }
-                    }
-                    .padding(2)                     // 44 pt touch target
-                    .contentShape(Rectangle())
-                    .padding(-2)
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel(store.giftsReady > 0 ? "Open your gift" : "Shop: \(MeiName.shown)'s closet\(newSet.map { ". New outfit: \($0.name)" } ?? "")")
-        }
-        .padding(.horizontal, 24)            // the same edges as the cards under it
-    }
-
-    /// This month's outfit, until its tab in the closet was looked at once.
-    private var newSet: OutfitSet? { OutfitSet.ofMonth().flatMap { $0.id == seenSet ? nil : $0 } }
 
     // MARK: Scene
 
@@ -836,62 +697,13 @@ struct HomeView: View {
 
             // The mood check-in: Mei's face for today, or a quiet one with a dot until you pick.
             if isToday {
-                Button {
-                    Haptics.tap()
+                MoodButton(mood: store.moodToday, coat: GojCoat.current, landed: moodLanded, hidden: dailyMood != nil, spots: spots) {
                     showMood = true
-                } label: {
-                    Group {
-                        if let mood = store.moodToday {
-                            MoodFace(mood: mood, size: 34).offset(y: -1)
-                        } else {            // like the jar beside it: her head on a white circle, no dot that calls
-                            Image("Coat" + (GojCoat.current.suffix.isEmpty ? "White" : GojCoat.current.suffix))
-                                .resizable().scaledToFit()
-                                .frame(width: 27, height: 27)
-                                .frame(width: 36, height: 36)
-                                .background(Circle().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
-                        }
-                    }
-                        .keyframeAnimator(initialValue: 1.0, trigger: moodLanded) { face, size in
-                            face.scaleEffect(size)
-                        } keyframes: { _ in
-                            SpringKeyframe(1.32, duration: 0.12, spring: .snappy)
-                            SpringKeyframe(1.0, duration: 0.45, spring: .bouncy)
-                        }
-                        .frame(width: 44, height: 44)
-                        .remembers("mood", in: spots)
-                        .opacity(dailyMood == nil ? 1 : 0)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(PressScale())
-                .accessibilityLabel(store.moodToday.map { "Today's mood: \($0.label). Change it" } ?? "Check in with your mood")
             }
 
             // Mei's jar (brain dump, 2026-12-15): the shelf's own star jar, with how many notes wait.
-            Button {
-                Haptics.tap()
-                showJar = true
-            } label: {
-                Image("icon-jar").resizable().scaledToFit()
-                    .frame(width: 24, height: 24)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
-                    .overlay(alignment: .topTrailing) {
-                        if !store.brainDump.isEmpty {
-                            Text("\(min(store.brainDump.count, 99))")
-                                .font(Theme.font(10, .black, scales: false))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 4)
-                                .frame(minWidth: 16, minHeight: 16)
-                                .background(Capsule().fill(Theme.action))
-                                .offset(x: 5, y: -4)
-                        }
-                    }
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel(store.brainDump.isEmpty ? "\(MeiName.shown)'s jar. Drop a thought in"
-                                : "\(MeiName.shown)'s jar, \(store.brainDump.count) notes")
+            JarButton(notes: store.brainDump.count, name: MeiName.shown) { showJar = true }
 
         }
         .padding(.leading, 24)
@@ -906,41 +718,15 @@ struct HomeView: View {
     /// One tap leaves one tiny habit for today; a tap again brings the list back.
     private var lowButton: some View {
         let on = store.lowHabit != nil
-        return Button {
+        return LowEnergyButton(on: on) {
             if on { endLow() } else {
                 Haptics.tap()
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { store.startLowDay() }
                 openSteps = nil
                 say("That's okay. Just this one. It counts as a full day.", face: .rest, for: 4)
             }
-        } label: {
-            // In words (2026-12-26): the battery alone looked like the phone's.
-            ViewThatFits(in: .horizontal) {
-                lowWords("Just one today", on: on)
-                lowWords("Just one", on: on)
-                lowWords(nil, on: on)
-            }
         }
-        .buttonStyle(PressScale())
         .allowsHitTesting(!cheering)
-        .accessibilityLabel(on ? "Low energy day is on. Show all of today" : "Low energy day. Show just one tiny goal")
-    }
-
-    private func lowWords(_ words: String?, on: Bool) -> some View {
-        HStack(spacing: 5) {
-            Image("icon-battery").resizable().scaledToFit().frame(width: 24, height: 24)
-            if let words {
-                Text(words).font(Theme.font(14, .heavy)).foregroundStyle(Theme.ink).lineLimit(1).fixedSize()
-            }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.leading, words == nil ? 6 : 8)
-        .padding(.trailing, words == nil ? 6 : 12)
-        .frame(height: 36)
-        .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
-        .overlay { if on { Capsule().strokeBorder(Theme.action, lineWidth: 3) } }
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Rectangle())
     }
 
     private func endLow() {
@@ -1025,49 +811,15 @@ struct HomeView: View {
             if low == nil && !store.habits.isEmpty {
               HStack(spacing: 10) {
                if later > 0, more == 0 {
-                Button {
-                    Haptics.tap()
+                QuietPillButton(title: showMore ? "Show less" : "\(later) more later", icon: "chevron.down", turned: showMore) {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showMore.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(showMore ? "Show less" : "\(later) more later")
-                            .font(Theme.font(14, .heavy))
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 11, weight: .heavy))
-                            .rotationEffect(.degrees(showMore ? 180 : 0))
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 36)
-                    .background(Capsule().fill(Theme.pill))
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(PressScale())
                 .modifier(GoalPop(beat: pillBeat["later"] ?? 0))
                 .remembers("later", in: spots)
                 .id("later")
                }
                 // Every goal in one place: Home only shows three at a time.
-                Button {
-                    Haptics.tap()
-                    showAllGoals = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("All goals").font(Theme.font(14, .heavy))
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .heavy))
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 36)
-                    .background(Capsule().fill(Theme.pill))
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressScale())
+                QuietPillButton(title: "All goals", icon: "chevron.right") { showAllGoals = true }
                 .modifier(GoalPop(beat: pillBeat["all"] ?? 0))
                 .remembers("all", in: spots)
                 .id("all")
@@ -1091,22 +843,7 @@ struct HomeView: View {
     /// Six seconds after a tick, beside the day's title: over the page it covered a goal.
     @ViewBuilder private var undoPill: some View {
         if let habit = undoFor {
-            Button(action: undo) {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.uturn.backward").font(.system(size: 13, weight: .heavy)).accessibilityHidden(true)
-                    Text("Undo").font(Theme.font(15, .heavy))
-                }
-                .foregroundStyle(Theme.action)
-                .fixedSize()
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PressScale())
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .accessibilityLabel("Undo: \(habit.title)")
+            UndoPill(goal: habit.title, action: undo)
             .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
         }
     }
@@ -1163,24 +900,7 @@ struct HomeView: View {
 
     /// A quiet frosted pill on its own row, like "N more later".
     private func quietPill(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button {
-            Haptics.tap()
-            action()
-        } label: {
-            HStack(spacing: 6) {
-                Text(title).font(Theme.font(14, .heavy))
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .heavy))
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 18)
-            .frame(minHeight: 36)
-            .background(Capsule().fill(Theme.pill))
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
+        QuietPillButton(title: title, icon: icon, action: action)
         .frame(maxWidth: .infinity)
         .padding(.top, 2)
     }
@@ -1305,37 +1025,11 @@ struct HomeView: View {
 
     /// Under "Add a goal": focus together (Sit with Mei, 2026-12-15).
     private var sitRow: some View {
-        Button {
-            Haptics.tap()
+        SitRow(name: MeiName.shown, animate: !reduceMotion) {
             focusHabit = nil
             focusMinutes = 10
             showFocus = true
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "timer")
-                    .font(.system(size: 19, weight: .heavy))
-                    .foregroundStyle(Theme.action)
-                    .frame(width: 44, height: 44)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Sit with \(MeiName.shown)")
-                        .font(Theme.font(17, .heavy))
-                        .foregroundStyle(.white)
-                    Text("Hard to start? \(MeiName.shown) works beside you.")
-                        .font(Theme.font(13, .bold))
-                        .foregroundStyle(.white)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .frame(minHeight: 58)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.periInset))
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
-        .buttonStyle(CardPress(animate: !reduceMotion))
-        .accessibilityLabel("Sit with \(MeiName.shown). Focus together")
     }
 
     /// With the free goals all in use this opens Mei Plus instead (the row says so with its tag).
@@ -1343,64 +1037,9 @@ struct HomeView: View {
         if store.goalsFull { wantsGoal = true; showPlus = true } else { showAdd = true }
     }
 
-    /// The last row of the list: a pressed-in row on the page that opens Quick add.
-    private var addGoalRow: some View {
-        Button {
-            Haptics.tap()
-            addTapped()
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "plus")
-                    .font(.system(size: 20, weight: .heavy))
-                    .foregroundStyle(Theme.action)
-                    .frame(width: 44, height: 44)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
-                    .accessibilityHidden(true)
-                Text("Add a goal")
-                    .font(Theme.font(17, .heavy))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 0)
-                if store.goalsFull {
-                    // Why the tag is there, once every free place is taken.
-                    Text("\(MeiPlus.freeGoals) free goals in use").font(Theme.font(13, .bold)).foregroundStyle(.white)
-                        .multilineTextAlignment(.trailing)
-                    PlusTag(onBlue: true).padding(.trailing, 4)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .frame(minHeight: 58)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.periInset))
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .buttonStyle(CardPress(animate: !reduceMotion))
-        .accessibilityLabel(store.goalsFull ? "Add a goal. More than \(MeiPlus.freeGoals) goals come with Mei Plus" : "Add a goal")
-    }
+    private var addGoalRow: some View { AddGoalRow(full: store.goalsFull, animate: !reduceMotion, action: addTapped) }
 
-    @ViewBuilder
-    private var emptyState: some View {
-        Group {
-            if isPast {
-                Text("Nothing was planned. That's fine.")
-                    .font(Theme.font(16, .heavy))
-                    .onPill()
-                    .frame(maxWidth: .infinity, minHeight: 60)
-            } else {
-                VStack(spacing: 12) {
-                    Text(store.habits.isEmpty ? "What's one tiny thing?" : "Nothing to do today. Enjoy it.")
-                        .font(Theme.font(16, .heavy))
-                        .onPill()
-                    Button("Add a goal") { addTapped() }
-                        .buttonStyle(PrimaryPill())
-                }
-                .padding(.vertical, 12)
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
-        .shadow(color: Theme.periShadow, radius: 12, x: 0, y: 6)
-    }
+    private var emptyState: some View { EmptyDay(past: isPast, noGoals: store.habits.isEmpty, add: addTapped) }
 
     // MARK: Ticking + celebration
 
@@ -1609,7 +1248,7 @@ struct HomeView: View {
     private func fly(from: CGRect?, amount: Int, for seconds: Double) {
         guard let from, let to = spots["paw"] else { return }
         let page = spots["page"]?.origin ?? .zero
-        let f = Flyer(from: CGPoint(x: from.midX - page.x, y: from.midY - page.y),
+        let f = PawFlyer(from: CGPoint(x: from.midX - page.x, y: from.midY - page.y),
                       to: CGPoint(x: to.midX - page.x, y: to.midY - page.y), amount: amount)
         flyers.append(f)
         DispatchQueue.main.async {
@@ -1743,56 +1382,6 @@ struct HomeView: View {
         }
     }
 
-    private var flyerLayer: some View {
-        ZStack {
-            ForEach(flyers) { f in
-                HStack(spacing: 3) {
-                    Image("glossy-paw").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(Theme.paw)
-                        .frame(width: 16, height: 16)
-                    Text("+\(f.amount)").font(Theme.font(17, .heavy, scales: false))
-                }
-                .foregroundStyle(Theme.action)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(Capsule().fill(Color.white).shadow(color: Theme.periShadow, radius: 8, x: 0, y: 4))
-                .modifier(PawFlight(t: f.landed ? 1 : 0, from: f.from, to: f.to))
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    /// The "+5" hops out of the tick, then sweeps up and over into the level bar's paw.
-    private struct PawFlight: ViewModifier, Animatable {
-        var t: CGFloat
-        var from: CGPoint
-        var to: CGPoint
-        var animatableData: CGFloat { get { t } set { t = newValue } }
-
-        func body(content: Content) -> some View {
-            let hop = min(1, t / 0.3), out = 1 - (1 - hop) * (1 - hop)
-            let start = CGPoint(x: from.x - 6, y: from.y - 34)
-            let go = max(0, (t - 0.3) / 0.7), u = go * go * (1.6 - 0.6 * go), v = 1 - u      // gathers speed
-            let bend = CGPoint(x: start.x + 4, y: to.y - 26)
-            let p = t < 0.3 ? CGPoint(x: from.x + (start.x - from.x) * out, y: from.y + (start.y - from.y) * out)
-                : CGPoint(x: v * v * start.x + 2 * v * u * bend.x + u * u * to.x,
-                          y: v * v * start.y + 2 * v * u * bend.y + u * u * to.y)
-            content
-                .scaleEffect(t < 0.3 ? 0.3 + 0.85 * out : 1.15 - 0.65 * u)
-                .rotationEffect(.degrees(-10 * Double(sin(.pi * u))))
-                .opacity(t <= 0 ? 0 : 1)
-                .position(p)
-        }
-    }
-
-    struct Flyer: Identifiable {
-        let id = UUID()
-        var from: CGPoint
-        var to: CGPoint
-        var amount: Int
-        var landed = false
-    }
 }
 
 extension HomeView {
