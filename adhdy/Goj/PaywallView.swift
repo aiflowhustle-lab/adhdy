@@ -198,7 +198,7 @@ struct PaywallView: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: Phone.small ? 52 : 58)
-            .background(Capsule().fill(Theme.action).shadow(color: Theme.action.opacity(0.28), radius: 12, y: 7))
+            .background(Capsule().fill(Theme.action))
         }
         .buttonStyle(PressScale())
         .disabled(busy)
@@ -448,7 +448,7 @@ struct PaywallView: View {
 
     /// Two wide cards, one under the other (owner, 2026-12-24, after two tall ones side by side): how long and
     /// the free days at the left, what is billed at the right. Both are
-    /// white; only a blue border shows the picked one (owner, 2026-12-24: "just the border").
+    /// pale blue; only a blue border shows the picked one (owner, 2026-12-24: "just the border").
     private func planCard(_ p: PlusPlan) -> some View {
         let on = pick == p.id
         return Button { choose(p.id) } label: {
@@ -484,8 +484,7 @@ struct PaywallView: View {
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
             .frame(height: Self.card)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white)
-                .shadow(color: Theme.action.opacity(0.13), radius: 12, y: 6))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.periWash))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.action.opacity(on ? 1 : 0), lineWidth: 3.5))
             .contentShape(Rectangle())
         }
@@ -581,47 +580,16 @@ enum PaywallText {
     }
 }
 
-/// White and sky blue (owner, 2026-12-26: "our theme is with white and blue sky", after lilac and a flat
-/// blue were turned down): Mei's sky at the top, with a few white clouds that drift very slowly, into near
-/// white. It stays where it is while the pages change over it.
+/// White and sky blue (owner, 2026-12-26: "our theme is with white and blue sky"): a soft blue at the top
+/// that fades into white, nothing else. Clouds, picture frames and shadows were tried and turned down.
 struct PlusSky: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
-        ZStack(alignment: .top) {
-            LinearGradient(stops: [.init(color: Color(hex: 0xA9C1FF), location: 0),
-                                   .init(color: Color(hex: 0xD9E4FF), location: 0.27),
-                                   .init(color: Color(hex: 0xF3F6FF), location: 0.58),
-                                   .init(color: Color(hex: 0xF9FAFF), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-            TimelineView(Beat(fps: 10, paused: reduceMotion)) { c in
-                let t = reduceMotion ? 0 : c.date.timeIntervalSinceReferenceDate
-                GeometryReader { g in
-                    // x, y, width, strength, how far it drifts and how fast. Beside the X, above the title.
-                    ForEach(Array([(0.80, 72.0, 116.0, 0.62, 9.0, 0.11), (0.30, 44.0, 78.0, 0.42, 7.0, 0.16), (0.50, 104.0, 46.0, 0.36, 6.0, 0.13)].enumerated()), id: \.offset) { i, v in
-                        PlusCloud(width: v.2 * (Phone.small ? 0.7 : 1))
-                            .opacity(v.3)
-                            .position(x: g.size.width * v.0 + v.4 * sin(t * v.5 + Double(i) * 2), y: v.1 * (Phone.small ? 0.42 : 1))
-                    }
-                }
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-}
-
-/// One flat white cloud. Drawn as pieces and faded as one: `Path.union` gave white boxes on iOS 26.5.
-private struct PlusCloud: View {
-    var width: Double
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            Capsule().frame(width: width, height: width * 0.22)
-            Circle().frame(width: width * 0.38).offset(x: -width * 0.13, y: -width * 0.05)
-            Circle().frame(width: width * 0.28).offset(x: width * 0.15, y: -width * 0.05)
-        }
-        .foregroundStyle(.white)
-        .compositingGroup()
+        LinearGradient(stops: [.init(color: Color(hex: 0xB4C8FF), location: 0),
+                               .init(color: Color(hex: 0xE3EBFF), location: 0.32),
+                               .init(color: .white, location: 0.62)],
+                       startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 }
 
@@ -667,7 +635,7 @@ private struct PlusThanks: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 58)
-                        .background(Capsule().fill(Theme.action).shadow(color: Theme.action.opacity(0.28), radius: 12, y: 7))
+                        .background(Capsule().fill(Theme.action))
                 }
                 .buttonStyle(PressScale())
                 .padding(.horizontal, 24)
@@ -807,9 +775,6 @@ struct PaywallReveal<Card: View>: View {
         }
         .frame(width: w, height: h)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        // A white frame and a soft shadow: the calm picture is as pale as the sky behind it.
-        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 4) }
-        .background { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white).shadow(color: Theme.action.opacity(0.2), radius: 12, y: 7) }
     }
 
     private func ease(_ x: Double) -> Double { x * x * (3 - 2 * x) }
