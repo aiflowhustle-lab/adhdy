@@ -4,12 +4,11 @@ import Foundation
 /// cards pushed every other answer out. Now each question has its own say, so changing one answer always
 /// changes something the person can see:
 /// - getting up picks the first goal of the day, "what would make life better" picks one more
-/// - the "Sound like you?" cards answered Yes count most: up to two goals. With none, the rest of the
+/// - the "Do you relate?" cards answered Yes count most: up to two goals. With none, the rest of the
 ///   answers pick one (`need`)
 /// - energy sets how big every goal is
-/// - getting up also picks when Mei says hi
-/// - "No plan for the day" gives every goal a time; all the blockers are in `words`
-/// - blockers, goal, energy and getting up pick which "Sound like you?" cards show (`cardsToShow`)
+/// - sleep picks when Mei says hi, and short nights keep the evening free
+/// - "No plan for the day" gives every goal a time; all the blockers and the support are in `words`
 ///
 /// Three goals, four with two Yes cards. Every reason is something the person said. Never "Take my meds":
 /// only they can add that one (`ownHint`).
@@ -29,9 +28,9 @@ struct StarterPlan: Equatable {
     }
 
     var goals: [Goal]
-    /// Mei's words under the title: what gets in the way.
+    /// Mei's words under the title: what gets in the way, and who is there.
     var words: String
-    /// When Mei says hi, picked from how they get up, and why.
+    /// When Mei says hi, picked from the sleep answer, and why.
     var hello: TimeOfDay
     var helloWhy: String?
     /// Mei's line on Home on the first day. A goal it names is in the plan.
@@ -39,46 +38,16 @@ struct StarterPlan: Equatable {
     var ownHint: String
 
     var habits: [Habit] { goals.map(\.asHabit) }
-    /// The fix pictures for the Yes cards that are in the plan, with the words the plan uses.
+    /// The fix pictures of the goals that are in the plan, with the words the plan uses.
     var cards: [StarterFix] {
         goals.compactMap { goal in
-            StarterFix.ready.first { $0.image == goal.picture && $0.answers != nil }.map { var fix = $0; fix.habit = goal.title; return fix }
+            StarterFix.ready.first { $0.image == goal.picture }.map { var fix = $0; fix.habit = goal.title; return fix }
         }
     }
 
-    /// Which "Sound like you?" cards to show, the most telling first: two to four, from what was said
-    /// before them. Two for someone who is ready and has nothing in the way.
-    static func cardsToShow(answers a: [String: String], blockers: Set<String>, of all: [RelateStatement] = RelateStatement.ready) -> [RelateStatement] {
-        var score: [String: Int] = [:]
-        func add(_ points: Int, _ cards: String...) { for c in cards { score["relate_" + c, default: 0] += points } }
-        if blockers.contains("adhd") { add(6, "tabs"); add(2, "doorway", "hyperfocus") }
-        if blockers.contains("motivation") { add(6, "chair"); add(2, "time") }
-        if blockers.contains("plan") { add(6, "doorway"); add(2, "tabs") }
-        if blockers.contains("time") { add(6, "coffee"); add(2, "hyperfocus", "time") }
-        switch a["goal"] {
-        case "productive": add(2, "tabs")
-        case "active": add(2, "time", "hyperfocus")
-        case "consistent": add(2, "chair")
-        case "calm": add(2, "doorway")
-        default: add(1, "coffee")
-        }
-        if a["energy"] == "low" { add(1, "chair") }
-        if a["energy"] == "high" { add(1, "hyperfocus") }
-        if ["20to30", "gt30"].contains(a["wakeup"] ?? "") { add(1, "coffee") }
-        let ranked = all.enumerated().sorted {
-            let l = score[$0.element.id] ?? 0, r = score[$1.element.id] ?? 0
-            return l == r ? $0.offset < $1.offset : l > r
-        }.map(\.element)
-        let telling = ranked.filter { (score[$0.id] ?? 0) > 1 }.count
-        return Array(ranked.prefix(blockers.subtracting(["nothing"]).isEmpty ? 2 : min(4, max(3, telling))))
-    }
-
-    /// The cards answered Yes, as the welcome saves them (`adhdy.answer.relate_chair` = yes), in the
-    /// order they were shown. Home makes the same plan from these as the plan screen did.
-    static func yesCards(in answers: [String: String], blockers: Set<String>) -> [String] {
-        let order = cardsToShow(answers: answers, blockers: blockers).map(\.id)
-        let yes = RelateStatement.all.map(\.id).filter { answers[$0] == "yes" }
-        return order.filter(yes.contains) + yes.filter { !order.contains($0) }
+    /// The cards answered Yes, as the welcome saves them (`adhdy.answer.relate_chair` = yes).
+    static func yesCards(in answers: [String: String]) -> [String] {
+        RelateStatement.all.map(\.id).filter { answers[$0] == "yes" }
     }
 
     init(yes: [String], answers a: [String: String], blockers: Set<String>) {
@@ -154,6 +123,14 @@ struct StarterPlan: Equatable {
 
         /// Without a Yes card: what the other answers ask for most.
         func need() -> Goal {
+            if a["sleep"] == "lt6" {
+                return goal([("Phone away at bedtime", "10 sec"), ("Charge phone at bedtime", "1 min"), ("Lights low before bed", "5 min")],
+                            "icon-moon", 0xE3E6FB, .evening, "Because your nights are short")
+            }
+            if a["support"] == "few" {
+                return goal([("Reply with one word", "10 sec"), ("Reply to one text", "1 min"), ("Text someone I like", "2 min")],
+                            "icon-chat", 0xE3E6FB, .afternoon, "Because you often feel on your own")
+            }
             if blockers.contains("adhd") {
                 return goal([("Write down one thought", "10 sec"), ("Empty my head on paper", "2 min"), ("Empty my head on paper", "5 min")],
                             "icon-notebook", 0xEEE8FC, .evening, "Because of your ADHD brain")
@@ -177,9 +154,12 @@ struct StarterPlan: Equatable {
 
         let fixes = yes.compactMap(fix).prefix(2)
         var picked = [start, wish] + (fixes.isEmpty ? [need()] : Array(fixes))
-        // No plan for the day: every goal gets its time.
-        if blockers.contains("plan") {
-            for i in picked.indices where picked[i].time == .anytime { picked[i].time = .afternoon }
+        let bedtime = "Because your nights are short"
+        for i in picked.indices {
+            // Short nights: the evening is for bed, so nothing else waits there.
+            if a["sleep"] == "lt6", picked[i].time == .evening, picked[i].reason != bedtime { picked[i].time = .afternoon }
+            // No plan for the day: every goal gets its time.
+            if blockers.contains("plan"), picked[i].time == .anytime { picked[i].time = .afternoon }
         }
         // As Home lists them, so the first one here is the first one there.
         let order = TimeOfDay.allCases
@@ -191,15 +171,15 @@ struct StarterPlan: Equatable {
         let ways = [("time", "short"), ("motivation", "easy to start"), ("adhd", "simple"), ("plan", "planned out")]
             .filter { blockers.contains($0.0) }.map(\.1)
         let kept = ways.count < 2 ? ways.first : ways.dropLast().joined(separator: ", ") + " and " + ways.last!
-        words = kept.map { "I kept it \($0)." } ?? (blockers.contains("nothing") ? "You're ready, so let's start." : "Small steps, picked for you.")
+        let start1 = kept.map { "I kept it \($0)." } ?? (blockers.contains("nothing") ? "You're ready, so let's start." : "Small steps, picked for you.")
+        let there = ["few": "You're not doing this alone.", "some": "You can count on me too.", "strong": "One more on your team: me."]
+        words = [start1, there[a["support"] ?? ""]].compactMap { $0 }.joined(separator: "\n")
 
-        // After a slow morning there is room for a hello; a quick one is up at nine.
-        let slow = ["20to30", "gt30"].contains(a["wakeup"] ?? "")
-        hello = slow ? .afternoon : .morning
-        let up = ["0to10": "you get up quickly", "10to20": "getting up takes a moment", "20to30": "getting up takes a while", "gt30": "mornings are slow"]
-        helloWhy = up[a["wakeup"] ?? ""].map { [hello] in "\(hello.rawValue), because \($0)" }
+        let sleep = ["lt6": "less than 6 hours", "6to8": "6 to 8 hours", "8to10": "8 to 10 hours", "gt10": "more than 10 hours"][a["sleep"] ?? ""]
+        hello = ["lt6", "gt10"].contains(a["sleep"] ?? "") ? .afternoon : .morning
+        helloWhy = sleep.map { [hello] in "\(hello.rawValue), because you sleep \($0)." }
 
-        if slow { firstDay = "Slow mornings are OK. First: \(start.title.prefix(1).lowercased() + start.title.dropFirst())." }
+        if ["20to30", "gt30"].contains(a["wakeup"] ?? "") { firstDay = "Slow mornings are OK. First: \(start.title.prefix(1).lowercased() + start.title.dropFirst())." }
         else if a["energy"] == "low" { firstDay = "Low energy? One tiny thing is plenty." }
         else if a["goal"] == "calm" { firstDay = "No rush here. One calm thing." }
         else { firstDay = nil }
@@ -208,16 +188,18 @@ struct StarterPlan: Equatable {
     }
 
     /// The answers one by one, in a few words each, for "Making your plan".
-    static func said(yes: [String] = [], answers a: [String: String], blockers: Set<String>) -> [String] {
+    static func said(answers a: [String: String], blockers: Set<String>) -> [String] {
         let words: [String: [String: String]] = [
+            "sleep": ["lt6": "Under 6 hours of sleep", "6to8": "6 to 8 hours of sleep", "8to10": "8 to 10 hours of sleep", "gt10": "Over 10 hours of sleep"],
             "wakeup": ["0to10": "Up in 10 minutes", "10to20": "Up in 20 minutes", "20to30": "Up in 30 minutes", "gt30": "Slow mornings"],
             "energy": ["high": "High energy", "medium": "Medium energy", "low": "Low energy"],
             "goal": ["productive": "Getting more done", "active": "Moving more", "consistent": "More consistent", "calm": "Feeling calmer", "unsure": "Not sure yet"],
+            "support": ["strong": "Lots of people", "some": "A few people", "few": "Not many people"],
         ]
-        var out = ["wakeup", "energy", "goal"].compactMap { q in a[q].flatMap { words[q]?[$0] } }
+        var out = ["sleep", "wakeup", "energy", "goal", "support"].compactMap { q in a[q].flatMap { words[q]?[$0] } }
         let names = [("adhd", "My ADHD brain"), ("motivation", "Low motivation"), ("plan", "No plan"), ("time", "Not enough time"), ("nothing", "I'm ready")]
             .filter { blockers.contains($0.0) }.map(\.1)
         if let first = names.first { out.append(names.count > 1 ? "\(first) +\(names.count - 1)" : first) }
-        return out + yes.prefix(2).compactMap { id in RelateStatement.all.first { $0.id == id }?.short }
+        return out
     }
 }

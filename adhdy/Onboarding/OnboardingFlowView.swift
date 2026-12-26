@@ -17,16 +17,18 @@ enum JourneyStep {
     case gift
     case pronoun
     case nickname
+    case name
     case intro
     case question(id: String, title: String, options: [Option])
     case multi(id: String, title: String, options: [Option])
-    /// Where the "Sound like you?" cards go; `steps` swaps it for the ones picked for this person.
+    /// Where the "Do you relate?" cards go; `steps` swaps it for the real ones.
     case relateSlot
     case relateCard(RelateStatement)
-    /// "Mei's got you": what helps with the cards answered Yes. Passed over with none.
+    /// "Mei's got you": what helps with the cards answered Yes, or a few kind words with none.
     case firstHabits
     /// "Mei is making your plan": the person's first habits fill a card while Mei types.
     case planBuilding
+    case hello
     case ready
 
     var isQuiz: Bool {
@@ -54,12 +56,12 @@ struct OnboardingFlowView: View {
     @State private var forward = true
     @State private var answers: [String: String] = [:]
     @State private var multiAnswers: [String: Set<String>] = [:]
-    /// "Sound like you?": statement id to Yes or No. `relateYes` is how many were Yes.
+    /// "Do you relate?": statement id to Yes or No. `relateYes` is how many were Yes.
     @State private var relateAnswers: [String: Bool] = [:]
     private var blockers: Set<String> { multiAnswers["blockers"] ?? [] }
-    /// The cards for this person, the most telling first.
-    private var cards: [RelateStatement] { StarterPlan.cardsToShow(answers: answers, blockers: blockers) }
-    /// The ones answered Yes. A card that no longer shows, after going back, does not count.
+    /// Every statement whose picture is in the app.
+    private let cards = RelateStatement.ready
+    /// The ones answered Yes, in the quiz's order.
     private var relatePicked: [RelateStatement] {
         #if DEBUG
         let forced = UserDefaults.standard.integer(forKey: "debug.relateYes")   // -debug.relateYes 3
@@ -81,7 +83,7 @@ struct OnboardingFlowView: View {
     /// Goes up with every pick: the clipboard cat hops.
     @State private var picks = 0
 
-    /// The flow for this person: up to four cards stand where the slot is.
+    /// The flow, with one page for every picture card where the slot is.
     private var steps: [JourneyStep] {
         Self.pages.flatMap { step -> [JourneyStep] in
             if case .relateSlot = step { return cards.map { .relateCard($0) } }
@@ -89,10 +91,16 @@ struct OnboardingFlowView: View {
         }
     }
 
-    // Made shorter on 2026-12-23: the name and the hello time are rows on the plan screen, and the
-    // sleep and "Who's got your back?" questions are gone.
+    // Made shorter on 2026-12-23 and put back on 2026-12-26, both screens and questions: the owner
+    // missed them. Don't take steps out again without asking.
     private static let pages: [JourneyStep] = [
-        .gift, .pronoun, .nickname, .intro,
+        .gift, .pronoun, .nickname, .name, .intro,
+        .question(id: "sleep", title: "How long do you usually sleep?", options: [
+            .init(id: "lt6", emoji: "icon-phone", title: "Less than 6 hours"),
+            .init(id: "6to8", emoji: "icon-hourglass", title: "6 to 8 hours"),
+            .init(id: "8to10", emoji: "icon-moon", title: "8 to 10 hours"),
+            .init(id: "gt10", emoji: "icon-curtains", title: "More than 10 hours")
+        ]),
         .question(id: "wakeup", title: "How long does it take to get out of bed?", options: [
             .init(id: "0to10", emoji: "icon-bolt", title: "Under 10 minutes"),
             .init(id: "10to20", emoji: "icon-alarm", title: "10 to 20 minutes"),
@@ -111,6 +119,11 @@ struct OnboardingFlowView: View {
             .init(id: "calm", emoji: "icon-wind", title: "Feeling calmer"),
             .init(id: "unsure", emoji: "icon-chat", title: "Not sure yet")
         ]),
+        .question(id: "support", title: "Who's got your back?", options: [
+            .init(id: "strong", emoji: "icon-heart", title: "Lots of people", subtitle: "I can count on the people around me"),
+            .init(id: "some", emoji: "icon-chat", title: "A few people", subtitle: "Sometimes I worry they won't be there"),
+            .init(id: "few", emoji: "icon-paw", title: "Not many", subtitle: "I often feel on my own")
+        ]),
         .multi(id: "blockers", title: "What gets in your way? Pick all that fit.", options: [
             .init(id: "adhd", emoji: "icon-tangle", title: "My ADHD brain"),
             .init(id: "motivation", emoji: "icon-battery", title: "Low motivation"),
@@ -121,11 +134,12 @@ struct OnboardingFlowView: View {
         .relateSlot,
         .firstHabits,
         .planBuilding,
+        .hello,
         .ready
     ]
 
     private var step: JourneyStep { steps[min(index, steps.count - 1)] }
-    /// The "Sound like you?" cards are one page: only the cards move, the title and buttons stay.
+    /// The "Do you relate?" cards are one page: only the cards move, the title and buttons stay.
     private var pageKey: Int {
         guard case .relateCard = step else { return index }
         return steps.firstIndex { if case .relateCard = $0 { return true } else { return false } } ?? index
@@ -236,7 +250,7 @@ struct OnboardingFlowView: View {
     }
 
     /// The quiz in three parts: how many questions each has, and its label.
-    static let sections: [(name: String, count: Int)] = [("ABOUT YOU", 2), ("YOUR GOALS", 2)]
+    static let sections: [(name: String, count: Int)] = [("ABOUT YOU", 3), ("YOUR GOALS", 3)]
 
     // MARK: Router
 
@@ -249,8 +263,10 @@ struct OnboardingFlowView: View {
             MeiPronounScreen(onNext: next)
         case .nickname:
             MeiNicknameScreen(onNext: next)
+        case .name:
+            YourNameScreen(name: $name, onNext: next)
         case .intro:
-            QuizIntroScreen(jo: jo, onNext: next)
+            QuizIntroScreen(name: name, jo: jo, onNext: next)
         case let .question(id, title, options):
             QuestionScreen(title: reply ?? title, options: options, selected: answers[id], answering: reply != nil) { picked in
                 guard !isAdvancing else { return }   // ignore double taps while Jo writes
@@ -305,11 +321,13 @@ struct OnboardingFlowView: View {
                 next()
             }
         case .firstHabits:
-            FirstHabitsScreen(cards: plan.cards, onNext: next)
+            if plan.cards.isEmpty { HereForYouScreen(onNext: next) } else { FirstHabitsScreen(cards: plan.cards, onNext: next) }
         case .planBuilding:
-            PlanBuildingScreen(answers: StarterPlan.said(yes: relatePicked.map(\.id), answers: answers, blockers: blockers), onDone: next)
+            PlanBuildingScreen(answers: StarterPlan.said(answers: answers, blockers: blockers), onDone: next)
+        case .hello:
+            HelloTimeScreen(suggested: plan.hello, why: plan.helloWhy, onNext: next)
         case .ready:
-            PlanReadyScreen(name: $name, plan: plan, own: $ownHabits, onStart: finish)
+            PlanReadyScreen(name: name, plan: plan, own: $ownHabits, onStart: finish)
         }
     }
 
@@ -345,12 +363,10 @@ struct OnboardingFlowView: View {
         withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { index = passEmpty(index + 1, by: 1) }
     }
 
-    /// Steps with nothing to show are passed over, both ways.
     private func passEmpty(_ i: Int, by step: Int) -> Int {
         guard steps.indices.contains(i) else { return i }
         // Going back, the plan moment is passed over (it only plays forward).
         if step < 0, case .planBuilding = steps[i] { return passEmpty(i - 1, by: step) }
-        if case .firstHabits = steps[i], plan.cards.isEmpty { return passEmpty(i + step, by: step) }
         return i
     }
 
@@ -408,12 +424,16 @@ struct WelcomeDraft: Codable, Equatable {
     var name: String
     var own: [String]
 
-    static let key = "adhdy.welcome.draft"
+    /// ".2" since the steps changed on 2026-12-26: an older draft's screen number would land elsewhere.
+    static let key = "adhdy.welcome.draft.2"
     static var saved: WelcomeDraft? {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(WelcomeDraft.self, from: $0) }
     }
     func save() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
-    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+        UserDefaults.standard.removeObject(forKey: "adhdy.welcome.draft")
+    }
 }
 
 #Preview {

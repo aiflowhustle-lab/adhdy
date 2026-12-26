@@ -75,3 +75,23 @@ struct PurpleBackdrop: View {
             .accessibilityHidden(true)
     }
 }
+
+// MARK: - "Mei's got you" without a card
+
+/// Nobody said Yes, so no cards the person never picked, just Mei (review, 2026-12-19).
+struct HereForYouScreen: View {
+    var onNext: () -> Void
+
+    var body: some View {
+        StoryLayout(title: "\(MeiName.shown)'s got you.", onNext: onNext) {
+            VStack(spacing: 18) {
+                WelcomeMei(width: 190)
+                    .padding(.top, 30)
+                Text("Every brain is different. Let's start simple.")
+                    .font(GojoFont.body(19))
+                    .foregroundStyle(GojoColor.inkSoft)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+}

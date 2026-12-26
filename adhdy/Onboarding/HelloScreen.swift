@@ -2,13 +2,12 @@ import SwiftUI
 
 /// "When should Mei say hi?" (owner, 2026-12-16). The only place the welcome asks about
 /// notifications: what they look like, when they come, and an easy way to say no. The system's own
-/// question comes only after a time is picked. Opens over the plan screen from its hello row (2026-12-23).
+/// question comes only after a time is picked.
 struct HelloTimeScreen: View {
     /// The time picked already, from how they sleep, and why (2026-12-23).
     var suggested: TimeOfDay? = nil
     var why: String? = nil
-    /// True when Mei may say hi, false when the phone said no, nil for "No thanks".
-    var onDone: (Bool?) -> Void
+    var onNext: () -> Void
     @EnvironmentObject private var store: HabitStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var picked: MeiHello.Time?
@@ -101,7 +100,7 @@ struct HelloTimeScreen: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .padding(.top, Phone.small ? 24 : 36)
+                .padding(.top, Phone.small ? 44 : 60)
                 .padding(.bottom, 12)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -110,13 +109,14 @@ struct HelloTimeScreen: View {
                 guard let picked else { return }
                 asking = true
                 // Whatever the person tells the system, the welcome goes on.
-                MeiHello.turnOn(minutes: picked.minutes, store: store) { onDone($0) }
+                MeiHello.turnOn(minutes: picked.minutes, store: store) { _ in onNext() }
             }
             .padding(.horizontal, 24)
             .padding(.top, 6)
             Button {
                 Haptics.tap()
-                onDone(nil)
+                if UserDefaults.standard.bool(forKey: GojPrefs.reminderOnKey) { MeiHello.turnOff(store: store) }
+                onNext()
             } label: {
                 Text("No thanks")
                     .font(Theme.font(16, .heavy, scales: false))
@@ -127,7 +127,7 @@ struct HelloTimeScreen: View {
             .padding(.bottom, 8)
         }
         .filmed { n in
-            if n > 3 { onDone(nil); return }
+            if n > 3 { onNext(); return }
             withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { picked = MeiHello.Time.allCases[n - 1]; tap += 1 }
         }
         .onAppear {

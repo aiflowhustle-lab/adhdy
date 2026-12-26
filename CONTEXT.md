@@ -10,7 +10,7 @@ Version 1.0 (build 2) has not been submitted to the App Store yet.
 
 ## What is in it
 
-- **Welcome:** pick Mei's colour (then the "first tick" celebration), she or he, nickname, four short questions, "Sound like you?" picture cards, a plan made from the answers, then the paywall once.
+- **Welcome:** pick Mei's colour (then the "first tick" celebration), she or he, nickname, your name, six short questions, five "Do you relate?" picture cards, a plan made from the answers, when Mei says hi, then the paywall once.
 - **Home:** Mei in a room that follows the time of day, today's goals three at a time, tiny steps, low energy day, tick yesterday, mood check-in, Mei's jar (notes), Sit with Mei (focus timer).
 - **Quests:** the Quest Wheel and the scratch card, three turns a day.
 - **Me:** profile, streak, closet, room, journey, mood month, insights, good things, keepsakes. Settings is behind the menu icon on Home.

@@ -50,7 +50,7 @@ struct RelateCardScreen: View {
     /// The card under it, if there is one.
     var after: RelateStatement? = nil
     /// The question over the card (the first-habit cards ask their own).
-    var title = "Sound like you?"
+    var title = "Do you relate to the\nstatement below?"
     var onAnswer: (Bool) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

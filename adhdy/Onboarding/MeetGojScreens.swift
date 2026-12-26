@@ -383,6 +383,89 @@ struct MeiPronounScreen: View {
     }
 }
 
+// MARK: - 3. Your name
+
+struct YourNameScreen: View {
+    @Binding var name: String
+    var onNext: () -> Void
+    @State private var cue = WelcomeMei.Cue.hello
+    @State private var beat = 0
+    @FocusState private var typing: Bool
+
+    private let meiWidth: CGFloat = Phone.small ? 56 : 132
+    private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Two even lines (owner, 2026-12-17: "I" was left at the end of the first line).
+            Text(Phone.small ? "I'm \(MeiName.shown). What should I call you?" : "I'm \(MeiName.shown).\nWhat should I call you?")
+                .font(Theme.font(21, .black, scales: false))
+                .foregroundStyle(GojoColor.ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(Phone.small ? 1 : nil)           // a small phone has the keyboard up and little room
+                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Phone.small ? 16 : 22)
+                .padding(.vertical, Phone.small ? 11 : 18)
+                .frame(maxWidth: .infinity)
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(GojoColor.option))
+                .padding(.horizontal, 24)
+            // Mei gives way to the keyboard: everything else keeps its size, so "Skip" stays above it
+            // and the back button is not pushed up beside the clock.
+            GeometryReader { geo in
+                WelcomeMei(width: min(meiWidth, geo.size.height * 510 / 540), cue: cue, beat: beat)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(maxHeight: meiWidth * 540 / 510)
+            .layoutPriority(1)
+            .padding(.top, 10)
+            TextField("Your name", text: $name)
+                .font(Theme.font(20, .heavy, scales: false))
+                .foregroundStyle(GojoColor.ink)
+                .multilineTextAlignment(.center)
+                .textContentType(nil)           // no AutoFill pill over the line under the field
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused($typing)
+                .onSubmit { if !clean.isEmpty { onNext() } }
+                .onChange(of: name) { old, new in
+                    if new.count > 20 { name = String(new.prefix(20)); return }
+                    cue = new.count > old.count ? .letter : .erased
+                    beat += 1
+                }
+                .frame(height: 60)
+                .padding(.horizontal, 18)
+                .background(ChunkyCard(fill: .white, edge: GojoColor.line, radius: 20))
+                .padding(.horizontal, 24)
+                .padding(.top, Phone.small ? 6 : 14)
+            Text("Only you can see it. You can change it later.")
+                .font(Theme.font(13, .semibold, scales: false))
+                .foregroundStyle(GojoColor.inkSoft)
+                .padding(.top, Phone.small ? 8 : 12)
+            PrimaryButton(title: "Next", isEnabled: !clean.isEmpty) { typing = false; onNext() }
+                .padding(.horizontal, 24)
+                .padding(.top, Phone.small ? 8 : 18)
+            Button { name = ""; typing = false; onNext() } label: {
+                Text("Skip")
+                    .font(Theme.font(16, .heavy, scales: false))
+                    .foregroundStyle(GojoColor.inkSoft)
+                    .frame(minWidth: 88, minHeight: 44)
+            }
+            .padding(.top, Phone.small ? 0 : 4)
+            Spacer(minLength: 0)
+        }
+        .padding(.top, Phone.small ? 46 : 64)
+        .filmed { n in
+            guard n == 1 else { typing = false; onNext(); return }
+            for (i, c) in "Sam".enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.22) { name.append(c) }
+            }
+        }
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { typing = true } }
+    }
+}
+
 // MARK: - 2c. A nickname for Mei
 
 /// Optional (owner, 2026-12-17). "Keep Mei" is the big easy way on; a nickname shows only in

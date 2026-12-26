@@ -83,6 +83,7 @@ struct AnswerCard: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
+        .padding(.vertical, 7)          // room for a small line that takes two rows
         .frame(minHeight: minHeight)
         // Over the row, not in it: on a small phone the tick pushed a picked answer onto two lines.
         .overlay(alignment: .trailing) {

@@ -2,10 +2,8 @@ import SwiftUI
 
 /// The end of the welcome shows the plan itself (onboarding review, 2026-12-19): their name, the
 /// first habits Home will start with, and "Add my own" for up to two of their own (owner, same day).
-/// Their name and Mei's hello time are two quiet rows under it, both optional (2026-12-23: they were
-/// two screens of their own).
 struct PlanReadyScreen: View {
-    @Binding var name: String
+    var name: String = ""
     var plan: StarterPlan
     @Binding var own: [String]
     var onStart: () -> Void
@@ -15,15 +13,7 @@ struct PlanReadyScreen: View {
     @State private var shown = false
     @State private var adding = false
     @State private var text = ""
-    private enum Field { case own, name }
-    @FocusState private var field: Field?
-    private var typing: Bool { field != nil }
-    @EnvironmentObject private var store: HabitStore
-    @AppStorage(GojPrefs.reminderOnKey) private var hello = false
-    @AppStorage(GojPrefs.reminderMinutesKey) private var helloMinutes = 9 * 60
-    @State private var picking = false
-    /// What came of the picker: false = the phone said no, true = "No thanks".
-    @State private var declined: Bool?
+    @FocusState private var typing: Bool
 
     static let ownMax = 2
     private var clean: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -79,7 +69,7 @@ struct PlanReadyScreen: View {
                             }
                             .transition(.scale(scale: 0.9).combined(with: .opacity))
                         }
-                        extras
+                        if own.count < Self.ownMax { extras }
                     }
                     .padding(.top, 4)
                 }
@@ -87,10 +77,10 @@ struct PlanReadyScreen: View {
                 .padding(.bottom, 4)
             }
             // The field being typed in comes up whole over the button, once the keyboard is there.
-            .onChange(of: field) {
-                guard let field else { return }
+            .onChange(of: typing) {
+                guard typing else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                    withAnimation(.easeOut(duration: 0.25)) { page.scrollTo(field, anchor: .bottom) }
+                    withAnimation(.easeOut(duration: 0.25)) { page.scrollTo("own", anchor: .bottom) }
                 }
             }
             }
@@ -99,15 +89,6 @@ struct PlanReadyScreen: View {
         }
         .padding(24)
         .animation(.easeOut(duration: 0.25), value: typing)
-        .sheet(isPresented: $picking) {
-            HelloTimeScreen(suggested: plan.hello, why: plan.helloWhy) { allowed in
-                if allowed == nil, hello { MeiHello.turnOff(store: store) }
-                declined = allowed == true ? nil : allowed == nil
-                picking = false
-            }
-            .presentationDragIndicator(.visible)
-            .presentationBackground(GojoColor.cream)
-        }
         .onAppear { shown = true }
         .filmed { n in if n == 1 { onStart() } }
         .task {
@@ -119,25 +100,14 @@ struct PlanReadyScreen: View {
         }
     }
 
-    /// Three quiet rows on one card: Mei's hello, their name, a goal of their own. None is needed.
     private var extras: some View {
-        VStack(spacing: 0) {
-            // Mei's hello first: it is what brings someone back, and a small phone shows only the top one.
-            helloRow
-            line
-            nameRow.id(Field.name)
-            if own.count < Self.ownMax {
-                line
-                addRow.id(Field.own)
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.periWash.opacity(0.5)))
-        .padding(.top, 4)
-        .opacity(shown ? 1 : 0)
-        .animation(.easeOut(duration: 0.4).delay(0.5 + Double(habits.count) * 0.22), value: shown)
+        addRow
+            .id("own")
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.periWash.opacity(0.5)))
+            .padding(.top, 4)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.4).delay(0.5 + Double(habits.count) * 0.22), value: shown)
     }
-
-    private var line: some View { Rectangle().fill(.white).frame(height: 2) }
 
     private func quiet<Content: View>(_ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 12) {
@@ -160,7 +130,7 @@ struct PlanReadyScreen: View {
                 TextField(plan.ownHint, text: $text)
                     .font(Theme.font(16, .heavy, scales: false))
                     .foregroundStyle(GojoColor.ink)
-                    .focused($field, equals: .own)
+                    .focused($typing)
                     .submitLabel(.done)
                     .onSubmit(add)
                     .onChange(of: text) { if text.count > 40 { text = String(text.prefix(40)) } }
@@ -179,7 +149,7 @@ struct PlanReadyScreen: View {
             Button {
                 Haptics.tap()
                 adding = true
-                field = .own
+                typing = true
             } label: {
                 quiet("plus") {
                     Text("Add my own")
@@ -192,76 +162,13 @@ struct PlanReadyScreen: View {
         }
     }
 
-    private var nameRow: some View {
-        quiet("person.fill") {
-            TextField("", text: $name, prompt: Text("Your name, if you like").foregroundStyle(Theme.action))
-                .font(Theme.font(16, .heavy, scales: false))
-                .foregroundStyle(GojoColor.ink)
-                .textContentType(nil)
-                .textInputAutocapitalization(.words)
-                .autocorrectionDisabled()
-                .focused($field, equals: .name)
-                .submitLabel(.done)
-                .onChange(of: name) { if name.count > 20 { name = String(name.prefix(20)) } }
-                .frame(minHeight: 44)
-                .accessibilityLabel("Your name")
-                .accessibilityHint("Only you can see it")
-        }
-        .onTapGesture { field = .name }
-    }
-
-    private var helloTime: MeiHello.Time {
-        if hello, let t = MeiHello.Time.allCases.first(where: { $0.minutes == helloMinutes }) { return t }
-        return MeiHello.Time(rawValue: plan.hello.rawValue.lowercased()) ?? .morning
-    }
-
-    /// Says only what is so: a question until a time is picked, then on, or off.
-    private var helloWords: String {
-        if hello { return "Mei says hi every day" }
-        switch declined {
-        case .some(true): return "No hello for now"
-        case .some(false): return "Notifications are off for Mei"
-        case nil: return "Should Mei say hi?"
-        }
-    }
-
-    private var helloRow: some View {
-        Button {
-            Haptics.tap()
-            field = nil
-            picking = true
-        } label: {
-            quiet(hello ? "bell.fill" : "bell") {
-                Text(helloWords)
-                    .font(Theme.font(16, .heavy, scales: false))
-                    .foregroundStyle(hello ? GojoColor.ink : Theme.action)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 4)
-                if hello || declined == nil {
-                    Text(helloTime.clock)
-                        .font(Theme.font(15, .heavy, scales: false))
-                        .foregroundStyle(GojoColor.inkSoft)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .heavy))
-                    .foregroundStyle(GojoColor.inkSoft)
-            }
-        }
-        .buttonStyle(PressScale())
-        .accessibilityLabel(hello ? "Mei says hi every day at \(helloTime.clock)" : helloWords)
-        .accessibilityHint("Opens the times")
-    }
-
     private func add() {
-        guard !clean.isEmpty, own.count < Self.ownMax else { adding = false; field = nil; return }
+        guard !clean.isEmpty, own.count < Self.ownMax else { adding = false; typing = false; return }
         Haptics.tap()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { own.append(clean) }
         text = ""
         adding = false
-        field = nil
+        typing = false
     }
 
     private func row<Trailing: View>(icon: String, tile: Color, title: String, sub: String?, time: String? = nil, takes: String = "",

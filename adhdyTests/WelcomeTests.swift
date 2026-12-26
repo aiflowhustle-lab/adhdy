@@ -10,7 +10,7 @@ final class WelcomeTests: XCTestCase {
     private var store: HabitStore!
     private var kept: [String: Any] = [:]
     private let ours = ["adhdy.didOnboard", WelcomeDraft.key, StarterFix.ownKey, "goj.profileName", MeiPronoun.key, MeiName.key, GojCoat.key,
-                        "adhdy.answer.wakeup", "adhdy.answer.energy", "adhdy.answer.goal", "adhdy.answer.blockers", "adhdy.answer.sleep"]
+                        "adhdy.answer.wakeup", "adhdy.answer.energy", "adhdy.answer.goal", "adhdy.answer.blockers", "adhdy.answer.sleep", "adhdy.answer.support"]
                         + RelateStatement.all.map { "adhdy.answer.\($0.id)" }
 
     override func setUp() async throws {
@@ -88,30 +88,32 @@ final class WelcomeTests: XCTestCase {
         try await press("She"); try await press("Next")
         try await see("Want to give Mei a nickname?")
         try await press("Keep Mei")
+        try await see("I'm Mei")
+        try await press("Skip")
         try await see("Nice to meet you!")
         try await press("Continue")
         try await press("Continue")
-        return 5
+        return 6
     }
 
 
     private func questions(_ picks: [String], blockers: [String]) async throws -> Int {
-        for (q, pick) in zip(["How long does it take to get out of bed?", "How's your energy during the day?", "What would make your life better?"], picks) {
+        for (q, pick) in zip(["How long do you usually sleep?", "How long does it take to get out of bed?", "How's your energy during the day?", "What would make your life better?", "Who's got your back?"], picks) {
             try await see(q); try await Task.sleep(for: .seconds(0.8))
             try await press(pick)
         }
         try await see("What gets in your way?")
         for b in blockers { try await press(b) }
         try await press("Continue")
-        return 4
+        return 6
     }
 
     /// Answers every card. Returns how many there were.
     private func cards(_ yes: (Int) -> Bool) async throws -> Int {
-        try await see("Sound like you?")
+        try await see("Do you relate to the statement below?")
         var n = 0
         try await Task.sleep(for: .seconds(0.8))
-        while find("Sound like you?") != nil, n < 9 {
+        while find("Do you relate to the statement below?") != nil, n < 9 {
             try await press(yes(n) ? "Yes" : "No")
             n += 1
             try await Task.sleep(for: .seconds(0.7))
@@ -124,80 +126,77 @@ final class WelcomeTests: XCTestCase {
     func testAllYes() async throws {
         open()
         let start = Date()
-        var n = try await meet() + questions(["More than 30 minutes", "Low", "Feeling calmer"], blockers: ["My ADHD brain", "Low motivation", "No plan for the day", "Not enough time"])
+        var n = try await meet() + questions(["Less than 6 hours", "More than 30 minutes", "Low", "Feeling calmer", "Not many"], blockers: ["My ADHD brain", "Low motivation", "No plan for the day", "Not enough time"])
         n += try await cards { _ in true }
         try await see("Mei's got you"); try await Task.sleep(for: .seconds(2.5))
         try await press("Continue")
-        try await Task.sleep(for: .seconds(4))
-        try await plan()
-        n += 3
-        print("WELCOME all yes: \(n) screens, \(Int(Date().timeIntervalSince(start))) s")
-        XCTAssertLessThanOrEqual(n, 16)
-        XCTAssertNotNil(find("Should Mei say hi?")); XCTAssertNotNil(find("Your name"))
+        try await see("When should Mei say hi?", within: 14); try await Task.sleep(for: .seconds(1))
+        XCTAssertNotNil(find("Afternoon, because you sleep less than 6 hours."))
         XCTAssertFalse(UserDefaults.standard.bool(forKey: GojPrefs.reminderOnKey), "nothing is on before it is asked for")
-
-        // The hello times open from their row, and "No thanks" asks the phone nothing.
-        try await press("Should Mei say hi?")
-        try await see("When should Mei say hi?"); try await Task.sleep(for: .seconds(1))
-        XCTAssertNotNil(find("Afternoon, because mornings are slow"))
         try await press("No thanks")
-        try await see("No hello for now")
         XCTAssertFalse(UserDefaults.standard.bool(forKey: GojPrefs.reminderOnKey))
+        try await plan()
+        n += 4
+        print("WELCOME all yes: \(n) screens, \(Int(Date().timeIntervalSince(start))) s")
+        XCTAssertNil(find("Your name"), "asked on its own screen")
         try await press("Let's go")
         XCTAssertTrue(finished)
         XCTAssertNil(WelcomeDraft.saved)
         let d = UserDefaults.standard
-        XCTAssertEqual(RelateStatement.all.filter { d.string(forKey: "adhdy.answer.\($0.id)") == "yes" }.count, 4)
+        XCTAssertEqual(RelateStatement.all.filter { d.string(forKey: "adhdy.answer.\($0.id)") == "yes" }.count, RelateStatement.ready.count)
+        XCTAssertEqual(d.string(forKey: "adhdy.answer.support"), "few")
     }
 
-    func testAllNoSkipsMeisGotYou() async throws {
-        UserDefaults.standard.set("lt6", forKey: "adhdy.answer.sleep"); open()
-        var n = try await meet() + questions(["Under 10 minutes", "High", "Not sure yet"], blockers: ["Nothing, I'm ready"])
+    func testAllNoStillShowsMeisGotYou() async throws {
+        UserDefaults.standard.set("yes", forKey: "adhdy.answer.relateYes"); open()
+        _ = try await meet(); _ = try await questions(["6 to 8 hours", "Under 10 minutes", "High", "Not sure yet", "Lots of people"], blockers: ["Nothing, I'm ready"])
         let asked = try await cards { _ in false }
-        XCTAssertEqual(asked, 2)
-        n += asked + 2
-        XCTAssertNil(find("Mei's got you"))
+        XCTAssertEqual(asked, RelateStatement.ready.count, "every picture card is asked")
+        try await see("Mei's got you"); try await see("Every brain is different")
+        try await press("Continue")
+        try await see("When should Mei say hi?", within: 14)
+        try await press("No thanks")
         try await plan()
-        XCTAssertNil(find("Mei's got you"))
-        print("WELCOME all no: \(n) screens")
         try await press("Let's go")
         XCTAssertTrue(finished)
-        XCTAssertNil(UserDefaults.standard.string(forKey: "adhdy.answer.sleep"), "answers from an older welcome are gone")
+        XCTAssertNil(UserDefaults.standard.string(forKey: "adhdy.answer.relateYes"), "answers from an older welcome are gone")
     }
 
     /// Back through the cards to the questions, another answer, and on again; then closed and opened.
     func testBackAndForthAndClosedOnTheCards() async throws {
         open()
         _ = try await meet()
-        _ = try await questions(["10 to 20 minutes", "Medium", "Moving more"], blockers: ["Not enough time"])
-        try await see("Sound like you?")
-        XCTAssertNotNil(find("I make coffee, then forget to drink it."))
+        _ = try await questions(["6 to 8 hours", "10 to 20 minutes", "Medium", "Moving more", "A few people"], blockers: ["Not enough time"])
+        try await see("Do you relate to the statement below?")
+        XCTAssertNotNil(find("My chair holds more clothes than my closet."))
         try await press("Yes"); try await Task.sleep(for: .seconds(0.6))
-        try await press("Back"); try await see("I make coffee, then forget to drink it.")
+        try await press("Back"); try await see("My chair holds more clothes than my closet.")
         try await press("Back"); try await see("What gets in your way?")
         try await press("Not enough time"); try await press("No plan for the day"); try await press("Continue")
-        try await see("I walk into a room and forget why.")        // other answers, another first card
+        try await see("My chair holds more clothes than my closet.")
         try await press("Yes"); try await Task.sleep(for: .seconds(0.6))
         open()                                                       // closed here and opened again
-        try await see("Sound like you?")
-        XCTAssertNil(find("I walk into a room and forget why."), "on at the second card")
+        try await see("Do you relate to the statement below?")
+        XCTAssertNil(find("My chair holds more clothes than my closet."), "on at the second card")
     }
 
-    /// Opened again on the second card, with a Yes on a card that no longer shows; then again on the plan.
+    /// Opened again on the second card, with a Yes on the first; then again on the plan.
     func testGoesOnWhereItWasClosed() async throws {
-        WelcomeDraft(index: 9, answers: ["wakeup": "10to20", "energy": "medium", "goal": "active"], multi: ["blockers": ["plan"]],
-                     relate: ["relate_doorway": true, "relate_coffee": true], name: "", own: []).save()
+        WelcomeDraft(index: 12, answers: ["sleep": "6to8", "support": "some", "wakeup": "10to20", "energy": "medium", "goal": "active"], multi: ["blockers": ["plan"]],
+                     relate: ["relate_chair": true], name: "Sam", own: []).save()
         open()
-        try await see("Sound like you?")
-        XCTAssertNil(find("I walk into a room and forget why."), "on at the second card")
+        try await see("Do you relate to the statement below?")
+        XCTAssertNil(find("My chair holds more clothes than my closet."), "on at the second card")
         _ = try await cards { _ in false }
-        try await see("Mei's got you"); try await see("Say it out loud first")
-        XCTAssertNil(find("Coffee while it's warm"), "a card that is no longer shown does not count")
+        try await see("Mei's got you"); try await see("Put 5 things away")
         try await press("Continue")
+        try await see("When should Mei say hi?", within: 14)
+        try await press("No thanks")
         try await plan()
         open()
         try await plan()
-        XCTAssertNotNil(find("Say it out loud first"))
+        XCTAssertNotNil(find("Put 5 things away"))
+        XCTAssertNotNil(find("Here's your plan, Sam."))
         XCTAssertNil(find("Back"))
         try await press("Let's go")
         XCTAssertTrue(finished)

@@ -5,6 +5,7 @@ import SwiftUI
 /// takes out his clipboard, then glides up to the very place he stands in during the quiz, so the
 /// first question arrives around him without a cut.
 struct QuizIntroScreen: View {
+    var name: String
     let jo: JoController
     var onNext: () -> Void
 
@@ -17,7 +18,12 @@ struct QuizIntroScreen: View {
     @State private var typing: Task<Void, Never>?
 
     // One line, one tap (review, 2026-12-19: two Continues, each locked while it typed).
-    private let line = "Nice to meet you!\nA few quick questions.\nNo wrong answers."
+    private var line: String {
+        let hello = name.trimmingCharacters(in: .whitespaces)
+        // With a name the first line is too long for one row, so the words flow by themselves.
+        return hello.isEmpty ? "Nice to meet you!\nA few quick questions.\nNo wrong answers."
+                             : "Nice to meet you, \(hello)! A few quick questions. No wrong answers."
+    }
     private var doneTyping: Bool { typed >= line.count }
 
     /// Where the quiz draws him: the flow's top bar puts his top edge this far down.
@@ -32,7 +38,7 @@ struct QuizIntroScreen: View {
             ZStack {
                 // What he says, above his head.
                 Text(String(line.prefix(typed)))
-                    .font(Theme.font(20, .black, scales: false))
+                    .font(Theme.font(line.count > (Phone.small ? 58 : 70) ? 17 : 20, .black, scales: false))   // a long name still fits the bubble
                     .foregroundStyle(GojoColor.ink)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, alignment: .center)
