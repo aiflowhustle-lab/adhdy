@@ -33,8 +33,9 @@ Version 1.0 (build 2) has not been submitted to the App Store yet.
 
 | What | Where |
 |---|---|
-| Home, tabs | `adhdy/Goj/HomeView.swift`, `GojRootView.swift` |
-| All saved data and rules | `adhdy/Goj/HabitStore.swift` |
+| Home, tabs | `adhdy/Goj/Home*.swift` (one file for each job, see CLAUDE.md), `GojRootView.swift` |
+| All saved data and rules | `adhdy/Goj/HabitStore.swift`; the save's fields in `HabitSave.swift`, the streak in `TickHistory.swift` |
+| Animation maths | `adhdy/Goj/Motion.swift` |
 | Mei drawn from parts | `GojHomeRig.swift`, `GojPet.swift`, `GojCoat.swift` |
 | Colours, fonts | `adhdy/Theme/Theme.swift` |
 | Welcome | `adhdy/Onboarding/` |
@@ -60,9 +61,10 @@ Every change: a note in `CLAUDE.md` (what, why, what was not checked) and its ow
 ## Where the work stands (2026-12-26)
 
 - Working branch: `claude/project-thread-no3vif`. It is ahead of `step-1-foundation`, the default branch.
-- **Newest work (2026-12-26), waiting for the owner's verdict:** Home after six reviews ("fix all"): celebrations that can't get lost, Undo, a finished three that stays, a clearer middle, Mei acting each tick, a bed at night (no walks on Home: the owner had them removed). See "Home after six reviews" in CLAUDE.md. Left for the owner: whether goals from the welcome count among the five free ones.
+- **Tidier code (2026-12-26):** on the branch `claude/code-tidy`, made from the paywall's new blue, not pushed and not merged. Nothing changes for a person using the app. See "Tidier code, same app" in CLAUDE.md.
+- **Newest visible work (2026-12-26), waiting for the owner's verdict:** Home after six reviews ("fix all"): celebrations that can't get lost, Undo, a finished three that stays, a clearer middle, Mei acting each tick, a bed at night (no walks on Home: the owner had them removed). See "Home after six reviews" in CLAUDE.md. Left for the owner: whether goals from the welcome count among the five free ones.
 - **Before that (2026-12-25), waiting for the owner's verdict on a real iPhone:** the journey map as a world (Mei waddles along the paws earned on her own painted feet, never drawn legs, runs to places, arrives, then the gift), and Mei's garden (the good things grow in a garden you walk through, opened from a living card on Me; since the evening in the map's colours, every flower its own, easier to swipe, and each of the first seven brings something that stays). The same day Home was fixed: on iOS 27.2 it did not show a tick.
-- **Before that:** the paywall. One soft blue (`Theme.softBlue`), one bold title a page, short rows, two wide plan cards where only a white border shows the picked one, "Best deal" on the yearly plan. Before that: the paper flower garden on Good things, Mei taking the slice off the wheel, the mood of the day.
+- **Before that:** the paywall. Home's own blue (`Theme.bluePage`, not pushed yet), one bold title a page, short rows, two wide plan cards where only a white border shows the picked one, "Best deal" on the yearly plan. Before that: the paper flower garden on Good things, Mei taking the slice off the wheel, the mood of the day.
 - "Say hello to a friend" was taken out on 2026-12-26 (in git, can come back in an update).
 
 ### Before sending it to Apple

@@ -17,8 +17,10 @@ Goj is a white cat with round black sunglasses. Users tick off tiny habits, Goj 
 ## Files
 Goj lives inside the `adhdy` Xcode project (scheme `adhdy`). Onboarding comes from the older adhdy app (its paywall and Settings were deleted 2026-12-08); after onboarding `AdhdyApp` shows `GojRootView`. The project uses synced folders, so any file put under `adhdy/` is built automatically.
 - `adhdy/Goj/GojRootView.swift`: `GojRootView`, `AppTab`, `GojTabBar` and `MeView`. Hides the tab bar while a focus session runs.
-- `adhdy/Goj/HomeView.swift`: Home day view (`HomeView`, scene pieces, the chore chain: `ChainCard`, `ChainLinks`, `Keyframes`, `ChainSparkle`; `StatusBarCover`, `DayPickerSheet`).
+- Home, one file for each job (since 2026-12-26): `HomeView.swift` (the page, its state, what is on it), `HomeTop.swift` (streak pill, Mei's words, paws bar, mood, jar and battery buttons), `HomeRows.swift` (pills and rows of the list, the flying "+5"), `HomeChain.swift` (goal cards and chains, `TickMark`, `Keyframes`), `HomeScenery.swift` (`DayPart`, `HomePlace`, the room, `StatusBarCover`), `HomePieces.swift` (bed, bubble, menu bars), `HomeMoments.swift` (a tick and its celebration, the hello, the mood, the big moments), `HomeTurns.swift` (what comes next, decided apart from the screen and tested), `HomeFilming.swift` (debug only).
 - `adhdy/Goj/AddHabitView.swift`: Quick add (`AddHabitView(startSplit:)`), `TopRoundedShape`, `FlowLayout`.
+- `adhdy/Goj/Habit.swift` (goals and ticks), `HabitSave.swift` (every saved field; the iCloud copy), `SaveSafety.swift` (reading a broken save), `TickHistory.swift` (streak, rest days, longest streak: ticks in, answers out), `StarterContent.swift`. `HabitStore` asks them; screens only ask `HabitStore`.
+- `adhdy/Goj/Motion.swift`: the maths all moments move by (`Ease`, `spring`, `wobble`, `mix`, `keys`). Use these in a new moment, never a private copy.
 - `adhdy/Goj/HabitStore.swift`: habits, batches of 3, other days (`habits(on:)`, `isDone(_:on:)`), paws and trips, stars, streak with rest days, focus, parked thoughts, moods, brain-tool lists, quests, events, closet, saving.
 - `adhdy/Goj/GojModels.swift`: `FocusSession`, `FocusLog`, `Mood`, `ListItem`, `Quest`, `SeasonalEvent`, `OutfitID`, `DayStatus`.
 - `adhdy/Goj/GojComponents.swift`: shared pieces (`GojNav`, buttons, chips, progress, headers, `ToolSheet`, `SpeechBubble`, `IconTile`). Not named Components.swift because onboarding already has one.
@@ -904,3 +906,10 @@ Her painted little feet are the design. This replaces "Mei runs on the map" and 
 
 ## The paywall is Home's blue (owner, 2026-12-26: "too dark for our theme")
 All three pages and the thank-you page use `Theme.bluePage`, the same blue as Home. `Theme.softBlue` (`#607DE6`) is gone; this replaces "the page is `Theme.softBlue`" and "one solid blue" above. The plan cards stay `Theme.action`, so the prices are the strongest thing on the page. White on this blue is 3.1 to 3.5:1, so the rows on Free and Plus are bold now (were semibold) and small words stay Heavy. Timeline circles not reached yet are `Theme.action` (they were `peri`, which would vanish). Picture: `design/paywall/Mei-Plus-home-blue.png` (not in git).
+
+## Tidier code, same app (owner, 2026-12-26: "zero perceptible changes")
+Home, the store and the animation maths were split into the files listed under "Files". Nothing a person sees, feels or has saved changed.
+- **Kept on purpose:** Home's `@State` stays in `HomeView` (in an object of its own, several animations started by one tick would run as one). Whatever changes saved data stays in `HabitStore.swift`: `private(set)` counts per file, so elsewhere any screen could write stars or paws. The five drawings of Mei from parts (`MeiAQ`, `MeiDD`, the mood's, the timeline's, First tick's) look alike but differ in order and joints: left alone.
+- **Two springs with different meanings** in `Motion.swift`: `spring(d, f, z)` counts in Hz, `spring(t, speed:damping:)` in radians a second. Never swap one for the other.
+- **Tests that guard it:** `SafetyNetTests` (every saved field word for word, the first save ever, streak rules against a plain copy), `HomeTurnsTests` (order of the big moments, Mei's part in a tick), `MotionTests` (each formula to the last bit).
+- **To compare before and after:** hold a moment at an instant (`-debug.streakAt`, `dayDoneAt`, `sliceAt`, `planAt`, `timelineAt`, `paywallAt`) and compare pixels. On Home, Mei's line, looks and cheer are picked at random; a long line is in smaller type, so the list sits 2 pt higher.
