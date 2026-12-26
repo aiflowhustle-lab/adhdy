@@ -505,56 +505,26 @@ final class HabitStore: ObservableObject {
         return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
     }
 
-    /// What the streak, the calendar and Me ask for, worked out once from all the ticks and kept until
-    /// a tick changes (2026-12-15). Before, every question read the whole history again for every
-    /// day, and Home froze for seconds after half a year of use.
-    private struct History {
-        let zone: TimeZone                  // a new time zone moves the midnights: count again
-        var wins: [Date: Int] = [:]         // start of day -> ticks
-        var days: [UUID: Set<Date>] = [:]   // habit -> the days it was ticked
-        var streak: [Date: Int] = [:]       // start of "now"'s day -> answer
-        var longest: [Date: Int] = [:]
-    }
-    private var history: History?
+    /// The days worked out from the ticks (`TickHistory`), kept until a tick changes.
+    private var history: TickHistory?
     private var outside: DispatchWorkItem?      // the widget and reminders update that is waiting
 
-    private func ready() {
-        let cal = Calendar.current
-        if let history, history.zone == cal.timeZone { return }
-        var h = History(zone: cal.timeZone)
-        var day: DateInterval?              // ticks come in order, so most share the last one's day
-        for c in completions {
-            if day == nil || c.date < day!.start || c.date >= day!.end { day = cal.dateInterval(of: .day, for: c.date) }
-            let start = day?.start ?? cal.startOfDay(for: c.date)
-            h.wins[start, default: 0] += 1
-            h.days[c.habitID, default: []].insert(start)
-        }
-        history = h
+    private var days: TickHistory {
+        if let history, history.isCurrent { return history }
+        let made = TickHistory(ticks: completions, start: startDate, daysOff: weekendsOff, breaks: breaks)
+        history = made
+        return made
     }
 
-    func wins(on day: Date) -> Int {
-        ready()
-        return history?.wins[Calendar.current.startOfDay(for: day)] ?? 0
-    }
+    func wins(on day: Date) -> Int { days.wins(on: day) }
 
     // MARK: Monthly keepsakes (`Keepsake`): worked out from the ticks, so nothing extra is saved
 
     /// Days with a tick in that month.
-    func keepsakeDays(inMonthOf day: Date) -> Int {
-        ready()
-        let cal = Keepsake.calendar
-        return history?.wins.keys.filter { cal.isDate($0, equalTo: day, toGranularity: .month) }.count ?? 0
-    }
+    func keepsakeDays(inMonthOf day: Date) -> Int { days.keepsakeDays(inMonthOf: day) }
 
     /// The months (1 to 12) whose keepsake is theirs, from any year before `before`.
-    func keepsakes(before: Date = .distantFuture) -> Set<Int> {
-        ready()
-        var days: [DateComponents: Int] = [:]
-        for day in (history?.wins.keys).map(Array.init) ?? [] where day < before {
-            days[Keepsake.calendar.dateComponents([.year, .month], from: day), default: 0] += 1
-        }
-        return Set(days.filter { $0.value >= Keepsake.daysNeeded }.compactMap(\.key.month))
-    }
+    func keepsakes(before: Date = .distantFuture) -> Set<Int> { days.keepsakes(before: before) }
 
     /// This month's keepsake has been reached and Mei has not given it yet. One they already have
     /// from an earlier year is not given again.
@@ -567,10 +537,7 @@ final class HabitStore: ObservableObject {
     func keepsakeWasGiven(on now: Date = Date()) { defaults.set(Keepsake.key(now), forKey: Keepsake.shownKey) }
 
     /// Whether a habit has a tick on that day, from the kept counts.
-    func ticked(_ id: UUID, on day: Date) -> Bool {
-        ready()
-        return history?.days[id]?.contains(Calendar.current.startOfDay(for: day)) ?? false
-    }
+    func ticked(_ id: UUID, on day: Date) -> Bool { days.ticked(id, on: day) }
 
     private func didWin(on day: Date) -> Bool { wins(on: day) > 0 }
 
@@ -588,17 +555,14 @@ final class HabitStore: ObservableObject {
     /// streak broke every weekend). Kept as spans, so adding a daily habit later does not change
     /// the weekends that were free. Since 2026-12-21 a span can also free other weekdays, or a number
     /// of days a week (`freeDaysNow`). The saved name is still `weekendsOff`.
-    private(set) var weekendsOff: [DaySpan] = []
+    private(set) var weekendsOff: [DaySpan] = [] { didSet { history = nil } }
 
     // MARK: Taking a break (2026-12-18)
 
     /// Days off the person asked for in Settings: no messages, and the days count as rest days.
-    private(set) var breaks: [DaySpan] = []
+    private(set) var breaks: [DaySpan] = [] { didSet { history = nil } }
 
-    func isOnBreak(_ day: Date) -> Bool {
-        let d = Calendar.current.startOfDay(for: day)
-        return breaks.contains { $0.holds(d) }
-    }
+    func isOnBreak(_ day: Date) -> Bool { breaks.isOnBreak(day) }
 
     /// The first day back, while a break is on.
     var breakUntil: Date? {
@@ -613,7 +577,6 @@ final class HabitStore: ObservableObject {
         guard let end = cal.date(byAdding: .day, value: max(1, days), to: today) else { return }
         if let last = breaks.last, last.holds(today) { breaks[breaks.count - 1].to = end }
         else { breaks.append(DaySpan(from: today, to: end)) }
-        history = nil
         objectWillChange.send()
         save()
         syncReminders(force: true)
@@ -624,20 +587,13 @@ final class HabitStore: ObservableObject {
         let today = Calendar.current.startOfDay(for: now)
         guard let last = breaks.last, last.holds(today) else { return }
         if last.from >= today { breaks.removeLast() } else { breaks[breaks.count - 1].to = today }
-        history = nil
         objectWillChange.send()
         save()
         syncReminders(force: true)
     }
 
     /// A weekday with nothing to do.
-    func isDayOff(_ day: Date) -> Bool {
-        let cal = Calendar.current
-        return weekendsOff.contains { span in
-            guard span.holds(day) else { return false }
-            return span.weekdays.map { $0.contains(cal.component(.weekday, from: day)) } ?? cal.isDateInWeekend(day)
-        }
-    }
+    func isDayOff(_ day: Date) -> Bool { weekendsOff.isDayOff(day) }
 
     /// Opens or closes the span when the habits change. `start` is for an old save without spans.
     private func noteWeekends(from start: Date? = nil) {
@@ -653,7 +609,6 @@ final class HabitStore: ObservableObject {
             new.from = start ?? today
             weekendsOff.append(new)
         }
-        history = nil
     }
 
     // MARK: Streak (one missed day a week counts as a rest day)
@@ -661,7 +616,7 @@ final class HabitStore: ObservableObject {
     /// The rest day of the week that holds `day`: the first missed day of that week
     /// (between your first day and yesterday). Missing another day that week breaks the streak.
     func restDay(inWeekOf day: Date, asOf now: Date = Date()) -> Date? {
-        rests(inWeekOf: day, asOf: now).weekly
+        days.rests(inWeekOf: day, asOf: now).weekly
     }
 
     /// The very first day with Mei: "0 day streak" is no hello.
@@ -676,69 +631,14 @@ final class HabitStore: ObservableObject {
         }
     }
 
-    /// The days of that week without a tick that keep the streak: first the free ones a "3 times a week"
-    /// habit leaves, then the weekly rest day.
-    private func rests(inWeekOf day: Date, asOf now: Date) -> (free: [Date], weekly: Date?) {
-        let cal = weekCalendar
-        var free: [Date] = [], weekly: Date?
-        guard let week = cal.dateInterval(of: .weekOfYear, for: day) else { return (free, weekly) }
-        let first = cal.startOfDay(for: startDate)
-        let todayStart = cal.startOfDay(for: now)
-        var d = week.start
-        while d < week.end && d < todayStart {
-            if d >= first && !didWin(on: d) && !isDayOff(d) && !isOnBreak(d) {
-                let allowed = weekendsOff.last { $0.holds(d) }?.free ?? 0
-                if free.count < allowed { free.append(d) } else if weekly == nil { weekly = d }
-            }
-            guard let next = cal.date(byAdding: .day, value: 1, to: d) else { break }
-            d = next
-        }
-        return (free, weekly)
-    }
-
-    func status(of day: Date, asOf now: Date = Date()) -> DayStatus {
-        let cal = Calendar.current
-        let d = cal.startOfDay(for: day)
-        let todayStart = cal.startOfDay(for: now)
-        if d == todayStart { return .today(wins(on: d)) }
-        if d > todayStart || d < cal.startOfDay(for: startDate) { return .future }
-        if didWin(on: d) { return .done }
-        if isDayOff(d) || isOnBreak(d) { return .rest }
-        let rest = rests(inWeekOf: d, asOf: now)
-        if rest.weekly == d || rest.free.contains(d) { return .rest }
-        return .missed
-    }
+    func status(of day: Date, asOf now: Date = Date()) -> DayStatus { days.status(of: day, asOf: now) }
 
     /// Rest days still free this week (0 or 1).
     var restDaysLeftThisWeek: Int { restDay(inWeekOf: Date()) == nil ? 1 : 0 }
 
     var streak: Int { streak(asOf: Date()) }
 
-    func streak(asOf now: Date) -> Int {
-        ready()
-        let key = Calendar.current.startOfDay(for: now)
-        if let known = history?.streak[key] { return known }
-        let answer = countStreak(asOf: now)
-        history?.streak[key] = answer
-        return answer
-    }
-
-    private func countStreak(asOf now: Date) -> Int {
-        let cal = Calendar.current
-        var count = didWin(on: now) ? 1 : 0
-        guard var day = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: now)) else { return count }
-        let first = cal.startOfDay(for: startDate)
-        while day >= first {
-            switch status(of: day, asOf: now) {
-            case .done: count += 1
-            case .rest: break
-            default: return count
-            }
-            guard let prev = cal.date(byAdding: .day, value: -1, to: day) else { break }
-            day = prev
-        }
-        return count
-    }
+    func streak(asOf now: Date) -> Int { days.streak(asOf: now) }
 
     // MARK: Big streak days
 
@@ -785,33 +685,7 @@ final class HabitStore: ObservableObject {
     /// The longest run of days ever, counted the same way as `streak` (rest days keep a run going).
     var longestStreak: Int { longestStreak(asOf: Date()) }
 
-    func longestStreak(asOf now: Date) -> Int {
-        ready()
-        let key = Calendar.current.startOfDay(for: now)
-        if let known = history?.longest[key] { return known }
-        let answer = countLongest(asOf: now)
-        history?.longest[key] = answer
-        return answer
-    }
-
-    private func countLongest(asOf now: Date) -> Int {
-        let cal = Calendar.current
-        var day = cal.startOfDay(for: startDate)
-        let todayStart = cal.startOfDay(for: now)
-        var run = 0, best = 0
-        while day <= todayStart {
-            switch status(of: day, asOf: now) {
-            case .done: run += 1
-            case .today(let n): if n > 0 { run += 1 }
-            case .missed: run = 0
-            case .rest, .future: break
-            }
-            best = max(best, run)
-            guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
-            day = next
-        }
-        return max(best, streak(asOf: now))
-    }
+    func longestStreak(asOf now: Date) -> Int { days.longestStreak(asOf: now) }
 
     // MARK: Focus
 
