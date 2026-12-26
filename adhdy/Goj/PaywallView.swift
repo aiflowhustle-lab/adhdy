@@ -237,9 +237,11 @@ struct PaywallView: View {
         OutfitSet.next() == nil ? ("Extra outfits", "Extra outfits and rooms: only in Plus")
                                 : ("Monthly outfits", "Outfits and rooms, new every month: only in Plus"),
         ("Twice the stars", "Twice the stars: only in Plus"),
-        ("Half-price pick", "One piece at half price every day: only in Plus"),
-        ("Longer focus", "45 and 60 minute focus with Mei: only in Plus"),
+        ("Half-price shop piece", "One piece at half price every day: only in Plus"),
+        ("45 and 60 min focus", "45 and 60 minute focus with Mei: only in Plus"),
     ]
+
+    static let gets = "More goals, outfits and rooms, double stars, longer focus"
 
     private var comparePage: some View {
         let wide = grow > 1.1, side: CGFloat = wide ? 76 : 92, free: CGFloat = wide ? 50 : 58
@@ -311,7 +313,7 @@ struct PaywallView: View {
 
     /// Room for the free days: the same whatever is picked, so nothing below it moves.
     /// With big words on the smallest phones it gives way to the price line, which must be whole.
-    private var story: CGFloat { TrialTimeline.size.height * (Self.row > 70 ? 1.08 : Phone.small && grow > 1.1 ? 0.9 : 1) }
+    private var story: CGFloat { TrialTimeline.size.height * (Self.row > 70 ? 1.08 : grow > 1.1 ? 0.84 : 1) }
 
     private var plansPage: some View {
         VStack(spacing: 0) {
@@ -333,7 +335,16 @@ struct PaywallView: View {
                 }
                 .padding(.horizontal, Self.edge)
             }
-            Spacer(minLength: 10)
+            // What the money buys, on the page where it is asked for (3.1.2).
+            Text(Self.gets)
+                .font(big(13, .heavy, most: 1.15))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, Self.edge)
+                .padding(.top, grow > 1.1 ? 8 : 12)
+            Spacer(minLength: 8)
 
             // The whole deal in one line, right over the button (3.1.2).
             Text(note ?? (grow > 1.1 ? plan?.terms.replacingOccurrences(of: ", until", with: ",\nuntil") : plan?.terms) ?? " ")
@@ -342,6 +353,7 @@ struct PaywallView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(note == nil && grow == 1 ? 1 : 2)
                 .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)       // whole, whatever else is on the page
                 .layoutPriority(1)
                 .transaction { $0.animation = nil }
                 .frame(minHeight: 20)

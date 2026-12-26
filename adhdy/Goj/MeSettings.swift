@@ -18,7 +18,7 @@ enum GojPrefs {
     /// Everything the app keeps outside `HabitStore`, cleared by "Start over".
     static let allKeys = [
         soundsKey, hapticsKey, reminderOnKey, reminderMinutesKey, QuietHours.key,
-        "goj.profileName", WelcomeDraft.key, GojCoat.key, MeiPronoun.key, MeiName.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks",
+        "goj.profileName", WelcomeDraft.key, GojCoat.key, MeiPronoun.key, MeiName.key, "adhdy.starterOutfit", "goj.me.cardTab", "goj.calendarSeen", "goj.chores.mode", "adhdy.starterTasks", StarterFix.ownKey,
         "goj.lastOpenDay", "goj.moment.firstHabit", HabitStore.freshStartKey, HomePlace.key, "goj.focus.sound", MeiHello.oldNudgeKey, MeiHello.recentKey, HabitStore.recapSeenKey,
     ]
 }
@@ -119,14 +119,13 @@ struct MeSettingsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if plus.onSale || plus.active {
-                plusRow
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .meSoftCard(radius: 36)
-                    .padding(.horizontal, 18)
-                    .padding(.top, 18)
-            }
+            // Always here, also without a connection: the page says so then and can ask again (2026-12-26).
+            plusRow
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .meSoftCard(radius: 36)
+                .padding(.horizontal, 18)
+                .padding(.top, 18)
             MeSectionTitle(text: title)
             VStack(spacing: 0) {
                 MeRow(icon: "glossy-bell", title: "Message from Mei", note: "Once a day, only if nothing is ticked yet.", trailing: {
@@ -341,11 +340,20 @@ struct MeSettingsCard: View {
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("adhdy.answer.") {
             defaults.removeObject(forKey: key)
         }
+        SharedPictures.erase()
         store.eraseEverything()
         didOnboard = false          // back to the welcome, like a fresh install
     }
 }
 
+
+/// The week, a postcard or the room, made into a picture to share: iOS keeps the file until it needs the room.
+enum SharedPictures {
+    static func erase(in folder: URL = FileManager.default.temporaryDirectory) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "png" { try? FileManager.default.removeItem(at: file) }
+    }
+}
 
 /// The public pages for Mei (owner's Notion pages, 2026-12-15). The privacy and support links are
 /// also the ones in App Store Connect; change them in both places.

@@ -100,6 +100,8 @@ final class MeiPlus: ObservableObject {
     enum Outcome: Equatable { case bought, cancelled, waiting, failed }
 
     private var updates: Task<Void, Never>?
+    private var returns: Task<Void, Never>?
+    private var asked = Date.distantPast
 
     /// Called once at launch: listens for renewals, refunds, Ask to Buy and other devices.
     func start() {
@@ -111,6 +113,13 @@ final class MeiPlus: ObservableObject {
                 await self?.refresh()
             }
         }
+        // Back in the app: a cancelled or renewed plan, and prices that did not come the first time (2026-12-26).
+        returns = Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification).map({ _ in () }) {
+                await self?.refresh()
+                await self?.load(again: true)
+            }
+        }
         Task {
             await refresh()
             try? await Task.sleep(for: .seconds(1.6))      // after the opening, like the other outside work
@@ -119,18 +128,22 @@ final class MeiPlus: ObservableObject {
     }
 
     /// Asks the App Store for the two plans. Safe to call again: it does nothing once they are here.
-    func load() async {
+    /// `again`: also when they are here but older than six hours, since a price can change.
+    func load(again: Bool = false) async {
         if demo { useDemo(); return }
-        guard plans.isEmpty, !loading else { return }
+        guard !loading, plans.isEmpty || (again && Self.stale(asked)) else { return }
         loading = true
         defer { loading = false }
         guard let products = try? await Product.products(for: Self.ids),
               let year = products.first(where: { $0.id == Self.yearlyID }),
               let month = products.first(where: { $0.id == Self.monthlyID }) else { return }
+        asked = Date()
         plans = [await PlusPlan(month, yearly: false, against: nil),
                  await PlusPlan(year, yearly: true, against: month)]
         goOnSale()
     }
+
+    nonisolated static func stale(_ asked: Date, now: Date = Date()) -> Bool { now.timeIntervalSince(asked) > 6 * 3600 }
 
     /// From now on the extras belong to Mei Plus. Whoever already lives on the island keeps it, and
     /// every piece bought with stars stays theirs (`HabitStore.owns`).

@@ -80,7 +80,6 @@ struct DebugScreen: View {
         case "insights": InsightsView()
         case "week": WeekRecapView(recap: store.weekSoFar, soFar: true)
         case "travels": SouvenirShelfView()
-        case "hello": FriendHelloView()
         case "keepsakes": SouvenirShelfView(keepsakesFirst: true)
         case "postcard": PostcardView(souvenir: Souvenir.all[0])
         case "name": Color.gray.sheet(isPresented: .constant(true)) { NameSheet(name: $text) }

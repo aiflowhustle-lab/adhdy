@@ -1535,11 +1535,7 @@ final class HabitStore: ObservableObject {
             guard let data = try? JSONEncoder().encode(snap) else { return }
             defaults.set(data, forKey: key)
             guard live else { return }
-            // Moods stay on this phone: Apple's rule 5.1.3 keeps health information out of iCloud
-            // (2026-12-21, before the first review). The copy carries everything else.
-            var cloudSnap = snap
-            cloudSnap.moods = nil
-            guard let cloudData = try? JSONEncoder().encode(cloudSnap) else { return }
+            guard let cloudData = try? JSONEncoder().encode(snap.forCloud) else { return }
             // In a phone's first days, an older life in iCloud is waiting to be taken in, not replaced.
             if young, !replacing, let old = CloudBackup.saved.flatMap({ Snapshot.read($0)?.save }),
                old.hasProgress, fresh || Self.belongs(old, ahead: total, since: start, defaults: defaults) { return }
@@ -1609,14 +1605,17 @@ final class HabitStore: ObservableObject {
         if let erased = defaults.object(forKey: Self.startedOverKey) as? Date, let first = s.firstDay, first < erased { return false }
         guard fresh || (isYoung && Self.belongs(s, ahead: pawsEver, since: startDate, defaults: defaults)) else { return false }
         let ownTicks = completions, ownPaws = pawsEver, ownHabits = habits
-        let ownOutfits = ownedOutfits, ownDecor = ownedDecor, ownMoods = moods
+        let ownOutfits = ownedOutfits, ownDecor = ownedDecor, ownMoods = moods, ownLow = lowDay
+        let ownCheckIns = questClaims.filter { $0.value.contains(.moodCheckIn) }.map(\.key)
         defaults.set(data, forKey: saveKey)
         let was = loading
         loading = true
         _ = load()
         loading = was
-        // The iCloud copy holds no moods, so this phone's own stay.
+        // The iCloud copy says nothing about how they feel (`forCloud`), so this phone's own stays.
         if moods.isEmpty { moods = ownMoods }
+        if lowDay == nil { lowDay = ownLow }
+        for day in ownCheckIns where !(questClaims[day] ?? []).contains(.moodCheckIn) { questClaims[day, default: []].append(.moodCheckIn) }
         guard !fresh else { return true }
         completions = (completions + ownTicks).sorted { $0.date < $1.date }
         for done in ownHabits where done.doneOn != nil {
@@ -1810,3 +1809,14 @@ extension HabitStore {
     }
 }
 
+extension HabitStore.Snapshot {
+    /// The save as it goes to iCloud: without anything about how someone feels. Apple's rule 5.1.3 keeps health
+    /// information out of iCloud, so moods, low energy days and the mark of a mood check-in stay on this phone.
+    var forCloud: Self {
+        var s = self
+        s.moods = nil
+        s.lowDay = nil
+        s.questClaims = questClaims?.compactMapValues { let rest = $0.filter { $0 != .moodCheckIn }; return rest.isEmpty ? nil : rest }
+        return s
+    }
+}

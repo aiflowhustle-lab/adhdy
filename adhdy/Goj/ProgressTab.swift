@@ -15,7 +15,6 @@ struct ProgressTab: View {
     @State private var showCloset = false
     @State private var showRoom = false
     @State private var showGood = false
-    @State private var showHello = false
     @State private var showJourney = false
     @State private var journeyTile = CGRect.zero
     @AppStorage(BuildInfo.ownerKey) private var testingOn = false
@@ -30,7 +29,7 @@ struct ProgressTab: View {
     @State private var scrolled = false
     @State private var meiPassed = false        // the profile card, where Mei stands, is scrolled away
     private var coverUp: Bool {
-        showMood || showCloset || showRoom || showGood || showHello || showStreak || showJourney || showGoals || showWeek || showInsights || showOnboarding
+        showMood || showCloset || showRoom || showGood || showStreak || showJourney || showGoals || showWeek || showInsights || showOnboarding
     }
     @EnvironmentObject private var nav: GojNav
     // Mei's part (`MeMotion.swift`): a wave on arrival, and a reaction to what changed while away.
@@ -161,24 +160,6 @@ struct ProgressTab: View {
                     .arrives(4, after: 0.02)
                     .id("garden")
 
-                // A card from you and Mei (2026-12-22). Hidden for now (owner, 2026-12-23).
-                if FriendHello.isOn {
-                    Button {
-                        Haptics.tap()
-                        showHello = true
-                    } label: {
-                        MeRow(icon: "icon-chat", title: "Say hello to a friend", note: "Send a small card from you and \(MeiName.shown)") { MeArrow(colour: Theme.muted) }
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressScale())
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 14)
-                    .meSoftCard()
-                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .padding(.horizontal, 18)
-                    .padding(.top, 14)
-                }
-
                 HStack(spacing: 10) {
                     Button {
                         Haptics.tap()
@@ -264,7 +245,6 @@ struct ProgressTab: View {
         .sheet(isPresented: $showName) { NameSheet(name: $name) }
         .fullScreenCover(isPresented: $showCloset) { ClosetView().environmentObject(store) }
         .fullScreenCover(isPresented: $showRoom) { DecorateView().environmentObject(store) }
-        .fullScreenCover(isPresented: $showHello) { FriendHelloView().environmentObject(store) }
         .fullScreenCover(isPresented: $showStreak) { StreakView().environmentObject(store) }
         .fullScreenCover(isPresented: $showJourney) {
             JourneyView(from: reduceMotion ? nil : journeyTile).environmentObject(store).presentationBackground(.clear)

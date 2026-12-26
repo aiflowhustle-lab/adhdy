@@ -787,7 +787,7 @@ The old navy `#142B4D` sat outside our blue (greener, almost no colour), so word
 - Checked: about 40 screens on an iPhone 17 Pro Max simulator and seven on an iPhone SE, at rest, before and after (`design/colours/One-blue-before-after.png`). 144 tests pass, with the test purchase (second try, as before). Not checked: a real phone, Home and the tab bar on an iPhone SE, the island, the sunset light, large text, the scratch card.
 
 ## "Say hello to a friend" is hidden, and the Good things animation is on its way (owner, 2026-12-23)
-- **Hidden, not deleted:** `FriendHello.isOn` is false, so Me has no row for it. Everything in "A hello from Mei" is kept and tested; true brings it back.
+- **Out of the app since 2026-12-26** (owner's yes): Apple does not allow hidden features. The code is in git (`FriendHello.swift`, last in 196ed53), the pictures in `design/hello/scenes/` (`HelloMorning-in-app.png` is the one with the pale blue wall). It can come back in an update.
 - **Good things** has its animation now, see "The garden on Good things". The lantern idea in `design/art-brief/pack33/` was not used.
 - Caveat's last letter was cut off on that screen ("came out", "called"): a no-break space ends the line now, as on the welcome's cards. Do the same for any new line in `Theme.hand`.
 - For pictures: `-debug.goodText "The sun came out"` (written, no keyboard), `-debug.goodThings kept` (a week with today's).
@@ -893,3 +893,11 @@ Her painted little feet are the design. This replaces "Mei runs on the map" and 
 - On the map `pos` glides evenly for the camera and `foot` is where she is drawn. A run is slower than before (460 map pixels a second, 640 before). 
 - Everything else stays: the face turning into her way, the tail changing sides, the crouch before she goes, dust, a light tap of vibration at each step.
 - Clips: `design/motion/Mei-waddle-map.mp4` (not in git). All 167 tests pass, with the test purchase. Checked in recorded frames on an iPhone 17 Pro simulator on iOS 27.2: the walk to the window and to the bowl in white, the map in orange and grey. Not checked: a real phone, an iPhone SE, iOS 26.5, pink and black, a far flight to a place, being called home by a tick.
+
+## Ready for Apple, five fixes (owner: "yes", 2026-12-26)
+- **Paywall words:** rows "Half-price shop piece" and "45 and 60 min focus" (were "Half-price pick", "Longer focus"). The last page says in one line under the cards what the money buys (`PaywallView.gets`): keep it, 3.1.2 asks for it. This replaces "the grey what-you-get text ... don't bring it back" for that one line.
+- **iCloud:** `Snapshot.forCloud` leaves out moods, low energy days and the mark of a mood check-in (rule 5.1.3). A new field about how someone feels has to be left out there too; the test checks it. `takeIn` keeps this phone's own.
+- **Prices:** asked for again when the app comes back to the front, if there are none or they are over six hours old; what is paid for is looked up again too. The Mei Plus row is always in Settings; without prices the page says the App Store isn't answering.
+- **Start over** also forgets the goals typed in the welcome (`adhdy.starterOwn`) and deletes the pictures made for sharing (`SharedPictures`). A new picture to share has to be a PNG in the temporary folder.
+- 168 tests. Checked on simulators, an iPhone 17 Pro (also at the owner's size) and an iPhone SE, at rest: the paywall's pages 2 and 3, with and without free days, without prices, Settings. Not checked: coming back to the front with real prices, a real iCloud copy, tapping Start over by hand, a real phone.
+- **Still to do before sending:** new store screenshots, then the testing tools out, as the very last step.

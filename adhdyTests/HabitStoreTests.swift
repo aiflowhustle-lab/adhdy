@@ -1234,7 +1234,6 @@ final class HabitStoreTests: XCTestCase {
         }
         XCTAssertEqual(Set(RoadFind.things.flatMap { $0 }).count, RoadFind.things.flatMap { $0 }.count, "every find is its own")
         XCTAssertEqual([Souvenir.shown(0), Souvenir.shown(9), Souvenir.shown(10)], [10, 10, 20])
-        for h in FriendHello.all { XCTAssertNotNil(UIImage(named: h.scene), h.scene) }
     }
 
     func testABreakHoldsTheStreakAndEnds() {
@@ -1493,20 +1492,41 @@ final class HabitStoreTests: XCTestCase {
 }
 
 @MainActor
-final class FriendHelloTests: XCTestCase {
-    func testEveryCardHasWordsThatFitAndMakesAPicture() throws {
-        XCTAssertEqual(Set(FriendHello.all.map(\.id)).count, FriendHello.all.count)
-        for h in FriendHello.all {
-            XCTAssertLessThanOrEqual(h.words.count, FriendHello.longest)
-            let url = try XCTUnwrap(HelloCard.file(h, words: h.words, from: FriendHello.from("Sam"), worn: [.beanie]))
-            let picture = try XCTUnwrap(UIImage(contentsOfFile: url.path))
-            XCTAssertEqual(picture.size.width * picture.scale, (HelloCard.size.width + 44) * 3)
-            #if targetEnvironment(simulator)
-            if let to = ProcessInfo.processInfo.environment["HELLO_OUT"] { try? Data(contentsOf: url).write(to: URL(fileURLWithPath: "\(to)/hello-\(h.id).png")) }
-            #endif
-        }
-        XCTAssertEqual(FriendHello.from("  "), "From me and Mei")
-        XCTAssertEqual(FriendHello.from("Sam"), "From Sam and Mei")
+final class ReadyForReviewTests: XCTestCase {
+    /// Apple's rule 5.1.3: nothing about how someone feels goes to iCloud, and nothing else is lost.
+    func testTheICloudCopySaysNothingAboutHowTheyFeel() throws {
+        let name = "goj.tests.\(UUID().uuidString)", defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let s = HabitStore(defaults: defaults, live: false)
+        s.startLowDay()
+        s.checkIn(.sad)
+        for h in s.dueToday.prefix(3) { s.toggle(h) }
+        let data = try XCTUnwrap(defaults.data(forKey: HabitStore.saveKey))
+        let whole = try JSONDecoder().decode(HabitStore.Snapshot.self, from: data), cloud = whole.forCloud
+        XCTAssertNotNil(whole.lowDay)
+        XCTAssertTrue(whole.questClaims!.values.contains { $0.contains(.moodCheckIn) })
+        let text = String(decoding: try JSONEncoder().encode(cloud), as: UTF8.self)
+        for word in ["moods", "lowDay", "moodCheckIn"] { XCTAssertFalse(text.contains(word), word) }
+        XCTAssertEqual(cloud.habits.count, whole.habits.count)
+        XCTAssertEqual(cloud.completions.count, whole.completions.count)
+        XCTAssertEqual(cloud.paws, whole.paws)
+    }
+
+    func testStartOverErasesSharedPicturesAndTheirOwnGoal() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for f in ["My week with Mei.png", "keep.txt"] { try Data([1]).write(to: folder.appendingPathComponent(f)) }
+        SharedPictures.erase(in: folder)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["keep.txt"])
+        XCTAssertTrue(GojPrefs.allKeys.contains(StarterFix.ownKey))
+    }
+
+    func testOldPricesAreAskedForAgain() {
+        let now = Date()
+        XCTAssertFalse(MeiPlus.stale(now.addingTimeInterval(-3600), now: now))
+        XCTAssertTrue(MeiPlus.stale(now.addingTimeInterval(-7 * 3600), now: now))
+        XCTAssertTrue(MeiPlus.stale(.distantPast, now: now))
     }
 
     /// The moment after the wheel stops: the paw is on the slice when it takes it, nothing jumps from
