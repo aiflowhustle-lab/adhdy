@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Mei lives in her room (2026-12-26, after six reviews of Home: "between ticks she only stands"). Now and then,
-// and as the thank you for the day's first tick, she walks somewhere on the map's legs and does one small
+// and as the thank you for the day's first tick, she waddles somewhere (`MeiGait`) and does one small
 // thing there: looks out of the window, eats from the bowl, pounces on the yarn, looks at the souvenir.
 // Everything follows from the seconds since she set off, in the pixels of her own pictures (510 x 540).
 
@@ -24,36 +24,38 @@ struct MeiStroll: Equatable {
     static func stay(_ kind: Kind) -> Double {
         switch kind { case .window: return 3.0; case .bowl: return 2.9; case .yarn: return 2.4; case .souvenir: return 2.4 }
     }
-    /// Seconds for a walk of that many pixels, slow at both ends.
-    static func walk(_ long: Double) -> Double { 0.45 + abs(long) / 230 }
+    /// Whole steps, so she sets off from a foot and ends on one.
+    static func steps(_ long: Double) -> Double { max(2, (abs(long) / 58).rounded()) }
+    /// Seconds for a walk of that many pixels.
+    static func walk(_ long: Double) -> Double { steps(long) * 0.31 }
     static let settle = 0.3
 
     static func seconds(_ kind: Kind) -> Double { 2 * walk(way(kind)) + stay(kind) + settle }
-    static func dash(_ from: Double) -> Double { 0.28 + abs(from) / 950 }
+    private static func quick(_ from: Double) -> Double { max(1, (abs(from) / 95).rounded()) }
+    static func dash(_ from: Double) -> Double { quick(from) * 0.2 }
 
     /// One instant of a scene.
     struct Frame: Equatable {
-        var x = 0.0, speed = 0.0, phase = 0.0       // px, px a second, turns of the legs
+        var x = 0.0                                 // px from her place
+        var step = MeiGait.Step(lean: 0)            // her waddle, nothing while she stands
         var heading = 0.0                           // -1 left, 1 right, eased
         var acting: Double?                         // seconds into what she does there
         var over = false
     }
 
-    /// The steps she has taken by then: the speed added up, so a foot on the ground never slides.
-    private static func leg(_ t: Double, long: Double, time: Double) -> (x: Double, speed: Double, phase: Double) {
-        func speed(_ t: Double) -> Double { let u = clamp(t / time); return abs(long) / time * 6 * u * (1 - u) }
-        var phase = 0.0
-        let n = 40, h = clamp(t, 0, time) / Double(n)
-        for i in 0..<n { let v = speed((Double(i) + 0.5) * h) / 2; phase += v * h / (2 * MeiGait.stride(v)) }
-        return (long * soft(t / time), speed(t), phase)
+    private static func leg(_ t: Double, long: Double, steps: Double, time: Double) -> (x: Double, step: MeiGait.Step) {
+        let n = clamp(t / time) * steps
+        var s = MeiGait.step(n / 2)
+        // She comes to it out of standing straight, and ends so.
+        s.lean *= soft(n / 0.6) * soft((steps - n) / 0.6)
+        return (long / steps * (n + s.ahead), s)
     }
 
     static func frame(_ kind: Kind, _ u: Double) -> Frame {
         let long = way(kind), t = walk(long), stay = stay(kind), d = long < 0 ? -1.0 : 1.0
         var f = Frame()
         if u < t {
-            let l = leg(u, long: long, time: t)
-            (f.x, f.speed, f.phase) = l
+            (f.x, f.step) = leg(u, long: long, steps: steps(long), time: t)
             f.heading = d * soft(u / 0.25)
         } else if u < t + stay {
             f.x = long
@@ -61,8 +63,8 @@ struct MeiStroll: Equatable {
             // The last moment there she turns round for the way back.
             f.heading = d * mix(1, -1, soft((u - t - stay + 0.35) / 0.35))
         } else if u < 2 * t + stay {
-            let l = leg(u - t - stay, long: -long, time: t)
-            f.x = long + l.x; f.speed = l.speed; f.phase = l.phase
+            let l = leg(u - t - stay, long: -long, steps: steps(long), time: t)
+            f.x = long + l.x; f.step = l.step
             f.heading = -d
         } else {
             f.heading = -d * (1 - soft((u - 2 * t - stay) / settle))
@@ -75,8 +77,8 @@ struct MeiStroll: Equatable {
         let t = dash(from), d = from > 0 ? -1.0 : 1.0
         guard abs(from) > 1 else { return Frame(over: true) }
         guard u < t else { return Frame(heading: d * (1 - soft((u - t) / 0.18)), over: u >= t + 0.18) }
-        let l = leg(u, long: -from, time: t)
-        return Frame(x: from + l.x, speed: l.speed, phase: l.phase, heading: d)
+        let l = leg(u, long: -from, steps: quick(from), time: t)
+        return Frame(x: from + l.x, step: l.step, heading: d)
     }
 
     func frame(at now: Date) -> Frame {
@@ -126,25 +128,18 @@ struct MeiStrollView: View {
         for name in floor { still(name) }
 
         var m = GardenShow.Pose(), r = MeiRunPose()
-        let v = f.speed / 2, amp = min(1, f.speed / 150)
         m.size = k
         m.x = left + (209 + f.x) * k
         m.shadowY = top + 512 * k
-        r.legs = f.speed > 4
         r.turn = 58 * f.heading
         r.side = f.heading > 0 ? 1 - 2 * soft(f.heading * 1.4) : 1
-        func foot(_ shift: Double) -> (CGPoint, Double) {
-            let s = MeiGait.foot(f.phase + shift, v)
-            return (CGPoint(x: 2 * s.along * amp * (f.heading < 0 ? -1 : 1), y: -2 * s.lift * amp), s.tip * amp)
-        }
-        (r.left, r.tipL) = foot(0); (r.right, r.tipR) = foot(0.5)
-        let swing = sin(2 * .pi * f.phase) * amp
-        r.armL = 24 * swing; r.armR = 12 * swing
-        var up = r.legs ? (2 * MeiGait.rise(f.phase, v) + 7) * amp : 0
-        m.tail = 5 * sin(t * 2 * .pi / 1.6)
-        m.rot = -4 * amp * f.heading
-        // A small dip as she sets off and stops hides the change from painted feet to legs.
-        m.sy = 1 - 0.035 * amp * (1 - amp) * 4; m.sx = 1 + 0.02 * amp * (1 - amp) * 4
+        let w = f.step
+        r.armL = 9 * w.lean; r.armR = 5 * w.lean
+        var up = 13 * w.lift + MeiGait.raise(w.lean)
+        m.rot = MeiGait.angle * w.lean
+        m.sy = 1 - 0.045 * w.give + 0.015 * w.lift; m.sx = 1 + 0.028 * w.give - 0.008 * w.lift
+        m.earL = -5 * w.lift; m.earR = 5 * w.lift
+        m.tail = 5 * sin(t * 2 * .pi / 1.6) + 6 * w.lean
 
         var roll = 0.0, crumbs = 0.0
         if let s = f.acting {

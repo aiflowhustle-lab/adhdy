@@ -126,7 +126,7 @@ final class HabitStoreTests: XCTestCase {
                 let f = MeiStroll.frame(kind, t)
                 XCTAssertLessThan(abs(f.x - last.x), 12, "\(kind) at \(t)")
                 XCTAssertLessThan(abs(f.heading - last.heading), 0.25, "\(kind) turns at \(t)")
-                XCTAssertFalse(f.x.isNaN || f.phase.isNaN)
+                XCTAssertFalse(f.x.isNaN || f.step.lean.isNaN)
                 last = f
             }
             XCTAssertEqual(last.x, 0, accuracy: 0.01)

@@ -325,23 +325,25 @@ final class JourneyWorldTests: XCTestCase {
         XCTAssertLessThan(abs(w.pos.y - w.road.stops[2].y), 100)
     }
 
-    /// What made her look as if she was flying: feet that slide. On the ground a foot stays where it is.
-    func testAFootOnTheGroundStaysWhereItIs() {
-        for speed in [60.0, 200, 420, MeiGait.run] {
-            var gone = 0.0, phase = 0.0, planted: Double?, slid = 0.0, both = 0, none = 0
+    /// She waddles on her own feet: still while she is down, a low hop to the other foot, never a jump in the picture.
+    func testAWaddleStandsStillOnEachFoot() {
+        for speed in [60.0, 200, 420, MeiGait.run, 1100] {
+            let stride = MeiGait.stride(speed)
+            var gone = 0.0, phase = 0.0, planted: Double?, slid = 0.0, last = MeiGait.step(0), at = 0.0, feet = Set<Double>()
             for _ in 0..<2400 {
-                gone += speed / 240; phase += speed / 240 / (2 * MeiGait.stride(speed))
-                let a = MeiGait.foot(phase, speed), b = MeiGait.foot(phase + 0.5, speed)
-                if a.lift == 0 {
-                    if let planted { slid = max(slid, abs(gone + a.along - planted)) } else { planted = gone + a.along }
+                gone += speed / 240; phase += speed / 240 / (2 * stride)
+                let s = MeiGait.step(phase), here = gone + s.ahead * stride
+                if s.lift == 0 {
+                    if let planted { slid = max(slid, abs(here - planted)) } else { planted = here }
+                    XCTAssertEqual(abs(s.lean), 1); feet.insert(s.lean)
                 } else { planted = nil }
-                if a.lift == 0, b.lift == 0 { both += 1 }
-                if a.lift > 0, b.lift > 0 { none += 1 }
-                XCTAssertGreaterThanOrEqual(MeiGait.rise(phase, speed), 0)
+                XCTAssertGreaterThanOrEqual(here, at - 1e-6, "never back")
+                XCTAssertLessThan(abs(s.lean - last.lean), 0.35); XCTAssertLessThan(abs(s.ahead), 0.6)
+                last = s; at = here
             }
-            XCTAssertLessThan(slid, 0.5, "at \(speed)")
-            // Walking there is always a foot down; running she leaves the ground between two steps.
-            if speed < 100 { XCTAssertEqual(none, 0) } else if speed == MeiGait.run { XCTAssertEqual(both, 0); XCTAssertGreaterThan(none, 0) }
+            XCTAssertLessThan(slid, 0.01, "at \(speed)")
+            XCTAssertEqual(feet, [-1, 1], "one foot after the other")
+            XCTAssertLessThan(speed / stride, 9, "quick, but not a shiver")
         }
     }
 
@@ -352,10 +354,10 @@ final class JourneyWorldTests: XCTestCase {
         for _ in 0..<(60 * 12) {
             w.advance(1.0 / 60)
             most = max(most, abs(w.facing)); lifted = max(lifted, w.high)
-            if let r = w.running() { for f in [r.left, r.right] { XCTAssertTrue(f.x.isFinite && f.y.isFinite); XCTAssertLessThan(hypot(f.x, f.y), 230) } }
+            XCTAssertTrue(w.foot.x.isFinite && w.foot.y.isFinite); XCTAssertLessThan(hypot(w.foot.x - w.pos.x, w.foot.y - w.pos.y), 110)
         }
         XCTAssertGreaterThan(most, 50); XCTAssertLessThanOrEqual(most, 71)
-        XCTAssertLessThan(lifted, 20, "she runs, she does not fly")
+        XCTAssertLessThan(lifted, 20, "low hops, she does not fly")
         XCTAssertNil(w.running()); XCTAssertEqual(w.facing, 0)
     }
 }

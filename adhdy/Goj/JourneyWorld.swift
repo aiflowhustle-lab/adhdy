@@ -158,7 +158,7 @@ final class JourneyWorld: ObservableObject {
     private(set) var landed = -9.0, hard = 1.0, patted = -9.0, rested = 0.0, cheered = -9.0
     private var ways: [Way] = [], way: Way?, waitTill = 0.0
     /// How she runs just now: how far along this way, how fast, where her feet are in their round, her turn.
-    private(set) var gone = 0.0, speed = 0.0, phase = 0.0, facing = 0.0, brake = 0.0, tailSide = 1.0, upward = 0.0
+    private(set) var gone = 0.0, speed = 0.0, phase = 0.0, facing = 0.0, tailSide = 1.0, upward = 0.0
     private var side = 1.0
     private var setOff = -9.0, top = 0.0, ear = 0.0, earV = 0.0, swish = 0.0, swishV = 0.0, tilt = 0.0, tiltV = 0.0
     /// A stretch to run: points on the ground, how far each is from its start, and her place on the road there.
@@ -177,7 +177,7 @@ final class JourneyWorld: ObservableObject {
             for (a, b) in zip(points, points.dropFirst()) { d += hypot(b.x - a.x, b.y - a.y); far.append(d) }
         }
         /// As fast as is fun: a stroll for a short way, a run for a trip, a dash when it is far.
-        var speed: Double { trip ? max(MeiGait.run, long / 1.75) : min(MeiGait.run, 170 + 1.5 * long) }
+        var speed: Double { trip ? max(MeiGait.run, long / 1.75) : min(MeiGait.run, 170 + 1.2 * long) }
     }
     /// How long she crouches before she goes.
     static let crouch = 0.20
@@ -211,8 +211,8 @@ final class JourneyWorld: ObservableObject {
         if asked != nil { old = way }
         let first = clamp(old - Double(before), 0, Double(Self.per)), last = clamp(min(way, end) - Double(before), 0, Double(Self.per))
         q = still ? last : first; shown = q
-        ways = []; self.way = nil; speed = 0; gone = 0; brake = 0; facing = 0; upward = 0; tailSide = 1; ear = 0; earV = 0; swish = 0; swishV = 0; tilt = 0; tiltV = 0; stamped = []; popped = [:]; kicked = [:]; lit = [:]; told = nil; visiting = nil; arrived = nil; bits = []
-        dragFrom = nil; free = false; high = 0
+        ways = []; self.way = nil; speed = 0; gone = 0; facing = 0; upward = 0; tailSide = 1; ear = 0; earV = 0; swish = 0; swishV = 0; tilt = 0; tiltV = 0; stamped = []; popped = [:]; kicked = [:]; lit = [:]; told = nil; visiting = nil; arrived = nil; bits = []
+        dragFrom = nil; free = false; high = 0; waddle = MeiGait.Step(lean: 0)
         pos = stand(q)
         if meiIsHere { cy = pos.y - 40; cx = pos.x } else { cy = JourneyRoad.maps[page].stops[asked == 0 ? 10 : 0].y; cx = road.middle(cy) }
         zoom = still || last - first < 0.001 ? Self.wide : Self.close * 1.25
@@ -301,7 +301,7 @@ final class JourneyWorld: ObservableObject {
     func backToMei() { free = false; tell() }
 
     func touch(_ p: CGPoint) -> Touch {
-        if meiIsHere, let m = project(pos.x, pos.y, high) {
+        if meiIsHere, let m = project(foot.x, foot.y, high) {
             let r = CGRect(x: m.at.x - 72 * m.scale, y: m.at.y - 250 * m.scale, width: 144 * m.scale, height: 262 * m.scale)
             if r.insetBy(dx: min(0, r.width / 2 - 22), dy: min(0, r.height / 2 - 22)).contains(p) { return .mei }
         }
@@ -404,7 +404,7 @@ final class JourneyWorld: ObservableObject {
     }
     private var busyNow: Bool { way != nil || !ways.isEmpty }
     private var isQuick: Bool {
-        busyNow || brake > 0 || abs(facing) > 0.5 || dragFrom != nil || door != doorTo || abs(vy) > 25 || abs(vz) > 0.004 || !bits.isEmpty || now - landed < 0.8 || veil > 0
+        busyNow || abs(facing) > 0.5 || dragFrom != nil || door != doorTo || abs(vy) > 25 || abs(vz) > 0.004 || !bits.isEmpty || now - landed < 0.8 || veil > 0
     }
     /// The buttons hear of it after the frame: this runs while the screen is being drawn.
     private func tell() {
@@ -419,9 +419,8 @@ final class JourneyWorld: ObservableObject {
 
     private func walk(_ dt: Double) {
         if way == nil, !ways.isEmpty, now >= waitTill, door > 0.8 {
-            way = ways.removeFirst(); gone = 0; speed = 0; setOff = now; rested = now; brake = 0
-            // She starts with the foot that is about to push.
-            phase = 0.25
+            way = ways.removeFirst(); gone = 0; speed = 0; setOff = now; rested = now
+            phase = 0       // from a foot on the ground
         }
         var pull = 0.0, lead = 0.0
         if let w = way {
@@ -435,21 +434,17 @@ final class JourneyWorld: ObservableObject {
                     speed += clamp(want - speed, -slow * 1.6 * h, top / 0.36 * h)
                     gone = min(w.long, gone + speed * h)
                     phase += speed * h / (2 * MeiGait.stride(speed))
-                    // From a real run she stops with both feet out in front.
-                    if top > 380, rest < speed * speed / (2 * slow) + 6, gone > 40 { brake = min(1, brake + h / 0.09) }
                     left -= h
                 }
                 pull = (speed - before) / max(dt, 1e-4) / (top / 0.35)
                 let here = w.at(gone)
                 pos = here.at
                 if let at = here.q { q = at; pass(was) }
-                if floor(phase * 2) > step, brake < 0.5 { footfall(here.way) }
-                if brake > 0.3, speed > 120 { puff(P(pos.x + here.way.dx * 46, pos.y + here.way.dy * 30), here.way, 1) }
+                if floor(phase * 2) > step { footfall(here.way) }
                 if w.long - gone < 0.4 { stopped(w) }
             }
         } else {
             speed = 0
-            brake = max(0, brake - dt / 0.20)
         }
         // Where she looks: the way as it lies on the screen a step ahead of her.
         var to = 0.0, high = 0.0
@@ -469,16 +464,20 @@ final class JourneyWorld: ObservableObject {
         tailSide += ((facing > 6 ? -1 : 1) - tailSide) * (1 - exp(-11 * dt))
         if abs(tailSide - 1) < 0.004 { tailSide = 1 }
         // What hangs on her follows a moment late.
-        let r = MeiGait.pace(speed), beat = cos(4 * .pi * phase), crouched = way != nil ? sin(.pi * clamp((now - setOff) / (Self.crouch + 0.1))) : 0
+        let r = MeiGait.pace(speed), beat = MeiGait.step(phase).lift, crouched = way != nil ? sin(.pi * clamp((now - setOff) / (Self.crouch + 0.1))) : 0
         var left = dt
         while left > 0 {
             let h = min(left, 1.0 / 240)
-            earV += (420 * ((8 * r + 6 * r * beat + 5 * crouched - 7 * brake) - ear) - 15 * earV) * h; ear += earV * h
-            swishV += (190 * ((-24 * r + 11 * r * sin(2 * .pi * phase) + 16 * brake) - swish) - 11 * swishV) * h; swish += swishV * h
-            tiltV += (300 * (lead * (8 * r + 7 * clamp(pull, -1, 1) - 9 * crouched - 7 * brake * min(1, speed / 200)) - tilt) - 22 * tiltV) * h; tilt += tiltV * h
+            earV += (420 * ((8 * r + 6 * r * beat + 5 * crouched) - ear) - 15 * earV) * h; ear += earV * h
+            swishV += (190 * ((-24 * r + 11 * r * sin(2 * .pi * phase) ) - swish) - 11 * swishV) * h; swish += swishV * h
+            tiltV += (300 * (lead * (8 * r + 7 * clamp(pull, -1, 1) - 9 * crouched) - tilt) - 22 * tiltV) * h; tilt += tiltV * h
             left -= h
         }
-        self.high = way == nil ? 0 : MeiGait.rise(phase, speed) * min(1, speed / 90) * (1 - brake)
+        // Her waddle, growing out of standing and back into it. Heights here are map pixels, half of her own.
+        let amp = min(1, speed / 90)
+        waddle = way == nil ? MeiGait.Step(lean: 0) : MeiGait.step(phase)
+        waddle.ahead *= amp; waddle.lift *= amp; waddle.lean *= amp; waddle.give *= amp
+        self.high = 0.5 * ((13 + 9 * r) * waddle.lift + MeiGait.raise(waddle.lean))
     }
     /// The dots and prints she has just passed.
     private func pass(_ was: Double) {
@@ -498,7 +497,7 @@ final class JourneyWorld: ObservableObject {
     }
     private func stopped(_ w: Way) {
         way = nil; gone = 0; pos = w.points[w.points.count - 1]; high = 0
-        landed = now; hard = brake > 0.5 ? 1 : 0.5; waitTill = now + 0.10; rested = now
+        landed = now; hard = top > 380 ? 0.9 : 0.5; waitTill = now + 0.10; rested = now
         if w.trip {
             feel(.firm)
             if let place = w.place {
@@ -610,11 +609,10 @@ final class JourneyWorld: ObservableObject {
         m.shadow = 1 - 0.45 * away
         if way != nil {
             let r = MeiGait.pace(speed), c = sin(.pi * clamp((now - setOff) / (Self.crouch + 0.06)))
-            // Down into a crouch, up long as she pushes off, then a small give in the knees at every step.
-            let give = cos(4 * .pi * (phase - MeiGait.duty(speed) / 2)) * r * (1 - brake)
-            m.sy = 1 - 0.15 * c - 0.045 * give; m.sx = 1 + 0.09 * c + 0.03 * give
-            m.eyes = brake > 0.4 && top > 380 ? "Wide" : "Open"; m.mouth = brake > 0.4 ? "O" : r > 0.7 ? "Open" : "W"; m.blush = 0.6
-            m.rot = -tilt + (4.5 - 2 * r) * turn(phase) * min(1, speed / 90) * (1 - brake)
+            // Down into a crouch, then a small give at every landing.
+            m.sy = 1 - 0.15 * c - 0.05 * waddle.give + 0.015 * waddle.lift; m.sx = 1 + 0.09 * c + 0.03 * waddle.give
+            m.mouth = r > 0.7 ? "Open" : "W"; m.blush = 0.6
+            m.rot = -0.6 * tilt + MeiGait.angle * waddle.lean
         } else { m.rot = -tilt }
         let lead = sin(facing * .pi / 180)
         m.earL = ear * lead - 0.35 * ear * (1 - abs(lead)); m.earR = ear * lead + 0.35 * ear * (1 - abs(lead)); m.tail = swish
@@ -641,29 +639,20 @@ final class JourneyWorld: ObservableObject {
         m.sy *= 1 + breath; m.sx *= 1 - breath / 2
         return m
     }
-    /// Her legs, her turn and her arms while she runs, stops and comes round again; nil when she just stands.
+    /// Her turn and her arms while she is on her way and comes round again; nil when she just stands.
     func running() -> MeiRunPose? {
-        guard way != nil || brake > 0 || facing != 0 || tailSide != 1 else { return nil }
+        guard way != nil || facing != 0 || tailSide != 1 else { return nil }
         var r = MeiRunPose()
         r.turn = facing; r.up = upward; r.side = tailSide
-        r.legs = way != nil || brake > 0
-        let amp = min(1, speed / 90), pace = MeiGait.pace(speed), here = project(pos.x, pos.y), d = way.map { $0.at(gone).way } ?? lastWay
-        lastWay = d
-        func foot(_ shift: Double, _ out: Double) -> (CGPoint, Double) {
-            var f = MeiGait.foot(phase + shift, speed)
-            f.along = mix(f.along * amp, out, way == nil ? brake * brake : brake); f.lift *= amp * (1 - brake); f.tip = mix(f.tip * amp, 14, brake)
-            guard let a = here, let b = project(pos.x + d.dx * f.along, pos.y + d.dy * f.along, f.lift) else { return (.zero, 0) }
-            let k = a.scale * 0.50
-            return (P((b.at.x - a.at.x) / k, (b.at.y - a.at.y) / k), f.tip)
-        }
-        (r.left, r.tipL) = foot(0, 30); (r.right, r.tipR) = foot(0.5, 20)
-        let swing = turn(phase) * amp * (1 - brake)
-        r.armL = (18 + 26 * pace) * swing - 16 * brake; r.armR = (9 + 12 * pace) * swing + 8 * brake
+        r.armL = 11 * waddle.lean; r.armR = 6 * waddle.lean
         return r
     }
-    private var lastWay = CGVector(dx: 0, dy: -1)
-    /// How much taller she stands on her legs than on her painted feet, in map pixels.
-    var stretch: Double { way == nil ? 0 : 3.5 * min(1, speed / 90) * (1 - 0.5 * brake) }
+    private(set) var waddle = MeiGait.Step(lean: 0)
+    /// Where she is drawn: `pos` glides evenly for the camera, she goes step by step and stands still on each foot.
+    var foot: CGPoint {
+        guard let w = way else { return pos }
+        return w.at(clamp(gone + waddle.ahead * MeiGait.stride(speed), 0, w.long)).at
+    }
     /// She hops for joy when she gets somewhere.
     var joy: Double { let c = now - cheered; return c > 0 && c < 0.84 ? 44 * abs(sin(.pi * c / 0.42)) : 0 }
 
@@ -824,7 +813,7 @@ struct JourneyScene {
         // Far to near: the places, the little trees beyond the map's edge, and Mei between them.
         enum Thing { case stop(Int), mei, bush(Double, Double, Int) }
         var things: [(y: Double, thing: Thing)] = road.stops.indices.map { (road.stops[$0].y, .stop($0)) }
-        if world.meiIsHere { things.append((world.pos.y, .mei)) }
+        if world.meiIsHere { things.append((world.foot.y, .mei)) }
         for n in 0..<74 {
             let side = n % 2 == 0 ? -1.0 : 1, x = 603 + side * (700 + 900 * dice(n, 31)), y = 300 + 80 * Double(n) + 60 * dice(n, 32)
             things.append((y, .bush(x, y, n)))
@@ -1014,9 +1003,9 @@ struct JourneyScene {
     // MARK: Mei and what flies about
 
     private func mei(_ g: GraphicsContext, _ l: Light) {
-        guard let p = world.project(world.pos.x, world.pos.y) else { return }
+        guard let p = world.project(world.foot.x, world.foot.y) else { return }
         var m = world.pose()
-        m.size *= p.scale; m.x = p.at.x; m.shadowY = p.at.y; m.y = p.at.y - (world.high + world.stretch + world.joy) * p.scale
+        m.size *= p.scale; m.x = p.at.x; m.shadowY = p.at.y; m.y = p.at.y - (world.high + world.joy) * p.scale
         // What holds her on the ground: dark and small under a foot, paler as she leaves it.
         let air = clamp((world.high + world.joy) / 60), wide = 118 * p.scale * (1 - 0.25 * air)
         g.fill(Path(ellipseIn: CGRect(x: p.at.x - wide / 2, y: p.at.y - wide * 0.10, width: wide, height: wide * 0.20)), with: .color(Color(hex: 0x3C50B8).opacity(0.30 * (1 - 0.6 * air))))
