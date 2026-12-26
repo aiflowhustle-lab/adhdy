@@ -34,8 +34,6 @@ struct HomeView: View {
     @State private var undoFor: Habit?              // the goal just ticked, while "Undo" shows
     @State private var undoTurn = 0
     @State private var peek: UUID?                  // Mei looks over this card
-    @State private var stroll: MeiStroll?
-    @State private var playsUntil = Date.distantPast
     @State private var crouch = false
     @AppStorage(OutfitSet.seenKey) private var seenSet = ""
     @State private var wantsGoal = false        // the paywall was opened by "Add a goal"
@@ -162,7 +160,6 @@ struct HomeView: View {
                 .animation(.easeOut(duration: 0.15), value: scrolledHome)
         }
         .overlay { flyerLayer }
-        .task { await strollLoop() }
         .onDisappear { onHome = false }
         .fullScreenCover(isPresented: $showAdd) {
             // "Can't pick?" closes the sheet and opens Quests (the wheel or the Lucky Paw card).
@@ -282,7 +279,7 @@ struct HomeView: View {
         .onChange(of: day) { undoFor = nil }
         .onChange(of: plus.onSale) { showNext(after: 6) }      // the prices can arrive after Home did
         .onChange(of: coverUp) {
-            if coverUp { stroll = nil } else { tellWaitingFind(); showNext() }
+            if !coverUp { tellWaitingFind(); showNext() }
         }
     }
 
@@ -555,7 +552,7 @@ struct HomeView: View {
                 // Mei's mood of the day: its props beside Mei (pack 25), today only, not at night.
                 if isToday && !isNight && !store.today.isEmpty {
                     // The bowl fills, the yarn rolls: when the paws are there, not at the tap.
-                    MoodProps(mood: MeiMood.of(), met: moodMet, hidden: stroll?.kind == .yarn)
+                    MoodProps(mood: MeiMood.of(), met: moodMet)
                         .frame(width: Self.gojSize.width, height: Self.gojSize.height)
                         .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
                         .animation(.spring(response: 0.45, dampingFraction: 0.7), value: moodMet)
@@ -571,17 +568,8 @@ struct HomeView: View {
                     .offset(y: bounce ? -18 : 0)
                     .frame(width: Self.gojSize.width, height: Self.gojSize.height)
                     .remembers("mei", in: spots)
-                    .opacity(dailyMood == nil && stroll == nil ? 1 : 0)      // Mei is up there, asking, or away on a walk
-                    .transformEnvironment(\.stageCovered) { if stroll != nil { $0 = true } }
+                    .opacity(dailyMood == nil ? 1 : 0)      // Mei is up there, asking
                     .position(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2)
-                if let stroll {
-                    MeiStrollView(stroll: stroll, wear: store.worn.clothes,
-                                  floor: store.worn.filter { $0.slot == .floor }.map(\.layer),
-                                  yarn: stroll.kind != .yarn ? nil : moodMet ? "MoodYarnRolled" : "MoodYarn",
-                                  size: Self.gojSize,
-                                  middle: CGPoint(x: w / 2, y: floorY + 6 - Self.gojSize.height / 2))
-                        .transition(.identity)
-                }
             }
         }
     }
@@ -603,7 +591,6 @@ struct HomeView: View {
     private func play(_ steps: [(GojPet.Face, Double)]) {
         playSteps = steps
         playID += 1
-        playsUntil = Date().addingTimeInterval(steps.reduce(0.5) { $0 + $1.1 })
     }
 
     /// Once a day, a moment after Home shows: a yawn and stretch in the morning, a wave later,
@@ -1447,10 +1434,6 @@ struct HomeView: View {
                 let step = filmStep % 4
                 filmStep += 1
                 if step == 0 { addTapped() } else { NotificationCenter.default.post(name: AddHabitView.filmTap, object: step) }
-            case "walk":                        // each cue: the window, the bowl, the yarn, the souvenir
-                let kinds = MeiStroll.Kind.allCases
-                cheer = nil; stroll = nil
-                stroll(to: kinds[filmStep % kinds.count]); filmStep += 1
             case "two":                         // two goals one second apart, the first one finishing a trip
                 for h in store.currentBatch where h.isDoneToday { store.toggle(h) }
                 store.openGifts()
@@ -1504,7 +1487,6 @@ struct HomeView: View {
         // After the cheer: a dance and a proud pose for the whole set, the coin on a big streak day, or
         // Mei's mood of the day, taken care of by the first tick.
         var after: [(GojPet.Face, Double)] = []
-        var walk: MeiStroll.Kind?
         if finishesSet {
             if store.owedDayDone == nil {       // under "Day done" the dance would happen unseen
                 if !reduceMotion { for _ in 0..<3 { after += [(.dance1, 0.3), (.dance2, 0.3)] } }
@@ -1513,18 +1495,13 @@ struct HomeView: View {
         } else if store.owedStreak() != nil {
             after = [(.streak, 2.0)]
         } else if store.tickHelpsMei {
-            switch MeiMood.of() {
-            case .hungry: walk = .bowl
-            case .playful: walk = .yarn
-            case .sleepy: after = [(.rest, 2.2)]
-            case .cuddly: after = [(.miss, 2.0)]
-            }
-            if reduceMotion, walk != nil { walk = nil; after = [(MeiMood.of().thanksFace, 1.6)] }
+            // On her spot: she walked to the bowl for a day, and the owner had it taken off Home.
+            after = [(MeiMood.of().thanksFace, 1.8)]
         }
         // What this tick really earned: 5 for the habit, more when it also finished a daily bonus.
         let earned = store.pawsEver - totalBefore
         celebrate(habit, pawsBefore: before, tripBefore: tripBefore, earned: max(earned, store.pawsPerHabit),
-                  bigger: finishedTrip, then: after, walk: walk,
+                  bigger: finishedTrip, then: after,
                   words: store.lowHabit?.id == habit.id ? "That's enough for today. It counts as a full day." : nil)
     }
 
@@ -1542,7 +1519,7 @@ struct HomeView: View {
             shownTrip = nil
             cheer = nil
         }
-        if stroll == nil { play([(.lookDown, 0.8)]) }
+        play([(.lookDown, 0.8)])
         if owesBig { showNext(after: 2) }
     }
 
@@ -1569,7 +1546,7 @@ struct HomeView: View {
     /// confetti and the bowl all began at once): the card is ticked, the paws fly, Mei looks down and
     /// crouches, they land, and then she jumps.
     private func celebrate(_ habit: Habit, pawsBefore: Int, tripBefore: Int, earned: Int, bigger: Bool,
-                           then after: [(GojPet.Face, Double)] = [], walk: MeiStroll.Kind? = nil, words: String? = nil) {
+                           then after: [(GojPet.Face, Double)] = [], words: String? = nil) {
         celebrationID += 1
         let cid = celebrationID
         let flight = reduceMotion ? 0.0 : 0.8
@@ -1580,7 +1557,6 @@ struct HomeView: View {
 
         Haptics.typeTick()
         offerUndo(habit)
-        hurryHome()
         if !reduceMotion, !cheering {
             play([(.lookDown, flight + 0.3)])
             withAnimation(.easeOut(duration: 0.22).delay(flight - 0.3)) { crouch = true }
@@ -1619,7 +1595,7 @@ struct HomeView: View {
             let find = store.takeFind()
             if let find { tell(find) }
             let acts = (find == nil ? [] : [(GojPet.Face.surprised, 0.9)]) + after
-            if !acts.isEmpty { play(acts) } else if find == nil, let walk { stroll(to: walk) }
+            if !acts.isEmpty { play(acts) }
             // A find gets time to be read before the line goes back or a big moment opens.
             DispatchQueue.main.asyncAfter(deadline: .now() + (find == nil ? 1.8 : 3.0)) {
                 guard cid == celebrationID else { return }
@@ -1670,56 +1646,6 @@ struct HomeView: View {
         }
     }
 
-    // MARK: Mei walks (`HomeStroll.swift`)
-
-    private func stroll(to kind: MeiStroll.Kind) {
-        guard !reduceMotion, stroll == nil, !coverUp, !scenePassed else { return }
-        let s = MeiStroll(kind: kind)
-        stroll = s
-        endStroll()
-    }
-
-    /// She is back in her place: `GojPet` takes over in the same pose.
-    private func endStroll() {
-        guard let s = stroll else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + max(0.02, s.ends.timeIntervalSinceNow)) {
-            if stroll == s { stroll = nil }
-        }
-    }
-
-    private func hurryHome() {
-        guard var s = stroll, s.hurry == nil else { return }
-        s.hurry = .init(from: s.frame(at: Date()).x, at: Date())
-        stroll = s
-        endStroll()
-    }
-
-    /// Once a visit after a quiet while, then now and again.
-    private func strollLoop() async {
-        var wait = 13.0, last: MeiStroll.Kind?
-        while !Task.isCancelled {
-            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            guard strollFree else { wait = 4; continue }
-            var places: [MeiStroll.Kind] = place == .room ? [.window] : []
-            if !store.souvenirs.isEmpty { places.append(.souvenir) }
-            if !store.today.isEmpty {
-                if MeiMood.of() == .playful { places.append(.yarn) }
-                if MeiMood.of() == .hungry, store.doneTodayCount > 0 { places.append(.bowl) }
-            }
-            if let next = places.filter({ $0 != last }).randomElement() ?? places.first {
-                last = next
-                stroll(to: next)
-            }
-            wait = Double.random(in: 38...60)
-        }
-    }
-
-    private var strollFree: Bool {
-        isToday && !coverUp && !scenePassed && !cheering && cheer == nil && stroll == nil && landing == nil
-            && (!isNight || meiAwake) && shortcut == nil && !showSouvenirs && Date() > playsUntil
-    }
-
     private func tell(_ find: RoadFind) {
         Haptics.tap()
         withAnimation(.easeInOut(duration: 0.25)) { cheer = find.line }
@@ -1754,7 +1680,7 @@ struct HomeView: View {
             guard turn == nextTurn, onHome, isToday, !coverUp, shortcut == nil, !showSouvenirs,
                   UIApplication.shared.applicationState == .active else { return }
             guard owesBig || extraDue else { return }
-            guard !cheering, cheer == nil, stroll == nil, store.freshFind == nil else { return showNext(after: 0.8) }
+            guard !cheering, cheer == nil, store.freshFind == nil else { return showNext(after: 0.8) }
             if store.owedDayDone != nil {
                 postDay()
             } else if store.owesArrival {

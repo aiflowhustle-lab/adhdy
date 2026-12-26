@@ -115,31 +115,6 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(e.pawsEver, 3)
     }
 
-    /// Mei's walks on Home: she ends where she began, never jumps, and a foot on the ground does not slide.
-    func testMeisWalksOnHomeHoldTogether() {
-        for kind in MeiStroll.Kind.allCases {
-            let end = MeiStroll.seconds(kind), step = 1.0 / 60
-            var last = MeiStroll.frame(kind, 0), t = 0.0
-            XCTAssertEqual(last.x, 0, accuracy: 0.01)
-            while t < end + 0.1 {
-                t += step
-                let f = MeiStroll.frame(kind, t)
-                XCTAssertLessThan(abs(f.x - last.x), 12, "\(kind) at \(t)")
-                XCTAssertLessThan(abs(f.heading - last.heading), 0.25, "\(kind) turns at \(t)")
-                XCTAssertFalse(f.x.isNaN || f.step.lean.isNaN)
-                last = f
-            }
-            XCTAssertEqual(last.x, 0, accuracy: 0.01)
-            XCTAssertEqual(last.heading, 0, accuracy: 0.01)
-            XCTAssertTrue(last.over)
-            XCTAssertLessThan(end, 8, "short enough to stay calm")
-            // Called back at the far end she is home within a second.
-            let far = MeiStroll.way(kind)
-            XCTAssertLessThan(MeiStroll.dash(far), 0.85)
-            XCTAssertEqual(MeiStroll.frame(hurry: far, 2).x, 0)
-        }
-    }
-
     // MARK: Monthly keepsakes
 
     func testTheTenthDayBringsTheMonthsKeepsakeOnce() {
